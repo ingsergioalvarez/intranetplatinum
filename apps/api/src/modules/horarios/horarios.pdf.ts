@@ -172,7 +172,8 @@ export async function generarHorarioPdf(d: DatosHorario): Promise<Buffer> {
       pieInfo(doc, H - ALTO_PIE_MEMBRETE - 4, { lineas: [aviso] }, p + 1, count);
     } else {
       dibujarCabeceraLigera(doc, MARGEN, { negrita: 'HORARIO DE GUARDIAS', lineas: [periodoTxt, d.alcance.slice(0, 60)] });
-      pieInfo(doc, H, { lineas: [aviso] }, p + 1, count);
+      dibujarPieOficial(doc, MARGEN);
+      pieInfo(doc, H - ALTO_PIE_MEMBRETE - 4, { lineas: [aviso] }, p + 1, count);
     }
     margenes.bottom = bottom;
   }

@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-17 #59 — Membrete en todas las hojas y resumen 3×3 (A-93)
+
+- Cambiado: las hojas 2 en adelante del informe personal y del horario llevan la franja azul de pie con las dos oficinas y una curva azul baja arriba, con el folio en blanco encima y el escudo con el nombre a la izquierda.
+- Cambiado: las tarjetas del resumen del informe personal van en 3×3 cuando son 9 (con 8 siguen 4×2).
+- Si no gusta: revertir `dibujarCabeceraLigera` en `core/marca/marca.ts` y las líneas de pie en `informes/pdf.ts` y `horarios.pdf.ts`.
+
 ### Sesión 2026-11-15 #58 — Membrete y marca de agua en los PDF (A-90)
 
 #### Añadido

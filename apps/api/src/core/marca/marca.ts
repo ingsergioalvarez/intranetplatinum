@@ -146,8 +146,8 @@ export function dibujarPieOficial(doc: Doc, margen: number) {
 }
 
 /**
- * Encabezado ligero para las hojas que siguen a la primera: escudo, nombre y, a la derecha, lo que identifica al
- * documento (folio, periodo…). Ocupa unos 46 puntos.
+ * Encabezado de las hojas que siguen a la primera: curva azul baja arriba a la derecha (la misma de la primera hoja, más
+ * pequeña) con lo que identifica al documento en blanco encima, y a la izquierda el escudo con el nombre. Ocupa unos 50 pt.
  */
 export function dibujarCabeceraLigera(
   doc: Doc,
@@ -159,16 +159,18 @@ export function dibujarCabeceraLigera(
   const bottom = margenes.bottom;
   margenes.bottom = 0;
   doc.save();
+  const alto = 52;
+  const ancho = (alto * PX_CURVA.ancho) / PX_CURVA.alto;
+  doc.image(CURVA, W - ancho, 0, { width: ancho, height: alto });
   const anchoEscudo = dibujarEscudo(doc, margen, 8, 32);
   const x = margen + anchoEscudo + 8;
   doc.font('Helvetica-Bold').fontSize(11).fillColor(MARCA.azul).text(MARCA.nombre, x, 13, { lineBreak: false, characterSpacing: 0.6 });
   doc.font('Helvetica').fontSize(6).fillColor('#64748b').text(MARCA.lema, x, 27, { lineBreak: false, characterSpacing: 1.6 });
-  const xd = W / 2;
-  const wd = W / 2 - margen;
-  doc.font('Helvetica-Bold').fontSize(9).fillColor(MARCA.azul).text(derecha.negrita, xd, 11, { width: wd, align: 'right', lineBreak: false });
-  doc.font('Helvetica').fontSize(7.5).fillColor('#64748b');
-  derecha.lineas.forEach((t, k) => doc.text(t, xd, 24 + k * 10, { width: wd, align: 'right', lineBreak: false }));
-  doc.moveTo(margen, 46).lineTo(W - margen, 46).lineWidth(1).strokeColor(MARCA.azul).stroke();
+  const wd = 190;
+  const xd = W - margen - wd;
+  doc.font('Helvetica-Bold').fontSize(9).fillColor('#ffffff').text(derecha.negrita, xd, 9, { width: wd, align: 'right', lineBreak: false });
+  doc.font('Helvetica').fontSize(7).fillColor(MARCA.azulClaro);
+  derecha.lineas.slice(0, 2).forEach((t, k) => doc.text(t, xd, 21 + k * 9, { width: wd, align: 'right', lineBreak: false }));
   doc.restore();
   margenes.bottom = bottom;
 }

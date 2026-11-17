@@ -76,7 +76,7 @@ export const disposicionOficial = (altoFranja: number): Disposicion => {
   const primera = Math.ceil(altoEncabezado(ANCHO_CARTA) + 8 + altoFranja + 10);
   return {
     top: (p) => (p === 1 ? primera : TOP_LIGERA),
-    bottom: (p) => (p === 1 ? BOTTOM + ALTO_PIE_MEMBRETE + 6 : BOTTOM),
+    bottom: () => BOTTOM + ALTO_PIE_MEMBRETE + 6,
   };
 };
 
@@ -217,7 +217,7 @@ class Lienzo {
 
   /** Tarjetas de totales. */
   tarjetas(items: { valor: string; etiqueta: string; tono?: string }[]) {
-    const porFila = this.cw > 600 ? Math.min(items.length, 8) : 4;
+    const porFila = this.cw > 600 ? Math.min(items.length, 8) : items.length % 3 === 0 ? 3 : 4;
     const gap = 6;
     const w = (this.cw - gap * (porFila - 1)) / porFila;
     const h = 44;
@@ -635,7 +635,8 @@ function cabeceraYPie(doc: Doc, i: Informe, url: string, qr: Buffer, pagina: num
       negrita: i.folio,
       lineas: [`Periodo: ${periodo(i)}`, `Código: ${i.codigo}`],
     });
-    pieInfo(doc, H, izquierda, pagina, total);
+    dibujarPieOficial(doc, MARGEN);
+    pieInfo(doc, H - ALTO_PIE_MEMBRETE - 4, izquierda, pagina, total);
   }
   margenes.bottom = bottom;
 }
