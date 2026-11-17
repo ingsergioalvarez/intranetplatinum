@@ -5,16 +5,13 @@ import {
   codigoInforme,
   folioDocumento,
   textoDeContenido,
-  type ContenidoDocumento,
   type Documento,
   type DocumentoCorregirData,
   type DocumentoCrearData,
   type DocumentoFila,
   type DocumentoGuardarData,
   type DocumentosQuery,
-  type NodoDocumento,
   type Paginated,
-  type TipoDocumento,
   type VerificacionDocumento,
   TIPO_DOCUMENTO_LABEL,
 } from '@platinum/shared';
@@ -22,6 +19,7 @@ import { env } from '../../config/env';
 import { AuditLogger, BaseService, HttpError, type AccionCtx, type AuthUser } from '../../core';
 import { canonico } from '../informes/informes.service';
 import { generarDocumentoPdf } from './documentos.pdf';
+import { plantilla } from './documentos.plantillas';
 import type { DocumentoRow, DocumentosRepository } from './documentos.repository';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -35,58 +33,7 @@ export const hashDocumento = (r: Pick<DocumentoRow, 'titulo' | 'tipo' | 'conteni
 export const urlVerificacionDocumento = (folio: string, hash: string) =>
   `${env.APP_URL.replace(/\/$/, '')}/verificar/${folio}?c=${codigoInforme(hash)}`;
 
-const p = (texto?: string, attrs?: Record<string, unknown>): NodoDocumento => ({
-  type: 'paragraph',
-  ...(attrs ? { attrs } : {}),
-  ...(texto ? { content: [{ type: 'text', text: texto }] } : {}),
-});
-const titulo = (texto: string): NodoDocumento => ({
-  type: 'heading',
-  attrs: { level: 1, textAlign: 'center' },
-  content: [{ type: 'text', text: texto }],
-});
-const negrita = (texto: string): NodoDocumento => ({
-  type: 'paragraph',
-  content: [{ type: 'text', text: texto, marks: [{ type: 'bold' }] }],
-});
-
-/** Texto con que arranca cada tipo de documento (el usuario lo escribe encima). */
-export function plantilla(tipo: TipoDocumento): { titulo: string; contenido: ContenidoDocumento } {
-  switch (tipo) {
-    case 'carta':
-      return {
-        titulo: 'Carta',
-        contenido: {
-          type: 'doc',
-          content: [p('Lugar y fecha', { textAlign: 'right' }), p(), negrita('A quien corresponda:'), p(), p(), p('Atentamente.')],
-        },
-      };
-    case 'incidencia':
-      return {
-        titulo: 'Informe de incidencia',
-        contenido: {
-          type: 'doc',
-          content: [
-            titulo('INFORME DE INCIDENCIA'),
-            p('Sitio: '),
-            p('Guardia: '),
-            p('Fecha y hora: '),
-            p(),
-            negrita('Descripción de los hechos'),
-            p(),
-          ],
-        },
-      };
-    case 'interno':
-      return {
-        titulo: 'Documento interno',
-        contenido: {
-          type: 'doc',
-          content: [titulo('DOCUMENTO INTERNO'), p('Guardia: '), p('Fecha: '), p(), negrita('Asunto'), p()],
-        },
-      };
-  }
-}
+export { plantilla };
 
 const idem = (a: unknown, b: unknown) => canonico(a) === canonico(b);
 
@@ -154,7 +101,7 @@ export class DocumentosService extends BaseService {
   }
 
   async crear(d: DocumentoCrearData, ctx: AccionCtx): Promise<Documento> {
-    const base = plantilla(d.tipo);
+    const base = plantilla(d.tipo, d.categoria);
     const r = await this.repo.crear({
       tipo: d.tipo,
       titulo: d.titulo || base.titulo,

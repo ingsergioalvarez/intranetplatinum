@@ -29,10 +29,13 @@ const ATAJOS = [
  */
 export function NuevoInformeModal({
   guardia,
+  sinExcel = false,
   onClose,
 }: {
   /** Desde la ficha del guardia: el reporte es de él y no se cambia. */
   guardia?: { id: number; nombre: string };
+  /** Desde Documentos (A-91): solo el PDF oficial, sin la copia de trabajo en Excel. */
+  sinExcel?: boolean;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -117,15 +120,17 @@ export function NuevoInformeModal({
           <Button variant="secondary" onClick={onClose} disabled={generar.isPending}>
             Cancelar
           </Button>
-          <Button
-            variant="secondary"
-            icon={<FileSpreadsheet className="size-4" />}
-            onClick={() => enviar('excel')}
-            loading={generar.isPending && generar.variables?.formato === 'excel'}
-            disabled={generar.isPending}
-          >
-            Generar Excel
-          </Button>
+          {!sinExcel && (
+            <Button
+              variant="secondary"
+              icon={<FileSpreadsheet className="size-4" />}
+              onClick={() => enviar('excel')}
+              loading={generar.isPending && generar.variables?.formato === 'excel'}
+              disabled={generar.isPending}
+            >
+              Generar Excel
+            </Button>
+          )}
           <Button
             icon={<FileText className="size-4" />}
             onClick={() => enviar('pdf')}
@@ -231,9 +236,11 @@ export function NuevoInformeModal({
             />
           )}
         </div>
-        <p className="text-xs text-slate-500">
-          El PDF es el documento oficial. El Excel es una copia de trabajo, marcada como no oficial.
-        </p>
+        {!sinExcel && (
+          <p className="text-xs text-slate-500">
+            El PDF es el documento oficial. El Excel es una copia de trabajo, marcada como no oficial.
+          </p>
+        )}
       </div>
     </Modal>
   );

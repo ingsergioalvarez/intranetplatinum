@@ -14,6 +14,31 @@ export const TIPO_DOCUMENTO_LABEL: Record<TipoDocumento, string> = {
   interno: 'Documento interno de guardia',
 };
 
+/** Categorías del informe de incidencia: cada una arranca con un borrador genérico con huecos por llenar. */
+export const CATEGORIAS_INCIDENCIA = [
+  'agresion',
+  'estado_inconveniente',
+  'robo',
+  'abandono',
+  'acceso_no_autorizado',
+  'dano',
+  'accidente',
+  'retardos_faltas',
+  'otra',
+] as const;
+export type CategoriaIncidencia = (typeof CATEGORIAS_INCIDENCIA)[number];
+export const CATEGORIA_INCIDENCIA_LABEL: Record<CategoriaIncidencia, string> = {
+  agresion: 'Agresión o riña',
+  estado_inconveniente: 'Guardia en estado inconveniente',
+  robo: 'Robo o faltante',
+  abandono: 'Abandono de servicio o falta',
+  acceso_no_autorizado: 'Acceso no autorizado',
+  dano: 'Daño a instalaciones',
+  accidente: 'Accidente o lesión',
+  retardos_faltas: 'Retardos y faltas reiteradas',
+  otra: 'Otra',
+};
+
 export const ESTADOS_DOCUMENTO = ['borrador', 'emitido'] as const;
 export type EstadoDocumento = (typeof ESTADOS_DOCUMENTO)[number];
 export const ESTADO_DOCUMENTO_LABEL: Record<EstadoDocumento, string> = { borrador: 'Borrador', emitido: 'Emitido' };
@@ -157,6 +182,8 @@ export const FIRMAS_INICIALES: FirmaDocumento[] = [
 export const documentoCrearSchema = z.object({
   tipo: z.enum(TIPOS_DOCUMENTO, 'Elige el tipo de documento'),
   titulo: z.string().trim().max(120).optional(),
+  /** Solo para el informe de incidencia. */
+  categoria: z.enum(CATEGORIAS_INCIDENCIA).optional(),
 });
 export type DocumentoCrearData = z.infer<typeof documentoCrearSchema>;
 
@@ -233,4 +260,14 @@ export function textoDeContenido(c: ContenidoDocumento | NodoDocumento): string 
   const partes = (c.content ?? []).map(textoDeContenido);
   const bloque = ['paragraph', 'heading', 'listItem'].includes(c.type);
   return partes.join(bloque ? '' : '\n');
+}
+
+/**
+ * Huecos por llenar del borrador: texto entre corchetes y en mayúsculas, como `[NOMBRE DEL GUARDIA]`.
+ * El editor los resalta y, al emitir, se avisa si quedó alguno.
+ */
+export const HUECO_REGEX = /\[[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 /,.:()-]{1,60}\]/g;
+
+export function contarHuecos(c: ContenidoDocumento): number {
+  return (textoDeContenido(c).match(HUECO_REGEX) ?? []).length;
 }

@@ -3,39 +3,78 @@ import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { FilePlus2, Search } from 'lucide-react';
 import {
+  CATEGORIAS_INCIDENCIA,
+  CATEGORIA_INCIDENCIA_LABEL,
   ESTADOS_DOCUMENTO,
   ESTADO_DOCUMENTO_LABEL,
   PERMISOS,
   TIPOS_DOCUMENTO,
   TIPO_DOCUMENTO_LABEL,
+  type CategoriaIncidencia,
   type DocumentoFila,
   type EstadoDocumento,
+  type InformeResumenFila,
   type TipoDocumento,
 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
-import { Badge, Button, Card, DataTable, Input, Modal, Pagination, Select, toast, type Column } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  DataTable,
+  FormField,
+  Input,
+  Modal,
+  Pagination,
+  Select,
+  toast,
+  type Column,
+} from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { formatFechaHora } from '../../core/format/fechas';
 import { useDebounced } from '../../core/hooks/useDebounced';
+import { periodoTexto } from '../informes/formato';
+import { informesService } from '../informes/informes.service';
+import { NuevoInformeModal } from '../informes/NuevoInformeModal';
 import { documentosService } from './documentos.service';
 
 const LIMIT = 15;
+/** Tope que acepta el servidor por consulta: la mezcla por fecha llega hasta aquí. */
+const MAX_TRAIDOS = 100;
+
+/** Fila de la lista: un documento del editor o un reporte oficial de asistencia (el mismo folio ASIS de Asistencia). */
+type Fila =
+  { clase: 'doc'; fecha: string; d: DocumentoFila } | { clase: 'asis'; fecha: string; i: InformeResumenFila };
+type TipoFiltro = TipoDocumento | 'asistencia' | '';
 
 const DESCRIPCION: Record<TipoDocumento, string> = {
   incidencia: 'Narra lo ocurrido en un sitio, con datos del guardia, fecha y hora.',
   carta: 'Una carta en hoja con membrete, con el texto que tú escribas.',
-  interno: 'Documento de uso interno sobre un guardia (faltas, retardos). El texto formal lo revisa el abogado.',
+  interno:
+    'Documento de uso interno sobre un guardia (faltas, retardos). El texto formal lo revisa el abogado.',
 };
 
-function NuevoDocumentoModal({ onClose }: { onClose: () => void }) {
+function NuevoDocumentoModal({
+  onClose,
+  onAsistencia,
+  puedeAsistencia,
+}: {
+  onClose: () => void;
+  onAsistencia: () => void;
+  puedeAsistencia: boolean;
+}) {
   const navigate = useNavigate();
-  const [tipo, setTipo] = useState<TipoDocumento>('carta');
+  const [tipo, setTipo] = useState<TipoDocumento | 'asistencia'>('carta');
+  const [categoria, setCategoria] = useState<CategoriaIncidencia>('otra');
   const crear = useMutation({
-    mutationFn: () => documentosService.crear({ tipo }),
+    mutationFn: (t: TipoDocumento) =>
+      documentosService.crear({ tipo: t, ...(t === 'incidencia' ? { categoria } : {}) }),
     onSuccess: (d) => navigate(`/documentos/${d.id}`),
     onError: (e) => toast.error(mensajeDeError(e)),
   });
+  const opcion = (activo: boolean) =>
+    `flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${activo ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`;
   return (
     <Modal
       open
@@ -47,20 +86,44 @@ function NuevoDocumentoModal({ onClose }: { onClose: () => void }) {
           <Button variant="secondary" onClick={onClose}>
             Cancelar
           </Button>
-          <Button loading={crear.isPending} onClick={() => crear.mutate()}>
-            Crear
+          <Button
+            loading={crear.isPending}
+            onClick={() => (tipo === 'asistencia' ? onAsistencia() : crear.mutate(tipo))}
+          >
+            {tipo === 'asistencia' ? 'Continuar' : 'Crear'}
           </Button>
         </>
       }
     >
       <fieldset className="space-y-2">
         <legend className="sr-only">Tipo de documento</legend>
+        {puedeAsistencia && (
+          <label className={opcion(tipo === 'asistencia')}>
+            <input
+              type="radio"
+              name="tipo"
+              className="mt-1"
+              checked={tipo === 'asistencia'}
+              onChange={() => setTipo('asistencia')}
+            />
+            <span>
+              <span className="block text-sm font-semibold text-slate-900">Reporte de asistencia</span>
+              <span className="block text-xs text-slate-500">
+                El reporte oficial de un guardia o de un sitio en un periodo, con folio ASIS y QR. También
+                queda en Asistencia → Reportes emitidos.
+              </span>
+            </span>
+          </label>
+        )}
         {TIPOS_DOCUMENTO.map((t) => (
-          <label
-            key={t}
-            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${tipo === t ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}
-          >
-            <input type="radio" name="tipo" className="mt-1" checked={tipo === t} onChange={() => setTipo(t)} />
+          <label key={t} className={opcion(tipo === t)}>
+            <input
+              type="radio"
+              name="tipo"
+              className="mt-1"
+              checked={tipo === t}
+              onChange={() => setTipo(t)}
+            />
             <span>
               <span className="block text-sm font-semibold text-slate-900">{TIPO_DOCUMENTO_LABEL[t]}</span>
               <span className="block text-xs text-slate-500">{DESCRIPCION[t]}</span>
@@ -68,54 +131,133 @@ function NuevoDocumentoModal({ onClose }: { onClose: () => void }) {
           </label>
         ))}
       </fieldset>
-      <p className="mt-3 text-xs text-slate-500">Más adelante podrás armar el borrador desde un reporte de asistencia, un SOS o la bitácora.</p>
+      {tipo === 'incidencia' && (
+        <div className="mt-3">
+          <FormField
+            label="Categoría de la incidencia"
+            hint="Abre la hoja con un texto genérico; los datos por llenar salen resaltados."
+          >
+            <Select
+              value={categoria}
+              onChange={(e) => setCategoria(e.target.value as CategoriaIncidencia)}
+              options={CATEGORIAS_INCIDENCIA.map((c) => ({ value: c, label: CATEGORIA_INCIDENCIA_LABEL[c] }))}
+            />
+          </FormField>
+        </div>
+      )}
     </Modal>
   );
 }
 
-/** Documentos membretados (A-91): lista de borradores y documentos emitidos. */
+/** Documentos membretados (A-91): borradores, documentos emitidos y reportes de asistencia, del más reciente al más antiguo. */
 export function DocumentosPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const puedeCrear = hasPermission(user, PERMISOS.DOCUMENTOS_CREAR);
+  const puedeAsistencia = hasPermission(user, PERMISOS.ASISTENCIA_VER);
   const [nuevo, setNuevo] = useState(false);
+  const [nuevoReporte, setNuevoReporte] = useState(false);
   const [q, setQ] = useState('');
-  const [tipo, setTipo] = useState<TipoDocumento | ''>('');
+  const [tipo, setTipo] = useState<TipoFiltro>('');
   const [estado, setEstado] = useState<EstadoDocumento | ''>('');
   const [page, setPage] = useState(1);
   const busqueda = useDebounced(q.trim());
 
-  const params = { q: busqueda || undefined, tipo: tipo || undefined, estado: estado || undefined, page, limit: LIMIT };
-  const lista = useQuery({
-    queryKey: documentosService.keys.list(params),
-    queryFn: () => documentosService.list(params),
+  // Los reportes de asistencia viven en otra tabla: se traen los de las páginas vistas y se mezclan por fecha.
+  const traer = Math.min(page * LIMIT, MAX_TRAIDOS);
+  const verDocs = tipo !== 'asistencia';
+  const verAsis =
+    puedeAsistencia && (tipo === '' || tipo === 'asistencia') && (estado === '' || estado === 'emitido');
+  const paramsDocs = {
+    q: busqueda || undefined,
+    tipo: tipo && tipo !== 'asistencia' ? tipo : undefined,
+    estado: estado || undefined,
+    page: 1,
+    limit: traer,
+  };
+  const paramsAsis = { q: busqueda || undefined, page: 1, limit: traer };
+  const docs = useQuery({
+    queryKey: documentosService.keys.list(paramsDocs),
+    queryFn: () => documentosService.list(paramsDocs),
     placeholderData: keepPreviousData,
+    enabled: verDocs,
   });
+  const asis = useQuery({
+    queryKey: informesService.keys.list(paramsAsis),
+    queryFn: () => informesService.list(paramsAsis),
+    placeholderData: keepPreviousData,
+    enabled: verAsis,
+  });
+  const cargando = (verDocs && docs.isPending) || (verAsis && asis.isPending);
+  const todas: Fila[] = [
+    ...(verDocs
+      ? (docs.data?.items ?? []).map((d): Fila => ({ clase: 'doc', fecha: d.emitidoEn ?? d.updatedAt, d }))
+      : []),
+    ...(verAsis ? (asis.data?.items ?? []).map((i): Fila => ({ clase: 'asis', fecha: i.createdAt, i })) : []),
+  ].sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const filas = todas.slice((page - 1) * LIMIT, page * LIMIT);
+  const total = Math.min(
+    (verDocs ? (docs.data?.total ?? 0) : 0) + (verAsis ? (asis.data?.total ?? 0) : 0),
+    MAX_TRAIDOS * 2,
+  );
 
-  const columns: Column<DocumentoFila>[] = [
+  const columns: Column<Fila>[] = [
     {
       key: 'titulo',
       header: 'Documento',
       mobile: 'title',
-      render: (d) => (
-        <span className="block">
-          <span className="font-medium text-slate-900">{d.titulo}</span>
-          {d.folio && <span className="block font-mono text-xs text-slate-500">{d.folio}</span>}
-        </span>
-      ),
+      render: (f) =>
+        f.clase === 'doc' ? (
+          <span className="block">
+            <span className="font-medium text-slate-900">{f.d.titulo}</span>
+            {f.d.folio && <span className="block font-mono text-xs text-slate-500">{f.d.folio}</span>}
+          </span>
+        ) : (
+          <span className="block">
+            <span className="font-medium text-slate-900">{f.i.guardia?.nombre ?? f.i.alcance}</span>
+            <span className="block text-xs text-slate-500">{periodoTexto(f.i)}</span>
+            <span className="block font-mono text-xs text-slate-500">{f.i.folio}</span>
+          </span>
+        ),
     },
-    { key: 'tipo', header: 'Tipo', mobile: 'subtitle', render: (d) => <span className="text-slate-700">{TIPO_DOCUMENTO_LABEL[d.tipo]}</span> },
+    {
+      key: 'tipo',
+      header: 'Tipo',
+      mobile: 'subtitle',
+      render: (f) =>
+        f.clase === 'doc' ? (
+          <span className="text-slate-700">{TIPO_DOCUMENTO_LABEL[f.d.tipo]}</span>
+        ) : (
+          <Badge tone="info">Reporte de asistencia</Badge>
+        ),
+    },
     {
       key: 'estado',
       header: 'Estado',
-      render: (d) => <Badge tone={d.estado === 'emitido' ? 'success' : 'warning'}>{ESTADO_DOCUMENTO_LABEL[d.estado]}</Badge>,
+      render: (f) =>
+        f.clase === 'doc' ? (
+          <Badge tone={f.d.estado === 'emitido' ? 'success' : 'warning'}>
+            {ESTADO_DOCUMENTO_LABEL[f.d.estado]}
+          </Badge>
+        ) : (
+          <Badge tone={f.i.reemplazadoPor ? 'neutral' : 'success'}>
+            {f.i.reemplazadoPor ? 'Reemplazado' : 'Emitido'}
+          </Badge>
+        ),
     },
-    { key: 'autor', header: 'Creó', mobile: 'hidden', render: (d) => <span className="text-slate-700">{d.creadoPor ?? '—'}</span> },
+    {
+      key: 'autor',
+      header: 'Creó',
+      mobile: 'hidden',
+      render: (f) => (
+        <span className="text-slate-700">{(f.clase === 'doc' ? f.d.creadoPor : f.i.generadoPor) ?? '—'}</span>
+      ),
+    },
     {
       key: 'fecha',
       header: 'Última vez',
       className: 'whitespace-nowrap',
-      render: (d) => <span className="text-slate-600">{formatFechaHora(d.emitidoEn ?? d.updatedAt)}</span>,
+      render: (f) => <span className="text-slate-600">{formatFechaHora(f.fecha)}</span>,
     },
   ];
 
@@ -123,7 +265,7 @@ export function DocumentosPage() {
     <>
       <PageHeader
         title="Documentos"
-        subtitle="Cartas e informes en hoja con membrete. Al emitirlos reciben folio y ya no se editan."
+        subtitle="Cartas, informes y reportes de asistencia. Al emitirlos reciben folio y ya no se editan."
         actions={
           puedeCrear && (
             <Button icon={<FilePlus2 className="size-4" />} onClick={() => setNuevo(true)}>
@@ -143,7 +285,7 @@ export function DocumentosPage() {
                 setQ(e.target.value);
                 setPage(1);
               }}
-              placeholder="Buscar por título o folio"
+              placeholder="Buscar por título, folio, guardia o sitio"
               aria-label="Buscar documentos"
             />
           </div>
@@ -151,11 +293,14 @@ export function DocumentosPage() {
             aria-label="Tipo de documento"
             value={tipo}
             onChange={(e) => {
-              setTipo(e.target.value as TipoDocumento | '');
+              setTipo(e.target.value as TipoFiltro);
               setPage(1);
             }}
             placeholder="Todos los tipos"
-            options={TIPOS_DOCUMENTO.map((t) => ({ value: t, label: TIPO_DOCUMENTO_LABEL[t] }))}
+            options={[
+              ...(puedeAsistencia ? [{ value: 'asistencia', label: 'Reporte de asistencia' }] : []),
+              ...TIPOS_DOCUMENTO.map((t) => ({ value: t, label: TIPO_DOCUMENTO_LABEL[t] })),
+            ]}
           />
           <Select
             aria-label="Estado"
@@ -170,16 +315,28 @@ export function DocumentosPage() {
         </div>
         <DataTable
           columns={columns}
-          rows={lista.data?.items ?? []}
-          rowKey={(d) => d.id}
-          loading={lista.isPending}
-          onRowClick={(d) => navigate(`/documentos/${d.id}`)}
+          rows={filas}
+          rowKey={(f) => (f.clase === 'doc' ? `d${f.d.id}` : `a${f.i.id}`)}
+          loading={cargando}
+          onRowClick={(f) =>
+            navigate(f.clase === 'doc' ? `/documentos/${f.d.id}` : `/asistencia/reportes/${f.i.id}`)
+          }
           emptyTitle="Aún no hay documentos"
           emptyDescription="Crea uno con “Nuevo documento”."
         />
-        {lista.data && <Pagination page={page} limit={LIMIT} total={lista.data.total} onPageChange={setPage} />}
+        <Pagination page={page} limit={LIMIT} total={total} onPageChange={setPage} />
       </Card>
-      {nuevo && <NuevoDocumentoModal onClose={() => setNuevo(false)} />}
+      {nuevo && (
+        <NuevoDocumentoModal
+          puedeAsistencia={puedeAsistencia}
+          onClose={() => setNuevo(false)}
+          onAsistencia={() => {
+            setNuevo(false);
+            setNuevoReporte(true);
+          }}
+        />
+      )}
+      {nuevoReporte && <NuevoInformeModal sinExcel onClose={() => setNuevoReporte(false)} />}
     </>
   );
 }

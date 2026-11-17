@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-17 #61 — Documentos: reporte de asistencia y borradores de incidencia (A-91 B1 y B2)
+
+- Añadido (B1): "Reporte de asistencia" en Documentos → Nuevo documento (guardia o sitio + periodo): mismo motor, mismo PDF oficial, folio `ASIS-…` y QR; sin Excel. Los reportes salen mezclados con los documentos en la lista (etiqueta "Reporte de asistencia", filtro propio) y también siguen en Asistencia → Reportes emitidos: es el mismo reporte en ambos lados. La mezcla trae hasta 100 por origen (páginas 1 a 6 completas por fecha).
+- Añadido (B2): categorías del informe de incidencia (Agresión o riña, Guardia en estado inconveniente, Robo o faltante, Abandono de servicio o falta, Acceso no autorizado, Daño a instalaciones, Accidente o lesión, Retardos y faltas reiteradas, Otra). Cada una abre la hoja con texto genérico y huecos `[ASÍ]` resaltados en amarillo; al emitir, el aviso dice cuántos faltan por llenar (no bloquea). Sin migración ni seed.
+- Pruebas: 3 nuevas (categorías, huecos, esquema). Pendiente B3: anexar el reporte de asistencia al informe (PDF unido, requiere `pdf-lib` y una migración).
+
 ### Sesión 2026-11-17 #60 — Documentos membretados, etapa A (A-91)
 
 - Añadido: módulo **Documentos** en la barra (admin y supervisor; el supervisor solo ve los suyos). Se elige tipo (informe de incidencia, carta libre o documento interno), se escribe directo sobre la hoja con membrete y marca de agua y se guarda solo.

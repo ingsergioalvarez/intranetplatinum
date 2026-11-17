@@ -301,4 +301,5 @@
 .hoja-texto ul { list-style: disc; padding-left: 22px; margin: 0 0 7px; }
 .hoja-texto ol { list-style: decimal; padding-left: 22px; margin: 0 0 7px; }
 .hoja-texto li > p { margin-bottom: 3px; }
+.hoja-texto .hueco { background: #fef08a; border-radius: 3px; box-shadow: 0 0 0 1px #facc15; }
 .hoja-texto hr { border: 0; border-top: 1px solid #cbd5e1; margin: 10px 0; }

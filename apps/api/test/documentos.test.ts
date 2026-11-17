@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, type ContenidoDocumento, type Rol } from '@platinum/shared';
+import {
+  CATEGORIAS_INCIDENCIA,
+  PERMISOS_POR_ROL,
+  ROLES,
+  contarHuecos,
+  documentoCrearSchema,
+  textoDeContenido,
+  type ContenidoDocumento,
+  type Rol,
+} from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createDocumentosModule } from '../src/modules/documentos';
@@ -12,6 +21,7 @@ import {
   type FirmarDocumento,
   type NuevoDocumentoRow,
 } from '../src/modules/documentos/documentos.repository';
+import { plantilla } from '../src/modules/documentos/documentos.plantillas';
 import { limpiarTexto } from '../src/modules/documentos/documentos.pdf';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
@@ -227,5 +237,28 @@ describe('documentos membretados (A-91)', () => {
 describe('texto para el PDF', () => {
   it('cambia lo que las fuentes estándar no dibujan', () => {
     expect(limpiarTexto('Año “nuevo” — 😀 ok')).toBe('Año “nuevo” — ? ok');
+  });
+});
+
+describe('borradores de incidencia por categoría', () => {
+  it('cada categoría trae texto genérico con datos por llenar', () => {
+    for (const c of CATEGORIAS_INCIDENCIA) {
+      const { titulo, contenido } = plantilla('incidencia', c);
+      expect(titulo.length).toBeGreaterThan(5);
+      expect(contarHuecos(contenido)).toBeGreaterThanOrEqual(6);
+      expect(textoDeContenido(contenido)).toContain('[FECHA');
+    }
+  });
+
+  it('llenar un hueco lo descuenta', () => {
+    const { contenido } = plantilla('incidencia', 'robo');
+    const antes = contarHuecos(contenido);
+    const texto = JSON.stringify(contenido).replace('[NOMBRE DEL SITIO]', 'Plaza Centro');
+    expect(contarHuecos(JSON.parse(texto) as ContenidoDocumento)).toBe(antes - 1);
+  });
+
+  it('el esquema de creación acepta la categoría y rechaza una inventada', () => {
+    expect(documentoCrearSchema.safeParse({ tipo: 'incidencia', categoria: 'dano' }).success).toBe(true);
+    expect(documentoCrearSchema.safeParse({ tipo: 'incidencia', categoria: 'inventada' }).success).toBe(false);
   });
 });

@@ -20,7 +20,8 @@ export const documentosService = {
   crear: (data: DocumentoCrearData) => api.post<Documento>('/documentos', data),
   guardar: (id: number, data: DocumentoGuardarData) => api.patch<Documento>(`/documentos/${id}`, data),
   emitir: (id: number) => api.post<Documento>(`/documentos/${id}/emitir`, {}),
-  corregir: (id: number, data: DocumentoCorregirData) => api.post<Documento>(`/documentos/${id}/corregir`, data),
+  corregir: (id: number, data: DocumentoCorregirData) =>
+    api.post<Documento>(`/documentos/${id}/corregir`, data),
   /** Pública (la abre el QR del PDF). */
   verificar: (folio: string, codigo?: string) =>
     api.get<VerificacionDocumento>(`/documentos/verificar/${folio}`, { query: { c: codigo } }),
