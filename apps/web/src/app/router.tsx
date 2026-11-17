@@ -34,9 +34,11 @@ import { EmergenciasPage } from '../modules/emergencias/EmergenciasPage';
 import { AusenciasPage } from '../modules/ausencias/AusenciasPage';
 import { CalendarioPage } from '../modules/cobertura/CalendarioPage';
 import { HorasExtraPage } from '../modules/horas-extra/HorasExtraPage';
+import { DocumentoPage } from '../modules/documentos/DocumentoPage';
+import { DocumentosPage } from '../modules/documentos/DocumentosPage';
 import { InformeVerPage } from '../modules/informes/InformeVerPage';
 import { ReportesEmitidosPage } from '../modules/informes/ReportesEmitidosPage';
-import { VerificarInformePage } from '../modules/informes/VerificarInformePage';
+import { VerificarPage } from '../modules/documentos/VerificarDocumentoPage';
 import { MisMarcasPage } from '../modules/asistencia/MisMarcasPage';
 import { BitacoraC2Page } from '../modules/c2/BitacoraC2Page';
 import { C2Page } from '../modules/c2/C2Page';
@@ -44,7 +46,7 @@ import { C2Page } from '../modules/c2/C2Page';
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   // Pública: la abre el QR del reporte de asistencia (DA-52).
-  { path: '/verificar/:folio', element: <VerificarInformePage /> },
+  { path: '/verificar/:folio', element: <VerificarPage /> },
   {
     path: '/cambiar-password',
     element: (
@@ -313,6 +315,22 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute superAdmin>
             <CarterasPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'documentos',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+            <DocumentosPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'documentos/:id',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+            <DocumentoPage />
           </ProtectedRoute>
         ),
       },

@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import type PDFDocument from 'pdfkit';
+import { OFICINAS_EMPRESA } from '@platinum/shared';
 
 /**
  * Piezas de marca de Grupo Platinum para los documentos PDF (A-90): nombre, oficinas, escudo, marca de agua y membrete.
@@ -24,19 +25,8 @@ export interface Oficina {
   telefono: string;
 }
 
-/** Oficinas que salen en el pie de los documentos. Por ahora van las dos; después se elige al armar cada documento. */
-export const OFICINAS: Oficina[] = [
-  {
-    lugar: 'Naucalpan',
-    direccion: ['Purépechas No. 23, Col. Santa Cruz Acatlán', 'Naucalpan de Juárez, Estado de México, C.P. 53150'],
-    telefono: '55 9489 6895',
-  },
-  {
-    lugar: 'Tlalnepantla',
-    direccion: ['Cerro de las Campanas No. 3, Col. San Andrés Atenco', 'Tlalnepantla de Baz, Estado de México, C.P. 54040'],
-    telefono: '55 2271 0087',
-  },
-];
+/** Oficinas que salen en el pie de los documentos (las mismas que se ven en el editor: viven en `@platinum/shared`). */
+export const OFICINAS: Oficina[] = OFICINAS_EMPRESA;
 
 // Se pasan como ruta (no como Buffer) para que pdfkit guarde cada imagen una sola vez por documento.
 const ruta = (archivo: string) => fileURLToPath(new URL(`../../../assets/marca/${archivo}`, import.meta.url));
@@ -114,7 +104,7 @@ export function dibujarEscudo(doc: Doc, x: number, y: number, alto: number): num
  * Pie oficial: franja azul que baja hacia la derecha, con las oficinas en dos columnas. Va pegado al borde de abajo.
  * `margen` es el margen lateral del documento.
  */
-export function dibujarPieOficial(doc: Doc, margen: number) {
+export function dibujarPieOficial(doc: Doc, margen: number, oficinas: Oficina[] = OFICINAS) {
   const W = doc.page.width;
   const H = doc.page.height;
   const h = ALTO_PIE_MEMBRETE;
@@ -132,14 +122,14 @@ export function dibujarPieOficial(doc: Doc, margen: number) {
   const bottom = margenes.bottom;
   margenes.bottom = 0; // para escribir en el pie sin que se abra otra hoja
   const columna = (W - margen * 2) / 2;
-  OFICINAS.forEach((o, k) => {
+  oficinas.forEach((o, k) => {
     const x = margen + k * columna;
     const y = H - 14 - 3 * 9;
     doc.font('Helvetica-Bold').fontSize(6.8).fillColor('#ffffff').text(o.lugar.toUpperCase(), x, y - 1, { width: columna - 10, lineBreak: false, characterSpacing: 0.8 });
     doc.font('Helvetica').fontSize(6.8).fillColor('#ffffff');
     doc.text(o.direccion[0], x, y + 8, { width: columna - 10, lineBreak: false });
     doc.text(`${o.direccion[1]}`, x, y + 16, { width: columna - 10, lineBreak: false });
-    doc.text(`Tel. ${o.telefono}`, x, y + 24, { width: columna - 10, lineBreak: false });
+    if (o.telefono) doc.text(`Tel. ${o.telefono}`, x, y + 24, { width: columna - 10, lineBreak: false });
   });
   margenes.bottom = bottom;
   doc.restore();

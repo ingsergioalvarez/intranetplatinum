@@ -31,3 +31,4 @@ export * from './schemas/reportesCliente';
 export * from './constants/avisoPrivacidad';
 export * from './schemas/privacidad';
 export * from './schemas/correo';
+export * from './schemas/documentos';

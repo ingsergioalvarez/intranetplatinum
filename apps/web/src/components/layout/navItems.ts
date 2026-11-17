@@ -4,6 +4,7 @@ import {
   Building2,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   Clock,
   History,
   Home,
@@ -82,6 +83,8 @@ export const navItems: NavItem[] = [
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },
   { label: 'Carteras', to: '/carteras', icon: Briefcase, superAdmin: true },
   // Datos del servidor de correo (A-87).
+  // Cartas e informes en hoja con membrete (A-91).
+  { label: 'Documentos', to: '/documentos', icon: FileText, permiso: PERMISOS.DOCUMENTOS_VER, roles: [ROLES.ADMIN, ROLES.SUPERVISOR] },
   { label: 'Correo', to: '/correo', icon: Mail, superAdmin: true },
   {
     label: 'Turnos',

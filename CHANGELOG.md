@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-17 #60 — Documentos membretados, etapa A (A-91)
+
+- Añadido: módulo **Documentos** en la barra (admin y supervisor; el supervisor solo ve los suyos). Se elige tipo (informe de incidencia, carta libre o documento interno), se escribe directo sobre la hoja con membrete y marca de agua y se guarda solo.
+- Añadido: barra de formato (estilo de párrafo, fuente, tamaño, negrita, cursiva, subrayado, alineación, listas, línea). El contenido se guarda como estructura, no como HTML libre.
+- Añadido: oficina del pie (las dos, una u "otra dirección" por documento) y firmas a elegir (hasta 6).
+- Añadido: al emitir recibe folio `DOC-AAAA-NNNNNN` y código, se bloquea y se baja en PDF con membrete, QR y pie. Corregir = borrador nuevo con motivo que sustituye al folio anterior. La verificación pública del QR (`/verificar/DOC-…`) no muestra el contenido.
+- Añadido: tabla `documentos` (migración `20261117000000_documentos`), permisos `documentos.ver/crear/emitir` (requiere **seed**), auditoría de crear, emitir, corregir y descargar, 9 pruebas nuevas y TipTap en la web.
+- Cambiado: las oficinas de la empresa viven en `@platinum/shared` (`OFICINAS_EMPRESA`) y las usan la pantalla y todos los PDF.
+- Pendiente (etapas B–D): borrador desde asistencia/reporte/SOS/bitácora con bloques "datos del sistema" y "Ver cambios", tablas, vista y aviso al cliente, texto del documento interno (abogado), guardar dirección como oficina, borrar borradores.
+
 ### Sesión 2026-11-17 #59 — Membrete en todas las hojas y resumen 3×3 (A-93)
 
 - Cambiado: las hojas 2 en adelante del informe personal y del horario llevan la franja azul de pie con las dos oficinas y una curva azul baja arriba, con el folio en blanco encima y el escudo con el nombre a la izquierda.

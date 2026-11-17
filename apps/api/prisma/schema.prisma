@@ -49,90 +49,91 @@ model RolPermiso {
 }
 
 model Usuario {
-  id                   Int                  @id @default(autoincrement())
-  nombre               String               @db.VarChar(120)
-  email                String               @unique @db.VarChar(160)
-  telefono             String?              @db.VarChar(30)
+  id                     Int                         @id @default(autoincrement())
+  nombre                 String                      @db.VarChar(120)
+  email                  String                      @unique @db.VarChar(160)
+  telefono               String?                     @db.VarChar(30)
   /// Número personal, opcional; el de contacto (`telefono`) puede ser el compartido de la empresa (A-60).
-  telefonoPersonal     String?              @map("telefono_personal") @db.VarChar(30)
+  telefonoPersonal       String?                     @map("telefono_personal") @db.VarChar(30)
   /// Super admin (A-65): controla todo y a todos. Solo se asigna por comando en el servidor, nunca desde la app.
-  esSuperAdmin         Boolean              @default(false) @map("es_super_admin")
+  esSuperAdmin           Boolean                     @default(false) @map("es_super_admin")
   /// Admin dueño de este usuario (A-65): lo ve y lo administra. null = sin asignar (solo lo ve el super admin).
-  propietarioId        Int?                 @map("propietario_id")
-  propietario          Usuario?             @relation("Cartera", fields: [propietarioId], references: [id], onDelete: SetNull)
-  cartera              Usuario[]            @relation("Cartera")
-  clientesPropios      Cliente[]            @relation("ClientesDe")
-  gruposPropios        GrupoGuardias[]      @relation("GruposDe")
-  reportesClienteHechos ReporteCliente[]    @relation("ReporteClienteDe")
-  reportesClienteSobreMi ReporteCliente[]   @relation("ReporteClienteSobre")
-  aceptacionesAviso    AceptacionAvisoPrivacidad[]
-  passwordHash         String               @map("password_hash") @db.VarChar(255)
-  rolId                Int                  @map("rol_id")
+  propietarioId          Int?                        @map("propietario_id")
+  propietario            Usuario?                    @relation("Cartera", fields: [propietarioId], references: [id], onDelete: SetNull)
+  cartera                Usuario[]                   @relation("Cartera")
+  clientesPropios        Cliente[]                   @relation("ClientesDe")
+  gruposPropios          GrupoGuardias[]             @relation("GruposDe")
+  reportesClienteHechos  ReporteCliente[]            @relation("ReporteClienteDe")
+  reportesClienteSobreMi ReporteCliente[]            @relation("ReporteClienteSobre")
+  aceptacionesAviso      AceptacionAvisoPrivacidad[]
+  passwordHash           String                      @map("password_hash") @db.VarChar(255)
+  rolId                  Int                         @map("rol_id")
   // Usuario de rol cliente: a qué cliente pertenece (portal F5-01).
-  clienteId            Int?                 @map("cliente_id")
-  activo               Boolean              @default(true)
+  clienteId              Int?                        @map("cliente_id")
+  activo                 Boolean                     @default(true)
   // Contraseña temporal (alta o reset por admin): debe cambiarla al entrar (D-012).
-  debeCambiarPassword  Boolean              @default(false) @map("debe_cambiar_password")
-  intentosFallidos     Int                  @default(0) @map("intentos_fallidos")
-  bloqueadoHasta       DateTime?            @map("bloqueado_hasta")
-  ultimoAcceso         DateTime?            @map("ultimo_acceso")
-  createdAt            DateTime             @default(now()) @map("created_at")
-  updatedAt            DateTime             @updatedAt @map("updated_at")
-  deletedAt            DateTime?            @map("deleted_at")
-  rol                  Rol                  @relation(fields: [rolId], references: [id])
-  cliente              Cliente?             @relation(fields: [clienteId], references: [id], onDelete: SetNull)
-  asignaciones         SitioGuardia[]
-  refreshTokens        RefreshToken[]
-  passwordResets       PasswordReset[]
-  auditoria            Auditoria[]
-  reportes             Reporte[]
-  reporteSeguimientos  ReporteSeguimiento[]
-  reporteEvidencias    ReporteEvidencia[]
-  avisos               Aviso[]
-  grupoIntegrantes     GrupoIntegrante[]
-  marcaciones          Marcacion[]
-  rostros              RostroGuardia[]      @relation("RostroDe")
-  rostrosRegistrados   RostroGuardia[]      @relation("RostroRegistradoPor")
-  rostrosRevisados     RostroGuardia[]      @relation("RostroRevisadoPor")
-  incidencias          IncidenciaRostro[]   @relation("IncidenciaDe")
-  incidenciasRostroDe  IncidenciaRostro[]   @relation("IncidenciaRostroDe")
-  incidenciasRevisadas IncidenciaRostro[]   @relation("IncidenciaRevisadaPor")
-  sitiosSupervisados   Sitio[]              @relation("SitiosSupervisados")
-  turnosDia            TurnoDia[]
-  bitacoraDecidio      EventoBitacora[]     @relation("BitacoraDecidio")
-  coberturas           Cobertura[]          @relation("CoberturaDe")
-  coberturasCubierto   Cobertura[]          @relation("CoberturaCubreA")
-  coberturasCreadas    Cobertura[]          @relation("CoberturaCreadaPor")
-  informesDe           InformeAsistencia[]  @relation("InformeDe")
-  informesGenerados    InformeAsistencia[]  @relation("InformeGeneradoPor")
-  cambiosDe            CambioTurno[]        @relation("CambioDe")
-  cambiosPedidos       CambioTurno[]        @relation("CambioPidio")
-  cambiosCubre         CambioTurno[]        @relation("CambioCubre")
-  cambiosResueltos     CambioTurno[]        @relation("CambioResolvio")
-  horasExtra           HoraExtra[]          @relation("HoraExtraDe")
-  horasExtraResueltas  HoraExtra[]          @relation("HoraExtraResolvio")
-  casosCobertura       CasoCobertura[]      @relation("CasoGuardia")
-  suscripcionesPush    SuscripcionPush[]
-  pausasTurno          PausaTurno[]
-  bitacora             EventoBitacora[]     @relation("BitacoraDe")
-  bitacoraActor        EventoBitacora[]     @relation("BitacoraActor")
-  bitacoraJustifico    EventoBitacora[]     @relation("BitacoraJustifico")
-  medidasRecibidas     MedidaDisciplinaria[] @relation("MedidaDe")
-  dispositivos         DispositivoUsuario[]
-  solicitudesPedidas   SolicitudCobertura[]  @relation("SolicitudDe")
-  emergencias          Emergencia[]          @relation("EmergenciaDe")
-  ausencias            Ausencia[]            @relation("AusenciaDe")
-  ausenciasPedidas     Ausencia[]            @relation("AusenciaPidio")
-  solicitudesPorGuardia SolicitudCobertura[] @relation("SolicitudGuardia")
-  medidasAplicadas     MedidaDisciplinaria[] @relation("MedidaAplico")
-  bitacoraComentarios  ComentarioBitacora[]
+  debeCambiarPassword    Boolean                     @default(false) @map("debe_cambiar_password")
+  intentosFallidos       Int                         @default(0) @map("intentos_fallidos")
+  bloqueadoHasta         DateTime?                   @map("bloqueado_hasta")
+  ultimoAcceso           DateTime?                   @map("ultimo_acceso")
+  createdAt              DateTime                    @default(now()) @map("created_at")
+  updatedAt              DateTime                    @updatedAt @map("updated_at")
+  deletedAt              DateTime?                   @map("deleted_at")
+  rol                    Rol                         @relation(fields: [rolId], references: [id])
+  cliente                Cliente?                    @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  asignaciones           SitioGuardia[]
+  refreshTokens          RefreshToken[]
+  passwordResets         PasswordReset[]
+  auditoria              Auditoria[]
+  reportes               Reporte[]
+  reporteSeguimientos    ReporteSeguimiento[]
+  reporteEvidencias      ReporteEvidencia[]
+  avisos                 Aviso[]
+  grupoIntegrantes       GrupoIntegrante[]
+  marcaciones            Marcacion[]
+  rostros                RostroGuardia[]             @relation("RostroDe")
+  rostrosRegistrados     RostroGuardia[]             @relation("RostroRegistradoPor")
+  rostrosRevisados       RostroGuardia[]             @relation("RostroRevisadoPor")
+  incidencias            IncidenciaRostro[]          @relation("IncidenciaDe")
+  incidenciasRostroDe    IncidenciaRostro[]          @relation("IncidenciaRostroDe")
+  incidenciasRevisadas   IncidenciaRostro[]          @relation("IncidenciaRevisadaPor")
+  sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
+  turnosDia              TurnoDia[]
+  bitacoraDecidio        EventoBitacora[]            @relation("BitacoraDecidio")
+  coberturas             Cobertura[]                 @relation("CoberturaDe")
+  coberturasCubierto     Cobertura[]                 @relation("CoberturaCubreA")
+  coberturasCreadas      Cobertura[]                 @relation("CoberturaCreadaPor")
+  informesDe             InformeAsistencia[]         @relation("InformeDe")
+  informesGenerados      InformeAsistencia[]         @relation("InformeGeneradoPor")
+  documentosCreados      Documento[]                 @relation("DocumentoCreadoPor")
+  documentosEmitidos     Documento[]                 @relation("DocumentoEmitidoPor")
+  cambiosDe              CambioTurno[]               @relation("CambioDe")
+  cambiosPedidos         CambioTurno[]               @relation("CambioPidio")
+  cambiosCubre           CambioTurno[]               @relation("CambioCubre")
+  cambiosResueltos       CambioTurno[]               @relation("CambioResolvio")
+  horasExtra             HoraExtra[]                 @relation("HoraExtraDe")
+  horasExtraResueltas    HoraExtra[]                 @relation("HoraExtraResolvio")
+  casosCobertura         CasoCobertura[]             @relation("CasoGuardia")
+  suscripcionesPush      SuscripcionPush[]
+  pausasTurno            PausaTurno[]
+  bitacora               EventoBitacora[]            @relation("BitacoraDe")
+  bitacoraActor          EventoBitacora[]            @relation("BitacoraActor")
+  bitacoraJustifico      EventoBitacora[]            @relation("BitacoraJustifico")
+  medidasRecibidas       MedidaDisciplinaria[]       @relation("MedidaDe")
+  dispositivos           DispositivoUsuario[]
+  solicitudesPedidas     SolicitudCobertura[]        @relation("SolicitudDe")
+  emergencias            Emergencia[]                @relation("EmergenciaDe")
+  ausencias              Ausencia[]                  @relation("AusenciaDe")
+  ausenciasPedidas       Ausencia[]                  @relation("AusenciaPidio")
+  solicitudesPorGuardia  SolicitudCobertura[]        @relation("SolicitudGuardia")
+  medidasAplicadas       MedidaDisciplinaria[]       @relation("MedidaAplico")
+  bitacoraComentarios    ComentarioBitacora[]
+  c2Eventos              C2Evento[]
 
   @@index([rolId])
   @@index([clienteId])
   @@index([activo, deletedAt])
   @@index([propietarioId])
-  c2Eventos            C2Evento[]
-
   @@map("usuarios")
 }
 
@@ -258,39 +259,39 @@ model ClienteContacto {
 }
 
 model Sitio {
-  id             Int                 @id @default(autoincrement())
-  clienteId      Int                 @map("cliente_id")
-  nombre         String              @db.VarChar(150)
-  direccion      String?             @db.VarChar(300)
-  referencias    String?             @db.VarChar(300)
-  lat            Decimal?            @db.Decimal(10, 7)
-  lng            Decimal?            @db.Decimal(10, 7)
+  id                   Int                  @id @default(autoincrement())
+  clienteId            Int                  @map("cliente_id")
+  nombre               String               @db.VarChar(150)
+  direccion            String?              @db.VarChar(300)
+  referencias          String?              @db.VarChar(300)
+  lat                  Decimal?             @db.Decimal(10, 7)
+  lng                  Decimal?             @db.Decimal(10, 7)
   /// Radio de la geocerca en metros: fuera de él no se marca entrada ni salida (DA-36).
-  radioM         Int                 @default(100) @map("radio_m")
+  radioM               Int                  @default(100) @map("radio_m")
   /// Supervisor del sitio (DA-45): recibe sus avisos y solo él (y el admin) ve sus guardias.
-  supervisorId   Int?                @map("supervisor_id")
-  createdAt      DateTime            @default(now()) @map("created_at")
-  updatedAt      DateTime            @updatedAt @map("updated_at")
+  supervisorId         Int?                 @map("supervisor_id")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
   // Baja lógica: los reportes (F3) siguen referenciando el sitio.
-  deletedAt      DateTime?           @map("deleted_at")
-  cliente        Cliente             @relation(fields: [clienteId], references: [id])
-  supervisor     Usuario?            @relation("SitiosSupervisados", fields: [supervisorId], references: [id], onDelete: SetNull)
-  asignaciones   SitioGuardia[]
-  reportes       Reporte[]
-  reportesCliente ReporteCliente[]
-  marcaciones    Marcacion[]
-  incidencias    IncidenciaRostro[]
-  bitacora       EventoBitacora[]
-  turnosDia      TurnoDia[]
-  coberturas     Cobertura[]
+  deletedAt            DateTime?            @map("deleted_at")
+  cliente              Cliente              @relation(fields: [clienteId], references: [id])
+  supervisor           Usuario?             @relation("SitiosSupervisados", fields: [supervisorId], references: [id], onDelete: SetNull)
+  asignaciones         SitioGuardia[]
+  reportes             Reporte[]
+  reportesCliente      ReporteCliente[]
+  marcaciones          Marcacion[]
+  incidencias          IncidenciaRostro[]
+  bitacora             EventoBitacora[]
+  turnosDia            TurnoDia[]
+  coberturas           Cobertura[]
   solicitudesCobertura SolicitudCobertura[]
-  emergencias    Emergencia[]
-  episodiosSolo  SitioSoloEpisodio[]
-  c2Eventos      C2Evento[]
-  informes       InformeAsistencia[]
-  cambiosTurno   CambioTurno[]
-  horasExtra     HoraExtra[]
-  casosCobertura CasoCobertura[]
+  emergencias          Emergencia[]
+  episodiosSolo        SitioSoloEpisodio[]
+  c2Eventos            C2Evento[]
+  informes             InformeAsistencia[]
+  cambiosTurno         CambioTurno[]
+  horasExtra           HoraExtra[]
+  casosCobertura       CasoCobertura[]
 
   @@index([clienteId, deletedAt])
   @@index([supervisorId])
@@ -354,17 +355,17 @@ model SitioGuardia {
 
 /// Grupo de guardias (cuadrilla, turno, eventos…). Un guardia puede estar en varios.
 model GrupoGuardias {
-  id           Int               @id @default(autoincrement())
-  nombre       String            @unique @db.VarChar(80)
-  descripcion  String?           @db.VarChar(255)
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
-  deletedAt    DateTime?         @map("deleted_at")
+  id            Int               @id @default(autoincrement())
+  nombre        String            @unique @db.VarChar(80)
+  descripcion   String?           @db.VarChar(255)
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+  deletedAt     DateTime?         @map("deleted_at")
   /// Admin dueño del grupo (A-65). null = sin asignar.
-  propietarioId Int?             @map("propietario_id")
-  propietario  Usuario?          @relation("GruposDe", fields: [propietarioId], references: [id], onDelete: SetNull)
-  integrantes  GrupoIntegrante[]
-  asignaciones SitioGuardia[]
+  propietarioId Int?              @map("propietario_id")
+  propietario   Usuario?          @relation("GruposDe", fields: [propietarioId], references: [id], onDelete: SetNull)
+  integrantes   GrupoIntegrante[]
+  asignaciones  SitioGuardia[]
 
   @@index([propietarioId])
   @@map("grupos_guardias")
@@ -640,28 +641,28 @@ enum TipoAviso {
 
 /// Aviso dentro de la app (campanita) para un usuario.
 model Aviso {
-  id        Int       @id @default(autoincrement())
-  usuarioId Int       @map("usuario_id")
-  reporteId Int?      @map("reporte_id")
-  tipo      TipoAviso
+  id          Int       @id @default(autoincrement())
+  usuarioId   Int       @map("usuario_id")
+  reporteId   Int?      @map("reporte_id")
+  tipo        TipoAviso
   /// Título propio del aviso (A-22); si falta se usa el título genérico del tipo.
-  titulo    String?   @db.VarChar(80)
-  mensaje   String    @db.VarChar(255)
+  titulo      String?   @db.VarChar(80)
+  mensaje     String    @db.VarChar(255)
   /// Pantalla a la que lleva el aviso (avisos que no son de un reporte).
-  ruta      String?   @db.VarChar(200)
+  ruta        String?   @db.VarChar(200)
   /// Foto de evidencia que se muestra en miniatura (incidencias de rostro).
-  fotoClave String?   @map("foto_clave") @db.VarChar(255)
-  leidoEn   DateTime? @map("leido_en")
+  fotoClave   String?   @map("foto_clave") @db.VarChar(255)
+  leidoEn     DateTime? @map("leido_en")
   /// Qué cosa atiende este aviso (A-54): `rostro`, `incidencia` o `bitacora` + su id.
-  entidad   String?   @db.VarChar(30)
-  entidadId Int?      @map("entidad_id")
+  entidad     String?   @db.VarChar(30)
+  entidadId   Int?      @map("entidad_id")
   /// Cuando alguien la atiende el aviso se actualiza: quién, cuándo y con qué resultado.
   atendidoEn  DateTime? @map("atendido_en")
   atendidoPor String?   @map("atendido_por") @db.VarChar(120)
   resultado   String?   @db.VarChar(120)
-  createdAt DateTime  @default(now()) @map("created_at")
-  usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  reporte   Reporte?  @relation(fields: [reporteId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now()) @map("created_at")
+  usuario     Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  reporte     Reporte?  @relation(fields: [reporteId], references: [id], onDelete: Cascade)
 
   @@index([usuarioId, leidoEn, createdAt])
   @@index([entidad, entidadId])
@@ -671,20 +672,20 @@ model Aviso {
 /// Celular (navegador) de un usuario suscrito a las notificaciones push (A-20). Un usuario puede tener varios.
 /// Un celular (navegador) puede estar ligado a varias cuentas (A-77): una fila por celular y cuenta.
 model SuscripcionPush {
-  id            Int                  @id @default(autoincrement())
-  usuarioId     Int                  @map("usuario_id")
+  id            Int                 @id @default(autoincrement())
+  usuarioId     Int                 @map("usuario_id")
   /// SHA-256 del endpoint: el endpoint es largo y se usa como identidad del celular.
-  endpointHash  String               @map("endpoint_hash") @db.Char(64)
-  endpoint      String               @db.Text
-  p256dh        String               @db.VarChar(255)
-  auth          String               @db.VarChar(255)
-  userAgent     String?              @map("user_agent") @db.VarChar(255)
+  endpointHash  String              @map("endpoint_hash") @db.Char(64)
+  endpoint      String              @db.Text
+  p256dh        String              @db.VarChar(255)
+  auth          String              @db.VarChar(255)
+  userAgent     String?             @map("user_agent") @db.VarChar(255)
   /// Perfil rápido de esta cuenta en este celular: mientras no se revoque, el celular sigue recibiendo sus avisos
   /// aunque cierre sesión. Sin él, la cuenta solo recibe avisos mientras tenga la sesión abierta.
-  dispositivoId Int?                 @map("dispositivo_id")
-  createdAt     DateTime             @default(now()) @map("created_at")
-  usuario       Usuario              @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
-  dispositivo   DispositivoUsuario?  @relation(fields: [dispositivoId], references: [id], onDelete: SetNull)
+  dispositivoId Int?                @map("dispositivo_id")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  usuario       Usuario             @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  dispositivo   DispositivoUsuario? @relation(fields: [dispositivoId], references: [id], onDelete: SetNull)
 
   @@unique([endpointHash, usuarioId])
   @@index([endpointHash])
@@ -930,7 +931,7 @@ model EventoBitacora {
   decididoPorId    Int?                 @map("decidido_por_id")
   decididoEn       DateTime?            @map("decidido_en")
   /// Por qué se confirmó la falta (A-48): categoría y texto ya armados.
-  decisionMotivo   String?              @db.VarChar(255) @map("decision_motivo")
+  decisionMotivo   String?              @map("decision_motivo") @db.VarChar(255)
   createdAt        DateTime             @default(now()) @map("created_at")
   usuario          Usuario              @relation("BitacoraDe", fields: [usuarioId], references: [id], onDelete: Cascade)
   actor            Usuario?             @relation("BitacoraActor", fields: [actorId], references: [id], onDelete: SetNull)
@@ -1272,21 +1273,21 @@ model HoraExtra {
 /// Historial formal de medidas disciplinarias del guardia (A-48, A-49): llamada de atención verbal o
 /// amonestación por escrito, con el motivo y lo que la originó. Cada una también queda en la bitácora.
 model MedidaDisciplinaria {
-  id          Int      @id @default(autoincrement())
-  usuarioId   Int      @map("usuario_id")
+  id            Int      @id @default(autoincrement())
+  usuarioId     Int      @map("usuario_id")
   /// llamada_atencion | amonestacion
-  tipo        String   @db.VarChar(20)
+  tipo          String   @db.VarChar(20)
   /// falta | salida_sin_marcar
-  origen      String   @db.VarChar(20)
-  motivo      String   @db.VarChar(255)
+  origen        String   @db.VarChar(20)
+  motivo        String   @db.VarChar(255)
   /// Evento de bitácora (la falta) que la originó, si hubo.
-  eventoId    Int?     @map("evento_id")
-  marcacionId Int?     @map("marcacion_id")
-  sitioId     Int?     @map("sitio_id")
-  aplicadaPorId Int?   @map("aplicada_por_id")
-  createdAt   DateTime @default(now()) @map("created_at")
-  usuario     Usuario  @relation("MedidaDe", fields: [usuarioId], references: [id], onDelete: Cascade)
-  aplicadaPor Usuario? @relation("MedidaAplico", fields: [aplicadaPorId], references: [id], onDelete: SetNull)
+  eventoId      Int?     @map("evento_id")
+  marcacionId   Int?     @map("marcacion_id")
+  sitioId       Int?     @map("sitio_id")
+  aplicadaPorId Int?     @map("aplicada_por_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+  usuario       Usuario  @relation("MedidaDe", fields: [usuarioId], references: [id], onDelete: Cascade)
+  aplicadaPor   Usuario? @relation("MedidaAplico", fields: [aplicadaPorId], references: [id], onDelete: SetNull)
 
   @@index([usuarioId, createdAt])
   @@index([aplicadaPorId])
@@ -1296,17 +1297,17 @@ model MedidaDisciplinaria {
 /// Celular de un guardia con perfil rápido (A-40): clave propia del celular (solo su hash) y PIN opcional
 /// de 4 dígitos. Sin la clave del celular el PIN no sirve; 5 PIN incorrectos bloquean hasta entrar con contraseña.
 model DispositivoUsuario {
-  id              Int       @id @default(autoincrement())
-  usuarioId       Int       @map("usuario_id")
-  tokenHash       String    @unique @map("token_hash") @db.Char(64)
-  pinHash         String?   @map("pin_hash") @db.VarChar(255)
-  etiqueta        String    @db.VarChar(120)
-  intentosFallidos Int      @default(0) @map("intentos_fallidos")
-  bloqueadoEn     DateTime? @map("bloqueado_en")
-  ultimoUso       DateTime? @map("ultimo_uso")
-  revocadoEn      DateTime? @map("revocado_en")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  usuario         Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  id                Int               @id @default(autoincrement())
+  usuarioId         Int               @map("usuario_id")
+  tokenHash         String            @unique @map("token_hash") @db.Char(64)
+  pinHash           String?           @map("pin_hash") @db.VarChar(255)
+  etiqueta          String            @db.VarChar(120)
+  intentosFallidos  Int               @default(0) @map("intentos_fallidos")
+  bloqueadoEn       DateTime?         @map("bloqueado_en")
+  ultimoUso         DateTime?         @map("ultimo_uso")
+  revocadoEn        DateTime?         @map("revocado_en")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  usuario           Usuario           @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
   suscripcionesPush SuscripcionPush[]
 
   @@index([usuarioId, revocadoEn])
@@ -1379,33 +1380,33 @@ model Ausencia {
 
 /// Botón de pánico (A-60): alerta de un guardia, supervisor o admin. Se escala si nadie la acusa.
 model Emergencia {
-  id           Int       @id @default(autoincrement())
-  usuarioId    Int       @map("usuario_id")
-  sitioId      Int?      @map("sitio_id")
+  id            Int       @id @default(autoincrement())
+  usuarioId     Int       @map("usuario_id")
+  sitioId       Int?      @map("sitio_id")
   /// activa | cerrada
-  estado       String    @default("activa") @db.VarChar(10)
+  estado        String    @default("activa") @db.VarChar(10)
   /// agresion | intruso | medica | incendio | otro (se elige después de enviar)
-  tipo         String?   @db.VarChar(15)
-  lat          Decimal?  @db.Decimal(10, 7)
-  lng          Decimal?  @db.Decimal(10, 7)
-  precisionM   Int?      @map("precision_m")
-  bateria      Int?
-  createdAt    DateTime  @default(now()) @map("created_at")
-  acusadaPorId Int?      @map("acusada_por_id")
-  acusadaPor   String?   @map("acusada_por") @db.VarChar(120)
-  acusadaEn    DateTime? @map("acusada_en")
+  tipo          String?   @db.VarChar(15)
+  lat           Decimal?  @db.Decimal(10, 7)
+  lng           Decimal?  @db.Decimal(10, 7)
+  precisionM    Int?      @map("precision_m")
+  bateria       Int?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  acusadaPorId  Int?      @map("acusada_por_id")
+  acusadaPor    String?   @map("acusada_por") @db.VarChar(120)
+  acusadaEn     DateTime? @map("acusada_en")
   /// Veces que se repitió la alerta por falta de acuse y cuándo fue la última.
-  escaladas    Int       @default(0)
-  escaladaEn   DateTime? @map("escalada_en")
-  cerradaEn    DateTime? @map("cerrada_en")
-  cerradaPor   String?   @map("cerrada_por") @db.VarChar(120)
+  escaladas     Int       @default(0)
+  escaladaEn    DateTime? @map("escalada_en")
+  cerradaEn     DateTime? @map("cerrada_en")
+  cerradaPor    String?   @map("cerrada_por") @db.VarChar(120)
   /// atendida | falsa_alarma | otro
-  resultado    String?   @db.VarChar(15)
-  nota         String?   @db.VarChar(255)
+  resultado     String?   @db.VarChar(15)
+  nota          String?   @db.VarChar(255)
   /// A quiénes se avisó (A-65): solo ellos (y el super admin) la ven. Crece al escalarse.
   destinatarios Json?
-  usuario      Usuario   @relation("EmergenciaDe", fields: [usuarioId], references: [id], onDelete: Cascade)
-  sitio        Sitio?    @relation(fields: [sitioId], references: [id], onDelete: SetNull)
+  usuario       Usuario   @relation("EmergenciaDe", fields: [usuarioId], references: [id], onDelete: Cascade)
+  sitio         Sitio?    @relation(fields: [sitioId], references: [id], onDelete: SetNull)
 
   @@index([estado, createdAt])
   @@index([usuarioId, createdAt])
@@ -1492,4 +1493,54 @@ model ConfiguracionCorreo {
   updatedAt       DateTime @updatedAt @map("updated_at")
 
   @@map("configuracion_correo")
+}
+
+enum TipoDocumento {
+  incidencia
+  carta
+  interno
+}
+
+enum EstadoDocumento {
+  borrador
+  emitido
+}
+
+/// Documento membretado (A-91): se escribe en el editor y se emite en PDF con folio y QR.
+model Documento {
+  id               Int             @id @default(autoincrement())
+  /// `DOC-AAAA-NNNNNN`; se asigna al emitir.
+  folio            String?         @unique @db.VarChar(20)
+  tipo             TipoDocumento
+  titulo           String          @db.VarChar(120)
+  estado           EstadoDocumento @default(borrador)
+  /// Contenido del editor (estructura, no HTML).
+  contenido        Json
+  /// Borrador con el que nació, para comparar lo que se editó.
+  original         Json
+  editado          Boolean         @default(false)
+  firmas           Json
+  oficinas         Json
+  enviarCliente    Boolean         @default(false) @map("enviar_cliente")
+  clienteDescarga  Boolean         @default(false) @map("cliente_descarga")
+  /// SHA-256 oficial (folio + hora + contenido): de aquí sale el código de verificación.
+  hash             String?         @db.Char(64)
+  creadoPorId      Int?            @map("creado_por_id")
+  emitidoPorId     Int?            @map("emitido_por_id")
+  emitidoEn        DateTime?       @map("emitido_en")
+  reemplazaId      Int?            @map("reemplaza_id")
+  motivoCorreccion String?         @map("motivo_correccion") @db.VarChar(300)
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @updatedAt @map("updated_at")
+  creadoPor        Usuario?        @relation("DocumentoCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  emitidoPor       Usuario?        @relation("DocumentoEmitidoPor", fields: [emitidoPorId], references: [id], onDelete: SetNull)
+  reemplaza        Documento?      @relation("DocumentoReemplaza", fields: [reemplazaId], references: [id], onDelete: SetNull)
+  reemplazadoPor   Documento[]     @relation("DocumentoReemplaza")
+
+  @@index([estado, tipo])
+  @@index([creadoPorId])
+  @@index([emitidoPorId])
+  @@index([reemplazaId])
+  @@index([createdAt])
+  @@map("documentos")
 }

@@ -15,6 +15,7 @@ import { coberturasModule } from './coberturas';
 import { gruposModule } from './grupos';
 import { healthModule } from './health';
 import { horasExtraModule } from './horas-extra';
+import { documentosModule } from './documentos';
 import { informesModule } from './informes';
 import { horariosModule } from './horarios';
 import { solicitudesCoberturaModule } from './solicitudes-cobertura';
@@ -53,6 +54,7 @@ export const modules: AppModule[] = [
   asistenciaModule,
   bitacoraModule,
   informesModule,
+  documentosModule,
   horariosModule,
   solicitudesCoberturaModule,
   ausenciasModule,

@@ -38,14 +38,14 @@ describe('menú por rol (A-83)', () => {
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Quejas']);
     expect(m.grupos.map((g) => g.titulo)).toEqual(['Operación', 'Administración', 'Consulta']);
     expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Clientes', 'Grupos', 'Turnos']);
-    expect(m.grupos[2].items.map((i) => i.label)).toEqual(['Bitácora C2', 'Privacidad']);
+    expect(m.grupos[2].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2', 'Privacidad']);
   });
 
   it('admin: Inicio, Asistencia, Reportes y Clientes abajo; C2 y Quejas en "Seguimiento"', () => {
     const m = ordenarMenu(ROLES.ADMIN, visibles(ROLES.ADMIN));
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Clientes']);
     expect(m.grupos[0]).toMatchObject({ titulo: 'Seguimiento' });
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['C2', 'Quejas']);
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['C2', 'Quejas', 'Documentos']);
     // El admin no ve la "Bitácora C2" del supervisor: la lee dentro de C2.
     expect(rutas(m.todos)).not.toContain('/bitacora-c2');
   });
