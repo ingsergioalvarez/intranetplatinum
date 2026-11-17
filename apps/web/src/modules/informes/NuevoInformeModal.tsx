@@ -8,6 +8,7 @@ import {
   atajosPeriodo,
   diasEntre,
   nuevoInformeSchema,
+  type InformeResumenFila,
   type TipoInforme,
 } from '@platinum/shared';
 import { Button, Checkbox, FormField, Input, Modal, Select, cn, toast } from '../../components/ui';
@@ -30,12 +31,15 @@ const ATAJOS = [
 export function NuevoInformeModal({
   guardia,
   sinExcel = false,
+  alAnexar,
   onClose,
 }: {
   /** Desde la ficha del guardia: el reporte es de él y no se cambia. */
   guardia?: { id: number; nombre: string };
   /** Desde Documentos (A-91): solo el PDF oficial, sin la copia de trabajo en Excel. */
   sinExcel?: boolean;
+  /** Desde un informe de incidencia (A-91 B3): emite (o reutiliza) el reporte y se lo entrega al informe en vez de abrir el PDF. */
+  alAnexar?: (informe: InformeResumenFila) => void;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -67,11 +71,16 @@ export function NuevoInformeModal({
         incluirDetalle: tipo === 'general' && incluirDetalle,
       });
       const { informe, existente } = await informesService.emitir(datos);
-      await informesService.descargar(informe, formato, ventana);
+      if (!alAnexar) await informesService.descargar(informe, formato, ventana);
       return { informe, existente };
     },
     onSuccess: ({ informe, existente }) => {
       void qc.invalidateQueries({ queryKey: informesService.keys.all });
+      if (alAnexar) {
+        alAnexar(informe);
+        onClose();
+        return;
+      }
       toast.success(
         existente
           ? `Ya existía el reporte ${informe.folio} con los mismos datos; se descargó ese`
@@ -103,7 +112,7 @@ export function NuevoInformeModal({
     }
     setErrores({});
     // El PDF se abre en una pestaña (vista previa): se abre ya, con el toque, para que no la bloqueen.
-    generar.mutate({ formato, ventana: formato === 'pdf' ? window.open('', '_blank') : null });
+    generar.mutate({ formato, ventana: formato === 'pdf' && !alAnexar ? window.open('', '_blank') : null });
   };
 
   const dias = desde && hasta && hasta >= desde ? diasEntre(desde, hasta) : null;
@@ -112,7 +121,7 @@ export function NuevoInformeModal({
     <Modal
       open
       onClose={onClose}
-      title="Nuevo reporte de asistencia"
+      title={alAnexar ? 'Anexar reporte de asistencia' : 'Nuevo reporte de asistencia'}
       description={guardia ? guardia.nombre : 'Documento oficial con folio; ya no se edita después de emitirlo.'}
       dismissible={!generar.isPending}
       footer={
@@ -137,7 +146,7 @@ export function NuevoInformeModal({
             loading={generar.isPending && generar.variables?.formato === 'pdf'}
             disabled={generar.isPending}
           >
-            Generar PDF oficial
+            {alAnexar ? 'Anexar reporte' : 'Generar PDF oficial'}
           </Button>
         </>
       }

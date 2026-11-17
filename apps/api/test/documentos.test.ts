@@ -10,6 +10,7 @@ import {
   type ContenidoDocumento,
   type Rol,
 } from '@platinum/shared';
+import { PDFDocument } from 'pdf-lib';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createDocumentosModule } from '../src/modules/documentos';
@@ -22,11 +23,19 @@ import {
   type NuevoDocumentoRow,
 } from '../src/modules/documentos/documentos.repository';
 import { plantilla } from '../src/modules/documentos/documentos.plantillas';
-import { limpiarTexto } from '../src/modules/documentos/documentos.pdf';
+import { hashDocumento, type AnexosInformes } from '../src/modules/documentos/documentos.service';
+import { limpiarTexto, unirPdf } from '../src/modules/documentos/documentos.pdf';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
 class Memoria extends DocumentosRepository {
   filas: DocumentoRow[] = [];
+  /** Reportes de asistencia que existen (para el anexo). */
+  informes = new Map<number, { folio: string; hash: string }>([[7, { folio: 'ASIS-2026-000007', hash: 'a'.repeat(64) }]]);
+
+  private anexoDe(id: number | null | undefined) {
+    const i = id ? this.informes.get(id) : undefined;
+    return id && i ? { id, ...i } : null;
+  }
   private sig = 1;
 
   private conRelaciones(r: DocumentoRow): DocumentoRow {
@@ -58,6 +67,7 @@ class Memoria extends DocumentosRepository {
       reemplaza: previo ? { id: previo.id, folio: previo.folio } : null,
       reemplazadoPor: null,
       motivoCorreccion: d.motivoCorreccion ?? null,
+      anexo: this.anexoDe(d.anexoInformeId),
       createdAt: new Date('2026-11-17T10:00:00Z'),
       updatedAt: new Date('2026-11-17T10:00:00Z'),
     };
@@ -81,7 +91,9 @@ class Memoria extends DocumentosRepository {
   }
   async actualizar(id: number, c: CambiosDocumentoRow) {
     const r = this.filas.find((x) => x.id === id)!;
-    Object.assign(r, c);
+    const { anexoInformeId, ...resto } = c;
+    Object.assign(r, resto);
+    if (anexoInformeId !== undefined) r.anexo = this.anexoDe(anexoInformeId);
     return this.conRelaciones(r);
   }
   async emitir(id: number, emitidoPorId: number, firmar: FirmarDocumento) {
@@ -260,5 +272,97 @@ describe('borradores de incidencia por categoría', () => {
   it('el esquema de creación acepta la categoría y rechaza una inventada', () => {
     expect(documentoCrearSchema.safeParse({ tipo: 'incidencia', categoria: 'dano' }).success).toBe(true);
     expect(documentoCrearSchema.safeParse({ tipo: 'incidencia', categoria: 'inventada' }).success).toBe(false);
+  });
+});
+
+describe('reporte de asistencia anexado al informe (A-91 B3)', () => {
+  let repo: Memoria;
+  let audit: MemoryAuditLogger;
+  let app: ReturnType<typeof createApp>;
+
+  const unaPagina = async () => {
+    const d = await PDFDocument.create();
+    d.addPage();
+    return Buffer.from(await d.save());
+  };
+  const paginas = async (b: Buffer) => (await PDFDocument.load(b)).getPageCount();
+
+  beforeEach(() => {
+    repo = new Memoria();
+    audit = new MemoryAuditLogger();
+    const anexos: AnexosInformes = {
+      comprobar: async (id, user) => {
+        const i = repo.informes.get(id);
+        // El supervisor 3 no ve el reporte 7 (no es de su cartera).
+        if (!i || (id === 7 && user.id === 3)) throw new Error('404');
+        return { id, folio: i.folio };
+      },
+      pdf: async () => unaPagina(),
+    };
+    app = createApp([createDocumentosModule({ repo, audit, anexos })]);
+  });
+
+  const nuevo = async (tipo = 'incidencia', auth = SUP) =>
+    (await request(app).post('/api/documentos').set('Authorization', auth).send({ tipo })).body.data;
+  const anexar = (id: number, anexoInformeId: number | null, auth = SUP) =>
+    request(app).patch(`/api/documentos/${id}`).set('Authorization', auth).send({ anexoInformeId });
+
+  it('anexa y quita el reporte, y lo audita', async () => {
+    const d = await nuevo();
+    const r = await anexar(d.id, 7);
+    expect(r.status).toBe(200);
+    expect(r.body.data.anexo).toEqual({ id: 7, folio: 'ASIS-2026-000007' });
+    expect(audit.acciones().includes('documentos.anexo_poner')).toBe(true);
+    const q = await anexar(d.id, null);
+    expect(q.body.data.anexo).toBeNull();
+    expect(audit.acciones().includes('documentos.anexo_quitar')).toBe(true);
+  });
+
+  it('solo el informe de incidencia lleva anexo', async () => {
+    const carta = await nuevo('carta');
+    expect((await anexar(carta.id, 7)).status).toBe(400);
+  });
+
+  it('no deja anexar un reporte que el usuario no puede ver', async () => {
+    const d = await nuevo('incidencia', OTRO_SUP);
+    expect((await anexar(d.id, 7, OTRO_SUP)).status).toBeGreaterThanOrEqual(400);
+    expect((await request(app).get(`/api/documentos/${d.id}`).set('Authorization', OTRO_SUP)).body.data.anexo).toBeNull();
+  });
+
+  it('el PDF emitido lleva el reporte al final y el código cambia con el anexo', async () => {
+    const d = await nuevo();
+    await anexar(d.id, 7);
+    const em = await request(app).post(`/api/documentos/${d.id}/emitir`).set('Authorization', SUP);
+    expect(em.status).toBe(200);
+    const pdf = await request(app)
+      .get(`/api/documentos/${d.id}/pdf`)
+      .set('Authorization', SUP)
+      .buffer(true)
+      .parse((res, cb) => {
+        const partes: Buffer[] = [];
+        res.on('data', (c: Buffer) => partes.push(c));
+        res.on('end', () => cb(null, Buffer.concat(partes)));
+      });
+    const solo = await paginas(await unaPagina());
+    expect(await paginas(pdf.body as Buffer)).toBeGreaterThan(solo);
+
+    const base = { titulo: 't', tipo: 'incidencia' as const, contenido: texto('x'), firmas: [], oficinas: { modo: 'ambas' as const } };
+    const en = new Date('2026-11-17T12:00:00Z');
+    const sin = hashDocumento(base, 'DOC-2026-000001', en);
+    const con = hashDocumento({ ...base, anexo: { folio: 'ASIS-2026-000007', hash: 'a'.repeat(64) } }, 'DOC-2026-000001', en);
+    expect(con).not.toBe(sin);
+  });
+
+  it('la corrección arranca con el mismo anexo', async () => {
+    const d = await nuevo();
+    await anexar(d.id, 7);
+    await request(app).post(`/api/documentos/${d.id}/emitir`).set('Authorization', SUP);
+    const c = await request(app).post(`/api/documentos/${d.id}/corregir`).set('Authorization', SUP).send({ motivo: 'Faltaba un dato' });
+    expect(c.body.data.anexo?.folio).toBe('ASIS-2026-000007');
+  });
+
+  it('unirPdf junta las páginas en orden', async () => {
+    const una = await unaPagina();
+    expect(await paginas(await unirPdf([una, una, una]))).toBe(3);
   });
 });

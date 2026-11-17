@@ -32,6 +32,7 @@ import {
 import { ApiError, mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { formatFechaHora } from '../../core/format/fechas';
+import { NuevoInformeModal } from '../informes/NuevoInformeModal';
 import { documentosService } from './documentos.service';
 import { BarraFormato, EditorContent, useHojaEditor } from './HojaEditor';
 import { HojaMembrete } from './HojaMembrete';
@@ -76,6 +77,7 @@ function Editor({ doc }: { doc: Documento }) {
   const [confirmar, setConfirmar] = useState(false);
   const [huecosPendientes, setHuecosPendientes] = useState(0);
   const [corrigiendo, setCorrigiendo] = useState(false);
+  const [anexando, setAnexando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const contenido = useRef<ContenidoDocumento>(doc.contenido);
   const [version, setVersion] = useState(0);
@@ -109,6 +111,15 @@ function Editor({ doc }: { doc: Documento }) {
   });
 
   // Guardado automático un momento después del último cambio.
+  const anexar = useMutation({
+    mutationFn: (informeId: number | null) => documentosService.guardar(doc.id, { anexoInformeId: informeId }),
+    onSuccess: (d) => {
+      qc.setQueryData(documentosService.keys.uno(doc.id), d);
+      toast.success(d.anexo ? `Se anexará el reporte ${d.anexo.folio} al final del PDF` : 'Se quitó el anexo');
+    },
+    onError: (e) => toast.error(mensajeDeError(e)),
+  });
+
   const guardarRef = useRef(guardar.mutate);
   guardarRef.current = guardar.mutate;
   useEffect(() => {
@@ -310,6 +321,33 @@ function Editor({ doc }: { doc: Documento }) {
             </CardBody>
           </Card>
 
+          {doc.tipo === 'incidencia' && (borrador || doc.anexo) && (
+            <Card>
+              <CardHeader title="Reporte de asistencia anexo" />
+              <CardBody className="space-y-2">
+                {doc.anexo ? (
+                  <p className="text-sm text-slate-700">
+                    Al final del PDF va el reporte oficial <span className="font-mono font-semibold">{doc.anexo.folio}</span>, con su propio QR.
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-500">Anexa al final del PDF el reporte oficial de un guardia o de un sitio. Queda congelado con el informe.</p>
+                )}
+                {borrador && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" onClick={() => setAnexando(true)} disabled={anexar.isPending}>
+                      {doc.anexo ? 'Cambiar reporte' : 'Anexar reporte de asistencia'}
+                    </Button>
+                    {doc.anexo && (
+                      <Button variant="secondary" onClick={() => anexar.mutate(null)} loading={anexar.isPending}>
+                        Quitar
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          )}
+
           <Card>
             <CardHeader title="Oficina en el pie" />
             <CardBody className="space-y-2">
@@ -425,6 +463,7 @@ function Editor({ doc }: { doc: Documento }) {
         </div>
       </div>
 
+      {anexando && <NuevoInformeModal sinExcel alAnexar={(i) => anexar.mutate(i.id)} onClose={() => setAnexando(false)} />}
       <ConfirmDialog
         open={confirmar}
         title="¿Emitir este documento?"

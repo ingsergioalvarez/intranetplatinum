@@ -18,17 +18,37 @@ import {
 import { env } from '../../config/env';
 import { AuditLogger, BaseService, HttpError, type AccionCtx, type AuthUser } from '../../core';
 import { canonico } from '../informes/informes.service';
-import { generarDocumentoPdf } from './documentos.pdf';
+import { generarDocumentoPdf, unirPdf } from './documentos.pdf';
 import { plantilla } from './documentos.plantillas';
 import type { DocumentoRow, DocumentosRepository } from './documentos.repository';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** Hash oficial: folio, hora y todo lo que se imprime. De aquí sale el código de verificación. */
-export const hashDocumento = (r: Pick<DocumentoRow, 'titulo' | 'tipo' | 'contenido' | 'firmas' | 'oficinas'>, folio: string, en: Date) =>
+export const hashDocumento = (
+  r: Pick<DocumentoRow, 'titulo' | 'tipo' | 'contenido' | 'firmas' | 'oficinas'> & { anexo?: { folio: string; hash: string } | null },
+  folio: string,
+  en: Date,
+) =>
   sha256(
-    `${folio}|${en.toISOString()}|${canonico({ titulo: r.titulo, tipo: r.tipo, contenido: r.contenido, firmas: r.firmas, oficinas: r.oficinas })}`,
+    `${folio}|${en.toISOString()}|${canonico({
+      titulo: r.titulo,
+      tipo: r.tipo,
+      contenido: r.contenido,
+      firmas: r.firmas,
+      oficinas: r.oficinas,
+      // Solo entra si hay anexo: los documentos sin anexo conservan su código de siempre.
+      ...(r.anexo ? { anexo: { folio: r.anexo.folio, hash: r.anexo.hash } } : {}),
+    })}`,
   );
+
+/** Lo que Documentos necesita de los reportes de asistencia (A-91 B3); lo da el módulo de informes con su alcance. */
+export interface AnexosInformes {
+  /** Comprueba que el reporte existe y lo puede ver el usuario; si no, 404. */
+  comprobar(id: number, user: AuthUser): Promise<{ id: number; folio: string }>;
+  /** PDF oficial del reporte. */
+  pdf(id: number, user: AuthUser): Promise<Buffer>;
+}
 
 export const urlVerificacionDocumento = (folio: string, hash: string) =>
   `${env.APP_URL.replace(/\/$/, '')}/verificar/${folio}?c=${codigoInforme(hash)}`;
@@ -42,6 +62,7 @@ export class DocumentosService extends BaseService {
   constructor(
     private readonly repo: DocumentosRepository,
     private readonly audit: AuditLogger,
+    private readonly anexos?: AnexosInformes,
   ) {
     super();
   }
@@ -76,6 +97,7 @@ export class DocumentosService extends BaseService {
     firmas: r.firmas,
     oficinas: r.oficinas,
     clienteDescarga: r.clienteDescarga,
+    anexo: r.anexo ? { id: r.anexo.id, folio: r.anexo.folio } : null,
     codigo: r.hash ? codigoInforme(r.hash) : null,
     emitidoPor: r.emitidoPor,
     reemplaza: r.reemplaza && r.reemplaza.folio ? { id: r.reemplaza.id, folio: r.reemplaza.folio } : null,
@@ -118,7 +140,21 @@ export class DocumentosService extends BaseService {
   async guardar(id: number, d: DocumentoGuardarData, u: AuthUser): Promise<Documento> {
     const actual = await this.cargar(id, u);
     if (actual.estado !== 'borrador') throw HttpError.conflict('El documento ya fue emitido y no se puede editar');
+    if (d.anexoInformeId !== undefined && d.anexoInformeId !== null) {
+      if (actual.tipo !== 'incidencia') throw HttpError.badRequest('Solo el informe de incidencia lleva anexo');
+      if (!this.anexos) throw HttpError.badRequest('Los anexos no están disponibles');
+      await this.anexos.comprobar(d.anexoInformeId, u);
+    }
     const r = await this.repo.actualizar(id, d);
+    if (d.anexoInformeId !== undefined && d.anexoInformeId !== (actual.anexo?.id ?? null)) {
+      await this.audit.registrar({
+        usuarioId: u.id,
+        accion: d.anexoInformeId === null ? 'documentos.anexo_quitar' : 'documentos.anexo_poner',
+        entidad: 'documento',
+        entidadId: id,
+        datos: { anterior: actual.anexo?.folio ?? null, nuevo: r.anexo?.folio ?? null },
+      });
+    }
     return this.completo(r);
   }
 
@@ -138,6 +174,7 @@ export class DocumentosService extends BaseService {
       tipo: r.tipo,
       titulo: r.titulo,
       reemplaza: r.reemplaza?.folio ?? null,
+      anexo: r.anexo?.folio ?? null,
       enviarCliente: r.enviarCliente,
       editadoDelOriginal: !idem(r.contenido, r.original),
     });
@@ -163,6 +200,7 @@ export class DocumentosService extends BaseService {
       motivoCorreccion: d.motivo,
       enviarCliente: actual.enviarCliente,
       clienteDescarga: actual.clienteDescarga,
+      anexoInformeId: actual.anexo?.id ?? null,
     });
     await this.audit.registrarAccion(ctx, 'documentos.corregir', 'documento', r.id, {
       reemplaza: actual.folio,
@@ -177,7 +215,7 @@ export class DocumentosService extends BaseService {
       throw HttpError.conflict('El PDF se genera al emitir el documento');
     }
     const url = urlVerificacionDocumento(r.folio, r.hash);
-    const buffer = await generarDocumentoPdf(
+    const principal = await generarDocumentoPdf(
       {
         folio: r.folio,
         codigo: codigoInforme(r.hash),
@@ -192,7 +230,9 @@ export class DocumentosService extends BaseService {
       },
       url,
     );
-    await this.audit.registrarAccion(ctx, 'documentos.descargar', 'documento', r.id, { folio: r.folio });
+    // El reporte de asistencia va al final, tal cual se emitió (con su folio ASIS y su QR).
+    const buffer = r.anexo && this.anexos ? await unirPdf([principal, await this.anexos.pdf(r.anexo.id, ctx.actor!)]) : principal;
+    await this.audit.registrarAccion(ctx, 'documentos.descargar', 'documento', r.id, { folio: r.folio, anexo: r.anexo?.folio ?? null });
     return { nombre: `${r.folio}.pdf`, buffer };
   }
 

@@ -31,6 +31,8 @@ export interface DocumentoRow {
   /** Documento emitido que lo sustituye (si hay). */
   reemplazadoPor: { id: number; folio: string | null } | null;
   motivoCorreccion: string | null;
+  /** Reporte de asistencia anexado (con su hash para el código de verificación). */
+  anexo: { id: number; folio: string; hash: string } | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,6 +48,7 @@ export interface NuevoDocumentoRow {
   motivoCorreccion?: string | null;
   enviarCliente?: boolean;
   clienteDescarga?: boolean;
+  anexoInformeId?: number | null;
 }
 
 export interface CambiosDocumentoRow {
@@ -55,6 +58,7 @@ export interface CambiosDocumentoRow {
   oficinas?: OficinasDocumento;
   enviarCliente?: boolean;
   clienteDescarga?: boolean;
+  anexoInformeId?: number | null;
 }
 
 export interface FiltroDocumentos {
@@ -102,6 +106,7 @@ const select = {
   creadoPor: { select: { nombre: true } },
   emitidoPor: { select: { nombre: true } },
   reemplaza: { select: { id: true, folio: true } },
+  anexoInforme: { select: { id: true, folio: true, hash: true } },
   reemplazadoPor: {
     where: { estado: 'emitido' as const },
     orderBy: { id: 'desc' as const },
@@ -134,6 +139,7 @@ const aRow = (r: Fila): DocumentoRow => ({
   reemplaza: r.reemplaza,
   reemplazadoPor: r.reemplazadoPor[0] ?? null,
   motivoCorreccion: r.motivoCorreccion,
+  anexo: r.anexoInforme && r.anexoInforme.folio ? { id: r.anexoInforme.id, folio: r.anexoInforme.folio, hash: r.anexoInforme.hash } : null,
   createdAt: r.createdAt,
   updatedAt: r.updatedAt,
 });
@@ -155,6 +161,7 @@ export class PrismaDocumentosRepository extends DocumentosRepository {
         motivoCorreccion: d.motivoCorreccion ?? null,
         enviarCliente: d.enviarCliente ?? false,
         clienteDescarga: d.clienteDescarga ?? false,
+        anexoInformeId: d.anexoInformeId ?? null,
       },
       select,
     });
@@ -196,6 +203,7 @@ export class PrismaDocumentosRepository extends DocumentosRepository {
         ...(c.oficinas !== undefined ? { oficinas: json(c.oficinas) } : {}),
         ...(c.enviarCliente !== undefined ? { enviarCliente: c.enviarCliente } : {}),
         ...(c.clienteDescarga !== undefined ? { clienteDescarga: c.clienteDescarga } : {}),
+        ...(c.anexoInformeId !== undefined ? { anexoInformeId: c.anexoInformeId } : {}),
       },
       select,
     });

@@ -287,3 +287,15 @@ export async function generarDocumentoPdf(d: DocumentoPdf, url: string): Promise
   doc.end();
   return fin;
 }
+
+/** Une PDF en uno solo, en orden. Cada parte conserva su diseño, su numeración y su QR. */
+export async function unirPdf(partes: Buffer[]): Promise<Buffer> {
+  const { PDFDocument } = await import('pdf-lib');
+  const salida = await PDFDocument.create();
+  for (const parte of partes) {
+    const origen = await PDFDocument.load(parte);
+    const paginas = await salida.copyPages(origen, origen.getPageIndices());
+    paginas.forEach((pg) => salida.addPage(pg));
+  }
+  return Buffer.from(await salida.save());
+}

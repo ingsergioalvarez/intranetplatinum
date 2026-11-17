@@ -195,6 +195,8 @@ export const documentoGuardarSchema = z.object({
   oficinas: oficinasDocumentoSchema.optional(),
   enviarCliente: z.boolean().optional(),
   clienteDescarga: z.boolean().optional(),
+  /** Reporte de asistencia que se anexa al PDF (null lo quita). Solo informes de incidencia. */
+  anexoInformeId: z.number().int().positive().nullable().optional(),
 });
 export type DocumentoGuardarData = z.infer<typeof documentoGuardarSchema>;
 
@@ -225,6 +227,11 @@ export interface DocumentoFila {
   updatedAt: string;
 }
 
+export interface AnexoDocumento {
+  id: number;
+  folio: string;
+}
+
 export interface Documento extends DocumentoFila {
   contenido: ContenidoDocumento;
   /** Borrador con el que nació (para comparar lo editado). */
@@ -232,6 +239,8 @@ export interface Documento extends DocumentoFila {
   firmas: FirmaDocumento[];
   oficinas: OficinasDocumento;
   clienteDescarga: boolean;
+  /** Reporte de asistencia anexado al final del PDF. */
+  anexo: AnexoDocumento | null;
   codigo: string | null;
   emitidoPor: string | null;
   reemplaza: { id: number; folio: string } | null;

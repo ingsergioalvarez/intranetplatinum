@@ -26,7 +26,10 @@ import {
   type AppModule,
 } from '../../core';
 import { DocumentosRepository, PrismaDocumentosRepository } from './documentos.repository';
-import { DocumentosService } from './documentos.service';
+import { InformesService } from '../informes/informes.service';
+import { PrismaInformesRepository } from '../informes/informes.repository';
+import { alcanceConPrisma } from '../sitios/alcance';
+import { DocumentosService, type AnexosInformes } from './documentos.service';
 
 const verificarParams = z.object({ folio: z.string().trim().regex(/^DOC-\d{4}-\d{6}$/, 'Folio inválido') });
 const verificarQuery = z.object({ c: z.string().trim().max(20).optional() });
@@ -76,17 +79,31 @@ class DocumentosController extends BaseController {
     );
 }
 
+/** Los reportes de asistencia que se anexan al informe, con el mismo alcance de siempre (el supervisor solo ve los suyos). */
+function anexosConInformes(audit: AuditLogger): AnexosInformes {
+  const informes = new InformesService(new PrismaInformesRepository(), audit);
+  return {
+    comprobar: async (id, user) => {
+      const i = await informes.obtener(id, user, await alcanceConPrisma(user));
+      return { id: i.id, folio: i.folio };
+    },
+    pdf: async (id, user) => (await informes.archivo(id, 'pdf', user, await alcanceConPrisma(user))).buffer,
+  };
+}
+
 interface DocumentosModuleDeps {
   repo?: DocumentosRepository;
   audit?: AuditLogger;
+  anexos?: AnexosInformes;
 }
 
 /** Documentos membretados (A-91): cartas e informes escritos en el editor y emitidos en PDF con folio y QR. */
 export function createDocumentosModule({
   repo = new PrismaDocumentosRepository(),
   audit = new PrismaAuditLogger(),
+  anexos = anexosConInformes(audit),
 }: DocumentosModuleDeps = {}): AppModule {
-  const c = new DocumentosController(new DocumentosService(repo, audit));
+  const c = new DocumentosController(new DocumentosService(repo, audit, anexos));
   const id = idParamSchema;
   const router = Router();
 

@@ -1068,6 +1068,7 @@ model InformeAsistencia {
   generadoPor    Usuario?              @relation("InformeGeneradoPor", fields: [generadoPorId], references: [id], onDelete: SetNull)
   reemplaza      InformeAsistencia?    @relation("InformeReemplaza", fields: [reemplazaId], references: [id], onDelete: SetNull)
   reemplazadoPor InformeAsistencia[]   @relation("InformeReemplaza")
+  anexadoEn      Documento[]           @relation("DocumentoAnexo")
 
   @@index([tipo, usuarioId, desde, hasta])
   @@index([huella])
@@ -1508,39 +1509,43 @@ enum EstadoDocumento {
 
 /// Documento membretado (A-91): se escribe en el editor y se emite en PDF con folio y QR.
 model Documento {
-  id               Int             @id @default(autoincrement())
+  id               Int                @id @default(autoincrement())
   /// `DOC-AAAA-NNNNNN`; se asigna al emitir.
-  folio            String?         @unique @db.VarChar(20)
+  folio            String?            @unique @db.VarChar(20)
   tipo             TipoDocumento
-  titulo           String          @db.VarChar(120)
-  estado           EstadoDocumento @default(borrador)
+  titulo           String             @db.VarChar(120)
+  estado           EstadoDocumento    @default(borrador)
   /// Contenido del editor (estructura, no HTML).
   contenido        Json
   /// Borrador con el que nació, para comparar lo que se editó.
   original         Json
-  editado          Boolean         @default(false)
+  editado          Boolean            @default(false)
   firmas           Json
   oficinas         Json
-  enviarCliente    Boolean         @default(false) @map("enviar_cliente")
-  clienteDescarga  Boolean         @default(false) @map("cliente_descarga")
+  enviarCliente    Boolean            @default(false) @map("enviar_cliente")
+  clienteDescarga  Boolean            @default(false) @map("cliente_descarga")
   /// SHA-256 oficial (folio + hora + contenido): de aquí sale el código de verificación.
-  hash             String?         @db.Char(64)
-  creadoPorId      Int?            @map("creado_por_id")
-  emitidoPorId     Int?            @map("emitido_por_id")
-  emitidoEn        DateTime?       @map("emitido_en")
-  reemplazaId      Int?            @map("reemplaza_id")
-  motivoCorreccion String?         @map("motivo_correccion") @db.VarChar(300)
-  createdAt        DateTime        @default(now()) @map("created_at")
-  updatedAt        DateTime        @updatedAt @map("updated_at")
-  creadoPor        Usuario?        @relation("DocumentoCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
-  emitidoPor       Usuario?        @relation("DocumentoEmitidoPor", fields: [emitidoPorId], references: [id], onDelete: SetNull)
-  reemplaza        Documento?      @relation("DocumentoReemplaza", fields: [reemplazaId], references: [id], onDelete: SetNull)
-  reemplazadoPor   Documento[]     @relation("DocumentoReemplaza")
+  hash             String?            @db.Char(64)
+  creadoPorId      Int?               @map("creado_por_id")
+  emitidoPorId     Int?               @map("emitido_por_id")
+  emitidoEn        DateTime?          @map("emitido_en")
+  reemplazaId      Int?               @map("reemplaza_id")
+  motivoCorreccion String?            @map("motivo_correccion") @db.VarChar(300)
+  /// Reporte de asistencia anexado al final del PDF (solo informes de incidencia).
+  anexoInformeId   Int?               @map("anexo_informe_id")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  updatedAt        DateTime           @updatedAt @map("updated_at")
+  creadoPor        Usuario?           @relation("DocumentoCreadoPor", fields: [creadoPorId], references: [id], onDelete: SetNull)
+  emitidoPor       Usuario?           @relation("DocumentoEmitidoPor", fields: [emitidoPorId], references: [id], onDelete: SetNull)
+  reemplaza        Documento?         @relation("DocumentoReemplaza", fields: [reemplazaId], references: [id], onDelete: SetNull)
+  reemplazadoPor   Documento[]        @relation("DocumentoReemplaza")
+  anexoInforme     InformeAsistencia? @relation("DocumentoAnexo", fields: [anexoInformeId], references: [id], onDelete: SetNull)
 
   @@index([estado, tipo])
   @@index([creadoPorId])
   @@index([emitidoPorId])
   @@index([reemplazaId])
+  @@index([anexoInformeId])
   @@index([createdAt])
   @@map("documentos")
 }

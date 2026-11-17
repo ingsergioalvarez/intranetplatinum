@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-17 #62 — Reporte de asistencia anexo al informe de incidencia (A-91 B3)
+
+- Añadido: en un informe de incidencia en borrador, el panel "Reporte de asistencia anexo" con **Anexar / Cambiar / Quitar**. Se elige guardia o sitio y periodo (mismo formulario de "Nuevo reporte", solo PDF); si ya existe un reporte idéntico se reutiliza, si no se emite al anexar y queda también en Asistencia → Reportes emitidos.
+- Añadido: el PDF del informe emitido lleva al final el reporte oficial tal cual (su diseño, folio ASIS y QR), unido con `pdf-lib`; cada parte conserva su numeración y sus QR.
+- Añadido: el código de verificación del informe incluye el folio y el hash del anexo (los documentos sin anexo conservan su código). Corregir un informe arranca con el mismo anexo. Anexar y quitar se auditan (`documentos.anexo_poner/quitar`). El supervisor solo anexa reportes dentro de su alcance.
+- Añadido: columna `documentos.anexo_informe_id` (migración `20261117010000_documento_anexo`, **sin seed**), dependencia `pdf-lib` en el API, 6 pruebas nuevas (710 pasan).
+- Pendiente de la etapa B: borrador desde SOS o bitácora, bloques "datos del sistema" y "Ver cambios", tablas en el editor.
+
 ### Sesión 2026-11-17 #61 — Documentos: reporte de asistencia y borradores de incidencia (A-91 B1 y B2)
 
 - Añadido (B1): "Reporte de asistencia" en Documentos → Nuevo documento (guardia o sitio + periodo): mismo motor, mismo PDF oficial, folio `ASIS-…` y QR; sin Excel. Los reportes salen mezclados con los documentos en la lista (etiqueta "Reporte de asistencia", filtro propio) y también siguen en Asistencia → Reportes emitidos: es el mismo reporte en ambos lados. La mezcla trae hasta 100 por origen (páginas 1 a 6 completas por fecha).
