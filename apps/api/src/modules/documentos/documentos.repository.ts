@@ -80,6 +80,7 @@ export abstract class DocumentosRepository {
   abstract findByFolio(folio: string): Promise<DocumentoRow | null>;
   abstract listar(f: FiltroDocumentos): Promise<{ items: DocumentoRow[]; total: number }>;
   abstract actualizar(id: number, cambios: CambiosDocumentoRow): Promise<DocumentoRow>;
+  abstract eliminar(id: number): Promise<void>;
   abstract emitir(id: number, emitidoPorId: number, firmar: FirmarDocumento): Promise<DocumentoRow>;
 }
 
@@ -208,6 +209,10 @@ export class PrismaDocumentosRepository extends DocumentosRepository {
       select,
     });
     return aRow(r);
+  }
+
+  async eliminar(id: number) {
+    await getPrisma().documento.delete({ where: { id } });
   }
 
   async emitir(id: number, emitidoPorId: number, firmar: FirmarDocumento) {

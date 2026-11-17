@@ -5,6 +5,11 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-17 #63 — Documentos: categoría dentro de su tarjeta y eliminar (A-94)
+
+- Cambiado: al elegir "Informe de incidencia", el selector de categoría aparece dentro de esa misma tarjeta.
+- Añadido: el super admin ve un bote de basura en cada documento de la lista; con confirmación lo elimina (borrador o emitido) y queda `documentos.eliminar` en la auditoría. Otros roles reciben 403. Prueba nueva. Sin migración ni seed.
+
 ### Sesión 2026-11-17 #62 — Reporte de asistencia anexo al informe de incidencia (A-91 B3)
 
 - Añadido: en un informe de incidencia en borrador, el panel "Reporte de asistencia anexo" con **Anexar / Cambiar / Quitar**. Se elige guardia o sitio y periodo (mismo formulario de "Nuevo reporte", solo PDF); si ya existe un reporte idéntico se reutiliza, si no se emite al anexar y queda también en Asistencia → Reportes emitidos.

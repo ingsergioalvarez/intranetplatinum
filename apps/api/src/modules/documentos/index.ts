@@ -54,6 +54,11 @@ class DocumentosController extends BaseController {
   emitir = async (req: Request, res: Response) =>
     this.ok(res, await this.service.emitir(this.params<IdParam>(req).id, this.accionCtx(req)));
 
+  eliminar = async (req: Request, res: Response) => {
+    await this.service.eliminar(this.params<IdParam>(req).id, this.accionCtx(req));
+    return this.noContent(res);
+  };
+
   corregir = async (req: Request, res: Response) =>
     this.created(
       res,
@@ -132,6 +137,7 @@ export function createDocumentosModule({
     validate({ params: id, body: documentoCorregirSchema }),
     c.corregir,
   );
+  router.delete('/:id', requirePermission(PERMISOS.DOCUMENTOS_EMITIR), validate({ params: id }), c.eliminar);
   router.get('/:id/pdf', requirePermission(PERMISOS.DOCUMENTOS_VER), validate({ params: id }), c.pdf);
 
   return { name: 'documentos', basePath: 'documentos', router };

@@ -96,6 +96,9 @@ class Memoria extends DocumentosRepository {
     if (anexoInformeId !== undefined) r.anexo = this.anexoDe(anexoInformeId);
     return this.conRelaciones(r);
   }
+  async eliminar(id: number) {
+    this.filas = this.filas.filter((x) => x.id !== id);
+  }
   async emitir(id: number, emitidoPorId: number, firmar: FirmarDocumento) {
     const r = this.filas.find((x) => x.id === id)!;
     const en = new Date('2026-11-17T12:00:00Z');
@@ -108,6 +111,7 @@ class Memoria extends DocumentosRepository {
 const token = (id: number, rol: Rol) =>
   `Bearer ${signAccessToken({ id, email: 'x@x.mx', rol, permisos: PERMISOS_POR_ROL[rol] })}`;
 const ADMIN = token(1, ROLES.ADMIN);
+const SUPER = `Bearer ${signAccessToken({ id: 1, email: 'x@x.mx', rol: ROLES.ADMIN, permisos: PERMISOS_POR_ROL[ROLES.ADMIN], esSuperAdmin: true })}`;
 const SUP = token(2, ROLES.SUPERVISOR);
 const OTRO_SUP = token(3, ROLES.SUPERVISOR);
 const GUARDIA = token(9, ROLES.GUARDIA);
@@ -364,5 +368,22 @@ describe('reporte de asistencia anexado al informe (A-91 B3)', () => {
   it('unirPdf junta las páginas en orden', async () => {
     const una = await unaPagina();
     expect(await paginas(await unirPdf([una, una, una]))).toBe(3);
+  });
+});
+
+describe('eliminar documentos (solo super admin)', () => {
+  it('el super admin borra y queda en la auditoría; los demás no', async () => {
+    const repo = new Memoria();
+    const audit = new MemoryAuditLogger();
+    const app = createApp([createDocumentosModule({ repo, audit })]);
+    const nuevo = async () => (await request(app).post('/api/documentos').set('Authorization', SUP).send({ tipo: 'carta' })).body.data;
+    const d = await nuevo();
+    expect((await request(app).delete(`/api/documentos/${d.id}`).set('Authorization', SUP)).status).toBe(403);
+    expect((await request(app).delete(`/api/documentos/${d.id}`).set('Authorization', ADMIN)).status).toBe(403);
+    expect(repo.filas).toHaveLength(1);
+    expect((await request(app).delete(`/api/documentos/${d.id}`).set('Authorization', SUPER)).status).toBe(204);
+    expect(repo.filas).toHaveLength(0);
+    expect(audit.acciones().includes('documentos.eliminar')).toBe(true);
+    expect((await request(app).delete(`/api/documentos/${d.id}`).set('Authorization', SUPER)).status).toBe(404);
   });
 });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { FilePlus2, Search } from 'lucide-react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FilePlus2, Search, Trash2 } from 'lucide-react';
 import {
   CATEGORIAS_INCIDENCIA,
   CATEGORIA_INCIDENCIA_LABEL,
@@ -21,6 +21,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   DataTable,
   FormField,
   Input,
@@ -116,35 +117,28 @@ function NuevoDocumentoModal({
           </label>
         )}
         {TIPOS_DOCUMENTO.map((t) => (
-          <label key={t} className={opcion(tipo === t)}>
-            <input
-              type="radio"
-              name="tipo"
-              className="mt-1"
-              checked={tipo === t}
-              onChange={() => setTipo(t)}
-            />
-            <span>
-              <span className="block text-sm font-semibold text-slate-900">{TIPO_DOCUMENTO_LABEL[t]}</span>
-              <span className="block text-xs text-slate-500">{DESCRIPCION[t]}</span>
-            </span>
-          </label>
+          <div key={t} className={`rounded-xl border p-3 ${tipo === t ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input type="radio" name="tipo" className="mt-1" checked={tipo === t} onChange={() => setTipo(t)} />
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">{TIPO_DOCUMENTO_LABEL[t]}</span>
+                <span className="block text-xs text-slate-500">{DESCRIPCION[t]}</span>
+              </span>
+            </label>
+            {t === 'incidencia' && tipo === 'incidencia' && (
+              <div className="mt-3 border-t border-brand-200 pt-3">
+                <FormField label="Categoría de la incidencia" hint="Abre la hoja con un texto genérico; los datos por llenar salen resaltados.">
+                  <Select
+                    value={categoria}
+                    onChange={(e) => setCategoria(e.target.value as CategoriaIncidencia)}
+                    options={CATEGORIAS_INCIDENCIA.map((c) => ({ value: c, label: CATEGORIA_INCIDENCIA_LABEL[c] }))}
+                  />
+                </FormField>
+              </div>
+            )}
+          </div>
         ))}
       </fieldset>
-      {tipo === 'incidencia' && (
-        <div className="mt-3">
-          <FormField
-            label="Categoría de la incidencia"
-            hint="Abre la hoja con un texto genérico; los datos por llenar salen resaltados."
-          >
-            <Select
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value as CategoriaIncidencia)}
-              options={CATEGORIAS_INCIDENCIA.map((c) => ({ value: c, label: CATEGORIA_INCIDENCIA_LABEL[c] }))}
-            />
-          </FormField>
-        </div>
-      )}
     </Modal>
   );
 }
@@ -157,6 +151,20 @@ export function DocumentosPage() {
   const puedeAsistencia = hasPermission(user, PERMISOS.ASISTENCIA_VER);
   const [nuevo, setNuevo] = useState(false);
   const [nuevoReporte, setNuevoReporte] = useState(false);
+  const qc = useQueryClient();
+  const [borrar, setBorrar] = useState<DocumentoFila | null>(null);
+  const eliminar = useMutation({
+    mutationFn: (id: number) => documentosService.eliminar(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: documentosService.keys.all });
+      toast.success('Documento eliminado');
+      setBorrar(null);
+    },
+    onError: (e) => {
+      setBorrar(null);
+      toast.error(mensajeDeError(e));
+    },
+  });
   const [q, setQ] = useState('');
   const [tipo, setTipo] = useState<TipoFiltro>('');
   const [estado, setEstado] = useState<EstadoDocumento | ''>('');
@@ -259,6 +267,30 @@ export function DocumentosPage() {
       className: 'whitespace-nowrap',
       render: (f) => <span className="text-slate-600">{formatFechaHora(f.fecha)}</span>,
     },
+    ...(user?.esSuperAdmin
+      ? [
+          {
+            key: 'acciones',
+            header: '',
+            mobile: 'hidden' as const,
+            className: 'w-10 text-right',
+            render: (f: Fila) =>
+              f.clase === 'doc' ? (
+                <button
+                  type="button"
+                  aria-label={`Eliminar ${f.d.titulo}`}
+                  className="rounded-lg p-2 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setBorrar(f.d);
+                  }}
+                >
+                  <Trash2 className="size-4" />
+                </button>
+              ) : null,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -336,6 +368,15 @@ export function DocumentosPage() {
           }}
         />
       )}
+      <ConfirmDialog
+        open={borrar !== null}
+        title="¿Eliminar este documento?"
+        description={`Se borra “${borrar?.titulo ?? ''}”${borrar?.folio ? ` (${borrar.folio})` : ''} y no se puede recuperar. Queda registrado en la auditoría.`}
+        confirmLabel="Eliminar"
+        loading={eliminar.isPending}
+        onConfirm={() => borrar && eliminar.mutate(borrar.id)}
+        onCancel={() => setBorrar(null)}
+      />
       {nuevoReporte && <NuevoInformeModal sinExcel onClose={() => setNuevoReporte(false)} />}
     </>
   );

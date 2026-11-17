@@ -17,6 +17,7 @@ export const documentosService = {
   },
   list: (params: ListParams) => api.get<Paginated<DocumentoFila>>('/documentos', { query: params }),
   obtener: (id: number) => api.get<Documento>(`/documentos/${id}`),
+  eliminar: (id: number) => api.delete(`/documentos/${id}`),
   crear: (data: DocumentoCrearData) => api.post<Documento>('/documentos', data),
   guardar: (id: number, data: DocumentoGuardarData) => api.patch<Documento>(`/documentos/${id}`, data),
   emitir: (id: number) => api.post<Documento>(`/documentos/${id}/emitir`, {}),
