@@ -38,7 +38,7 @@ export function ContactosCard({
   const conAcceso = cliente.contactos.filter((c) => c.acceso?.activo).length;
 
   return (
-    <Card className="md:col-span-2">
+    <Card>
       <CardHeader
         title={
           <span className="flex items-center gap-2">
