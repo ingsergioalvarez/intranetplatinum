@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #65 — C2 como sala de emergencias y categorías propias (A-97, A-98)
+
+- Cambiado (A-97): el C2 ya no muestra estados de asistencia. Salen los colores (Solo, Parcial, Por llegar, Cubierto, Sin turno), la leyenda, los contadores de solos y parciales, la columna "Hace", el sonido por sitio solo y los avisos "Sitio sin guardia / con guardia". La pantalla ahora es **C2 · Sala de emergencias**: SOS arriba (rojo, con sonido) y la lista de sitios con la columna **"En el sitio"** (foto, nombre y hora de entrada de quien está; "Sin guardia registrado" en gris si nadie ha checado) y la última nota. "Con problema" pasa a "Con SOS". El admin ve lo mismo dentro de C2.
+- Cambiado (A-97): el proceso de cada minuto ya no abre episodios, no avisa ni escribe en la bitácora; solo cierra en silencio los episodios que hubieran quedado abiertos. Lo ya guardado (episodios y eventos "sitio solo/parcial/cubierto") se conserva y la bitácora lo sigue mostrando. El aviso "Avisar al supervisor" dice "necesita atención". La asistencia y lo que ve el supervisor no cambian.
+- Cambiado (A-97): ayuda de la pantalla, tips del C2 y manual del C2 reescritos; manuales de supervisor y admin ajustados (el PDF del manual del C2 queda pendiente).
+- Añadido (A-98): campo "Para quién es" en las categorías principales (guardias/supervisores/administradores, solo C2 o todos) y 9 categorías del C2: Actos inseguros, Actividad sospechosa, Posibles riesgos y lo que derive, Desastres naturales, Alguien durmiendo, Movimiento inusual, Personal no identificado, Falta de equipo de protección y Riesgos operativos. El C2 solo ve las suyas; guardias y clientes nunca las ven; supervisor y admin ven todas en Catálogos.
+- Añadido (A-98): los reportes en una categoría solo del C2 son internos aunque los levante un admin (no los ven el cliente ni los guardias y los avisos solo llegan a supervisor y admin). La prioridad la elige quien levanta el reporte.
+- Migración `20261118000000_categorias_c2` (columna `ambito` + las 9 categorías), sin seed. Pruebas: c2 reescritas, 6 nuevas de categorías y notificador (713 pasan).
+
 ### Sesión 2026-11-18 #64 — Barra en contenedores y nombre "Mis administradores" (A-95, A-96)
 
 - Cambiado (A-96): la barra de escritorio agrupa el menú en contenedores (Seguimiento, Operación, Administración, Consulta) que se abren y cierran; Inicio, Asistencia, Reportes y Clientes quedan siempre a la vista. Cerrado, el grupo muestra cuántas opciones guarda o la burbuja roja con sus pendientes. El grupo de la pantalla actual se abre solo y se recuerda cuáles dejaste abiertos en ese equipo. Con la barra reducida, cada grupo es un icono que abre un cuadro flotante. En el celular, "Más" usa los mismos contenedores (abre el de la pantalla actual).

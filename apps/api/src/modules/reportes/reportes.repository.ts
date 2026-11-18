@@ -125,7 +125,7 @@ const resumenSelect = {
   cerradoEn: true,
   sitio: { select: { id: true, nombre: true } },
   cliente: { select: { id: true, nombreComercial: true } },
-  categoria: { select: { id: true, nombre: true, padre: { select: { nombre: true } } } },
+  categoria: { select: { id: true, nombre: true, ambito: true, padre: { select: { nombre: true, ambito: true } } } },
   creadoPor: personaConRolSelect,
   _count: { select: { evidencias: true } },
 } satisfies Prisma.ReporteSelect;
@@ -139,7 +139,7 @@ function toResumen({ _count, categoria, createdAt, cerradoEn, creadoPor, ...r }:
     creadoPorRol: creadoPor.rol.clave as Rol,
     createdAt: createdAt.toISOString(),
     cerradoEn: cerradoEn?.toISOString() ?? null,
-    categoria: { id: categoria.id, nombre: categoria.nombre, padre: categoria.padre?.nombre ?? null },
+    categoria: { id: categoria.id, nombre: categoria.nombre, padre: categoria.padre?.nombre ?? null, ambito: categoria.padre?.ambito ?? categoria.ambito },
     totalFotos: _count.evidencias,
   };
 }
@@ -153,8 +153,14 @@ const evidenciaSelect = {
   subidaPor: personaSelect,
 } satisfies Prisma.ReporteEvidenciaSelect;
 
-/** Excluye los reportes internos del C2: solo los ven supervisor y admin (y el propio C2). */
-const sinC2: Prisma.ReporteWhereInput = { creadoPor: { rol: { clave: { not: ROLES.C2 } } } };
+/**
+ * Excluye los reportes internos del C2: los que levantó el C2 y los de categorías solo del C2 (A-98), aunque los haya
+ * levantado un admin desde su pantalla. Solo los ven supervisor y admin (y el propio C2).
+ */
+const sinC2: Prisma.ReporteWhereInput = {
+  creadoPor: { rol: { clave: { not: ROLES.C2 } } },
+  categoria: { OR: [{ padreId: null, ambito: { not: 'c2' } }, { padreId: { not: null }, padre: { ambito: { not: 'c2' } } }] },
+};
 
 export function whereVisibilidad(v: Visibilidad): Prisma.ReporteWhereInput {
   switch (v.tipo) {

@@ -13,7 +13,7 @@ import { c2Service } from './c2.service';
  */
 export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre: string; cliente: string }; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const categorias = useQuery({ queryKey: categoriasService.keys.arbol(false), queryFn: () => categoriasService.arbol(false) });
+  const categorias = useQuery({ queryKey: categoriasService.keys.arbol(false, 'c2'), queryFn: () => categoriasService.arbol(false, 'c2') });
   const [categoriaId, setCategoriaId] = useState('');
   const [prioridad, setPrioridad] = useState<PrioridadReporte>('media');
   const [titulo, setTitulo] = useState('');
@@ -94,7 +94,7 @@ export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre
             quitarError('titulo');
           }}
           maxLength={150}
-          placeholder="Por ejemplo: sitio sin guardia desde las 8:00"
+          placeholder="Por ejemplo: persona dormida en la caseta"
         />
       </FormField>
       <FormField label="¿Qué pasa?" required error={errores.descripcion}>

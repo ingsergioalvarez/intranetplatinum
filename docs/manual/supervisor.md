@@ -380,7 +380,7 @@ La pantalla **Emergencias** tiene dos filtros, **"Activas"** y **"Todas"**, y gu
 El **C2** (centro de monitoreo) vigila con cámaras que los sitios tengan guardia y atiende los SOS. Todo lo que hace sobre **tus sitios** lo ves tú, sin entrar a su pantalla:
 
 - **En Inicio**, la tarjeta **"Lo que hizo el C2 hoy"**: sus notas, avisos, reportes y respuestas a SOS, con la hora y quién lo hizo. **"Ver la bitácora"** abre el día completo.
-- **En el menú, "Bitácora C2"** (solo lectura): por día, con filtros Sitios / SOS / Acciones del C2 y buscador. Ahí también ves cuándo un sitio tuyo se quedó solo o parcial y cuánto duró.
+- **En el menú, "Bitácora C2"** (solo lectura): por día, con filtros Sitios / SOS / Acciones del C2 y buscador. Ahí ves los SOS de tus sitios y lo que hizo el C2 (los días anteriores al cambio también traen cuándo un sitio quedó solo o parcial).
 - **En Asistencia del día**, bajo el sitio, la **última nota del C2** de hoy ("Nota del C2 · Carla 2:24 p.m.: Llamé a Pedro…").
 - **En la campanita**, "**Aviso del C2**" cuando te avisa de un sitio, "**Respuesta del C2**" cuando registra algo sobre un SOS y "**Reporte del C2**" cuando levanta un reporte. Los reportes del C2 llevan la etiqueta **C2** en la lista; los ven tú y el administrador, no el cliente ni los guardias.
 - **En un SOS**, debajo de la emergencia, **"Lo que ya se hizo"**: quién la atiende y lo que registró el C2 (llamó al guardia, avisó al supervisor, pidió apoyo externo…), con la hora.
@@ -570,7 +570,8 @@ Aquí **creas y editas los horarios**; en cada sitio solo eliges cuál usa.
 Son las **categorías de los reportes**: los tipos de problema que eligen los guardias. Entra a **Catálogos**.
 
 - **"Nueva categoría"**: pon el **"Nombre"**, el **"Ícono"** y el **"Orden"** (el menor aparece primero).
-- **"Agregar subcategoría"** dentro de una categoría. Solo hay **dos niveles**.
+- **"Para quién es"** (en las categorías principales): **guardias, supervisores y administradores**, **solo el C2** o **todos, incluido el C2**. Las de **solo el C2** (por ejemplo "Actos inseguros" o "Alguien durmiendo") **nunca las ve el cliente** ni los guardias, y los reportes que se levantan con ellas tampoco.
+- **"Agregar subcategoría"** dentro de una categoría. Solo hay **dos niveles** y la subcategoría sigue a su principal.
 - Para editar toca la categoría. La casilla **"Activa"** (solo al editar) las apaga: las inactivas **ya no aparecen al crear reportes**, pero los reportes que existen las conservan.
 
 Las categorías **no se borran**: se desactivan.

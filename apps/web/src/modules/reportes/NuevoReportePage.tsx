@@ -92,8 +92,8 @@ export function NuevoReportePage() {
 
   const sitios = useQuery({ queryKey: reportesService.keys.sitios, queryFn: reportesService.sitios });
   const categorias = useQuery({
-    queryKey: categoriasService.keys.arbol(false),
-    queryFn: () => categoriasService.arbol(false),
+    queryKey: categoriasService.keys.arbol(false, 'guardia'),
+    queryFn: () => categoriasService.arbol(false, 'guardia'),
   });
 
   // Con un solo sitio asignado o si viene por parámetro en la URL, se elige solo y se empieza en la categoría.

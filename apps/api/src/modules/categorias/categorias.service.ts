@@ -1,4 +1,4 @@
-import type { Categoria, CategoriaNodo } from '@platinum/shared';
+import type { AmbitoCategoria, Categoria, CategoriaNodo } from '@platinum/shared';
 import { AuditLogger, BaseService, HttpError, calcularCambios, type AccionCtx } from '../../core';
 import type { CategoriaCreateData, CategoriasRepository } from './categorias.repository';
 
@@ -26,8 +26,17 @@ export class CategoriasService extends BaseService {
     super();
   }
 
-  async arbol(incluirInactivas: boolean) {
-    return armarArbol(await this.repo.listar(incluirInactivas));
+  /**
+   * Árbol de categorías. Con `para` solo las que se le ofrecen a esa persona (A-98): las suyas y las de "ambos"; las
+   * subcategorías siguen a su principal.
+   */
+  async arbol(incluirInactivas: boolean, para?: Exclude<AmbitoCategoria, 'ambos'>) {
+    const todas = await this.repo.listar(incluirInactivas);
+    if (!para) return armarArbol(todas);
+    const principales = new Set(
+      todas.filter((c) => c.padreId === null && (c.ambito === para || c.ambito === 'ambos')).map((c) => c.id),
+    );
+    return armarArbol(todas.filter((c) => (c.padreId === null ? principales.has(c.id) : principales.has(c.padreId))));
   }
 
   async crear(data: CategoriaCreateData, ctx: AccionCtx) {

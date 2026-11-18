@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { categoriaCreateSchema, type Categoria, type CategoriaNodo } from '@platinum/shared';
+import {
+  AMBITOS_CATEGORIA,
+  AMBITO_CATEGORIA_LABEL,
+  categoriaCreateSchema,
+  type AmbitoCategoria,
+  type Categoria,
+  type CategoriaNodo,
+} from '@platinum/shared';
 import { mensajeDeError } from '../../core/api';
 import { useForm } from '../../core/forms/useForm';
 import { PageHeader } from '../../components/layout/AppShell';
@@ -39,7 +46,7 @@ export function CategoriasPage() {
     <>
       <PageHeader
         title="Categorías de reporte"
-        subtitle="Tipos de incidencia que eligen los guardias"
+        subtitle="Tipos de incidencia que se eligen al levantar un reporte"
         actions={
           <Button
             icon={<Plus className="size-4" />}
@@ -77,6 +84,7 @@ export function CategoriasPage() {
                     {p.orden}
                   </span>
                 </span>
+                {p.ambito !== 'guardia' && <Badge tone={p.ambito === 'c2' ? 'brand' : 'info'}>{p.ambito === 'c2' ? 'Solo C2' : 'Todos'}</Badge>}
                 {!p.activo && <Badge>Inactiva</Badge>}
               </button>
               <ul className="divide-y divide-slate-100">
@@ -138,6 +146,7 @@ function CategoriaModal({
     orden: String(categoria?.orden ?? 0),
     padreId: String(categoria?.padreId ?? padreId ?? ''),
     activo: categoria?.activo ?? true,
+    ambito: (categoria?.ambito ?? 'guardia') as AmbitoCategoria,
   });
 
   const guardar = useMutation({
@@ -183,6 +192,14 @@ function CategoriaModal({
             {...bind('padreId')}
             options={otrasPrincipales.map((p) => ({ value: p.id, label: p.nombre }))}
             placeholder="— Categoría principal —"
+          />
+        </FormField>
+      )}
+      {!form.values.padreId && (
+        <FormField label="Para quién es" error={errors.ambito} hint="Quién la ve al levantar un reporte. Los reportes del C2 nunca los ve el cliente.">
+          <Select
+            {...bind('ambito')}
+            options={AMBITOS_CATEGORIA.map((a) => ({ value: a, label: AMBITO_CATEGORIA_LABEL[a] }))}
           />
         </FormField>
       )}

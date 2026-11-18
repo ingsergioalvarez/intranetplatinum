@@ -76,8 +76,8 @@ export function RelevoTurnoModal({ tipo, sitio, ubicacion, onCancelar, onContinu
   const [errorFotos, setErrorFotos] = useState<string | undefined>();
 
   const categorias = useQuery({
-    queryKey: categoriasService.keys.arbol(false),
-    queryFn: () => categoriasService.arbol(false),
+    queryKey: categoriasService.keys.arbol(false, 'guardia'),
+    queryFn: () => categoriasService.arbol(false, 'guardia'),
   });
 
   const reportesRecientes = useQuery({

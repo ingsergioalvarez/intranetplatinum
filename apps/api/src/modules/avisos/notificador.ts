@@ -12,10 +12,13 @@ import type { AvisosRepository } from './avisos.repository';
 
 /** Datos del reporte que usan los avisos. */
 type ReporteAviso = Pick<ReporteDetalle, 'id' | 'folio' | 'titulo' | 'prioridad' | 'sitio' | 'cliente' | 'creadoPor'> &
-  Partial<Pick<ReporteDetalle, 'creadoPorRol'>>;
+  Partial<Pick<ReporteDetalle, 'creadoPorRol' | 'categoria'>>;
 
-/** Lo que levanta el C2 es interno: solo lo ven supervisor y admin. No se avisa a los guardias del sitio ni al cliente. */
-const esInterno = (r: ReporteAviso) => r.creadoPorRol === ROLES.C2;
+/**
+ * Lo que levanta el C2, o lo que se reporta en una categoría solo del C2 (A-98), es interno: solo lo ven supervisor y
+ * admin. No se avisa a los guardias del sitio ni al cliente.
+ */
+const esInterno = (r: ReporteAviso) => r.creadoPorRol === ROLES.C2 || r.categoria?.ambito === 'c2';
 
 /**
  * Decide a quién avisar de lo que pasa con un reporte (D-016) y lo registra.

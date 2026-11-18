@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { detenerSirena, iniciarSirena, probarSirena } from '../emergencias/sirena';
 
 /**
- * Sonido del C2 (A-61): suena mientras haya algo sin atender (un sitio solo o un SOS) y se puede silenciar. Silenciar
+ * Sonido del C2 (A-61, A-97): suena mientras haya un SOS sin atender y se puede silenciar. Silenciar
  * apaga lo que hay ahora; si después aparece algo nuevo, vuelve a sonar. Los navegadores no dejan sonar hasta que la
  * persona toca algo, por eso hay que activarlo con el botón al entrar.
  */

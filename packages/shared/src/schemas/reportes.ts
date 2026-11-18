@@ -11,6 +11,15 @@ import { paginationQuerySchema } from './pagination';
 
 // ---------- Categorías (F3-01) ----------
 
+/** A quién se le ofrece una categoría (A-98): al guardia (y a supervisor y admin), al C2 o a los dos. */
+export const AMBITOS_CATEGORIA = ['guardia', 'c2', 'ambos'] as const;
+export type AmbitoCategoria = (typeof AMBITOS_CATEGORIA)[number];
+export const AMBITO_CATEGORIA_LABEL: Record<AmbitoCategoria, string> = {
+  guardia: 'Guardias, supervisores y administradores',
+  c2: 'Solo el C2',
+  ambos: 'Todos, incluido el C2',
+};
+
 const categoriaBase = z.object({
   nombre: z.string().trim().min(2, 'Escribe el nombre').max(80),
   icono: z
@@ -21,6 +30,8 @@ const categoriaBase = z.object({
     .transform((v) => v || null)
     .nullish(),
   orden: z.coerce.number().int().min(0).max(999),
+  /** Solo cuenta en categorías principales: sus subcategorías siguen a la principal. */
+  ambito: z.enum(AMBITOS_CATEGORIA),
   /** null = categoría principal. */
   padreId: z.coerce.number().int().positive().nullish(),
   activo: z.boolean(),
@@ -28,6 +39,7 @@ const categoriaBase = z.object({
 
 export const categoriaCreateSchema = categoriaBase.omit({ activo: true }).extend({
   orden: z.coerce.number().int().min(0).max(999).default(0),
+  ambito: z.enum(AMBITOS_CATEGORIA).default('guardia'),
 });
 export type CategoriaCreate = z.input<typeof categoriaCreateSchema>;
 
@@ -42,6 +54,7 @@ export interface Categoria {
   icono: string | null;
   orden: number;
   activo: boolean;
+  ambito: AmbitoCategoria;
 }
 
 /** Categoría principal con sus subcategorías (árbol de 2 niveles). */
@@ -116,7 +129,7 @@ export interface ReporteResumen {
   cerradoEn: string | null;
   sitio: { id: number; nombre: string };
   cliente: { id: number; nombreComercial: string };
-  categoria: { id: number; nombre: string; padre: string | null };
+  categoria: { id: number; nombre: string; padre: string | null; /** A quién se le ofrece (A-98): las del C2 son internas. */ ambito?: AmbitoCategoria };
   creadoPor: Persona;
   /** Rol de quien lo levantó: la lista marca los del C2 (A-82). */
   creadoPorRol?: Rol;

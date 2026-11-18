@@ -1,5 +1,4 @@
 import {
-  GRAVEDAD_SITIO_C2,
   type ClienteC2,
   type SupervisorC2,
   type EstadoSitioC2,
@@ -76,20 +75,20 @@ export function calcularSitio(base: SitioBase, filas: FilaAsistencia[], ahora: D
   };
 }
 
-/** Agrupa los sitios por cliente: los de peor estado primero, y el cliente toma el peor de sus sitios. */
+/** Primero los sitios con SOS y, a igual caso, por nombre. */
+const porSos = (a: SitioC2, b: SitioC2) =>
+  Number(b.estado === 'sos') - Number(a.estado === 'sos') || a.nombre.localeCompare(b.nombre, 'es');
+
+/** Agrupa los sitios por cliente: primero los que tienen un SOS y después por nombre (A-97). */
 export function agruparPorCliente(items: { cliente: { id: number; nombre: string }; sitio: SitioC2 }[]): ClienteC2[] {
   const porCliente = new Map<number, ClienteC2>();
   for (const { cliente, sitio } of items) {
-    const c = porCliente.get(cliente.id) ?? { id: cliente.id, nombre: cliente.nombre, estado: 'sin_turno', solos: 0, parciales: 0, sitios: [] };
+    const c = porCliente.get(cliente.id) ?? { id: cliente.id, nombre: cliente.nombre, sos: 0, sitios: [] };
     c.sitios.push(sitio);
-    if (sitio.estado === 'solo') c.solos++;
-    if (sitio.estado === 'parcial') c.parciales++;
-    if (GRAVEDAD_SITIO_C2[sitio.estado] < GRAVEDAD_SITIO_C2[c.estado]) c.estado = sitio.estado;
+    if (sitio.estado === 'sos') c.sos++;
     porCliente.set(cliente.id, c);
   }
   const clientes = [...porCliente.values()];
-  for (const c of clientes) {
-    c.sitios.sort((a, b) => GRAVEDAD_SITIO_C2[a.estado] - GRAVEDAD_SITIO_C2[b.estado] || a.nombre.localeCompare(b.nombre, 'es'));
-  }
-  return clientes.sort((a, b) => GRAVEDAD_SITIO_C2[a.estado] - GRAVEDAD_SITIO_C2[b.estado] || a.nombre.localeCompare(b.nombre, 'es'));
+  for (const c of clientes) c.sitios.sort(porSos);
+  return clientes.sort((a, b) => b.sos - a.sos || a.nombre.localeCompare(b.nombre, 'es'));
 }

@@ -1,4 +1,4 @@
-import type { Categoria } from '@platinum/shared';
+import type { AmbitoCategoria, Categoria } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 
 export interface CategoriaCreateData {
@@ -6,6 +6,7 @@ export interface CategoriaCreateData {
   icono?: string | null;
   orden: number;
   padreId?: number | null;
+  ambito?: AmbitoCategoria;
 }
 
 export abstract class CategoriasRepository {
@@ -18,7 +19,7 @@ export abstract class CategoriasRepository {
   abstract actualizar(id: number, data: Partial<Categoria>): Promise<Categoria>;
 }
 
-const select = { id: true, padreId: true, nombre: true, icono: true, orden: true, activo: true } as const;
+const select = { id: true, padreId: true, nombre: true, icono: true, orden: true, activo: true, ambito: true } as const;
 
 export class PrismaCategoriasRepository extends CategoriasRepository {
   listar(incluirInactivas: boolean) {
@@ -44,17 +45,17 @@ export class PrismaCategoriasRepository extends CategoriasRepository {
     return n > 0;
   }
 
-  crear({ nombre, icono, orden, padreId }: CategoriaCreateData) {
+  crear({ nombre, icono, orden, padreId, ambito }: CategoriaCreateData) {
     return getPrisma().categoriaReporte.create({
-      data: { nombre, orden, icono: icono ?? null, padreId: padreId ?? null },
+      data: { nombre, orden, icono: icono ?? null, padreId: padreId ?? null, ambito: ambito ?? 'guardia' },
       select,
     });
   }
 
-  actualizar(id: number, { nombre, icono, orden, activo, padreId }: Partial<Categoria>) {
+  actualizar(id: number, { nombre, icono, orden, activo, padreId, ambito }: Partial<Categoria>) {
     return getPrisma().categoriaReporte.update({
       where: { id },
-      data: { nombre, icono, orden, activo, padreId },
+      data: { nombre, icono, orden, activo, padreId, ambito },
       select,
     });
   }

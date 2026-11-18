@@ -2,47 +2,28 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, CircleHelp, Search, Volume2, VolumeX } from 'lucide-react';
-import {
-  C2_CLIENTES_POR_HOJA,
-  ESTADO_SITIO_C2_LABEL,
-  type ClienteC2,
-  type EstadoSitioC2,
-  type FilaSitioC2,
-  type SitioC2,
-} from '@platinum/shared';
+import { C2_CLIENTES_POR_HOJA, type ClienteC2, type FilaSitioC2, type SitioC2 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Button, Card, EmptyState, Input, Pagination, Spinner, cn } from '../../components/ui';
 import { formatHora } from '../asistencia/formato';
 import { AyudaC2 } from './AyudaC2';
 import { AccionesSitio, type AccionC2 } from './AccionesSitio';
 import { BitacoraC2 } from './BitacoraC2';
+import { EnSitio } from './EnSitio';
 import { AvisarModal, NotaModal } from './ModalesC2';
-import { QuePasa } from './QuePasa';
 import { ReporteC2Modal } from './ReporteC2Modal';
 import { SosC2 } from './SosC2';
 import { c2Service } from './c2.service';
-import { ESTILO, LEYENDA, ayudaYaVista, marcarAyudaVista, minutosHace, textoDuracion, useAhora } from './c2.estilos';
+import { ayudaYaVista, marcarAyudaVista, useAhora } from './c2.estilos';
 import { useSonidoC2 } from './sonidoC2';
 
 const REFRESCO_MS = 15_000;
-/** Cubiertos y sin turno de un cliente: si son más de estos, se esconden tras "Ver los N". */
-const CUBIERTOS_VISIBLES = 3;
 
-const esProblema = (e: EstadoSitioC2) => e === 'sos' || e === 'solo' || e === 'parcial' || e === 'por_llegar';
+const conSos = (s: SitioC2) => s.estado === 'sos';
 
-function EstadoPunto({ estado }: { estado: EstadoSitioC2 }) {
-  return (
-    <span className={cn('inline-flex items-center gap-2 text-sm font-bold uppercase', ESTILO[estado].texto)}>
-      <span className={cn('size-2.5 shrink-0 rounded-full', ESTILO[estado].punto)} aria-hidden />
-      {ESTADO_SITIO_C2_LABEL[estado]}
-    </span>
-  );
-}
-
-function Contador({ n, etiqueta, tono }: { n: number; etiqueta: string; tono: 'red' | 'amber' | 'dark' }) {
+function Contador({ n, etiqueta, tono }: { n: number; etiqueta: string; tono: 'red' | 'dark' }) {
   const colores = {
     red: n > 0 ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-500',
-    amber: n > 0 ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500',
     dark: 'bg-slate-100 text-slate-700',
   }[tono];
   return (
@@ -52,51 +33,22 @@ function Contador({ n, etiqueta, tono }: { n: number; etiqueta: string; tono: 'r
   );
 }
 
-function Hace({ sitio, ahora }: { sitio: SitioC2; ahora: number }) {
-  const desde = sitio.desde ?? (sitio.estado === 'por_llegar' ? (sitio.guardias[0]?.horario?.entrada ?? null) : null);
-  const min = minutosHace(desde, ahora);
-  if (min === null) return <span className="text-slate-300">—</span>;
-  return <span className={cn('text-sm font-bold tabular-nums', ESTILO[sitio.estado].texto)}>{textoDuracion(min)}</span>;
-}
-
-/** Por qué un sitio está mal, en una frase (para el resumen del cliente cerrado). */
-function razon(s: SitioC2, ahora: number) {
-  const min = minutosHace(s.desde, ahora);
-  const tiempo = min === null ? '' : ` (${textoDuracion(min)})`;
-  const faltan = s.guardias.filter((g) => !g.presente).map((g) => g.nombre);
-  switch (s.estado) {
-    case 'solo':
-      return `sin guardia${tiempo}`;
-    case 'parcial':
-      return `falta ${faltan.join(', ')}${tiempo}`;
-    case 'por_llegar':
-      return `debe entrar ${faltan.join(', ')}`;
-    case 'sos':
-      return 'SOS';
-    default:
-      return '';
-  }
-}
-
 type AlAccionar = (accion: AccionC2, sitio: SitioC2, cliente: string) => void;
 
 /** Una fila de la tabla de escritorio. El nombre del cliente se oculta en la vista agrupada (ya sale arriba). */
-function FilaSitio({ cliente, mostrarCliente = true, sitio, ahora, onAccion }: { cliente: string; mostrarCliente?: boolean; sitio: SitioC2; ahora: number; onAccion: AlAccionar }) {
-  const e = ESTILO[sitio.estado];
+function FilaSitio({ cliente, mostrarCliente = true, sitio, onAccion }: { cliente: string; mostrarCliente?: boolean; sitio: SitioC2; onAccion: AlAccionar }) {
+  const sos = conSos(sitio);
   return (
-    <tr className={cn('border-t border-slate-100 align-top', e.fila)}>
-      <td className={cn('border-l-4 py-3 pl-3 pr-2 text-sm font-bold uppercase tracking-wide text-slate-700', e.barra)}>{mostrarCliente ? cliente : ''}</td>
+    <tr className={cn('border-t border-slate-100 align-top', sos && 'bg-red-100')}>
+      <td className={cn('border-l-4 py-3 pl-3 pr-2 text-sm font-bold uppercase tracking-wide text-slate-700', sos ? 'border-l-red-600' : 'border-l-transparent')}>
+        {mostrarCliente ? cliente : ''}
+      </td>
       <td className="px-2 py-3">
         <p className="text-sm font-semibold text-slate-900">{sitio.nombre}</p>
+        {sos && <p className="text-xs font-bold uppercase text-red-700">SOS activo</p>}
       </td>
       <td className="px-2 py-3">
-        <EstadoPunto estado={sitio.estado} />
-      </td>
-      <td className="px-2 py-3">
-        <Hace sitio={sitio} ahora={ahora} />
-      </td>
-      <td className="px-2 py-3">
-        <QuePasa sitio={sitio} />
+        <EnSitio sitio={sitio} />
       </td>
       <td className="py-3 pr-3 pl-2">
         <AccionesSitio sitio={sitio} onAccion={(a) => onAccion(a, sitio, cliente)} />
@@ -105,22 +57,17 @@ function FilaSitio({ cliente, mostrarCliente = true, sitio, ahora, onAccion }: {
   );
 }
 
-function TarjetaSitio({ cliente, mostrarCliente = true, sitio, ahora, onAccion }: { cliente: string; mostrarCliente?: boolean; sitio: SitioC2; ahora: number; onAccion: AlAccionar }) {
-  const e = ESTILO[sitio.estado];
+function TarjetaSitio({ cliente, mostrarCliente = true, sitio, onAccion }: { cliente: string; mostrarCliente?: boolean; sitio: SitioC2; onAccion: AlAccionar }) {
+  const sos = conSos(sitio);
   return (
-    <div className={cn('rounded-xl border border-slate-200 border-l-4 p-3', e.barra, e.fila || 'bg-white')}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          {mostrarCliente && <p className="truncate text-xs font-bold uppercase tracking-wide text-slate-500">{cliente}</p>}
-          <p className="truncate text-sm font-semibold text-slate-900">{sitio.nombre}</p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-0.5">
-          <EstadoPunto estado={sitio.estado} />
-          <Hace sitio={sitio} ahora={ahora} />
-        </div>
+    <div className={cn('rounded-xl border border-slate-200 border-l-4 p-3', sos ? 'border-l-red-600 bg-red-100' : 'border-l-transparent bg-white')}>
+      <div className="min-w-0">
+        {mostrarCliente && <p className="truncate text-xs font-bold uppercase tracking-wide text-slate-500">{cliente}</p>}
+        <p className="truncate text-sm font-semibold text-slate-900">{sitio.nombre}</p>
+        {sos && <p className="text-xs font-bold uppercase text-red-700">SOS activo</p>}
       </div>
       <div className="mt-3">
-        <QuePasa sitio={sitio} />
+        <EnSitio sitio={sitio} />
       </div>
       <div className="mt-3 border-t border-slate-200/70 pt-2">
         <AccionesSitio sitio={sitio} onAccion={(a) => onAccion(a, sitio, cliente)} />
@@ -129,49 +76,29 @@ function TarjetaSitio({ cliente, mostrarCliente = true, sitio, ahora, onAccion }
   );
 }
 
-/** Encabezado del cliente en la vista agrupada: nunca vacío, resume lo que pasa dentro. */
-function ResumenCliente({ c, ahora }: { c: ClienteC2; ahora: number }) {
-  const solos = c.sitios.filter((s) => s.estado === 'solo').length;
-  const parciales = c.sitios.filter((s) => s.estado === 'parcial').length;
-  const sos = c.sitios.filter((s) => s.estado === 'sos').length;
-  const problemas = c.sitios.filter((s) => esProblema(s.estado));
-  const conteo = [sos ? `${sos} SOS` : null, solos ? `${solos} solo${solos > 1 ? 's' : ''}` : null, parciales ? `${parciales} parcial${parciales > 1 ? 'es' : ''}` : null]
-    .filter(Boolean)
-    .join(' · ');
+/** Encabezado del cliente en la vista agrupada. */
+function ResumenCliente({ c }: { c: ClienteC2 }) {
   return (
-    <span className="grid min-w-0 grid-cols-1 gap-0.5">
-      <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-        <span className="text-sm font-bold uppercase tracking-wide text-slate-800">{c.nombre}</span>
-        <span className="text-xs text-slate-500">
-          {c.sitios.length} sitio{c.sitios.length > 1 ? 's' : ''}
-        </span>
-        {conteo ? <span className={cn('text-xs font-bold', ESTILO[c.estado].texto)}>{conteo}</span> : <EstadoPunto estado={c.estado} />}
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+      <span className="text-sm font-bold uppercase tracking-wide text-slate-800">{c.nombre}</span>
+      <span className="text-xs text-slate-500">
+        {c.sitios.length} sitio{c.sitios.length > 1 ? 's' : ''}
       </span>
-      {problemas.length > 0 && (
-        <span className={cn('truncate text-xs', ESTILO[c.estado].texto)}>
-          {problemas
-            .slice(0, 2)
-            .map((s) => `${s.nombre} · ${razon(s, ahora)}`)
-            .join('   |   ')}
-          {problemas.length > 2 && `   |   +${problemas.length - 2} más`}
-        </span>
-      )}
+      {c.sos > 0 && <span className="text-xs font-bold text-red-700">{c.sos} SOS</span>}
     </span>
   );
 }
 
-const ENCABEZADOS = ['Cliente', 'Sitio', 'Estado', 'Hace', 'Qué pasa', 'Acciones'];
+const ENCABEZADOS = ['Cliente', 'Sitio', 'En el sitio', 'Acciones'];
 
 function EnVivo({ onAyuda }: { onAyuda: () => void }) {
   const [texto, setTexto] = useState('');
   const [q, setQ] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState<number>(C2_CLIENTES_POR_HOJA[0]);
-  const [problema, setProblema] = useState(false);
+  const [soloSos, setSoloSos] = useState(false);
   const [agrupar, setAgrupar] = useState(false);
-  const [estado, setEstado] = useState<EstadoSitioC2 | undefined>();
   const [manual, setManual] = useState<Record<number, boolean>>({});
-  const [verCubiertos, setVerCubiertos] = useState<Record<number, boolean>>({});
   const ahora = useAhora();
   // Acción del C2 en curso (nota, aviso o reporte) sobre un sitio.
   const [accion, setAccion] = useState<{ tipo: AccionC2; sitio: SitioC2; cliente: string } | null>(null);
@@ -185,7 +112,7 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
     return () => clearTimeout(t);
   }, [texto]);
 
-  const consulta = { q: q || undefined, page, limit, problema, agrupar, estado };
+  const consulta = { q: q || undefined, page, limit, conSos: soloSos, agrupar };
   const tablero = useQuery({
     queryKey: c2Service.keys.tablero(consulta),
     queryFn: () => c2Service.tablero(consulta),
@@ -194,18 +121,16 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
   });
   const datos = tablero.data;
 
-  // Qué está pendiente ahora: cada sitio solo y cada SOS. Sirve para el sonido (no depende de la hoja ni del filtro).
-  const alertas = useMemo(
-    () => [...(datos?.emergencias ?? []).map((e) => `sos:${e.id}`), ...(datos?.sitiosSolos ?? []).map((id) => `solo:${id}`)],
-    [datos],
-  );
+  // Qué está pendiente ahora: cada SOS. Sirve para el sonido (no depende de la hoja ni del filtro).
+  const alertas = useMemo(() => (datos?.emergencias ?? []).map((e) => `sos:${e.id}`), [datos]);
   const sonido = useSonidoC2(alertas);
 
   const cambiar = <T,>(poner: (v: T) => void) => (v: T) => {
     poner(v);
     setPage(1);
   };
-  const abierto = (c: ClienteC2) => manual[c.id] ?? c.sitios.some((s) => esProblema(s.estado));
+  // Un cliente con SOS arranca abierto; los demás, cerrados hasta que se toquen.
+  const abierto = (c: ClienteC2) => manual[c.id] ?? c.sos > 0;
   const total = datos?.total ?? 0;
   const vacio = !datos || total === 0;
 
@@ -223,8 +148,6 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
           />
         </div>
         <Contador n={datos?.resumen.sos ?? 0} etiqueta="SOS" tono="red" />
-        <Contador n={datos?.resumen.solos ?? 0} etiqueta="solos" tono="red" />
-        <Contador n={datos?.resumen.parciales ?? 0} etiqueta="parciales" tono="amber" />
         <Contador n={datos?.resumen.sitios ?? 0} etiqueta="sitios" tono="dark" />
         <div className="ml-auto flex items-center gap-2">
           {sonido.activo && sonido.sonando && (
@@ -249,17 +172,17 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
             {(
               [
                 [false, 'Todos'],
-                [true, 'Con problema'],
+                [true, 'Con SOS'],
               ] as const
             ).map(([valor, etiqueta]) => (
               <button
                 key={etiqueta}
                 type="button"
-                aria-pressed={problema === valor}
-                onClick={() => cambiar(setProblema)(valor)}
+                aria-pressed={soloSos === valor}
+                onClick={() => cambiar(setSoloSos)(valor)}
                 className={cn(
                   'rounded-md px-3 py-1 text-sm font-medium',
-                  problema === valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
+                  soloSos === valor ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900',
                 )}
               >
                 {etiqueta}
@@ -278,32 +201,6 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
         </label>
       </div>
 
-      {/* Leyenda: cada color se puede tocar para ver solo esos sitios. */}
-      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Colores: toca uno para ver solo esos sitios">
-        {LEYENDA.map((l) => (
-          <button
-            key={l.estado}
-            type="button"
-            title={l.explicacion}
-            aria-pressed={estado === l.estado}
-            onClick={() => cambiar(setEstado)(estado === l.estado ? undefined : l.estado)}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs ring-1 ring-inset',
-              estado === l.estado ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-700 ring-slate-200 hover:bg-slate-50',
-            )}
-          >
-            <span className={cn('size-2.5 rounded-full', ESTILO[l.estado].punto)} aria-hidden />
-            <strong>{l.nombre}</strong>
-            <span className="hidden md:inline">: {l.corta}</span>
-          </button>
-        ))}
-        {estado && (
-          <button type="button" onClick={() => cambiar(setEstado)(undefined)} className="px-2 text-xs font-medium text-brand-700 hover:underline">
-            Quitar filtro
-          </button>
-        )}
-      </div>
-
       {sonido.bloqueado && (
         <p role="alert" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
           El navegador no deja sonar. Toca cualquier parte de la pantalla.
@@ -311,7 +208,7 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
       )}
       {!sonido.activo && alertas.length > 0 && (
         <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-red-200">
-          Hay alertas sin atender y el sonido está apagado.
+          Hay un SOS sin atender y el sonido está apagado.
         </p>
       )}
 
@@ -326,12 +223,12 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
           <EmptyState title="No se pudo cargar" description="Se volverá a intentar solo en unos segundos." />
         ) : vacio ? (
           <EmptyState
-            title={q || problema || estado ? 'Sin resultados' : 'Todavía no hay sitios'}
+            title={q || soloSos ? 'Sin resultados' : 'Todavía no hay sitios'}
             description={
-              q || estado
-                ? 'Prueba con otro nombre o quita el filtro.'
-                : problema
-                  ? 'Ningún sitio necesita atención ahora.'
+              q
+                ? 'Prueba con otro nombre.'
+                : soloSos
+                  ? 'Ningún sitio tiene un SOS ahora.'
                   : 'Cuando haya clientes y sitios activos aparecerán aquí.'
             }
           />
@@ -340,10 +237,8 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
             {/* Escritorio: tabla con anchos fijos para que encabezado y filas coincidan */}
             <table className="hidden w-full table-fixed text-left md:table">
               <colgroup>
-                <col className="w-[15%]" />
-                <col className="w-[13%]" />
-                <col className="w-[11%]" />
-                <col className="w-[8%]" />
+                <col className="w-[18%]" />
+                <col className="w-[18%]" />
                 <col />
                 <col className="w-[10.5rem]" />
               </colgroup>
@@ -357,50 +252,26 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
                 </tr>
               </thead>
               <tbody>
-                {!agrupar &&
-                  datos.sitios.map((f: FilaSitioC2) => <FilaSitio key={f.sitio.id} cliente={f.cliente.nombre} sitio={f.sitio} ahora={ahora} onAccion={alAccionar} />)}
+                {!agrupar && datos.sitios.map((f: FilaSitioC2) => <FilaSitio key={f.sitio.id} cliente={f.cliente.nombre} sitio={f.sitio} onAccion={alAccionar} />)}
                 {agrupar &&
-                  datos.clientes.map((c) => {
-                    const mal = c.sitios.filter((s) => esProblema(s.estado));
-                    const bien = c.sitios.filter((s) => !esProblema(s.estado));
-                    const colapsar = bien.length > CUBIERTOS_VISIBLES && !verCubiertos[c.id];
-                    return (
-                      <Fragment key={c.id}>
-                        <tr className={cn('border-t border-slate-200', ESTILO[c.estado].fila || 'bg-slate-50')}>
-                          <td colSpan={6} className="p-0">
-                            <button
-                              type="button"
-                              onClick={() => setManual((m) => ({ ...m, [c.id]: !abierto(c) }))}
-                              aria-expanded={abierto(c)}
-                              className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
-                            >
-                              {abierto(c) ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
-                              <ResumenCliente c={c} ahora={ahora} />
-                            </button>
-                          </td>
-                        </tr>
-                        {abierto(c) && (
-                          <>
-                            {mal.map((s) => (
-                              <FilaSitio key={s.id} cliente={c.nombre} mostrarCliente={false} sitio={s} ahora={ahora} onAccion={alAccionar} />
-                            ))}
-                            {(colapsar ? [] : bien).map((s) => (
-                              <FilaSitio key={s.id} cliente={c.nombre} mostrarCliente={false} sitio={s} ahora={ahora} onAccion={alAccionar} />
-                            ))}
-                            {colapsar && (
-                              <tr className="border-t border-slate-100">
-                                <td colSpan={6} className="px-4 py-2">
-                                  <button type="button" onClick={() => setVerCubiertos((v) => ({ ...v, [c.id]: true }))} className="text-sm font-medium text-brand-700 hover:underline">
-                                    Ver los {bien.length} sitios cubiertos o sin turno
-                                  </button>
-                                </td>
-                              </tr>
-                            )}
-                          </>
-                        )}
-                      </Fragment>
-                    );
-                  })}
+                  datos.clientes.map((c) => (
+                    <Fragment key={c.id}>
+                      <tr className={cn('border-t border-slate-200', c.sos > 0 ? 'bg-red-100' : 'bg-slate-50')}>
+                        <td colSpan={ENCABEZADOS.length} className="p-0">
+                          <button
+                            type="button"
+                            onClick={() => setManual((m) => ({ ...m, [c.id]: !abierto(c) }))}
+                            aria-expanded={abierto(c)}
+                            className="flex w-full items-center gap-2 px-4 py-2.5 text-left"
+                          >
+                            {abierto(c) ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
+                            <ResumenCliente c={c} />
+                          </button>
+                        </td>
+                      </tr>
+                      {abierto(c) && c.sitios.map((s) => <FilaSitio key={s.id} cliente={c.nombre} mostrarCliente={false} sitio={s} onAccion={alAccionar} />)}
+                    </Fragment>
+                  ))}
               </tbody>
             </table>
 
@@ -409,41 +280,31 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
               {!agrupar && (
                 <div className="grid grid-cols-1 gap-2 p-3">
                   {datos.sitios.map((f) => (
-                    <TarjetaSitio key={f.sitio.id} cliente={f.cliente.nombre} sitio={f.sitio} ahora={ahora} onAccion={alAccionar} />
+                    <TarjetaSitio key={f.sitio.id} cliente={f.cliente.nombre} sitio={f.sitio} onAccion={alAccionar} />
                   ))}
                 </div>
               )}
               {agrupar &&
-                datos.clientes.map((c) => {
-                  const mal = c.sitios.filter((s) => esProblema(s.estado));
-                  const bien = c.sitios.filter((s) => !esProblema(s.estado));
-                  const colapsar = bien.length > CUBIERTOS_VISIBLES && !verCubiertos[c.id];
-                  return (
-                    <div key={c.id} className="border-t border-slate-200 first:border-t-0">
-                      <button
-                        type="button"
-                        onClick={() => setManual((m) => ({ ...m, [c.id]: !abierto(c) }))}
-                        aria-expanded={abierto(c)}
-                        className={cn('flex w-full items-start gap-2 px-3 py-3 text-left', ESTILO[c.estado].fila || 'bg-slate-50')}
-                      >
-                        {abierto(c) ? <ChevronDown className="mt-0.5 size-4 shrink-0" aria-hidden /> : <ChevronRight className="mt-0.5 size-4 shrink-0" aria-hidden />}
-                        <ResumenCliente c={c} ahora={ahora} />
-                      </button>
-                      {abierto(c) && (
-                        <div className="grid grid-cols-1 gap-2 p-3">
-                          {[...mal, ...(colapsar ? [] : bien)].map((s) => (
-                            <TarjetaSitio key={s.id} cliente={c.nombre} mostrarCliente={false} sitio={s} ahora={ahora} onAccion={alAccionar} />
-                          ))}
-                          {colapsar && (
-                            <button type="button" onClick={() => setVerCubiertos((v) => ({ ...v, [c.id]: true }))} className="text-left text-sm font-medium text-brand-700">
-                              Ver los {bien.length} sitios cubiertos o sin turno
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                datos.clientes.map((c) => (
+                  <div key={c.id} className="border-t border-slate-200 first:border-t-0">
+                    <button
+                      type="button"
+                      onClick={() => setManual((m) => ({ ...m, [c.id]: !abierto(c) }))}
+                      aria-expanded={abierto(c)}
+                      className={cn('flex w-full items-start gap-2 px-3 py-3 text-left', c.sos > 0 ? 'bg-red-100' : 'bg-slate-50')}
+                    >
+                      {abierto(c) ? <ChevronDown className="mt-0.5 size-4 shrink-0" aria-hidden /> : <ChevronRight className="mt-0.5 size-4 shrink-0" aria-hidden />}
+                      <ResumenCliente c={c} />
+                    </button>
+                    {abierto(c) && (
+                      <div className="grid grid-cols-1 gap-2 p-3">
+                        {c.sitios.map((s) => (
+                          <TarjetaSitio key={s.id} cliente={c.nombre} mostrarCliente={false} sitio={s} onAccion={alAccionar} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
             </div>
           </>
         )}
@@ -471,7 +332,6 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
       {accion?.tipo === 'avisar' && (
         <AvisarModal
           sitio={{ id: accion.sitio.id, nombre: accion.sitio.nombre, cliente: accion.cliente }}
-          estado={accion.sitio.estado}
           supervisor={accion.sitio.supervisor?.nombre ?? null}
           onClose={() => setAccion(null)}
         />
@@ -481,7 +341,7 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
   );
 }
 
-/** Monitoreo del C2 (A-61): qué sitios tienen guardia ahora y el historial de los que se quedaron solos. */
+/** Sala de emergencias del C2 (A-61, A-97): los SOS arriba y la lista de sitios con quién está en cada uno. */
 export function C2Page() {
   const [buscar] = useSearchParams();
   const [vista, setVista] = useState<'vivo' | 'bitacora'>(() => (buscar.get('vista') === 'bitacora' ? 'bitacora' : 'vivo'));
@@ -494,8 +354,8 @@ export function C2Page() {
   return (
     <>
       <PageHeader
-        title="C2 · Monitoreo de sitios"
-        subtitle="Lo peor aparece arriba"
+        title="C2 · Sala de emergencias"
+        subtitle="Los SOS aparecen arriba"
         actions={
           <div className="inline-flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Vista">
             {(

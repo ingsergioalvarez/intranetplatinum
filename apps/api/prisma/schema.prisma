@@ -396,6 +396,8 @@ model CategoriaReporte {
   icono     String?            @db.VarChar(40)
   orden     Int                @default(0)
   activo    Boolean            @default(true)
+  /// A quién se le ofrece: guardia (y supervisor/admin), C2 o ambos. Las subcategorías siguen a su principal.
+  ambito    AmbitoCategoria    @default(guardia)
   createdAt DateTime           @default(now()) @map("created_at")
   updatedAt DateTime           @updatedAt @map("updated_at")
   padre     CategoriaReporte?  @relation("CategoriaHijas", fields: [padreId], references: [id])
@@ -404,6 +406,12 @@ model CategoriaReporte {
 
   @@index([padreId, activo])
   @@map("categorias_reporte")
+}
+
+enum AmbitoCategoria {
+  guardia
+  c2
+  ambos
 }
 
 enum PrioridadReporte {

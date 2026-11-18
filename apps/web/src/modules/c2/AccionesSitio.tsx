@@ -9,7 +9,7 @@ const BOTON =
   'inline-flex size-9 items-center justify-center rounded-full bg-white text-slate-600 ring-1 ring-slate-200 ring-inset hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-brand-500';
 
 /** "Llamar": abre los números del supervisor del sitio (el personal y el de la empresa), uno por botón. */
-function Llamar({ sitio, tenue }: { sitio: SitioC2; tenue: boolean }) {
+function Llamar({ sitio }: { sitio: SitioC2 }) {
   const [abierto, setAbierto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const telefonos = sitio.supervisor?.telefonos ?? [];
@@ -39,7 +39,7 @@ function Llamar({ sitio, tenue }: { sitio: SitioC2; tenue: boolean }) {
         aria-label={etiqueta}
         title={telefonos.length ? 'Llamar al supervisor' : 'Este sitio no tiene supervisor con teléfono'}
         disabled={telefonos.length === 0}
-        className={cn(BOTON, tenue && 'opacity-60 hover:opacity-100', 'disabled:cursor-not-allowed disabled:opacity-30')}
+        className={cn(BOTON, 'disabled:cursor-not-allowed disabled:opacity-30')}
       >
         <Phone className="size-4" aria-hidden />
       </button>
@@ -71,13 +71,12 @@ const ACCIONES: { accion: AccionC2; icono: LucideIcon; titulo: string }[] = [
 
 /**
  * Acciones del C2 sobre un sitio (A-80), solo iconos: llamar al supervisor, avisarle, anotar y reportar. Están en todas las
- * filas (el C2 también puede ver algo en un sitio cubierto), más tenues en las que no tienen problema.
+ * filas: el C2 puede ver algo en cualquier sitio.
  */
 export function AccionesSitio({ sitio, onAccion }: { sitio: SitioC2; onAccion: (accion: AccionC2) => void }) {
-  const tenue = sitio.estado === 'cubierto' || sitio.estado === 'sin_turno';
   return (
     <div className="flex items-center justify-end gap-1.5" role="group" aria-label={`Acciones de ${sitio.nombre}`}>
-      <Llamar sitio={sitio} tenue={tenue} />
+      <Llamar sitio={sitio} />
       {ACCIONES.map(({ accion, icono: Icono, titulo }) => (
         <button
           key={accion}
@@ -85,7 +84,7 @@ export function AccionesSitio({ sitio, onAccion }: { sitio: SitioC2; onAccion: (
           onClick={() => onAccion(accion)}
           title={titulo}
           aria-label={`${titulo}: ${sitio.nombre}`}
-          className={cn(BOTON, tenue && 'opacity-60 hover:opacity-100')}
+          className={BOTON}
         >
           <Icono className="size-4" aria-hidden />
         </button>

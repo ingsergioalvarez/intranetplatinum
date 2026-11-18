@@ -83,6 +83,7 @@ describe('categorías', () => {
       icono: null,
       orden: 0,
       activo: true,
+      ambito: 'guardia' as const,
     });
     const arbol = armarArbol([c(1, null), c(2, 1), c(3, 1), c(4, null), c(5, 99)]);
     expect(arbol.map((n) => [n.id, n.hijas.map((h) => h.id)])).toEqual([
@@ -459,8 +460,12 @@ describe('reportes del C2 (A-80)', () => {
     expect(vistas.at(-1)).toEqual({ tipo: 'ninguno' });
   });
 
-  it('el cliente y los guardias no ven los reportes que levanta el C2; supervisor y admin, sí', () => {
-    const sinC2 = { creadoPor: { rol: { clave: { not: ROLES.C2 } } } };
+  it('el cliente y los guardias no ven los reportes internos del C2; supervisor y admin, sí', () => {
+    // Internos del C2: los que él levantó y los de una categoría solo del C2 (A-98), aunque los haya levantado un admin.
+    const sinC2 = {
+      creadoPor: { rol: { clave: { not: ROLES.C2 } } },
+      categoria: { OR: [{ padreId: null, ambito: { not: 'c2' } }, { padreId: { not: null }, padre: { ambito: { not: 'c2' } } }] },
+    };
     expect(whereVisibilidad({ tipo: 'cliente', clienteId: 1 })).toEqual({ clienteId: 1, ...sinC2 });
     expect(whereVisibilidad({ tipo: 'guardia', usuarioId: 3, hoy: '2026-10-13' })).toMatchObject(sinC2);
     expect(whereVisibilidad({ tipo: 'todos' })).toEqual({});

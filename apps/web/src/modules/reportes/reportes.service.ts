@@ -32,9 +32,9 @@ export const reportesService = {
 export const categoriasService = {
   keys: {
     all: ['categorias'] as const,
-    arbol: (todas: boolean) => ['categorias', todas] as const,
+    arbol: (todas: boolean, para?: 'guardia' | 'c2') => ['categorias', todas, para ?? null] as const,
   },
-  arbol: (todas = false) => api.get<CategoriaNodo[]>('/categorias', { query: { todas: todas || undefined } }),
+  arbol: (todas = false, para?: 'guardia' | 'c2') => api.get<CategoriaNodo[]>('/categorias', { query: { todas: todas || undefined, para } }),
   crear: (data: CategoriaCreate) => api.post<Categoria>('/categorias', data),
   actualizar: (id: number, data: CategoriaUpdate) => api.patch<Categoria>(`/categorias/${id}`, data),
 };

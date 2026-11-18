@@ -189,6 +189,18 @@ describe('reportes internos del C2 (A-80)', () => {
     expect(repo.destinatarios()).toEqual([1, 90]);
   });
 
+  it('un reporte en una categoría solo del C2 es interno aunque lo haya levantado un admin (A-98)', async () => {
+    repo.guardias = [30];
+    repo.clientes = [15];
+    repo.reglas = { porDefecto: 'ambos', porPrioridad: {} };
+    const r = { ...reporte('alta'), creadoPorRol: 'admin' as const, categoria: { id: 7, nombre: 'Alguien durmiendo', padre: null, ambito: 'c2' as const } };
+    await notificador.reporteCreado(r, 5);
+    expect(repo.destinatarios()).toEqual([1, 2, 9]);
+    expect(repo.destinatarios()).not.toContain(15);
+    expect(repo.destinatarios()).not.toContain(30);
+    expect(repo.correos).toEqual([]);
+  });
+
   it('un reporte normal sigue avisando como siempre', async () => {
     repo.clientes = [15];
     repo.reglas = { porDefecto: 'ambos', porPrioridad: {} };

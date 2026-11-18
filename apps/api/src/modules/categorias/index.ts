@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
+  ROLES,
   categoriaCreateSchema,
   categoriaUpdateSchema,
   idParamSchema,
@@ -31,13 +32,17 @@ class CategoriasController extends BaseController {
     super();
   }
 
-  /** Activas para todos; `?todas=true` (incluye inactivas) solo para quien administra el catálogo. */
+  /**
+   * Activas para todos; `?todas=true` (incluye inactivas) solo para quien administra el catálogo. Las categorías del
+   * C2 (A-98) se reparten por rol: guardias y clientes solo ven las suyas, el C2 solo las del C2 y supervisor y admin
+   * ven todas o las que pidan con `?para=`.
+   */
   list = async (req: Request, res: Response) => {
-    const todas = this.query<{ todas?: boolean }>(req).todas ?? false;
-    if (todas && !tienePermiso(this.currentUser(req), PERMISOS.CATALOGOS_ADMINISTRAR)) {
-      throw HttpError.forbidden();
-    }
-    return this.ok(res, await this.service.arbol(todas));
+    const { todas = false, para } = this.query<{ todas?: boolean; para?: 'guardia' | 'c2' }>(req);
+    const user = this.currentUser(req);
+    if (todas && !tienePermiso(user, PERMISOS.CATALOGOS_ADMINISTRAR)) throw HttpError.forbidden();
+    const ambito = user.rol === ROLES.C2 ? 'c2' : user.rol === ROLES.GUARDIA || user.rol === ROLES.CLIENTE ? 'guardia' : para;
+    return this.ok(res, await this.service.arbol(todas, ambito));
   };
 
   create = async (req: Request, res: Response) =>
@@ -64,7 +69,7 @@ export function createCategoriasModule({
 
   const router = Router();
   router.use(authenticate);
-  router.get('/', validate({ query: z.object({ todas: z.stringbool().optional() }) }), c.list);
+  router.get('/', validate({ query: z.object({ todas: z.stringbool().optional(), para: z.enum(['guardia', 'c2']).optional() }) }), c.list);
   router.post('/', administrar, validate({ body: categoriaCreateSchema }), c.create);
   router.patch(
     '/:id',

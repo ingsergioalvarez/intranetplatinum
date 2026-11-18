@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { NOTA_C2_MAX, avisoSupervisorC2Schema, notaC2Schema, type EstadoSitioC2 } from '@platinum/shared';
+import { NOTA_C2_MAX, avisoSupervisorC2Schema, notaC2Schema } from '@platinum/shared';
 import { FormField, FormModal, Input, Textarea, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
@@ -59,15 +59,8 @@ export function NotaModal({ sitio, onClose }: { sitio: Destino; onClose: () => v
   );
 }
 
-/** Frase que lleva el aviso según cómo está el sitio (la misma que arma el servidor). */
-const SITUACION: Partial<Record<EstadoSitioC2, string>> = {
-  solo: 'no tiene guardia',
-  parcial: 'tiene la guardia incompleta',
-  por_llegar: 'está por recibir a su guardia',
-};
-
 /** Avisar al supervisor (A-80): pide confirmar, muestra el texto que se manda y deja agregar algo más. */
-export function AvisarModal({ sitio, estado, supervisor, onClose }: { sitio: Destino; estado: EstadoSitioC2; supervisor: string | null; onClose: () => void }) {
+export function AvisarModal({ sitio, supervisor, onClose }: { sitio: Destino; supervisor: string | null; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState<string | undefined>();
@@ -98,7 +91,7 @@ export function AvisarModal({ sitio, estado, supervisor, onClose }: { sitio: Des
       <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200 ring-inset">
         Le llega {supervisor ? <strong>a {supervisor}</strong> : 'al supervisor'} y al administrador del sitio:
         <span className="mt-1 block font-medium text-slate-900">
-          "El C2 reporta que {sitio.nombre} ({sitio.cliente}) {SITUACION[estado] ?? 'necesita atención'}"
+          "El C2 reporta que {sitio.nombre} ({sitio.cliente}) necesita atención"
         </span>
       </p>
       <FormField label="Agregar un mensaje (opcional)" error={error}>

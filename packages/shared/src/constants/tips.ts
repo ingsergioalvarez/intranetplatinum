@@ -218,14 +218,14 @@ export const TIPS: readonly Tip[] = [
     id: 'c2-sonido',
     titulo: 'Activa el sonido de tu pantalla',
     texto:
-      'Al entrar a tu pantalla toca "Activar sonido". Sin eso el navegador no deja sonar y podrías no enterarte de un sitio solo o de un SOS. Con "Silenciar" apagas lo que hay ahora; si aparece algo nuevo, vuelve a sonar.',
+      'Al entrar a tu pantalla toca "Activar sonido". Sin eso el navegador no deja sonar y podrías no enterarte de un SOS. Con "Silenciar" apagas lo que hay ahora; si llega otro SOS, vuelve a sonar.',
     roles: [C2],
   },
   {
-    id: 'c2-estados',
-    titulo: 'Qué significa cada estado de un sitio',
+    id: 'c2-sitios',
+    titulo: 'Qué ves en la lista de sitios',
     texto:
-      '"Solo" quiere decir que pasaron 15 minutos de la hora del turno y nadie ha checado. "Parcial": debían estar dos o más y falta alguno. "Por llegar" todavía no es problema, y "Sin turno" tampoco: a esa hora no debe haber nadie. Con "Con problema" ves solo lo que necesita atención, y al tocar un color ves solo esos sitios.',
+      'Cada fila es un sitio y la columna "En el sitio" dice quién está ahora, con su foto y la hora a la que entró. Si dice "Sin guardia registrado", nadie ha checado: no es una alerta. Un sitio con SOS sube arriba y se pinta de rojo; con "Con SOS" ves solo esos.',
     roles: [C2],
   },
   {
@@ -239,7 +239,7 @@ export const TIPS: readonly Tip[] = [
     id: 'c2-bitacora',
     titulo: 'Todo queda en la bitácora',
     texto:
-      'En la pestaña Bitácora ves, por día, lo que pasó con los sitios (solo, parcial, cubierto), los SOS y lo que hiciste tú: notas, avisos y reportes. Lo registra el sistema solo y puedes filtrar por sitio, cliente o tipo.',
+      'En la pestaña Bitácora ves, por día, los SOS y lo que hiciste tú: notas, avisos y reportes. Lo registra el sistema solo y puedes filtrar por sitio, cliente o tipo.',
     roles: [C2],
   },
   {

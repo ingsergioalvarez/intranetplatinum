@@ -99,14 +99,20 @@ describe('calcularSitio (A-61)', () => {
 });
 
 describe('agruparPorCliente', () => {
-  it('el cliente toma el peor estado y los peores van primero', () => {
+  it('primero los clientes y sitios con SOS y después por nombre (A-97)', () => {
     const a = { cliente: { id: 1, nombre: 'Bravo' }, sitio: calcularSitio(sitio(1), [presente(1, 1)], AHORA) };
     const b = { cliente: { id: 2, nombre: 'Alfa' }, sitio: calcularSitio(sitio(2), [presente(2, 2)], AHORA) };
-    const c = { cliente: { id: 1, nombre: 'Bravo' }, sitio: calcularSitio(sitio(3), [sinChecar(3, 3, 40, 'no_se_presento')], AHORA) };
+    const c = { cliente: { id: 1, nombre: 'Bravo' }, sitio: { ...calcularSitio(sitio(3, 'Zeta'), [], AHORA), estado: 'sos' as const } };
     const r = agruparPorCliente([a, b, c]);
     expect(r.map((x) => x.nombre)).toEqual(['Bravo', 'Alfa']);
-    expect(r[0]).toMatchObject({ estado: 'solo', solos: 1 });
-    expect(r[0].sitios.map((s) => s.id)).toEqual([3, 1]);
+    expect(r[0].sos).toBe(1);
+    expect(r[0].sitios.map((x) => x.id)).toEqual([3, 1]);
+  });
+
+  it('sin SOS, todo va por orden alfabético', () => {
+    const a = { cliente: { id: 1, nombre: 'Bravo' }, sitio: calcularSitio(sitio(1), [sinChecar(1, 1, 40, 'no_se_presento')], AHORA) };
+    const b = { cliente: { id: 2, nombre: 'Alfa' }, sitio: calcularSitio(sitio(2), [presente(2, 2)], AHORA) };
+    expect(agruparPorCliente([a, b]).map((x) => x.nombre)).toEqual(['Alfa', 'Bravo']);
   });
 });
 
@@ -194,19 +200,19 @@ function servicio(repo: MemoriaC2, filas: FilaAsistencia[], avisos: { ids: numbe
   );
 }
 
-const Q = { page: 1, limit: 25, problema: false, agrupar: false } as const;
+const Q = { page: 1, limit: 25, conSos: false, agrupar: false } as const;
 
 describe('C2Service.tablero', () => {
   const dosClientes = () =>
     new MemoriaC2([sitio(1, 'Torre Norte', { id: 1, nombre: 'Torre' }), sitio(2, 'Plaza', { id: 2, nombre: 'Plaza' })]);
 
-  it('vista normal: una fila por sitio, lo peor primero, con los conteos de todos los sitios', async () => {
+  it('vista normal: una fila por sitio, por cliente y nombre, con los conteos de todos los sitios', async () => {
     const filas = [sinChecar(1, 1, 40, 'no_se_presento'), presente(2, 2)];
     const t = await servicio(dosClientes(), filas).tablero(Q, usuario);
-    expect(t.resumen).toMatchObject({ sitios: 2, solos: 1, parciales: 0, sos: 0 });
-    expect(t.sitiosSolos).toEqual([1]);
+    expect(t.resumen).toEqual({ sitios: 2, sos: 0 });
     expect(t.clientes).toEqual([]);
-    expect(t.sitios.map((f) => `${f.cliente.nombre}/${f.sitio.nombre}/${f.sitio.estado}`)).toEqual(['Torre/Torre Norte/solo', 'Plaza/Plaza/cubierto']);
+    // Sin SOS, el estado de asistencia ya no ordena la lista: va por cliente (Plaza, Torre).
+    expect(t.sitios.map((f) => `${f.cliente.nombre}/${f.sitio.nombre}`)).toEqual(['Plaza/Plaza', 'Torre/Torre Norte']);
     expect(t.total).toBe(2);
   });
 
@@ -222,18 +228,21 @@ describe('C2Service.tablero', () => {
     expect(hoja2.total).toBe(2);
   });
 
-  it('"Con problema" deja solos, parciales, por llegar y SOS; tocar un estado deja solo ese', async () => {
-    const repo = new MemoriaC2([sitio(1), sitio(2), sitio(3), sitio(4)]);
-    const filas = [sinChecar(1, 1, 40, 'no_se_presento'), presente(2, 2), sinChecar(3, 3, 8, 'por_llegar')];
-    const s = () => servicio(repo, filas);
-    expect((await s().tablero({ ...Q, problema: true }, usuario)).sitios.map((f) => f.sitio.estado)).toEqual(['solo', 'por_llegar']);
-    expect((await s().tablero({ ...Q, estado: 'cubierto' }, usuario)).sitios.map((f) => f.sitio.id)).toEqual([2]);
-    expect((await s().tablero({ ...Q, estado: 'sin_turno' }, usuario)).sitios.map((f) => f.sitio.id)).toEqual([4]);
-    // Los conteos no cambian con el filtro.
-    expect((await s().tablero({ ...Q, problema: true }, usuario)).resumen.sitios).toBe(4);
+  it('"Con SOS" deja solo los sitios con una emergencia activa y los conteos no cambian', async () => {
+    const repo = new MemoriaC2([sitio(1), sitio(2), sitio(3)]);
+    const sos = { id: 5, sitio: { id: 2, nombre: 'Sitio 2' } } as unknown as Emergencia;
+    const s = () => servicio(repo, [sinChecar(1, 1, 40, 'no_se_presento'), presente(2, 2)], [], async () => ({ items: [sos], activas: 1 }));
+    expect((await s().tablero({ ...Q, conSos: true }, usuario)).sitios.map((f) => f.sitio.id)).toEqual([2]);
+    expect((await s().tablero(Q, usuario)).sitios.map((f) => f.sitio.id)).toEqual([2, 1, 3]);
+    expect((await s().tablero({ ...Q, conSos: true }, usuario)).resumen).toEqual({ sitios: 3, sos: 1 });
   });
 
-  it('agrupado: pagina por clientes, el peor primero, con todos sus sitios', async () => {
+  it('quién está en el sitio sigue llegando (nombre y foto) aunque ya no haya estados', async () => {
+    const t = await servicio(new MemoriaC2([sitio(1)]), [presente(1, 1)]).tablero(Q, usuario);
+    expect(t.sitios[0].sitio.guardias[0]).toMatchObject({ presente: true, nombre: 'Guardia 1', foto: '/foto/1' });
+  });
+
+  it('agrupado: pagina por clientes, por nombre, con todos sus sitios', async () => {
     const repo = new MemoriaC2([
       sitio(1, 'Norte', { id: 1, nombre: 'Torre' }),
       sitio(2, 'Sur', { id: 1, nombre: 'Torre' }),
@@ -242,8 +251,8 @@ describe('C2Service.tablero', () => {
     const filas = [sinChecar(1, 1, 40, 'no_se_presento'), presente(2, 2), presente(3, 3)];
     const t = await servicio(repo, filas).tablero({ ...Q, agrupar: true }, usuario);
     expect(t.sitios).toEqual([]);
-    expect(t.clientes.map((c) => c.nombre)).toEqual(['Torre', 'Banco']);
-    expect(t.clientes[0].sitios.map((x) => x.estado)).toEqual(['solo', 'cubierto']);
+    expect(t.clientes.map((c) => c.nombre)).toEqual(['Banco', 'Torre']);
+    expect(t.clientes[1].sitios.map((x) => x.nombre)).toEqual(['Norte', 'Sur']);
     expect(t.total).toBe(2);
     const chica = await servicio(repo, filas).tablero({ ...Q, agrupar: true, limit: 25, page: 2 }, usuario);
     expect(chica.clientes).toEqual([]);
@@ -266,93 +275,32 @@ describe('C2Service.tablero', () => {
   });
 });
 
-describe('C2Service.vigilar', () => {
-  it('abre el episodio y avisa una sola vez al C2 cuando el sitio se queda solo', async () => {
+describe('C2Service.vigilar (apagado en A-97)', () => {
+  it('un sitio solo ya no abre episodio, ni avisa al C2, ni escribe en la bitácora', async () => {
     const repo = new MemoriaC2([sitio(1, 'Torre Norte')]);
     const avisos: { ids: number[]; aviso: AvisoUsuario }[] = [];
     const s = servicio(repo, [sinChecar(1, 1, 37, 'no_se_presento')], avisos);
     await s.vigilar();
     await s.vigilar();
-    expect(repo.abiertos).toHaveLength(1);
-    expect(repo.abiertos[0].inicio.toISOString()).toBe(min(-37));
-    expect(avisos).toHaveLength(1);
-    expect(avisos[0].ids).toEqual([900]);
-    expect(avisos[0].aviso).toMatchObject({ tipo: 'c2_sitio', titulo: 'Sitio sin guardia', urgente: true });
-    expect(avisos[0].aviso.mensaje).toContain('Torre Norte');
+    expect(repo.abiertos).toHaveLength(0);
+    expect(avisos).toHaveLength(0);
+    expect(repo.eventos_).toEqual([]);
   });
 
-  it('al llegar alguien cierra el episodio y avisa que ya hay guardia', async () => {
+  it('cierra en silencio el episodio que hubiera quedado abierto', async () => {
     const repo = new MemoriaC2([sitio(1)]);
     repo.abiertos = [{ id: 7, sitioId: 1, inicio: new Date(min(-40)) }];
     const avisos: { ids: number[]; aviso: AvisoUsuario }[] = [];
     await servicio(repo, [presente(1, 1)], avisos).vigilar();
-    expect(repo.cerrados).toEqual([{ id: 7, fin: AHORA, cubierto: true }]);
-    expect(avisos[0].aviso).toMatchObject({ titulo: 'Sitio con guardia' });
-    expect(avisos[0].aviso.urgente).toBeFalsy();
-  });
-
-  it('si el turno acabó sin que llegara nadie, cierra sin avisar que hay guardia', async () => {
-    const repo = new MemoriaC2([sitio(1)]);
-    repo.abiertos = [{ id: 7, sitioId: 1, inicio: new Date(min(-800)) }];
-    const avisos: { ids: number[]; aviso: AvisoUsuario }[] = [];
-    await servicio(repo, [], avisos).vigilar();
     expect(repo.cerrados).toEqual([{ id: 7, fin: AHORA, cubierto: false }]);
     expect(avisos).toHaveLength(0);
-  });
-
-  it('el retardo o la salida no generan avisos para el C2', async () => {
-    const repo = new MemoriaC2([sitio(1)]);
-    const avisos: { ids: number[]; aviso: AvisoUsuario }[] = [];
-    await servicio(repo, [presente(1, 1, -50)], avisos).vigilar();
-    expect(avisos).toHaveLength(0);
-    expect(repo.abiertos).toHaveLength(0);
   });
 });
 
 describe('bitácora del C2 (A-80)', () => {
-  const tipos = (repo: MemoriaC2) => repo.eventos_.map((e) => e.tipo);
-
-  it('registra cuando un sitio queda solo (con la hora del turno) y no repite en la siguiente revisión', async () => {
-    const repo = new MemoriaC2([sitio(1, 'Torre Norte')]);
-    const s = servicio(repo, [sinChecar(1, 1, 37, 'no_se_presento')]);
-    await s.vigilar();
-    await s.vigilar();
-    expect(repo.eventos_).toHaveLength(1);
-    expect(repo.eventos_[0]).toMatchObject({ tipo: 'sitio_solo', sitioId: 1 });
-    expect(repo.eventos_[0].ocurrioEn?.toISOString()).toBe(min(-37));
-    expect(repo.eventos_[0].detalle).toContain('Falta: Guardia 1');
-  });
-
-  it('registra el parcial, y después el cubierto con quién llegó y cuánto duró', async () => {
-    const repo = new MemoriaC2([sitio(1)]);
-    await servicio(repo, [presente(1, 1), sinChecar(2, 1, 40, 'no_se_presento')]).vigilar();
-    expect(tipos(repo)).toEqual(['sitio_parcial']);
-    // Llega el segundo guardia: el sitio queda cubierto.
-    await servicio(repo, [presente(1, 1), presente(2, 1, -2)]).vigilar();
-    expect(tipos(repo)).toEqual(['sitio_parcial', 'sitio_cubierto']);
-    expect(repo.eventos_[1]).toMatchObject({ detalle: 'Llegó Guardia 2' });
-    expect(repo.eventos_[1].minutos).toBe(40);
-  });
-
-  it('de parcial pasa a solo y de solo a cubierto, cada cambio en su línea', async () => {
-    const repo = new MemoriaC2([sitio(1)]);
-    await servicio(repo, [presente(1, 1), sinChecar(2, 1, 40, 'no_se_presento')]).vigilar();
-    await servicio(repo, [sinChecar(2, 1, 40, 'no_se_presento')]).vigilar();
-    await servicio(repo, [presente(2, 1, -1)]).vigilar();
-    expect(tipos(repo)).toEqual(['sitio_parcial', 'sitio_solo', 'sitio_cubierto']);
-  });
-
-  it('si el turno acaba sin que llegue nadie, lo dice', async () => {
-    const repo = new MemoriaC2([sitio(1)]);
-    await servicio(repo, [sinChecar(1, 1, 37, 'no_se_presento')]).vigilar();
-    await servicio(repo, []).vigilar();
-    expect(tipos(repo)).toEqual(['sitio_solo', 'sitio_cierre']);
-    expect(repo.eventos_[1].detalle).toBe('El turno terminó sin que llegara nadie');
-  });
-
-  it('un sitio que siempre estuvo cubierto o sin turno no genera líneas', async () => {
+  it('los cambios de estado de los sitios ya no se registran', async () => {
     const repo = new MemoriaC2([sitio(1), sitio(2)]);
-    await servicio(repo, [presente(1, 1)]).vigilar();
+    await servicio(repo, [presente(1, 1), sinChecar(2, 2, 40, 'no_se_presento')]).vigilar();
     expect(repo.eventos_).toEqual([]);
   });
 
@@ -400,14 +348,14 @@ describe('acciones del C2 (A-80)', () => {
     expect(repo.eventos_).toEqual([]);
   });
 
-  it('avisar al supervisor: llega al supervisor y al admin con la situación del sitio, y queda en la bitácora', async () => {
+  it('avisar al supervisor: llega al supervisor y al admin con el aviso del C2, y queda en la bitácora', async () => {
     const repo = new MemoriaC2([sitio(1, 'poetas 7', { id: 1, nombre: 'Comunicalo' })]);
     const avisos: { ids: number[]; aviso: AvisoUsuario }[] = [];
     const r = await servicio(repo, [sinChecar(1, 1, 40, 'no_se_presento')], avisos).avisarSupervisor(1, { mensaje: 'Sin respuesta en el celular' }, usuario);
     expect(r).toEqual({ avisados: 2 });
     expect(avisos[0].ids).toEqual([5, 10]);
     expect(avisos[0].aviso).toMatchObject({ tipo: 'c2_sitio', titulo: 'Aviso del C2', urgente: true });
-    expect(avisos[0].aviso.mensaje).toBe('El C2 reporta que poetas 7 (Comunicalo) no tiene guardia. Sin respuesta en el celular');
+    expect(avisos[0].aviso.mensaje).toBe('El C2 reporta que poetas 7 (Comunicalo) necesita atención. Sin respuesta en el celular');
     expect(repo.eventos_[0]).toMatchObject({ tipo: 'aviso_supervisor', sitioId: 1, usuarioId: 900 });
   });
 

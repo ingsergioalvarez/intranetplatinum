@@ -3,8 +3,8 @@ import type { Emergencia } from './emergencias';
 import type { ContactoTelefono, EtiquetaTelefono } from './usuarios';
 
 /**
- * Monitoreo del C2 (A-61): el C2 solo vigila que cada sitio tenga guardia y recibe los SOS; no le importan retardos,
- * horas extra ni salidas.
+ * Monitoreo del C2 (A-61). Desde A-97 el C2 atiende emergencias: en su pantalla solo se muestra el SOS; los demás
+ * estados (solo, parcial, por llegar…) siguen calculándose por dentro pero ya no se le enseñan ni le avisan.
  * - `sos`: hay una emergencia activa en el sitio.
  * - `solo`: debía haber guardia, pasaron 15 min de su hora y nadie ha checado (o todos se fueron antes de que acabara el turno).
  * - `parcial`: debían estar 2 o más y falta alguno.
@@ -45,12 +45,10 @@ export const c2TableroQuerySchema = z.object({
     .int()
     .refine((n) => (C2_CLIENTES_POR_HOJA as readonly number[]).includes(n), 'Hoja inválida')
     .default(25),
-  /** Solo lo que necesita atención: SOS, solos, parciales y por llegar. */
-  problema: z.stringbool().default(false),
+  /** Solo los sitios con un SOS activo (A-97: el C2 atiende emergencias, no la asistencia). */
+  conSos: z.stringbool().default(false),
   /** Agrupa por cliente: las hojas son de clientes; sin agrupar, de sitios. */
   agrupar: z.stringbool().default(false),
-  /** Solo los sitios en ese estado (al tocar un color de la leyenda). */
-  estado: z.enum(ESTADOS_SITIO_C2).optional(),
 });
 export type C2TableroQuery = z.infer<typeof c2TableroQuerySchema>;
 
@@ -87,10 +85,8 @@ export interface SitioC2 {
 export interface ClienteC2 {
   id: number;
   nombre: string;
-  /** El peor estado de sus sitios. */
-  estado: EstadoSitioC2;
-  solos: number;
-  parciales: number;
+  /** Sitios suyos con un SOS activo. */
+  sos: number;
   sitios: SitioC2[];
 }
 
@@ -100,15 +96,10 @@ export interface FilaSitioC2 {
   sitio: SitioC2;
 }
 
-/** Estados que necesitan atención (el filtro "Con problema"). */
-export const ESTADOS_CON_PROBLEMA: readonly EstadoSitioC2[] = ['sos', 'solo', 'parcial', 'por_llegar'];
-
 export interface TableroC2 {
   generadoEn: string;
   /** Conteos de todos los sitios (no solo de la hoja). */
-  resumen: { sitios: number; solos: number; parciales: number; sos: number };
-  /** Ids de todos los sitios solos ahora (no solo los de la hoja): el sonido depende de ellos. */
-  sitiosSolos: number[];
+  resumen: { sitios: number; sos: number };
   /** Emergencias activas que le tocan a quien consulta. Vacío casi siempre. */
   emergencias: Emergencia[];
   /** Vista normal: los sitios de la hoja, lo peor primero. Vacío si se agrupa. */
