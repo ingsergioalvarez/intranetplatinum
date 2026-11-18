@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleUser, Ellipsis, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
-import { ROL_DESCRIPCIONES } from '@platinum/shared';
+import { PERMISOS, ROL_DESCRIPCIONES } from '@platinum/shared';
 import { hasPermission, hasRole, useAuthStore } from '../../core/auth/authStore';
 import { authService } from '../../core/auth/AuthService';
 import { Modal, cn } from '../ui';
@@ -29,7 +29,11 @@ import { navItems, ordenarMenu, type MenuOrdenado, type NavItem } from './navIte
 function useMenu(): MenuOrdenado {
   const user = useAuthStore((s) => s.user);
   const visibles = navItems.filter(
-    (i) => hasPermission(user, i.permiso) && hasRole(user, i.roles) && (!i.superAdmin || !!user?.esSuperAdmin),
+    (i) =>
+      hasPermission(user, i.permiso) &&
+      hasRole(user, i.roles) &&
+      (!i.sinPermiso || !user?.permisos.includes(i.sinPermiso)) &&
+      (!i.superAdmin || !!user?.esSuperAdmin),
   );
   return user ? ordenarMenu(user.rol, visibles) : { barra: [], grupos: [], todos: [] };
 }
@@ -643,8 +647,9 @@ export function AppShell() {
       <VentanaTurno />
       <VentanaComida />
       <OfertaPerfil />
-      {user && user.rol !== 'cliente' && user.rol !== 'c2' && <BotonSOS />}
-      {(user?.rol === 'admin' || user?.rol === 'supervisor') && <AlertaEmergencia />}
+      {hasPermission(user, PERMISOS.EMERGENCIAS_LANZAR) && <BotonSOS />}
+      {/* La alerta a pantalla completa es de quien recibe emergencias en su celular o compu; el C2 tiene su propia sala. */}
+      {hasPermission(user, PERMISOS.EMERGENCIAS_ATENDER) && user?.rol !== 'c2' && <AlertaEmergencia />}
       {user?.rol === 'c2' && <SalaC2 />}
     </div>
   );

@@ -62,7 +62,8 @@ const CATEGORIAS_INICIALES: { nombre: string; icono: string; hijas: string[] }[]
 ];
 
 async function main() {
-  // 1. Permisos
+  // 1. Permisos. Se anotan los que todavía no existían: solo esos se reparten entre los roles (más abajo).
+  const yaEstaban = new Set((await prisma.permiso.findMany({ select: { clave: true } })).map((p) => p.clave));
   for (const [clave, descripcion] of Object.entries(PERMISO_DESCRIPCIONES)) {
     await prisma.permiso.upsert({
       where: { clave },
@@ -73,17 +74,21 @@ async function main() {
   const permisos = await prisma.permiso.findMany();
   const permisoId = new Map(permisos.map((p) => [p.clave, p.id]));
 
-  // 2. Roles + matriz rol-permiso (se resincroniza en cada ejecución)
+  // 2. Roles y matriz rol-permiso. Desde A-88 la matriz se edita desde la pantalla de Roles y permisos, así que el seed
+  // ya no la reescribe: solo les da a los roles los permisos NUEVOS del catálogo, a quienes los traen de partida.
   for (const clave of Object.values(ROLES) as Rol[]) {
     const rol = await prisma.rol.upsert({
       where: { clave },
       update: { nombre: ROL_DESCRIPCIONES[clave] },
       create: { clave, nombre: ROL_DESCRIPCIONES[clave] },
     });
-    await prisma.rolPermiso.deleteMany({ where: { rolId: rol.id } });
-    await prisma.rolPermiso.createMany({
-      data: PERMISOS_POR_ROL[clave].map((p) => ({ rolId: rol.id, permisoId: permisoId.get(p)! })),
-    });
+    const nuevos = PERMISOS_POR_ROL[clave].filter((p) => !yaEstaban.has(p));
+    if (nuevos.length > 0) {
+      await prisma.rolPermiso.createMany({
+        data: nuevos.map((p) => ({ rolId: rol.id, permisoId: permisoId.get(p)! })),
+        skipDuplicates: true,
+      });
+    }
   }
 
   // 3. Administrador inicial (solo si no existe)

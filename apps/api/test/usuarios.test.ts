@@ -93,6 +93,12 @@ class MemoryUsuariosRepository extends UsuariosRepository {
   async countAdminsActivos() {
     return this.filas.filter((f) => f.rol === 'admin' && !f.deletedAt).length;
   }
+  async countSuperAdmins() {
+    return this.filas.filter((f) => f.esSuperAdmin && !f.deletedAt).length;
+  }
+  async setSuperAdmin(id: number, valor: boolean) {
+    Object.assign(this.fila(id), { esSuperAdmin: valor });
+  }
   async setPasswordTemporal(id: number, passwordHash: string) {
     Object.assign(this.fila(id), { passwordHash, debeCambiarPassword: true, bloqueadoHasta: null });
   }
@@ -477,5 +483,44 @@ describe('carteras de admin (A-65)', () => {
     ]);
     const evento = audit.eventos.find((e) => e.accion === 'usuarios.baja')!;
     expect(evento.datos).toMatchObject({ sinAsignar: { usuarios: 2 } });
+  });
+});
+
+describe('super administrador asignable (A-88)', () => {
+  beforeEach(() => {
+    repo.filas.push(semilla(20, ROLES.ADMIN, { nombre: 'Admin de la empresa' }));
+  });
+
+  it('un super admin da el rol a otro administrador y queda auditado', async () => {
+    const r = await como(ADMIN).patch('/20/super-admin', { activo: true });
+    expect(r.status).toBe(200);
+    expect(r.body.data.esSuperAdmin).toBe(true);
+    expect(repo.filas.find((f) => f.id === 20)!.esSuperAdmin).toBe(true);
+    expect(audit.eventos.some((e) => e.accion === 'usuarios.super_admin_asignar')).toBe(true);
+  });
+
+  it('un admin normal, un supervisor y un guardia no pueden darlo', async () => {
+    for (const t of [tokenDe(20, ROLES.ADMIN), SUPERVISOR, GUARDIA]) {
+      expect([403]).toContain((await como(t).patch('/20/super-admin', { activo: true })).status);
+    }
+    expect(repo.filas.find((f) => f.id === 20)!.esSuperAdmin).toBe(false);
+  });
+
+  it('solo un administrador activo puede ser super administrador', async () => {
+    expect((await como(ADMIN).patch('/3/super-admin', { activo: true })).status).toBe(400);
+    repo.filas.push(semilla(21, ROLES.ADMIN, { deletedAt: new Date().toISOString(), activo: false }));
+    expect((await como(ADMIN).patch('/21/super-admin', { activo: true })).status).toBe(400);
+  });
+
+  it('se puede quitar mientras quede otro; el último no', async () => {
+    await como(ADMIN).patch('/20/super-admin', { activo: true });
+    // Ahora hay dos: el nuevo le quita el rol al programador (soporte).
+    const quitar = await como(tokenDe(20, ROLES.ADMIN, { esSuperAdmin: true })).patch('/1/super-admin', { activo: false });
+    expect(quitar.status).toBe(200);
+    expect(repo.filas.find((f) => f.id === 1)!.esSuperAdmin).toBe(false);
+    // Queda solo el 20: no se le puede quitar.
+    const ultimo = await como(tokenDe(20, ROLES.ADMIN, { esSuperAdmin: true })).patch('/20/super-admin', { activo: false });
+    expect(ultimo.status).toBe(409);
+    expect(repo.filas.find((f) => f.id === 20)!.esSuperAdmin).toBe(true);
   });
 });

@@ -2,7 +2,6 @@ import { Router } from 'express';
 import {
   MUESTRAS_ROSTRO_MAX,
   PERMISOS,
-  ROLES,
   asistenciaDiaQuerySchema,
   cerrarJornadaSchema,
   decidirRetardoSchema,
@@ -23,7 +22,6 @@ import {
   StorageService,
   authenticate,
   requirePermission,
-  requireRoles,
   uploadImages,
   validate,
   type AppModule,
@@ -111,6 +109,7 @@ export function createAsistenciaModule({
   const conAviso = requireAvisoAceptado(avisoAceptado);
   const ver = requirePermission(PERMISOS.ASISTENCIA_VER);
   const rostros = requirePermission(PERMISOS.ASISTENCIA_ROSTROS);
+  const gestionar = requirePermission(PERMISOS.ASISTENCIA_GESTIONAR);
   // Una sola foto; en peticiones JSON (comida) multer no hace nada.
   const foto = uploadImages.single('foto');
   // Fotos del registro de rostro (una por muestra).
@@ -143,20 +142,18 @@ export function createAsistenciaModule({
     c.guardia,
   );
   // Tablero del día (DA-51): quién no llegó, jornadas sin cerrar, comidas sin cierre.
-  router.get('/tablero', requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR), ver, c.tablero);
+  router.get('/tablero', gestionar, c.tablero);
   // Cerrar la jornada de un guardia que no pudo checar su salida (DA-49).
   router.post(
     '/jornadas/:id/cerrar',
-    requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR),
-    ver,
+    gestionar,
     validate({ params: idParamSchema, body: cerrarJornadaSchema }),
     c.cerrarJornada,
   );
   // Ante un retardo: aceptarlo o mandar al guardia a casa (A-25). Justificar sigue en la bitácora.
   router.post(
     '/retardos/:id/decidir',
-    requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR),
-    ver,
+    gestionar,
     validate({ params: idParamSchema, body: decidirRetardoSchema }),
     c.decidirRetardo,
   );
@@ -187,10 +184,10 @@ export function createAsistenciaModule({
     c.rechazarRostro,
   );
 
-  // Borrar rostros: solo el admin (no el supervisor).
+  // Borrar rostros: permiso aparte (el admin lo trae; el supervisor no).
   router.delete(
     '/rostros/:id',
-    requireRoles(ROLES.ADMIN),
+    requirePermission(PERMISOS.ASISTENCIA_ELIMINAR_ROSTROS),
     validate({ params: idParamSchema }),
     c.eliminarRostro,
   );

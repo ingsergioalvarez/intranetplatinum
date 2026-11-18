@@ -17,7 +17,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
     mas: [
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
       { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos'] },
-      { titulo: 'Administración', rutas: ['/usuarios', '/carteras', '/correo', '/catalogos/categorias'] },
+      { titulo: 'Administración', rutas: ['/usuarios', '/carteras', '/roles', '/correo', '/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/privacidad'] },
     ],
   },

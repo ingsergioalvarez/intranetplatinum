@@ -31,6 +31,17 @@ export class UsuariosController extends BaseController {
       ),
     );
 
+  superAdmin = async (req: Request, res: Response) =>
+    this.ok(
+      res,
+      await this.service.cambiarSuperAdmin(
+        this.params<IdParam>(req).id,
+        this.body<{ activo: boolean }>(req).activo,
+        this.accionCtx(req),
+        this.currentUser(req),
+      ),
+    );
+
   baja = async (req: Request, res: Response) => {
     await this.service.darDeBaja(this.params<IdParam>(req).id, this.accionCtx(req), this.currentUser(req));
     return this.noContent(res);

@@ -2,7 +2,6 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
-  ROLES,
   emergenciaCerrarSchema,
   emergenciaRespuestaSchema,
   emergenciaCreateSchema,
@@ -21,7 +20,6 @@ import {
   authenticate,
   rateLimit,
   requirePermission,
-  requireRoles,
   validate,
   type AppModule,
 } from '../../core';
@@ -121,10 +119,10 @@ export function crearServicioEmergencias({
 export function createEmergenciasModule(deps: EmergenciasDeps = {}): AppModule {
   const c = new EmergenciasController(crearServicioEmergencias(deps));
   const router = Router();
-  const personal = requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA);
-  const mando = requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR);
+  const personal = requirePermission(PERMISOS.EMERGENCIAS_LANZAR);
+  const mando = requirePermission(PERMISOS.EMERGENCIAS_CERRAR);
   // El C2 también responde que la está atendiendo (A-61); cerrarla sigue siendo de admin y supervisor.
-  const atiende = requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.C2);
+  const atiende = requirePermission(PERMISOS.EMERGENCIAS_ATENDER);
   router.use(authenticate);
   router.post('/', personal, rateLimit({ windowMin: 1, max: 10 }), validate({ body: emergenciaCreateSchema }), c.crear);
   router.get('/mia', personal, c.mia);

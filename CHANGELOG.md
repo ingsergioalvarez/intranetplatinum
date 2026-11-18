@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #68 — Roles y permisos (A-88)
+
+- Cambiado (etapa 1): las 34 rutas del servidor que dependían del **rol** (`requireRoles`) ahora piden un **permiso**; los menús y las pantallas también. Se agregaron 24 permisos (asistencia.gestionar, coberturas.gestionar, bitacora.gestionar/revertir, informes.administrar, horarios.administrar, ausencias.usar/resolver, cambios.usar, emergencias.lanzar/atender/cerrar, quejas.ver/crear/gestionar, privacidad.ver, clientes.accesos, usuarios.dispositivos, portal.cliente, inicio.ver, datos.eliminar_definitivo, documentos.eliminar, asistencia.eliminar_rostros). El comportamiento de cada rol es el mismo de antes; una prueba vigila que no vuelva a haber rutas por rol.
+- Cambiado: **el administrador ya no "tiene todo"**: trae una lista explícita y solo el **super administrador** pasa por encima de los permisos. El admin pierde `asistencia.marcar` (es del guardia; lo quita la migración) y `eliminar definitivo` / `eliminar documentos` pasan a ser opcionales apagados.
+- Añadido (etapa 2): el seed **ya no reescribe la matriz rol-permiso**: solo reparte los permisos nuevos del catálogo a los roles que los traen de partida.
+- Añadido (etapa 3): pantalla **Roles y permisos** (solo super administrador): un rol por pestaña, permisos por módulo, **base con candado** que no se quita y **opcionales** con casilla, aviso de permisos delicados, restablecer a lo recomendado y auditoría de cada cambio (`roles.permisos_editar`). La API rechaza conceder lo que un rol no puede tener.
+- Añadido (etapa 4): en Usuarios, un super administrador puede **dar o quitar el super administrador** a un administrador activo (`PATCH /usuarios/:id/super-admin`); siempre queda al menos uno y queda auditado. Así se entrega el control a Platinum y el programador queda como soporte.
+- Cambiado: eliminar definitivamente (usuarios, sitios, clientes) y eliminar documentos se deciden por permiso (el super admin siempre; el admin si se le concede), con el mismo alcance por cartera de antes.
+- Subida: migración `20261118010000_permisos_a88` **y seed** (en ese orden, seguidos); las personas con sesión abierta pueden ver un 403 hasta renovar la sesión (hasta 15 min). Pruebas: 727 pasan.
+
 ### Sesión 2026-11-18 #67 — "Nuevo reporte" del C2 con cliente y sitio (A-100)
 
 - Cambiado: en Reportes, el botón "Nuevo reporte" de la cuenta del C2 abre una ventana (el mismo formulario del icono de la sala) en vez del asistente del guardia: se elige el **cliente**, luego el **sitio** (solo los de ese cliente; con uno solo queda elegido), y el resto con las categorías del C2, prioridad, título, descripción y fotos, sin GPS. Los demás roles conservan su flujo.

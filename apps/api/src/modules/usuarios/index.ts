@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import {
   PERMISOS,
   idParamSchema,
@@ -49,6 +50,8 @@ export function createUsuariosModule({
   );
   router.patch('/:id/baja', requirePermission(PERMISOS.USUARIOS_BAJA), id, c.baja);
   router.patch('/:id/reactivar', requirePermission(PERMISOS.USUARIOS_BAJA), id, c.reactivar);
+  // Dar o quitar el super administrador: solo otro super administrador (lo exige el servicio).
+  router.patch('/:id/super-admin', validate({ params: idParamSchema, body: z.object({ activo: z.boolean() }) }), c.superAdmin);
   router.post('/:id/reset-password', requirePermission(PERMISOS.USUARIOS_EDITAR), id, c.resetPassword);
 
   return { name: 'usuarios', basePath: 'usuarios', router };

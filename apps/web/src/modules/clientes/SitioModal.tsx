@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Crosshair, MapPinOff, RotateCcw, Trash2 } from 'lucide-react';
-import { RADIO_SITIO_DEFAULT_M, sitioSchema, type Sitio } from '@platinum/shared';
+import { PERMISOS, RADIO_SITIO_DEFAULT_M, sitioSchema, type Sitio } from '@platinum/shared';
 import { mensajeDeError } from '../../core/api';
-import { useAuthStore } from '../../core/auth/authStore';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { useForm } from '../../core/forms/useForm';
 import {
   Button,
@@ -37,8 +37,8 @@ export function SitioModal({
   const deBaja = !!sitio?.deletedAt;
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
   const [ubicando, setUbicando] = useState(false);
-  // Solo el super admin puede borrar definitivamente (DA-50, A-86); el admin normal da de baja.
-  const esAdmin = useAuthStore((s) => !!s.user?.esSuperAdmin);
+  // Borrar definitivamente requiere el permiso de eliminar (DA-50, A-86, A-88); quien no lo tiene da de baja.
+  const esAdmin = useAuthStore((s) => hasPermission(s.user, PERMISOS.DATOS_ELIMINAR_DEFINITIVO));
   const [eliminando, setEliminando] = useState(false);
   const form = useForm({
     nombre: sitio?.nombre ?? '',

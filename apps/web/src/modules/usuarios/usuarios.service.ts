@@ -7,6 +7,11 @@ class UsuariosService extends CrudService<Usuario, UsuarioCreate, UsuarioUpdate>
     return this.api.post<UsuarioConPassword>(this.resource, data);
   }
 
+  /** Da o quita el super administrador (A-88): solo lo hace otro super administrador. */
+  superAdmin(id: number, activo: boolean) {
+    return this.api.patch<Usuario>(`${this.resource}/${id}/super-admin`, { activo });
+  }
+
   /** Genera una contraseña temporal nueva y cierra las sesiones del usuario. */
   resetPassword(id: number) {
     return this.api.post<UsuarioConPassword>(`${this.resource}/${id}/reset-password`);

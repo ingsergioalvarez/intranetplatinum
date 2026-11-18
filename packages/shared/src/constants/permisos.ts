@@ -28,6 +28,30 @@ export const PERMISOS = {
   DOCUMENTOS_VER: 'documentos.ver',
   DOCUMENTOS_CREAR: 'documentos.crear',
   DOCUMENTOS_EMITIR: 'documentos.emitir',
+  // A-88: lo que antes dependía del rol ahora es un permiso, para poder administrarlo desde Roles y permisos.
+  ASISTENCIA_GESTIONAR: 'asistencia.gestionar',
+  ASISTENCIA_ELIMINAR_ROSTROS: 'asistencia.eliminar_rostros',
+  COBERTURAS_GESTIONAR: 'coberturas.gestionar',
+  BITACORA_GESTIONAR: 'bitacora.gestionar',
+  BITACORA_REVERTIR: 'bitacora.revertir',
+  INFORMES_ADMINISTRAR: 'informes.administrar',
+  HORARIOS_ADMINISTRAR: 'horarios.administrar',
+  AUSENCIAS_USAR: 'ausencias.usar',
+  AUSENCIAS_RESOLVER: 'ausencias.resolver',
+  CAMBIOS_USAR: 'cambios.usar',
+  EMERGENCIAS_LANZAR: 'emergencias.lanzar',
+  EMERGENCIAS_ATENDER: 'emergencias.atender',
+  EMERGENCIAS_CERRAR: 'emergencias.cerrar',
+  QUEJAS_VER: 'quejas.ver',
+  QUEJAS_CREAR: 'quejas.crear',
+  QUEJAS_GESTIONAR: 'quejas.gestionar',
+  PRIVACIDAD_VER: 'privacidad.ver',
+  CLIENTES_ACCESOS: 'clientes.accesos',
+  USUARIOS_DISPOSITIVOS: 'usuarios.dispositivos',
+  PORTAL_CLIENTE: 'portal.cliente',
+  DATOS_ELIMINAR_DEFINITIVO: 'datos.eliminar_definitivo',
+  DOCUMENTOS_ELIMINAR: 'documentos.eliminar',
+  INICIO_VER: 'inicio.ver',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -59,13 +83,87 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'documentos.ver': 'Ver los documentos membretados',
   'documentos.crear': 'Crear y editar borradores de documentos',
   'documentos.emitir': 'Emitir documentos (folio y PDF) y corregirlos',
+  'asistencia.gestionar': 'Ver el tablero del día, cerrar jornadas, decidir retardos, revisar horas extra y vista previa de ausencias',
+  'asistencia.eliminar_rostros': 'Borrar el rostro registrado de un guardia',
+  'coberturas.gestionar': 'Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura',
+  'bitacora.gestionar': 'Bitácora de incidencias de asistencia: ver, decidir, confirmar faltas y comentar',
+  'bitacora.revertir': 'Revertir una decisión ya tomada en la bitácora',
+  'informes.administrar': 'Reportes oficiales de asistencia: generarlos, verlos y descargarlos',
+  'horarios.administrar': 'Generar el horario de guardias en PDF',
+  'ausencias.usar': 'Solicitar o gestionar ausencias (guardia las pide; supervisor y admin las ven)',
+  'ausencias.resolver': 'Resolver las solicitudes de ausencia',
+  'cambios.usar': 'Pedir y resolver cambios de turno',
+  'emergencias.lanzar': 'Lanzar el botón SOS',
+  'emergencias.atender': 'Recibir las emergencias y responder "estamos atendiendo"',
+  'emergencias.cerrar': 'Cerrar una emergencia y ver todas',
+  'quejas.ver': 'Ver los reportes de los clientes (quejas)',
+  'quejas.crear': 'Levantar un reporte como cliente',
+  'quejas.gestionar': 'Atender los reportes de los clientes',
+  'privacidad.ver': 'Ver quién aceptó el aviso de privacidad',
+  'clientes.accesos': 'Dar acceso al portal a un cliente y definir sus avisos',
+  'usuarios.dispositivos': 'Ver y quitar los celulares de un guardia',
+  'portal.cliente': 'Entrar al portal del cliente (ver sus guardias y sitios)',
+  'datos.eliminar_definitivo': 'Eliminar definitivamente usuarios, sitios y clientes (no se puede deshacer)',
+  'documentos.eliminar': 'Eliminar documentos membretados',
+  'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
 };
 
 const P = PERMISOS;
 
-/** Permisos por rol (matriz del PLAN §5). El rol admin tiene todos. */
+/**
+ * Permisos de partida de cada rol (matriz del PLAN §5). Desde A-88 el administrador ya no "tiene todo": su lista es
+ * explícita, igual que la de los demás roles; solo el super administrador pasa por encima de ella. Lo que el rol no
+ * trae (marcar asistencia, portal del cliente, eliminar) queda apagado hasta que alguien lo conceda.
+ */
+const ADMIN_PERMISOS: Permiso[] = [
+  P.USUARIOS_VER,
+  P.USUARIOS_CREAR,
+  P.USUARIOS_EDITAR,
+  P.USUARIOS_BAJA,
+  P.CLIENTES_VER,
+  P.CLIENTES_CREAR,
+  P.CLIENTES_EDITAR,
+  P.CLIENTES_BAJA,
+  P.REPORTES_VER_TODOS,
+  P.REPORTES_VER_PROPIOS,
+  P.REPORTES_CREAR,
+  P.REPORTES_SEGUIMIENTO,
+  P.REPORTES_NOTIFICAR,
+  P.REPORTES_ESTATUS,
+  P.CATALOGOS_ADMINISTRAR,
+  P.GRUPOS_ADMINISTRAR,
+  P.AUDITORIA_VER,
+  P.ASISTENCIA_VER,
+  P.ASISTENCIA_ROSTROS,
+  P.C2_VER,
+  P.C2_ACTUAR,
+  P.C2_BITACORA,
+  P.DOCUMENTOS_VER,
+  P.DOCUMENTOS_CREAR,
+  P.DOCUMENTOS_EMITIR,
+  P.ASISTENCIA_GESTIONAR,
+  P.ASISTENCIA_ELIMINAR_ROSTROS,
+  P.COBERTURAS_GESTIONAR,
+  P.BITACORA_GESTIONAR,
+  P.BITACORA_REVERTIR,
+  P.INFORMES_ADMINISTRAR,
+  P.HORARIOS_ADMINISTRAR,
+  P.AUSENCIAS_USAR,
+  P.AUSENCIAS_RESOLVER,
+  P.CAMBIOS_USAR,
+  P.EMERGENCIAS_LANZAR,
+  P.EMERGENCIAS_ATENDER,
+  P.EMERGENCIAS_CERRAR,
+  P.QUEJAS_VER,
+  P.QUEJAS_GESTIONAR,
+  P.PRIVACIDAD_VER,
+  P.CLIENTES_ACCESOS,
+  P.USUARIOS_DISPOSITIVOS,
+  P.INICIO_VER,
+];
+
 export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
-  [ROLES.ADMIN]: Object.values(PERMISOS),
+  [ROLES.ADMIN]: ADMIN_PERMISOS,
   [ROLES.SUPERVISOR]: [
     P.USUARIOS_VER,
     P.CLIENTES_VER,
@@ -87,11 +185,41 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.DOCUMENTOS_VER,
     P.DOCUMENTOS_CREAR,
     P.DOCUMENTOS_EMITIR,
+    P.ASISTENCIA_GESTIONAR,
+    P.COBERTURAS_GESTIONAR,
+    P.BITACORA_GESTIONAR,
+    P.INFORMES_ADMINISTRAR,
+    P.HORARIOS_ADMINISTRAR,
+    P.AUSENCIAS_USAR,
+    P.CAMBIOS_USAR,
+    P.EMERGENCIAS_LANZAR,
+    P.EMERGENCIAS_ATENDER,
+    P.EMERGENCIAS_CERRAR,
+    P.QUEJAS_VER,
+    P.QUEJAS_GESTIONAR,
+    P.PRIVACIDAD_VER,
+    P.INICIO_VER,
   ],
-  [ROLES.GUARDIA]: [P.REPORTES_VER_PROPIOS, P.REPORTES_CREAR, P.REPORTES_SEGUIMIENTO, P.ASISTENCIA_MARCAR],
-  [ROLES.CLIENTE]: [P.REPORTES_VER_PROPIOS, P.REPORTES_SEGUIMIENTO, P.ASISTENCIA_VER],
+  [ROLES.GUARDIA]: [
+    P.REPORTES_VER_PROPIOS,
+    P.REPORTES_CREAR,
+    P.REPORTES_SEGUIMIENTO,
+    P.ASISTENCIA_MARCAR,
+    P.AUSENCIAS_USAR,
+    P.CAMBIOS_USAR,
+    P.EMERGENCIAS_LANZAR,
+  ],
+  [ROLES.CLIENTE]: [P.REPORTES_VER_PROPIOS, P.REPORTES_SEGUIMIENTO, P.ASISTENCIA_VER, P.QUEJAS_VER, P.QUEJAS_CREAR, P.PORTAL_CLIENTE, P.INICIO_VER],
   // El C2 levanta reportes (internos: solo los ven supervisor y admin) y ve los que levantó (A-80).
-  [ROLES.C2]: [P.C2_VER, P.C2_ACTUAR, P.C2_BITACORA, P.REPORTES_VER_PROPIOS, P.REPORTES_CREAR, P.REPORTES_SEGUIMIENTO],
+  [ROLES.C2]: [
+    P.C2_VER,
+    P.C2_ACTUAR,
+    P.C2_BITACORA,
+    P.REPORTES_VER_PROPIOS,
+    P.REPORTES_CREAR,
+    P.REPORTES_SEGUIMIENTO,
+    P.EMERGENCIAS_ATENDER,
+  ],
 };
 
 export const ROL_DESCRIPCIONES: Record<Rol, string> = {
@@ -101,3 +229,118 @@ export const ROL_DESCRIPCIONES: Record<Rol, string> = {
   [ROLES.CLIENTE]: 'Cliente',
   [ROLES.C2]: 'Operador C2',
 };
+
+// ---------- Roles y permisos (A-88) ----------
+
+/** Módulos en que se agrupan los permisos en la pantalla de Roles y permisos, en este orden. */
+export const MODULOS_PERMISOS = [
+  'Usuarios',
+  'Clientes y sitios',
+  'Reportes',
+  'Quejas de clientes',
+  'Asistencia',
+  'Bitácora de incidencias',
+  'Emergencias (SOS)',
+  'C2',
+  'Documentos',
+  'Catálogos y grupos',
+  'Sistema',
+] as const;
+export type ModuloPermiso = (typeof MODULOS_PERMISOS)[number];
+
+/** A qué módulo pertenece cada permiso y si es delicado (borra, da de baja o revierte): se marca en rojo y pide confirmar. */
+export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: boolean }> = {
+  'usuarios.ver': { modulo: 'Usuarios' },
+  'usuarios.crear': { modulo: 'Usuarios' },
+  'usuarios.editar': { modulo: 'Usuarios' },
+  'usuarios.baja': { modulo: 'Usuarios', delicado: true },
+  'usuarios.dispositivos': { modulo: 'Usuarios' },
+  'clientes.ver': { modulo: 'Clientes y sitios' },
+  'clientes.crear': { modulo: 'Clientes y sitios' },
+  'clientes.editar': { modulo: 'Clientes y sitios' },
+  'clientes.baja': { modulo: 'Clientes y sitios', delicado: true },
+  'clientes.accesos': { modulo: 'Clientes y sitios' },
+  'reportes.ver_todos': { modulo: 'Reportes' },
+  'reportes.ver_propios': { modulo: 'Reportes' },
+  'reportes.crear': { modulo: 'Reportes' },
+  'reportes.seguimiento': { modulo: 'Reportes' },
+  'reportes.notificar': { modulo: 'Reportes' },
+  'reportes.estatus': { modulo: 'Reportes' },
+  'quejas.ver': { modulo: 'Quejas de clientes' },
+  'quejas.crear': { modulo: 'Quejas de clientes' },
+  'quejas.gestionar': { modulo: 'Quejas de clientes' },
+  'asistencia.marcar': { modulo: 'Asistencia' },
+  'asistencia.ver': { modulo: 'Asistencia' },
+  'asistencia.gestionar': { modulo: 'Asistencia' },
+  'asistencia.rostros': { modulo: 'Asistencia' },
+  'asistencia.eliminar_rostros': { modulo: 'Asistencia', delicado: true },
+  'ausencias.usar': { modulo: 'Asistencia' },
+  'ausencias.resolver': { modulo: 'Asistencia' },
+  'cambios.usar': { modulo: 'Asistencia' },
+  'coberturas.gestionar': { modulo: 'Asistencia' },
+  'horarios.administrar': { modulo: 'Asistencia' },
+  'informes.administrar': { modulo: 'Asistencia' },
+  'privacidad.ver': { modulo: 'Asistencia' },
+  'bitacora.gestionar': { modulo: 'Bitácora de incidencias' },
+  'bitacora.revertir': { modulo: 'Bitácora de incidencias', delicado: true },
+  'emergencias.lanzar': { modulo: 'Emergencias (SOS)' },
+  'emergencias.atender': { modulo: 'Emergencias (SOS)' },
+  'emergencias.cerrar': { modulo: 'Emergencias (SOS)' },
+  'c2.ver': { modulo: 'C2' },
+  'c2.actuar': { modulo: 'C2' },
+  'c2.bitacora': { modulo: 'C2' },
+  'documentos.ver': { modulo: 'Documentos' },
+  'documentos.crear': { modulo: 'Documentos' },
+  'documentos.emitir': { modulo: 'Documentos' },
+  'documentos.eliminar': { modulo: 'Documentos', delicado: true },
+  'catalogos.administrar': { modulo: 'Catálogos y grupos' },
+  'grupos.administrar': { modulo: 'Catálogos y grupos' },
+  'auditoria.ver': { modulo: 'Sistema' },
+  'inicio.ver': { modulo: 'Sistema' },
+  'portal.cliente': { modulo: 'Sistema' },
+  'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
+};
+
+/**
+ * Lo que cada rol puede encender o apagar (A-88). Lo demás que trae el rol es su **base**: no se puede quitar. Un permiso
+ * que no está ni en la base ni aquí no se puede conceder a ese rol (por ejemplo, un guardia no puede borrar usuarios).
+ */
+export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
+  [ROLES.ADMIN]: [P.DATOS_ELIMINAR_DEFINITIVO, P.DOCUMENTOS_ELIMINAR],
+  [ROLES.SUPERVISOR]: [
+    P.CLIENTES_CREAR,
+    P.CLIENTES_EDITAR,
+    P.CLIENTES_BAJA,
+    P.CATALOGOS_ADMINISTRAR,
+    P.ASISTENCIA_ROSTROS,
+    P.DOCUMENTOS_CREAR,
+    P.DOCUMENTOS_EMITIR,
+    P.INFORMES_ADMINISTRAR,
+    P.HORARIOS_ADMINISTRAR,
+    P.PRIVACIDAD_VER,
+    P.USUARIOS_CREAR,
+    P.USUARIOS_EDITAR,
+    P.USUARIOS_BAJA,
+    P.AUDITORIA_VER,
+  ],
+  [ROLES.GUARDIA]: [],
+  [ROLES.CLIENTE]: [],
+  [ROLES.C2]: [],
+};
+
+/** La base bloqueada de cada rol: lo que trae de partida menos lo opcional. */
+export const PERMISOS_BASE_POR_ROL: Record<Rol, Permiso[]> = Object.fromEntries(
+  (Object.values(ROLES) as Rol[]).map((r) => [r, PERMISOS_POR_ROL[r].filter((p) => !PERMISOS_OPCIONALES_POR_ROL[r].includes(p))]),
+) as Record<Rol, Permiso[]>;
+
+/** Roles cuyos permisos se administran en la pantalla (el super administrador pasa por encima de todo y no se edita). */
+export const ROLES_EDITABLES: readonly Rol[] = [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA, ROLES.C2, ROLES.CLIENTE];
+
+/** Lo que devuelve la API de roles: por rol, cuántas personas lo tienen y los permisos opcionales encendidos. */
+export interface RolConPermisos {
+  clave: Rol;
+  nombre: string;
+  personas: number;
+  /** Todos los permisos que tiene hoy (base y opcionales encendidos). */
+  activos: Permiso[];
+}

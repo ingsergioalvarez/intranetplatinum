@@ -10,7 +10,7 @@ Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, A
 |---|---|
 | **Dar de alta, editar, dar de baja y reactivar usuarios**, y restablecer contraseñas | **Usuarios** |
 | **Quitar los celulares guardados** de una persona | **Usuarios → "Celulares"** |
-| **Eliminar definitivamente** usuarios, clientes y sitios (**solo el super administrador**; tú das de baja) | Usuarios y ficha del cliente |
+| **Eliminar definitivamente** usuarios, clientes y sitios (**solo con el permiso de eliminar**, que tiene el super administrador y se puede conceder al administrador; si no lo tienes, das de baja) | Usuarios y ficha del cliente |
 | **Eliminar una asignación** de guardia en un sitio | Ficha del cliente → "Cobertura" |
 | **Eliminar el rostro** de un guardia | Usuarios → "Rostro" |
 | **Crear el acceso del cliente** a la app | Ficha del cliente |
@@ -130,7 +130,7 @@ Hay dos formas de quitar algo, y no son lo mismo:
 
 > **IMPORTANTE:** "Eliminar definitivamente" **no se puede deshacer** y borra el historial. Para personal o clientes reales usa siempre **"Dar de baja"**.
 
-> **NOTA:** **Solo el super administrador** puede eliminar definitivamente. Si eres administrador, esa opción no te aparece: usa **"Dar de baja"** (se puede revertir con "Reactivar"). Si algo debe borrarse de verdad, pídeselo al super administrador.
+> **NOTA:** **Solo quien tiene el permiso de eliminar** puede eliminar definitivamente: el super administrador siempre, y el administrador solo si el super administrador se lo concedió en **Roles y permisos**. Si esa opción no te aparece, usa **"Dar de baja"** (se puede revertir con "Reactivar"). Si algo debe borrarse de verdad, pídeselo al super administrador.
 
 **Cómo se hace** (es igual para usuarios, clientes y sitios):
 
@@ -344,11 +344,12 @@ Tu menú de usuario (arriba a la derecha en el celular) trae **"Acceso rápido (
 
 El super administrador es un administrador con más alcance. Ves **todo**, de todas las carteras. Además:
 
-- **Solo tú eliminas definitivamente** usuarios, clientes y sitios; los administradores normales solo dan de baja. Se podrá conceder a alguien más cuando exista la pantalla de Roles y permisos.
+- **Eliminas definitivamente** usuarios, clientes y sitios siempre; los administradores normales solo dan de baja, a menos que les concedas ese permiso en **Roles y permisos**.
 - **Solo tú creas o cambias administradores.** En **Usuarios**, el rol *Administrador* solo aparece para ti.
 - **Nadie más puede modificar tu cuenta.** Un administrador normal ni siquiera te ve en la lista.
 - En **Usuarios** y **Clientes** tienes una columna **"Administrador"** (de quién es cada uno, o **"Sin asignar"** en ámbar) y un filtro por administrador.
 - Tienes el menú **"Mis administradores"**.
+- Tienes el menú **"Roles y permisos"** (ver abajo).
 - Tienes el menú **"Correo"** (en **"Más › Administración"** en el celular).
 
 ### Mis administradores (carteras)
@@ -382,6 +383,19 @@ Entra a **Correo** para escribir los datos del servidor de correo de la empresa.
 La **contraseña se guarda cifrada y no se vuelve a mostrar**: después solo dice *"Hay una guardada"*; déjala vacía para no cambiarla. No puedes activar el correo si el servidor pide usuario y aún no hay contraseña. Cada guardado y cada prueba quedan en la auditoría.
 
 > **NOTA:** esta pantalla solo deja listo el servidor de correo. Los correos concretos (por ejemplo, recuperar contraseña) se irán conectando después; hoy las contraseñas olvidadas se siguen resolviendo con **"Restablecer contraseña"**.
+
+### Roles y permisos
+
+Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: **Administrador, Supervisor, Guardia, Operador C2 o Cliente**, con cuántas personas lo tienen. Cada rol muestra sus permisos agrupados por módulo (Usuarios, Clientes y sitios, Reportes, Asistencia, C2, Documentos…):
+
+- **Candado ("Base"):** lo que el rol necesita para funcionar. **No se puede quitar.**
+- **Casilla (opcional):** se enciende o se apaga. Los permisos marcados **"Delicado"** (eliminar, dar de baja, revertir) piden confirmar al encenderlos.
+- **"Restablecer a lo recomendado"** devuelve los opcionales de ese rol a como vienen de partida.
+- Un permiso que no aparece en un rol **no se le puede conceder** (por ejemplo, un guardia no puede borrar usuarios).
+
+Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
+
+**Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado.
 
 ## 21. Lo que la app todavía no tiene
 

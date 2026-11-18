@@ -38,8 +38,19 @@ describe('catálogo de permisos (datos del seed)', () => {
     for (const p of Object.values(PERMISOS)) expect(PERMISO_DESCRIPCIONES[p]).toBeTruthy();
   });
 
-  it('admin tiene todos los permisos; guardia y cliente no administran usuarios', () => {
-    expect(PERMISOS_POR_ROL[ROLES.ADMIN]).toHaveLength(Object.values(PERMISOS).length);
+  it('admin trae todo salvo lo que es de otro rol o se concede aparte; guardia y cliente no administran usuarios', () => {
+    // Desde A-88 el admin ya no "tiene todo": marcar asistencia es del guardia, el portal y levantar quejas son del cliente,
+    // y eliminar (definitivo y documentos) se concede aparte (el super admin pasa por encima de los permisos).
+    const faltan = Object.values(PERMISOS).filter((p) => !PERMISOS_POR_ROL[ROLES.ADMIN].includes(p));
+    expect(faltan.sort()).toEqual(
+      [
+        PERMISOS.ASISTENCIA_MARCAR,
+        PERMISOS.PORTAL_CLIENTE,
+        PERMISOS.QUEJAS_CREAR,
+        PERMISOS.DATOS_ELIMINAR_DEFINITIVO,
+        PERMISOS.DOCUMENTOS_ELIMINAR,
+      ].sort(),
+    );
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.USUARIOS_CREAR);
     expect(PERMISOS_POR_ROL[ROLES.CLIENTE]).not.toContain(PERMISOS.REPORTES_CREAR);
   });

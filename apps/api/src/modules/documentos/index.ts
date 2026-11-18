@@ -2,7 +2,6 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
-  ROLES,
   documentoCorregirSchema,
   documentoCrearSchema,
   documentoGuardarSchema,
@@ -21,7 +20,6 @@ import {
   authenticate,
   rateLimit,
   requirePermission,
-  requireRoles,
   validate,
   type AppModule,
 } from '../../core';
@@ -120,7 +118,7 @@ export function createDocumentosModule({
     c.verificar,
   );
 
-  router.use(authenticate, requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR));
+  router.use(authenticate);
   router.get('/', requirePermission(PERMISOS.DOCUMENTOS_VER), validate({ query: documentosQuerySchema }), c.listar);
   router.post('/', requirePermission(PERMISOS.DOCUMENTOS_CREAR), validate({ body: documentoCrearSchema }), c.crear);
   router.get('/:id', requirePermission(PERMISOS.DOCUMENTOS_VER), validate({ params: id }), c.obtener);
@@ -137,7 +135,7 @@ export function createDocumentosModule({
     validate({ params: id, body: documentoCorregirSchema }),
     c.corregir,
   );
-  router.delete('/:id', requirePermission(PERMISOS.DOCUMENTOS_EMITIR), validate({ params: id }), c.eliminar);
+  router.delete('/:id', requirePermission(PERMISOS.DOCUMENTOS_ELIMINAR), validate({ params: id }), c.eliminar);
   router.get('/:id/pdf', requirePermission(PERMISOS.DOCUMENTOS_VER), validate({ params: id }), c.pdf);
 
   return { name: 'documentos', basePath: 'documentos', router };

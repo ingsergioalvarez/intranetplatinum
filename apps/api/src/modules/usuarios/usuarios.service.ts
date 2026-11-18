@@ -145,6 +145,26 @@ export class UsuariosService extends BaseService {
     return usuario;
   }
 
+  /**
+   * Dar o quitar el "Super administrador" (A-88): solo lo hace otro super administrador (así el programador entrega el
+   * manejo de la plataforma a la empresa) y siempre debe quedar al menos uno. Solo un administrador activo puede serlo.
+   */
+  async cambiarSuperAdmin(id: number, activo: boolean, ctx: AccionCtx, actor: AuthUser): Promise<Usuario> {
+    if (!esSuperAdmin(actor)) throw HttpError.forbidden('Solo un super administrador puede dar o quitar este rol');
+    const u = await this.repo.findById(id);
+    if (!u) throw HttpError.notFound('Usuario no encontrado');
+    if (u.rol !== ROLES.ADMIN || u.deletedAt) {
+      throw HttpError.badRequest('Solo un administrador activo puede ser super administrador');
+    }
+    if (u.esSuperAdmin === activo) return u;
+    if (!activo && (await this.repo.countSuperAdmins()) <= 1) {
+      throw HttpError.conflict('Debe quedar al menos un super administrador');
+    }
+    await this.repo.setSuperAdmin(id, activo);
+    await this.auditar(ctx, activo ? 'usuarios.super_admin_asignar' : 'usuarios.super_admin_quitar', id, { email: u.email });
+    return { ...u, esSuperAdmin: activo };
+  }
+
   /** Baja lógica (D-006): no puede entrar ni renovar sesión; se revocan sus sesiones al instante. */
   async darDeBaja(id: number, ctx: AccionCtx, actor: AuthUser): Promise<void> {
     if (id === ctx.actorId) throw HttpError.badRequest('No puedes darte de baja a ti mismo');

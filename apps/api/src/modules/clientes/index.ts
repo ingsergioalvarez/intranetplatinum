@@ -2,7 +2,6 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
-  ROLES,
   accesoClienteSchema,
   clienteCreateSchema,
   clienteFiltroSchema,
@@ -17,7 +16,6 @@ import {
   PrismaAuditLogger,
   authenticate,
   requirePermission,
-  requireRoles,
   validate,
   type AppModule,
 } from '../../core';
@@ -61,17 +59,17 @@ export function createClientesModule({
   router.patch('/:id/reactivar', requirePermission(PERMISOS.CLIENTES_BAJA), id, c.reactivar);
 
   // El acceso y los avisos del cliente los define solo un administrador (A-29, A-30).
-  router.get('/:id/accesos/disponibles', requireRoles(ROLES.ADMIN), id, c.accesosDisponibles);
+  router.get('/:id/accesos/disponibles', requirePermission(PERMISOS.CLIENTES_ACCESOS), id, c.accesosDisponibles);
   router.post(
     '/:id/accesos',
-    requireRoles(ROLES.ADMIN),
+    requirePermission(PERMISOS.CLIENTES_ACCESOS),
     validate({ params: idParamSchema, body: accesoClienteSchema }),
     c.createAcceso,
   );
 
   router.put(
     '/:id/avisos',
-    requireRoles(ROLES.ADMIN),
+    requirePermission(PERMISOS.CLIENTES_ACCESOS),
     validate({ params: idParamSchema, body: reglasAvisoSchema }),
     c.reglasAviso,
   );

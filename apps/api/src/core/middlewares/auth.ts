@@ -51,7 +51,10 @@ export function requirePermission(permiso: string): RequestHandler {
   };
 }
 
-/** Misma regla que `requirePermission`, para decisiones dentro de servicios. El admin tiene todo. */
-export function tienePermiso(user: AuthUser, permiso: string) {
-  return user.rol === 'admin' || user.permisos.includes(permiso);
+/**
+ * Misma regla que `requirePermission`, para decisiones dentro de servicios. Solo el super administrador pasa por encima
+ * de los permisos (A-88); el resto, incluido el administrador, tiene los que su rol trae.
+ */
+export function tienePermiso(user: Pick<AuthUser, 'permisos' | 'esSuperAdmin'>, permiso: string) {
+  return user.esSuperAdmin === true || user.permisos.includes(permiso);
 }

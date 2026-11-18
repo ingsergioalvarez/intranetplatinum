@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom';
-import { PERMISOS, ROLES } from '@platinum/shared';
+import { PERMISOS } from '@platinum/shared';
 import { AppShell } from '../components/layout/AppShell';
 import { ProtectedRoute } from '../core/auth/ProtectedRoute';
 import { AccesoRapidoPage } from '../modules/auth/AccesoRapidoPage';
@@ -14,7 +14,7 @@ import { ClientesPage } from '../modules/clientes/ClientesPage';
 import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { GruposPage } from '../modules/grupos/GruposPage';
-import { NuevoReportePage } from '../modules/reportes/NuevoReportePage';
+import { RutaNuevoReporte } from '../modules/reportes/RutaNuevoReporte';
 import { ReporteDetallePage } from '../modules/reportes/ReporteDetallePage';
 import { ReportesPage } from '../modules/reportes/ReportesPage';
 import { PrivacidadPage } from '../modules/privacidad/PrivacidadPage';
@@ -29,6 +29,7 @@ import { CambiosTurnoPage } from '../modules/cambios/CambiosTurnoPage';
 import { CasosPage } from '../modules/casos/CasosPage';
 import { SolicitudesPage } from '../modules/solicitudes/SolicitudesPage';
 import { CarterasPage } from '../modules/carteras/CarterasPage';
+import { RolesPage } from '../modules/roles/RolesPage';
 import { CorreoPage } from '../modules/correo/CorreoPage';
 import { EmergenciasPage } from '../modules/emergencias/EmergenciasPage';
 import { AusenciasPage } from '../modules/ausencias/AusenciasPage';
@@ -77,7 +78,7 @@ export const router = createBrowserRouter([
       {
         path: 'guardias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.CLIENTE]}>
+          <ProtectedRoute permiso={PERMISOS.PORTAL_CLIENTE}>
             <MisGuardiasPage />
           </ProtectedRoute>
         ),
@@ -85,7 +86,7 @@ export const router = createBrowserRouter([
       {
         path: 'mis-sitios',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR} roles={[ROLES.GUARDIA]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR}>
             <MisSitiosPage />
           </ProtectedRoute>
         ),
@@ -93,7 +94,7 @@ export const router = createBrowserRouter([
       {
         path: 'marcar',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR} roles={[ROLES.GUARDIA]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR}>
             <MarcarPage />
           </ProtectedRoute>
         ),
@@ -125,7 +126,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/cambios',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_GESTIONAR}>
             <CambiosTurnoPage />
           </ProtectedRoute>
         ),
@@ -133,7 +134,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/casos',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.COBERTURAS_GESTIONAR}>
             <CasosPage />
           </ProtectedRoute>
         ),
@@ -141,7 +142,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/ausencias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_GESTIONAR}>
             <AusenciasPage />
           </ProtectedRoute>
         ),
@@ -149,7 +150,7 @@ export const router = createBrowserRouter([
       {
         path: 'mis-ausencias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR} roles={[ROLES.GUARDIA]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR}>
             <AusenciasPage propias />
           </ProtectedRoute>
         ),
@@ -157,7 +158,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/emergencias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.EMERGENCIAS_CERRAR}>
             <EmergenciasPage />
           </ProtectedRoute>
         ),
@@ -165,7 +166,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/solicitudes',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.COBERTURAS_GESTIONAR}>
             <SolicitudesPage />
           </ProtectedRoute>
         ),
@@ -173,7 +174,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/calendario',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.COBERTURAS_GESTIONAR}>
             <CalendarioPage />
           </ProtectedRoute>
         ),
@@ -181,7 +182,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/horas-extra',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_GESTIONAR}>
             <HorasExtraPage />
           </ProtectedRoute>
         ),
@@ -189,7 +190,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/reportes',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.INFORMES_ADMINISTRAR}>
             <ReportesEmitidosPage />
           </ProtectedRoute>
         ),
@@ -197,7 +198,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/reportes/:id',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.INFORMES_ADMINISTRAR}>
             <InformeVerPage />
           </ProtectedRoute>
         ),
@@ -213,7 +214,7 @@ export const router = createBrowserRouter([
       {
         path: 'marcar/historial',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR} roles={[ROLES.GUARDIA]}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR}>
             <MisMarcasPage />
           </ProtectedRoute>
         ),
@@ -230,7 +231,7 @@ export const router = createBrowserRouter([
         path: 'reportes/nuevo',
         element: (
           <ProtectedRoute permiso={PERMISOS.REPORTES_CREAR}>
-            <NuevoReportePage />
+            <RutaNuevoReporte />
           </ProtectedRoute>
         ),
       },
@@ -249,7 +250,7 @@ export const router = createBrowserRouter([
       {
         path: 'bitacora-c2',
         element: (
-          <ProtectedRoute permiso={PERMISOS.C2_BITACORA} roles={[ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.C2_BITACORA}>
             <BitacoraC2Page />
           </ProtectedRoute>
         ),
@@ -257,7 +258,7 @@ export const router = createBrowserRouter([
       {
         path: 'privacidad',
         element: (
-          <ProtectedRoute roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.PRIVACIDAD_VER}>
             <PrivacidadPage />
           </ProtectedRoute>
         ),
@@ -265,7 +266,7 @@ export const router = createBrowserRouter([
       {
         path: 'reportes-cliente',
         element: (
-          <ProtectedRoute roles={[ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.CLIENTE]}>
+          <ProtectedRoute permiso={PERMISOS.QUEJAS_VER}>
             <ReportesClientePage />
           </ProtectedRoute>
         ),
@@ -311,6 +312,14 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: 'roles',
+        element: (
+          <ProtectedRoute superAdmin>
+            <RolesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: 'carteras',
         element: (
           <ProtectedRoute superAdmin>
@@ -321,7 +330,7 @@ export const router = createBrowserRouter([
       {
         path: 'documentos',
         element: (
-          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER}>
             <DocumentosPage />
           </ProtectedRoute>
         ),
@@ -329,7 +338,7 @@ export const router = createBrowserRouter([
       {
         path: 'documentos/:id',
         element: (
-          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER} roles={[ROLES.ADMIN, ROLES.SUPERVISOR]}>
+          <ProtectedRoute permiso={PERMISOS.DOCUMENTOS_VER}>
             <DocumentoPage />
           </ProtectedRoute>
         ),

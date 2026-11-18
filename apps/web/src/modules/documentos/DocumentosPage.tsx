@@ -267,7 +267,7 @@ export function DocumentosPage() {
       className: 'whitespace-nowrap',
       render: (f) => <span className="text-slate-600">{formatFechaHora(f.fecha)}</span>,
     },
-    ...(user?.esSuperAdmin
+    ...(hasPermission(user, PERMISOS.DOCUMENTOS_ELIMINAR)
       ? [
           {
             key: 'acciones',

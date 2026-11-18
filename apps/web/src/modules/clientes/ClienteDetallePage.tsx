@@ -156,8 +156,8 @@ export function ClienteDetallePage() {
               {deBaja ? 'Reactivar' : 'Dar de baja'}
             </Button>
           )}
-          {/* Eliminar definitivamente: solo el super admin (A-86); el admin normal da de baja. */}
-          {!!yo?.esSuperAdmin && (
+          {/* Eliminar definitivamente: con el permiso de eliminar (A-86, A-88); quien no lo tiene da de baja. */}
+          {hasPermission(yo, PERMISOS.DATOS_ELIMINAR_DEFINITIVO) && (
             <Button
               variant="ghost"
               className="text-red-700 hover:bg-red-50"

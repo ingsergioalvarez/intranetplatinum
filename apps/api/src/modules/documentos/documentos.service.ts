@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   FIRMAS_INICIALES,
+  PERMISOS,
   ROLES,
   codigoInforme,
   folioDocumento,
@@ -16,7 +17,7 @@ import {
   TIPO_DOCUMENTO_LABEL,
 } from '@platinum/shared';
 import { env } from '../../config/env';
-import { AuditLogger, BaseService, HttpError, esSuperAdmin, type AccionCtx, type AuthUser } from '../../core';
+import { AuditLogger, BaseService, HttpError, tienePermiso, type AccionCtx, type AuthUser } from '../../core';
 import { canonico } from '../informes/informes.service';
 import { generarDocumentoPdf, unirPdf } from './documentos.pdf';
 import { plantilla } from './documentos.plantillas';
@@ -209,10 +210,10 @@ export class DocumentosService extends BaseService {
     return this.completo(r);
   }
 
-  /** Borra un documento (borrador o emitido). Solo el super admin: sirve para limpiar pruebas y queda en la auditoría. */
+  /** Borra un documento (borrador o emitido). Requiere el permiso de eliminar documentos (A-88) y queda en la auditoría. */
   async eliminar(id: number, ctx: AccionCtx): Promise<void> {
     const u = ctx.actor!;
-    if (!esSuperAdmin(u)) throw HttpError.forbidden('Solo el super admin puede eliminar documentos');
+    if (!tienePermiso(u, PERMISOS.DOCUMENTOS_ELIMINAR)) throw HttpError.forbidden('No tienes permiso para eliminar documentos');
     const r = await this.cargar(id, u);
     await this.repo.eliminar(id);
     await this.audit.registrarAccion(ctx, 'documentos.eliminar', 'documento', r.id, {

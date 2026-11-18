@@ -1,7 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import {
   PERMISOS,
-  ROLES,
   aceptarAvisoSchema,
   type AceptarAvisoData,
   type FiltroAvisoPrivacidad,
@@ -12,7 +11,6 @@ import {
   PrismaAuditLogger,
   authenticate,
   requirePermission,
-  requireRoles,
   validate,
   type AppModule,
 } from '../../core';
@@ -59,7 +57,7 @@ export function createPrivacidadModule({
   router.use(authenticate);
   router.get('/estado', requirePermission(PERMISOS.ASISTENCIA_MARCAR), c.estado);
   router.post('/aceptar', requirePermission(PERMISOS.ASISTENCIA_MARCAR), validate({ body: aceptarAvisoSchema }), c.aceptar);
-  router.get('/guardias', requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR), c.guardias);
+  router.get('/guardias', requirePermission(PERMISOS.PRIVACIDAD_VER), c.guardias);
   return { name: 'privacidad', basePath: 'privacidad', router };
 }
 

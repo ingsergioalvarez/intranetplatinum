@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, Trash2, UserCheck, UserX } from 'lucide-react';
+import { KeyRound, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
   PERMISOS,
   ROL_DESCRIPCIONES,
@@ -57,9 +57,11 @@ export function UsuarioModal({
     hasPermission(yo, esNuevo ? PERMISOS.USUARIOS_CREAR : PERMISOS.USUARIOS_EDITAR) && !deBaja;
   const puedeBaja = hasPermission(yo, PERMISOS.USUARIOS_BAJA) && !esYo && !esNuevo;
   const puedeReset = hasPermission(yo, PERMISOS.USUARIOS_EDITAR) && !esYo && !esNuevo && !deBaja;
-  // Eliminar definitivamente: solo el super admin (A-86); el admin normal da de baja.
-  const puedeEliminar = !!yo?.esSuperAdmin && !esYo && !esNuevo;
+  // Eliminar definitivamente: con el permiso de eliminar (A-86, A-88); quien no lo tiene da de baja.
+  const puedeEliminar = hasPermission(yo, PERMISOS.DATOS_ELIMINAR_DEFINITIVO) && !esYo && !esNuevo;
   const [eliminando, setEliminando] = useState(false);
+  // Dar o quitar el super administrador (A-88): solo otro super admin, a un administrador activo.
+  const [confirmarSuper, setConfirmarSuper] = useState(false);
 
   const inicial: Campos = {
     nombre: usuario?.nombre ?? '',
@@ -74,6 +76,7 @@ export function UsuarioModal({
   /** Antes de dar de baja a un admin, el super admin pasa su cartera a otro (A-65). */
   const [pasandoCartera, setPasandoCartera] = useState(false);
   const esSuper = !!yo?.esSuperAdmin;
+  const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).
   const rolOptions = todosLosRoles.filter((r) => r.value !== ROLES.ADMIN || esSuper || usuario?.rol === ROLES.ADMIN);
   const cambiado = (Object.keys(inicial) as (keyof Campos)[]).some((k) => form[k] !== inicial[k]);
@@ -93,6 +96,20 @@ export function UsuarioModal({
       const campos = e instanceof ApiError ? e.fieldErrors : {};
       if (Object.keys(campos).length) setFieldErrors(campos);
       else toast.error(mensajeError(e));
+    },
+  });
+
+  const cambiarSuper = useMutation({
+    mutationFn: (activo: boolean) => usuariosService.superAdmin(usuario!.id, activo),
+    onSuccess: (u) => {
+      void refrescar();
+      setConfirmarSuper(false);
+      onClose();
+      toast.success(u.esSuperAdmin ? `${u.nombre} ahora es super administrador` : `${u.nombre} ya no es super administrador`);
+    },
+    onError: (e) => {
+      setConfirmarSuper(false);
+      toast.error(mensajeError(e));
     },
   });
 
@@ -262,7 +279,7 @@ export function UsuarioModal({
                 restablecer su contraseña se desbloquea y le das una temporal.
               </p>
             )}
-            {(puedeReset || puedeBaja || puedeEliminar) && (
+            {(puedeReset || puedeBaja || puedeEliminar || puedeSuper) && (
               <div className="mt-4 flex flex-col gap-2 md:flex-row">
                 {puedeReset && (
                   <Button
@@ -292,6 +309,15 @@ export function UsuarioModal({
                       Dar de baja
                     </Button>
                   ))}
+                {puedeSuper && (
+                  <Button
+                    variant="secondary"
+                    icon={<ShieldCheck className="size-4" />}
+                    onClick={() => setConfirmarSuper(true)}
+                  >
+                    {usuario?.esSuperAdmin ? 'Quitar super administrador' : 'Hacer super administrador'}
+                  </Button>
+                )}
                 {puedeEliminar && (
                   <Button
                     variant="ghost"
@@ -316,6 +342,22 @@ export function UsuarioModal({
             void refrescar();
             onClose();
           }}
+        />
+      )}
+
+      {usuario && (
+        <ConfirmDialog
+          open={confirmarSuper}
+          loading={cambiarSuper.isPending}
+          onCancel={() => setConfirmarSuper(false)}
+          onConfirm={() => cambiarSuper.mutate(!usuario.esSuperAdmin)}
+          title={usuario.esSuperAdmin ? '¿Quitar el super administrador?' : '¿Hacer super administrador?'}
+          description={
+            usuario.esSuperAdmin
+              ? `${usuario.nombre} deja de poder administrar roles y permisos, administradores y correo. Siempre debe quedar al menos un super administrador.`
+              : `${usuario.nombre} podrá administrar toda la plataforma: roles y permisos, administradores, correo y todos los datos. Úsalo solo con quien deba tener el control.`
+          }
+          confirmLabel={usuario.esSuperAdmin ? 'Quitar' : 'Hacer super administrador'}
         />
       )}
 

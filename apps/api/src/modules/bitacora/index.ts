@@ -1,7 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import {
   PERMISOS,
-  ROLES,
   bitacoraQuerySchema,
   comentarioBitacoraSchema,
   confirmarFaltaSchema,
@@ -25,7 +24,6 @@ import {
   PrismaAuditLogger,
   authenticate,
   requirePermission,
-  requireRoles,
   validate,
   type AppModule,
 } from '../../core';
@@ -151,13 +149,9 @@ export function createBitacoraModule({
   const id = idParamSchema;
 
   const router = Router();
-  // Control interno: solo admin y supervisor. El permiso de ver asistencia no basta porque el rol
-  // cliente también lo tiene (portal de clientes, DA-48) y no debe ver la bitácora disciplinaria.
-  router.use(
-    authenticate,
-    requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR),
-    requirePermission(PERMISOS.ASISTENCIA_VER),
-  );
+  // Control interno. El permiso de ver asistencia no basta porque el rol cliente también lo tiene (portal de
+  // clientes, DA-48) y no debe ver la bitácora disciplinaria: por eso tiene su propio permiso.
+  router.use(authenticate, requirePermission(PERMISOS.BITACORA_GESTIONAR));
   // Incidencias de todos (DA-42): por guardia y lista general.
   router.get('/incidencias/guardias', validate({ query: bitacoraQuerySchema }), c.incidenciasPorGuardia);
   router.get('/incidencias', validate({ query: incidenciasMesQuerySchema }), c.incidencias);
@@ -168,10 +162,10 @@ export function createBitacoraModule({
     validate({ params: id, body: confirmarFaltaSchema }),
     c.confirmarFalta,
   );
-  // Revertir una decisión ya tomada: solo el admin (A-52).
+  // Revertir una decisión ya tomada: permiso aparte (A-52).
   router.post(
     '/eventos/:id/revertir',
-    requireRoles(ROLES.ADMIN),
+    requirePermission(PERMISOS.BITACORA_REVERTIR),
     validate({ params: id, body: revertirDecisionSchema }),
     c.revertir,
   );

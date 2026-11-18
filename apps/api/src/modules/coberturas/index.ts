@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import {
-  ROLES,
+  PERMISOS,
   candidatosCoberturaQuerySchema,
   coberturaCreateSchema,
   coberturasQuerySchema,
@@ -15,7 +15,7 @@ import {
   BaseController,
   PrismaAuditLogger,
   authenticate,
-  requireRoles,
+  requirePermission,
   validate,
   type AppModule,
 } from '../../core';
@@ -92,7 +92,7 @@ export function createCoberturasModule({
     alcance,
   );
   const router = Router();
-  router.use(authenticate, requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR));
+  router.use(authenticate, requirePermission(PERMISOS.COBERTURAS_GESTIONAR));
   router.get('/candidatos', validate({ query: candidatosCoberturaQuerySchema }), c.candidatos);
   router.get('/', validate({ query: coberturasQuerySchema }), c.listar);
   router.post('/', validate({ body: coberturaCreateSchema }), c.crear);

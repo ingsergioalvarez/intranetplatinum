@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from 'express';
 import {
-  ROLES,
+  PERMISOS,
   ausenciaCreateSchema,
   cancelarAusenciaSchema,
   idParamSchema,
@@ -19,7 +19,7 @@ import {
   PrismaAuditLogger,
   StorageService,
   authenticate,
-  requireRoles,
+  requirePermission,
   uploadImages,
   validate,
   type AppModule,
@@ -117,17 +117,17 @@ export function createAusenciasModule({
 }: AusenciasDeps = {}): AppModule {
   const c = new AusenciasController(new AusenciasService(repo, storage, audit, avisar, bitacora, atencion, hoy, ahora), alcance);
   const router = Router();
-  router.use(authenticate, requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA));
+  router.use(authenticate, requirePermission(PERMISOS.AUSENCIAS_USAR));
   router.get('/', c.listar);
   router.get(
     '/vista-previa',
-    requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR),
+    requirePermission(PERMISOS.ASISTENCIA_GESTIONAR),
     validate({ query: vistaPreviaAusenciaQuerySchema }),
     c.vistaPrevia,
   );
   // Comprobante opcional según el tipo: una sola foto; multer no hace nada si la petición no la trae.
   router.post('/', uploadImages.single('foto'), validate({ body: ausenciaCreateSchema }), c.crear);
-  router.post('/:id/resolver', requireRoles(ROLES.ADMIN), validate({ params: idParamSchema, body: resolverAusenciaSchema }), c.resolver);
+  router.post('/:id/resolver', requirePermission(PERMISOS.AUSENCIAS_RESOLVER), validate({ params: idParamSchema, body: resolverAusenciaSchema }), c.resolver);
   router.post('/:id/cancelar', validate({ params: idParamSchema, body: cancelarAusenciaSchema }), c.cancelar);
   return { name: 'ausencias', basePath: 'ausencias', router };
 }

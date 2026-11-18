@@ -218,7 +218,7 @@ describe('admin: eliminar definitivamente es del super admin (A-86)', () => {
       for (const ruta of ['/usuarios/20', '/sitios/7', '/clientes/3']) {
         const r = await del(ruta, admin);
         expect(r.status, `DELETE ${ruta}`).toBe(403);
-        expect(r.body.error.message).toContain('super administrador');
+        expect(r.body.error.message).toContain('No tienes permiso para eliminar definitivamente');
         expect((await get(`${ruta}/historial`, admin)).status, `GET ${ruta}/historial`).toBe(403);
       }
     }

@@ -38,6 +38,9 @@ export abstract class UsuariosRepository extends BaseRepository<
   abstract findByEmail(email: string): Promise<Usuario | null>;
   /** Administradores activos, para no dejar el sistema sin ninguno. */
   abstract countAdminsActivos(): Promise<number>;
+  /** Super administradores activos (A-88): siempre debe quedar al menos uno. */
+  abstract countSuperAdmins(): Promise<number>;
+  abstract setSuperAdmin(id: number, valor: boolean): Promise<void>;
   /** Contraseña temporal (D-012): marca cambio obligatorio y desbloquea la cuenta. */
   abstract setPasswordTemporal(id: number, passwordHash: string): Promise<void>;
   /** Revoca todos los refresh tokens vigentes (baja, reset de contraseña). */
@@ -133,6 +136,14 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
       prisma.usuario.count({ where }),
     ]);
     return { items: rows.map(toUsuario), total, page, limit };
+  }
+
+  countSuperAdmins() {
+    return getPrisma().usuario.count({ where: { esSuperAdmin: true, deletedAt: null } });
+  }
+
+  async setSuperAdmin(id: number, valor: boolean) {
+    await getPrisma().usuario.update({ where: { id }, data: { esSuperAdmin: valor } });
   }
 
   async create({ rol, propietarioId, ...data }: UsuarioCreateData) {

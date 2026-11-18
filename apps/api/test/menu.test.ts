@@ -7,6 +7,7 @@ const visibles = (rol: Rol): NavItem[] =>
   navItems.filter(
     (i) =>
       (!i.permiso || PERMISOS_POR_ROL[rol].includes(i.permiso)) &&
+      (!i.sinPermiso || !PERMISOS_POR_ROL[rol].includes(i.sinPermiso)) &&
       (!i.roles || i.roles.includes(rol)) &&
       // El super admin es un admin con marca: se prueba como tal.
       (!i.superAdmin || rol === ROLES.ADMIN),

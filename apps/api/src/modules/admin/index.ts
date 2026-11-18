@@ -1,5 +1,5 @@
 import { Router, type Request, type RequestHandler, type Response } from 'express';
-import { ROLES, idParamSchema, type IdParam } from '@platinum/shared';
+import { PERMISOS, idParamSchema, type IdParam } from '@platinum/shared';
 import {
   AuditLogger,
   BaseController,
@@ -8,8 +8,7 @@ import {
   PrismaAuditLogger,
   StorageService,
   authenticate,
-  esSuperAdmin,
-  requireRoles,
+  tienePermiso,
   validate,
   type AppModule,
 } from '../../core';
@@ -53,17 +52,20 @@ interface AdminModuleDeps {
   audit?: AuditLogger;
 }
 
-/** Solo el super admin pasa: borrar de forma definitiva no se delega por defecto (A-86). */
-const soloSuperAdmin: RequestHandler = (req, _res, next) => {
-  if (!esSuperAdmin(req.user!)) {
-    return next(HttpError.forbidden('Solo el super administrador puede eliminar definitivamente. Puedes dar de baja.'));
+/**
+ * Eliminar definitivamente requiere su propio permiso (A-86, A-88): el super administrador lo tiene siempre y se puede
+ * conceder al rol admin desde Roles y permisos.
+ */
+const puedeEliminar: RequestHandler = (req, _res, next) => {
+  if (!tienePermiso(req.user!, PERMISOS.DATOS_ELIMINAR_DEFINITIVO)) {
+    return next(HttpError.forbidden('No tienes permiso para eliminar definitivamente. Puedes dar de baja.'));
   }
   next();
 };
 
 /**
- * Eliminar usuarios, sitios y clientes definitivamente: solo el super admin (A-86). Un admin normal da de baja (se puede
- * revertir). Más adelante, con la pantalla de Roles, se podrá conceder este permiso a alguien más.
+ * Eliminar usuarios, sitios y clientes definitivamente: lo hace quien tenga el permiso (el super admin siempre; el admin
+ * solo si se le concede en Roles y permisos). Quien no lo tiene da de baja, que se puede revertir (A-86, A-88).
  */
 export function createAdminModule({
   repo = new PrismaAdminRepository(),
@@ -74,7 +76,7 @@ export function createAdminModule({
   const id = validate({ params: idParamSchema });
 
   const router = Router();
-  router.use(authenticate, requireRoles(ROLES.ADMIN), soloSuperAdmin);
+  router.use(authenticate, puedeEliminar);
   router.get('/usuarios/:id/historial', id, c.historial);
   router.delete('/usuarios/:id', id, c.eliminarUsuario);
   // Sitios y clientes: borrado definitivo con su historial (DA-50).

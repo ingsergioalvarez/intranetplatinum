@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import {
   MAX_FOTOS_REPORTE,
-  ROLES,
+  PERMISOS,
   atenderReporteClienteSchema,
   idParamSchema,
   reporteClienteCreateSchema,
@@ -16,7 +16,7 @@ import {
   PrismaAuditLogger,
   StorageService,
   authenticate,
-  requireRoles,
+  requirePermission,
   uploadImages,
   validate,
   type AppModule,
@@ -81,19 +81,19 @@ export function createReportesClienteModule({
   const c = new ReportesClienteController(new ReportesClienteService(repo, storage, audit, avisar, atencion, hoy, ahora));
   const router = Router();
   router.use(authenticate);
-  router.get('/', requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.CLIENTE), c.listar);
-  router.get('/opciones', requireRoles(ROLES.CLIENTE), c.opciones);
+  router.get('/', requirePermission(PERMISOS.QUEJAS_VER), c.listar);
+  router.get('/opciones', requirePermission(PERMISOS.QUEJAS_CREAR), c.opciones);
   // Las fotos llegan en el mismo formulario; el servicio limita a 5 (el tope de 10 es del lector de archivos).
   router.post(
     '/',
-    requireRoles(ROLES.CLIENTE),
+    requirePermission(PERMISOS.QUEJAS_CREAR),
     uploadImages.array('fotos', MAX_FOTOS_REPORTE),
     validate({ body: reporteClienteCreateSchema }),
     c.crear,
   );
   router.post(
     '/:id/atender',
-    requireRoles(ROLES.ADMIN, ROLES.SUPERVISOR),
+    requirePermission(PERMISOS.QUEJAS_GESTIONAR),
     validate({ params: idParamSchema, body: atenderReporteClienteSchema }),
     c.atender,
   );

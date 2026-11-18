@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  ROLES,
+  PERMISOS,
   cambiarPasswordSchema,
   definirPinSchema,
   idParamSchema,
@@ -16,7 +16,7 @@ import {
   PrismaAuditLogger,
   authenticate,
   authenticateAllowingTemporaryPassword,
-  requireRoles,
+  requirePermission,
   rateLimit,
   validate,
   type AppModule,
@@ -91,8 +91,8 @@ export function createAuthModule({
   router.put('/dispositivos/:id/pin', ...guardia, validate({ params: idParamSchema, body: definirPinSchema }), controller.definirPin);
   router.delete('/dispositivos/:id/pin', ...guardia, validate({ params: idParamSchema }), controller.quitarPin);
   router.delete('/dispositivos/:id', ...guardia, validate({ params: idParamSchema }), controller.quitarMiDispositivo);
-  // Solo el admin ve y quita los celulares de un guardia.
-  const admin = [authenticate, requireRoles(ROLES.ADMIN)];
+  // Ver y quitar los celulares de un guardia: permiso aparte (el admin lo trae).
+  const admin = [authenticate, requirePermission(PERMISOS.USUARIOS_DISPOSITIVOS)];
   const usuarioParam = z.object({ usuarioId: idParamSchema.shape.id });
   router.get('/usuarios/:usuarioId/dispositivos', ...admin, validate({ params: usuarioParam }), controller.dispositivosDe);
   router.delete('/usuarios/:usuarioId/dispositivos', ...admin, validate({ params: usuarioParam }), controller.quitarTodosDe);
