@@ -5,6 +5,10 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #70 — El super administrador sin herramientas de otros puestos (A-88)
+
+- Corregido: el super administrador pasa por encima de todos los permisos **menos** los de los puestos de guardia y cliente (marcar asistencia, portal del cliente y levantar quejas). Su menú ya no muestra Checador, Mis sitios, Ausencias propias ni Guardias, y el servidor también rechaza esas rutas, como antes de A-88. Conserva todo lo demás, incluido eliminar y asignar el super admin. Sin migración ni seed.
+
 ### Sesión 2026-11-18 #69 — Limpieza de pendientes (D-027)
 
 - Quitado: el filtro "Sitios" de la Bitácora del C2 (ya no se registran cambios de estado de sitios desde A-97). Los eventos viejos siguen visibles en "Todo"; no se borra nada y la tabla de la sala del C2 no cambia.

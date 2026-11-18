@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import type { Rol } from '@platinum/shared';
+import { superAdminPasa, type Rol } from '@platinum/shared';
 import { HttpError } from '../errors/HttpError';
 import { verifyAccessToken } from '../security/jwt';
 import type { AuthUser } from '../types/auth';
@@ -53,8 +53,9 @@ export function requirePermission(permiso: string): RequestHandler {
 
 /**
  * Misma regla que `requirePermission`, para decisiones dentro de servicios. Solo el super administrador pasa por encima
- * de los permisos (A-88); el resto, incluido el administrador, tiene los que su rol trae.
+ * de los permisos (A-88), menos los de los puestos de guardia y cliente; el resto, incluido el administrador, tiene los
+ * que su rol trae.
  */
 export function tienePermiso(user: Pick<AuthUser, 'permisos' | 'esSuperAdmin'>, permiso: string) {
-  return user.esSuperAdmin === true || user.permisos.includes(permiso);
+  return (user.esSuperAdmin === true && superAdminPasa(permiso)) || user.permisos.includes(permiso);
 }

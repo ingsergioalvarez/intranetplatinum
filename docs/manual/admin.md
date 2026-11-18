@@ -350,6 +350,7 @@ El super administrador es un administrador con más alcance. Ves **todo**, de to
 - En **Usuarios** y **Clientes** tienes una columna **"Administrador"** (de quién es cada uno, o **"Sin asignar"** en ámbar) y un filtro por administrador.
 - Tienes el menú **"Mis administradores"**.
 - Tienes el menú **"Roles y permisos"** (ver abajo).
+- **No ves** Checador, Mis sitios, Ausencias propias ni Guardias del cliente: son herramientas del puesto de guardia o de cliente, no un nivel de acceso. Si algún día las necesitas, entra con una cuenta de guardia o de cliente.
 - Tienes el menú **"Correo"** (en **"Más › Administración"** en el celular).
 
 ### Mis administradores (carteras)

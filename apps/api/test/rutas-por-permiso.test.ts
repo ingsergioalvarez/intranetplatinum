@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PERMISOS, PERMISOS_POR_ROL, PERMISO_DESCRIPCIONES, ROLES } from '@platinum/shared';
+import { tienePermiso } from '../src/core';
 
 /** Todos los archivos .ts de un directorio, en cualquier profundidad. */
 function archivos(dir: string): string[] {
@@ -35,5 +36,19 @@ describe('rutas por permiso (A-88)', () => {
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.ASISTENCIA_GESTIONAR);
     expect(PERMISOS_POR_ROL[ROLES.CLIENTE]).not.toContain(PERMISOS.BITACORA_GESTIONAR);
     expect(PERMISOS_POR_ROL[ROLES.C2]).not.toContain(PERMISOS.ASISTENCIA_GESTIONAR);
+  });
+
+  it('el super admin pasa por encima de los permisos, menos los de los puestos de guardia y cliente', () => {
+    const superAdmin = { permisos: PERMISOS_POR_ROL[ROLES.ADMIN] as string[], esSuperAdmin: true };
+    const admin = { permisos: PERMISOS_POR_ROL[ROLES.ADMIN] as string[], esSuperAdmin: false };
+    // Lo que el admin no trae de partida pero el super admin sí (eliminar).
+    expect(tienePermiso(superAdmin, PERMISOS.DATOS_ELIMINAR_DEFINITIVO)).toBe(true);
+    expect(tienePermiso(superAdmin, PERMISOS.DOCUMENTOS_ELIMINAR)).toBe(true);
+    expect(tienePermiso(admin, PERMISOS.DATOS_ELIMINAR_DEFINITIVO)).toBe(false);
+    // Herramientas de otro puesto: ninguno de los dos.
+    for (const p of [PERMISOS.ASISTENCIA_MARCAR, PERMISOS.PORTAL_CLIENTE, PERMISOS.QUEJAS_CREAR]) {
+      expect(tienePermiso(superAdmin, p), p).toBe(false);
+      expect(tienePermiso(admin, p), p).toBe(false);
+    }
   });
 });

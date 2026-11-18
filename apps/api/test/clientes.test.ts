@@ -821,8 +821,8 @@ describe('portal del cliente: sus guardias y avisos de cambios (A-38)', () => {
   });
 
   it('solo el rol cliente lo ve', async () => {
-    // Un admin normal no entra al portal del cliente (no trae ese permiso); el super admin pasa por encima de los permisos.
-    expect((await como(tokenDe(2, ROLES.ADMIN)).get('/sitios/del-cliente')).status).toBe(403);
+    // Ni el admin ni el super admin entran al portal del cliente: es una herramienta del puesto, no un nivel de acceso.
+    expect((await como(ADMIN).get('/sitios/del-cliente')).status).toBe(403);
     expect((await como(SUPERVISOR).get('/sitios/del-cliente')).status).toBe(403);
     expect((await request(app).get('/api/sitios/del-cliente')).status).toBe(401);
   });

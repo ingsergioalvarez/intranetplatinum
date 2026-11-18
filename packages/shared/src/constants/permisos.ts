@@ -336,6 +336,16 @@ export const PERMISOS_BASE_POR_ROL: Record<Rol, Permiso[]> = Object.fromEntries(
 /** Roles cuyos permisos se administran en la pantalla (el super administrador pasa por encima de todo y no se edita). */
 export const ROLES_EDITABLES: readonly Rol[] = [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA, ROLES.C2, ROLES.CLIENTE];
 
+/**
+ * Permisos de los puestos de otros roles (A-88): marcar asistencia es del guardia, y el portal y levantar quejas son del
+ * cliente. El super administrador pasa por encima de todos los permisos MENOS estos: no son un nivel de acceso sino
+ * herramientas de ese puesto (quien las necesite usa una cuenta de guardia o de cliente).
+ */
+export const PERMISOS_DE_OTROS_ROLES: readonly Permiso[] = [P.ASISTENCIA_MARCAR, P.PORTAL_CLIENTE, P.QUEJAS_CREAR];
+
+/** ¿Tiene este permiso por ser super administrador? Todos, salvo los de los puestos de guardia y cliente. */
+export const superAdminPasa = (permiso: string) => !(PERMISOS_DE_OTROS_ROLES as readonly string[]).includes(permiso);
+
 /** Lo que devuelve la API de roles: por rol, cuántas personas lo tienen y los permisos opcionales encendidos. */
 export interface RolConPermisos {
   clave: Rol;

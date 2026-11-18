@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Permiso, Rol, SessionUser } from '@platinum/shared';
+import { superAdminPasa, type Permiso, type Rol, type SessionUser } from '@platinum/shared';
 
 export type { SessionUser };
 
@@ -34,8 +34,8 @@ export const useAuthStore = create<AuthState>((set) => ({
 
 export function hasPermission(user: SessionUser | null, permiso?: Permiso) {
   if (!user) return false;
-  // Solo el super administrador pasa por encima de los permisos (A-88); el resto trae los de su rol.
-  if (!permiso || user.esSuperAdmin) return true;
+  // Solo el super administrador pasa por encima de los permisos (A-88), menos los de los puestos de guardia y cliente.
+  if (!permiso || (user.esSuperAdmin && superAdminPasa(permiso))) return true;
   return user.permisos.includes(permiso);
 }
 
