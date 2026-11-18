@@ -58,9 +58,22 @@ export function detenerSirena() {
   sirena = null;
 }
 
-/** Suena 2 segundos para que admin y supervisor comprueben el volumen. Devuelve false si está bloqueado. */
-export function probarSirena(): boolean {
+/** Suena unos segundos para comprobar el volumen. Devuelve false si está bloqueado. */
+export function probarSirena(ms = 2000): boolean {
   if (!iniciarSirena()) return false;
-  temporizador = setTimeout(detenerSirena, 2000);
+  temporizador = setTimeout(detenerSirena, ms);
   return true;
+}
+
+/** ¿El navegador deja sonar ya? (A-99: la sala del C2 lo revisa para pedir el toque que lo desbloquea). */
+export function audioListo(): boolean {
+  return contexto()?.state === 'running';
+}
+
+/** Desbloquea el audio con el toque de la persona. Devuelve true si ya puede sonar. */
+export async function activarAudio(): Promise<boolean> {
+  const c = contexto();
+  if (!c) return false;
+  await c.resume().catch(() => undefined);
+  return c.state === 'running';
 }

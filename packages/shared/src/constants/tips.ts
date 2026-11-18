@@ -216,9 +216,9 @@ export const TIPS: readonly Tip[] = [
   // ---------- Operador C2 ----------
   {
     id: 'c2-sonido',
-    titulo: 'Activa el sonido de tu pantalla',
+    titulo: 'El sonido de la sala siempre está activo',
     texto:
-      'Al entrar a tu pantalla toca "Activar sonido". Sin eso el navegador no deja sonar y podrías no enterarte de un SOS. Con "Silenciar" apagas lo que hay ahora; si llega otro SOS, vuelve a sonar.',
+      'Tu pantalla suena con cada SOS en cualquier sección y el sonido no se puede apagar: se calla solo cuando alguien toca "Estamos atendiendo". Déjala abierta. Si la página se recarga, toca "Activar la sala" para volver a oír los SOS.',
     roles: [C2],
   },
   {

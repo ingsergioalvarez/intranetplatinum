@@ -10,6 +10,7 @@ import {
   reiniciarAvisoPin,
   type PerfilRapido,
 } from './perfiles';
+import { marcarEntradaSala } from './entradaSala';
 
 const PERFIL = 'offline.perfil';
 
@@ -55,6 +56,8 @@ export class AuthService {
     this.aplicar(sesion);
     // Admin, supervisor y cliente deciden si guardan su perfil en este celular (A-40).
     if (sesion.ofrecerPerfil) useOfertaPerfil.getState().ofrecer();
+    // La cuenta del C2 recibe el aviso de que su pantalla sonará con cada SOS (A-99).
+    if (sesion.user.rol === 'c2') marcarEntradaSala();
     return sesion.user;
   }
 
@@ -87,6 +90,7 @@ export class AuthService {
     );
     actualizarPerfil(perfil.usuarioId, { tienePin: true, bloqueado: false, nombre: sesion.user.nombre, rol: sesion.user.rol });
     this.aplicar(sesion);
+    if (sesion.user.rol === 'c2') marcarEntradaSala();
     return sesion.user;
   }
 

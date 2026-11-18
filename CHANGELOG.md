@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #66 — Sala del C2 con sonido siempre armado (A-99)
+
+- Cambiado: para la cuenta del Operador C2 se quitan "Activar sonido" y "Silenciar". El sonido está siempre armado: suena con cada SOS en cualquier pantalla del C2 y se calla solo cuando alguien (C2, supervisor o admin) toca "Estamos atendiendo" (el SOS sigue en rojo hasta cerrarse). El admin conserva su botón en la pantalla del C2.
+- Añadido: al iniciar sesión el C2 ve el aviso "Esta pantalla sonará con cada SOS" (una vez por inicio de sesión). Si la página se recarga y el navegador bloquea el sonido, una pantalla completa pide tocar "Activar la sala" (suena un tono corto de prueba).
+- Añadido: franja "Sala activa" con la hora de la última actualización; si pasan 45 s sin respuesta del servidor se pone roja y grande ("Sin conexión con el servidor: no se recibirán SOS"), solo visual. La consulta de SOS sigue aunque la pestaña esté en segundo plano y la pantalla se mantiene encendida.
+- No se hace (a petición): alarma sonora de desconexión, límite de sesión y aviso al admin de "nadie conectado".
+- Sin migración ni seed. Textos del manual del C2, ayuda y tips ajustados. Por probar en el navegador de la computadora del C2; se recomienda además permitir el sonido automático del sitio en ese navegador.
+
 ### Sesión 2026-11-18 #65 — C2 como sala de emergencias y categorías propias (A-97, A-98)
 
 - Cambiado (A-97): el C2 ya no muestra estados de asistencia. Salen los colores (Solo, Parcial, Por llegar, Cubierto, Sin turno), la leyenda, los contadores de solos y parciales, la columna "Hace", el sonido por sitio solo y los avisos "Sitio sin guardia / con guardia". La pantalla ahora es **C2 · Sala de emergencias**: SOS arriba (rojo, con sonido) y la lista de sitios con la columna **"En el sitio"** (foto, nombre y hora de entrada de quien está; "Sin guardia registrado" en gris si nadie ha checado) y la última nota. "Con problema" pasa a "Con SOS". El admin ve lo mismo dentro de C2.

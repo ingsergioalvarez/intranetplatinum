@@ -12,6 +12,7 @@ import { OfertaPerfil } from '../../modules/auth/OfertaPerfil';
 import { BienvenidaRostro } from '../../modules/asistencia/BienvenidaRostro';
 import { AvisoPrivacidad } from '../../modules/privacidad/AvisoPrivacidad';
 import { VentanaComida, VentanaTurno } from '../../modules/asistencia/TurnoGuardia';
+import { EstadoSala, SalaC2 } from '../../modules/c2/SalaC2';
 import { AlertaEmergencia } from '../../modules/emergencias/AlertaEmergencia';
 import { BotonSOS } from '../../modules/emergencias/BotonSOS';
 import { Campanita } from './Campanita';
@@ -629,6 +630,7 @@ export function AppShell() {
           <div className="mx-auto max-w-6xl">
             <AvisoPin />
             <FranjaAvisos rutas={rutasMenu} />
+            {user?.rol === 'c2' && <EstadoSala />}
             <Outlet />
           </div>
         </main>
@@ -643,6 +645,7 @@ export function AppShell() {
       <OfertaPerfil />
       {user && user.rol !== 'cliente' && user.rol !== 'c2' && <BotonSOS />}
       {(user?.rol === 'admin' || user?.rol === 'supervisor') && <AlertaEmergencia />}
+      {user?.rol === 'c2' && <SalaC2 />}
     </div>
   );
 }

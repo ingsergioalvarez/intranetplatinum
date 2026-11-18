@@ -1,10 +1,12 @@
 import { ClipboardPlus, Megaphone, NotebookPen, Phone } from 'lucide-react';
 import { Button, Modal } from '../../components/ui';
+import { useAuthStore } from '../../core/auth/authStore';
 
 const Titulo = ({ children }: { children: string }) => <h3 className="text-sm font-bold text-slate-900">{children}</h3>;
 
 /** "¿Cómo leer esta pantalla?": se abre sola la primera vez y con el botón Ayuda. */
 export function AyudaC2({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const esC2 = useAuthStore((s) => s.user?.rol) === 'c2';
   return (
     <Modal open={open} onClose={onClose} size="md" title="¿Cómo leer esta pantalla?" footer={<Button onClick={onClose}>Entendido</Button>}>
       <div className="grid grid-cols-1 gap-4 text-sm text-slate-700">
@@ -65,7 +67,15 @@ export function AyudaC2({ open, onClose }: { open: boolean; onClose: () => void 
         </section>
         <section>
           <Titulo>Sonido</Titulo>
-          <p>Toca "Activar sonido". Suena mientras haya un SOS. "Silenciar" apaga lo de ahora; si aparece otro SOS, vuelve a sonar.</p>
+          {esC2 ? (
+            <p>
+              El sonido está siempre activo y no se puede apagar: suena con cada SOS, en cualquier pantalla, hasta que alguien toca "Estamos
+              atendiendo". Si la página se recarga, toca la pantalla una vez para volver a activarlo. La franja "Sala activa" arriba se pone
+              roja si se pierde la conexión.
+            </p>
+          ) : (
+            <p>Toca "Activar sonido". Suena mientras haya un SOS. "Silenciar" apaga lo de ahora; si aparece otro SOS, vuelve a sonar.</p>
+          )}
         </section>
       </div>
     </Modal>

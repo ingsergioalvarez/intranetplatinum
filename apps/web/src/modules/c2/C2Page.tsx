@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, CircleHelp, Search, Volume2, VolumeX } from 'lucide-react';
 import { C2_CLIENTES_POR_HOJA, type ClienteC2, type FilaSitioC2, type SitioC2 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
+import { useAuthStore } from '../../core/auth/authStore';
 import { Button, Card, EmptyState, Input, Pagination, Spinner, cn } from '../../components/ui';
 import { formatHora } from '../asistencia/formato';
 import { AyudaC2 } from './AyudaC2';
@@ -123,7 +124,9 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
 
   // Qué está pendiente ahora: cada SOS. Sirve para el sonido (no depende de la hoja ni del filtro).
   const alertas = useMemo(() => (datos?.emergencias ?? []).map((e) => `sos:${e.id}`), [datos]);
-  const sonido = useSonidoC2(alertas);
+  // La cuenta del C2 tiene el sonido siempre armado en toda la app (A-99): aquí no hay botones. Admin conserva el suyo.
+  const esC2 = useAuthStore((s) => s.user?.rol) === 'c2';
+  const sonido = useSonidoC2(esC2 ? [] : alertas);
 
   const cambiar = <T,>(poner: (v: T) => void) => (v: T) => {
     poner(v);
@@ -150,15 +153,17 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
         <Contador n={datos?.resumen.sos ?? 0} etiqueta="SOS" tono="red" />
         <Contador n={datos?.resumen.sitios ?? 0} etiqueta="sitios" tono="dark" />
         <div className="ml-auto flex items-center gap-2">
-          {sonido.activo && sonido.sonando && (
+          {!esC2 && sonido.activo && sonido.sonando && (
             <Button variant="danger" size="sm" onClick={sonido.silenciar}>
               <VolumeX className="size-4" aria-hidden /> Silenciar
             </Button>
           )}
-          <Button variant={sonido.activo ? 'secondary' : 'primary'} size="sm" onClick={sonido.alternar} aria-pressed={sonido.activo}>
-            {sonido.activo ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
-            {sonido.activo ? 'Sonido activo' : 'Activar sonido'}
-          </Button>
+          {!esC2 && (
+            <Button variant={sonido.activo ? 'secondary' : 'primary'} size="sm" onClick={sonido.alternar} aria-pressed={sonido.activo}>
+              {sonido.activo ? <Volume2 className="size-4" aria-hidden /> : <VolumeX className="size-4" aria-hidden />}
+              {sonido.activo ? 'Sonido activo' : 'Activar sonido'}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={onAyuda} aria-label="Ayuda: cómo leer esta pantalla">
             <CircleHelp className="size-4" aria-hidden /> <span className="hidden sm:inline">Ayuda</span>
           </Button>
@@ -201,12 +206,12 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
         </label>
       </div>
 
-      {sonido.bloqueado && (
+      {!esC2 && sonido.bloqueado && (
         <p role="alert" className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
           El navegador no deja sonar. Toca cualquier parte de la pantalla.
         </p>
       )}
-      {!sonido.activo && alertas.length > 0 && (
+      {!esC2 && !sonido.activo && alertas.length > 0 && (
         <p role="alert" className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 ring-1 ring-red-200">
           Hay un SOS sin atender y el sonido está apagado.
         </p>
