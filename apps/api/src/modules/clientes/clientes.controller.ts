@@ -4,6 +4,7 @@ import type {
   ClienteCreateData,
   ClienteFiltro,
   ContactoData,
+  ContactoNuevoData,
   IdParam,
   ReglasAviso,
   SitioData,
@@ -81,7 +82,7 @@ export class ClientesController extends BaseController {
       res,
       await this.service.crearContacto(
         this.params<IdParam>(req).id,
-        this.body<ContactoData>(req),
+        this.body<ContactoNuevoData>(req),
         this.accionCtx(req),
       ),
     );
@@ -97,6 +98,16 @@ export class ClientesController extends BaseController {
         this.accionCtx(req),
       ),
     );
+  };
+
+  darAcceso = async (req: Request, res: Response) => {
+    const { id, contactoId } = this.params<ContactoParams>(req);
+    return this.created(res, await this.service.darAcceso(id, contactoId, this.accionCtx(req)));
+  };
+
+  quitarAcceso = async (req: Request, res: Response) => {
+    const { id, contactoId } = this.params<ContactoParams>(req);
+    return this.ok(res, await this.service.quitarAcceso(id, contactoId, this.accionCtx(req)));
   };
 
   deleteContacto = async (req: Request, res: Response) => {

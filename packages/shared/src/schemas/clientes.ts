@@ -48,13 +48,6 @@ const clienteBase = z.object({
   notas: textoOpcional(2000),
 });
 
-export const clienteCreateSchema = clienteBase.extend({
-  estatus: z.enum(ESTATUS_CLIENTE).default('activo'),
-});
-
-export type ClienteCreate = z.input<typeof clienteCreateSchema>;
-export type ClienteCreateData = z.output<typeof clienteCreateSchema>;
-
 // Sin valores por defecto: un PATCH parcial no debe tocar campos omitidos (p. ej. estatus).
 export const clienteUpdateSchema = clienteBase.partial();
 export type ClienteUpdate = z.input<typeof clienteUpdateSchema>;
@@ -100,24 +93,45 @@ export interface ClienteResumen extends Cliente {
 
 // ---------- Contactos ----------
 
-export const contactoSchema = z
-  .object({
-    nombre: z.string().trim().min(2, 'Escribe el nombre').max(120),
-    puesto: textoOpcional(100),
-    telefono: textoOpcional(30),
-    celular: textoOpcional(30),
-    email: emailOpcional,
-    esResponsable: z.boolean().default(false),
-    recibeNotificaciones: z.boolean().default(false),
-    prioridad: z.coerce.number().int().min(0).max(99).default(0),
-  })
-  .refine((c) => !c.recibeNotificaciones || !!c.email, {
-    path: ['email'],
-    message: 'Para recibir notificaciones necesita correo',
-  });
+/**
+ * Datos de un contacto del cliente (A-101): puesto, teléfono de la empresa y correo son obligatorios; el teléfono
+ * personal es opcional. El principal (el primero) y hasta otro más pueden tener acceso a la intranet.
+ */
+export const contactoSchema = z.object({
+  nombre: z.string().trim().min(2, 'Escribe el nombre').max(120),
+  puesto: z.string().trim().min(2, 'Escribe el puesto').max(100),
+  telefono: z.string().trim().min(8, 'Escribe el teléfono de la empresa').max(30),
+  celular: textoOpcional(30),
+  email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido').max(160)),
+  recibeNotificaciones: z.boolean().default(true),
+});
 
 export type ContactoInput = z.input<typeof contactoSchema>;
 export type ContactoData = z.output<typeof contactoSchema>;
+
+/** Alta de un contacto: puede darle acceso a la intranet en el mismo paso. */
+export const contactoNuevoSchema = contactoSchema.extend({ conAcceso: z.boolean().default(false) });
+export type ContactoNuevoInput = z.input<typeof contactoNuevoSchema>;
+export type ContactoNuevoData = z.output<typeof contactoNuevoSchema>;
+
+/** Todo cliente nace con su contacto principal, que tendrá acceso a la intranet (A-101). */
+export const clienteCreateSchema = clienteBase.extend({
+  estatus: z.enum(ESTATUS_CLIENTE).default('activo'),
+  contactoPrincipal: contactoSchema,
+});
+
+export type ClienteCreate = z.input<typeof clienteCreateSchema>;
+export type ClienteCreateData = z.output<typeof clienteCreateSchema>;
+
+/** Acceso a la intranet de un contacto (el usuario con rol cliente ligado a él). */
+export interface ContactoAcceso {
+  usuarioId: number;
+  /** false = el acceso se quitó (el contacto sigue; el usuario está dado de baja). */
+  activo: boolean;
+  ultimoAcceso: string | null;
+  /** Aún no cambia la contraseña temporal. */
+  debeCambiarPassword: boolean;
+}
 
 export interface Contacto {
   id: number;
@@ -130,7 +144,12 @@ export interface Contacto {
   esResponsable: boolean;
   recibeNotificaciones: boolean;
   prioridad: number;
+  /** Acceso a la intranet de este contacto; null = sin acceso. */
+  acceso: ContactoAcceso | null;
 }
+
+/** Alta de contacto: trae la contraseña temporal si se le dio acceso (se muestra una sola vez). */
+export type ContactoCreado = Contacto & { passwordTemporal: string | null };
 
 // ---------- Sitios ----------
 
@@ -447,6 +466,9 @@ export interface AccesoCliente {
   /** Aún no cambia la contraseña temporal. */
   debeCambiarPassword: boolean;
 }
+
+/** Alta de cliente: trae al contacto principal con su acceso y la contraseña temporal (se muestra una sola vez). */
+export type ClienteCreado = ClienteResumen & { acceso: AccesoCliente; passwordTemporal: string };
 
 /** `passwordTemporal` es null cuando se ligó un usuario cliente que ya existía. */
 export interface AccesoClienteCreado {

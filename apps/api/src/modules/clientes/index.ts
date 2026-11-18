@@ -6,6 +6,7 @@ import {
   clienteCreateSchema,
   clienteFiltroSchema,
   clienteUpdateSchema,
+  contactoNuevoSchema,
   contactoSchema,
   idParamSchema,
   reglasAvisoSchema,
@@ -19,6 +20,7 @@ import {
   validate,
   type AppModule,
 } from '../../core';
+import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
 import { ClientesController } from './clientes.controller';
 import { ClientesRepository, PrismaClientesRepository } from './clientes.repository';
 import { ClientesService } from './clientes.service';
@@ -30,6 +32,8 @@ interface ClientesModuleDeps {
   repo?: ClientesRepository;
   audit?: AuditLogger;
   hoy?: () => string;
+  /** Avisa al administrador dueño cuando un supervisor crea un cliente o un acceso (A-101). */
+  avisar?: AvisarUsuarios;
 }
 
 /** Clientes, contactos y sitios (F2-02..F2-04). Fábrica para inyectar dobles en pruebas. */
@@ -37,8 +41,9 @@ export function createClientesModule({
   repo = new PrismaClientesRepository(),
   audit = new PrismaAuditLogger(),
   hoy,
+  avisar = avisarConPrisma,
 }: ClientesModuleDeps = {}): AppModule {
-  const c = new ClientesController(new ClientesService(repo, audit, hoy));
+  const c = new ClientesController(new ClientesService(repo, audit, hoy, avisar));
   const ver = requirePermission(PERMISOS.CLIENTES_VER);
   const editar = requirePermission(PERMISOS.CLIENTES_EDITAR);
   const id = validate({ params: idParamSchema });
@@ -58,7 +63,7 @@ export function createClientesModule({
   router.patch('/:id/baja', requirePermission(PERMISOS.CLIENTES_BAJA), id, c.baja);
   router.patch('/:id/reactivar', requirePermission(PERMISOS.CLIENTES_BAJA), id, c.reactivar);
 
-  // El acceso y los avisos del cliente los define solo un administrador (A-29, A-30).
+  // El acceso y los avisos del cliente los define quien tenga el permiso de accesos (A-29, A-30, A-101).
   router.get('/:id/accesos/disponibles', requirePermission(PERMISOS.CLIENTES_ACCESOS), id, c.accesosDisponibles);
   router.post(
     '/:id/accesos',
@@ -77,7 +82,7 @@ export function createClientesModule({
   router.post(
     '/:id/contactos',
     editar,
-    validate({ params: idParamSchema, body: contactoSchema }),
+    validate({ params: idParamSchema, body: contactoNuevoSchema }),
     c.createContacto,
   );
   router.put(
@@ -87,6 +92,10 @@ export function createClientesModule({
     c.updateContacto,
   );
   router.delete('/:id/contactos/:contactoId', editar, validate({ params: contactoParams }), c.deleteContacto);
+  // Dar o quitar el acceso a la intranet de un contacto: administrador y, por defecto, supervisor (A-101).
+  const accesos = requirePermission(PERMISOS.CLIENTES_ACCESOS);
+  router.post('/:id/contactos/:contactoId/acceso', accesos, validate({ params: contactoParams }), c.darAcceso);
+  router.delete('/:id/contactos/:contactoId/acceso', accesos, validate({ params: contactoParams }), c.quitarAcceso);
 
   router.post('/:id/sitios', editar, validate({ params: idParamSchema, body: sitioSchema }), c.createSitio);
   router.put(

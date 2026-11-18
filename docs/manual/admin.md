@@ -169,29 +169,28 @@ En **Usuarios**, el botón **"Rostro"** de un guardia abre su ventana. Ahí revi
 - **"Registrar en persona"** (tú y el supervisor): para casos raros. Te muestra primero los consejos y luego abre la cámara. El rostro **queda aprobado y reemplaza al actual**.
 - **"Eliminar rostro"** (solo tú, si ya hay rostro): confirma con **"Eliminar rostro"**. Se borran el rostro y sus fotos de registro. **Sus marcas pasadas conservan su foto.** Al guardia se le pedirá registrarse de nuevo la próxima vez que cheque.
 
-## 11. Dar acceso a un cliente a la app
+## 11. Contactos de un cliente y su acceso a la app
 
-Un cliente puede entrar a la app para ver **sus sitios, sus guardias y sus reportes**, y reportar algo del servicio. Tú le creas el acceso:
+Un cliente puede entrar a la app para ver **sus sitios, sus guardias y sus reportes**, y reportar algo del servicio. El acceso ya no se crea aparte: **va con un contacto del cliente**, en una sola tarjeta, **"Contactos y acceso a la intranet"**.
 
-1. Entra a **Clientes** y abre el cliente.
-2. En la tarjeta **"Acceso a la intranet"** toca **"Crear acceso"**. Si ya hay 2, el botón está desactivado.
-3. Si ya existen usuarios con rol *Cliente* sin cliente asignado, ves dos pestañas:
-   - **"Elegir de la lista"**: elige el **"Usuario cliente"**.
-   - **"Crear nuevo"**: escribe el **"Nombre"** y el **"Correo"**. Con ese correo entra y también recibe los avisos de reportes.
-4. Toca **"Continuar"**. La app te confirma: **"¿Dar acceso a este cliente?"**. Te recuerda que esa persona verá los sitios, guardias y reportes de **ese cliente y nada de otros**.
-5. Toca **"Sí, dar acceso"**.
-6. Si es una persona nueva, se abre **"Acceso del cliente creado"** con la **contraseña temporal**. Usa **"Copiar mensaje para enviar"** y mándaselo. Si elegiste a alguien que ya existía, verás *"Usuario ligado al cliente"* y conserva su contraseña.
+**Al crear un cliente** (Clientes → **"Nuevo cliente"**), al final del formulario llenas el **"Contacto principal"**: **nombre, puesto, teléfono de la empresa y correo** (obligatorios) y teléfono personal (opcional). Al tocar **"Crear cliente"** se crean juntos el cliente, ese contacto y su usuario de la intranet, y se abre **"Cliente creado"** con la **contraseña temporal**. Usa **"Copiar mensaje para enviar"** y mándaselo.
+
+**Agregar más contactos:** en la ficha del cliente, **"Agregar contacto"**. Puesto, teléfono de la empresa y correo son obligatorios. Puedes marcar **"Darle acceso a la intranet"** para que también entre, o dejarlo como **respaldo** (solo es un contacto). También puedes marcar si **recibe los avisos de reportes por correo**.
+
+**Cada contacto muestra su estado:** **"Acceso · Principal"** (el primero), **"Acceso"**, **"Respaldo"** o **"Acceso quitado"**. Al abrir un contacto, en **"Acceso a la intranet"** puedes **"Dar acceso a la intranet"**, **"Quitar acceso"** o **"Volver a dar acceso"** (reactiva su misma cuenta con una contraseña temporal nueva).
 
 **Reglas:**
 
-- **Máximo 2 usuarios activos por cliente.** Los dos ven lo mismo. Uno dado de baja no cuenta.
-- La app crea **sola un contacto** del cliente con ese nombre y correo, marcado para recibir avisos.
-- Un correo que ya pertenece a un usuario **que no es cliente** no se puede usar.
+- **Máximo 2 contactos con acceso por cliente.** Los dos ven lo mismo. Los demás son de respaldo.
+- **El cliente siempre debe tener al menos un contacto con acceso.** Si intentas quitar o eliminar el último, la app te avisa y no lo deja: da acceso a otro primero.
+- El correo del contacto es **con el que entra**. Si lo cambias, también cambia el de entrada. Un correo que ya pertenece a otra cuenta de la plataforma no se puede usar para dar acceso.
+- Eliminar un contacto con acceso **también le quita el acceso**.
+- **El supervisor también puede** crear clientes y dar acceso (es un permiso que se puede apagar en Roles y permisos). Cuando un supervisor crea un cliente o un acceso, **a ti te llega un aviso**.
 - Para **restablecer la contraseña, dar de baja o reactivar** a un usuario del portal, se hace en **Usuarios**, como con cualquier otra persona (secciones 5 y 6).
 
 > **IMPORTANTE:** hoy **no sale ningún correo** al crear el acceso. La contraseña se la entregas tú, por WhatsApp o en persona.
 
-{{captura:A05-acceso-cliente|Tarjeta "Acceso a la intranet" y ventana "Crear acceso del cliente"}}
+{{captura:A05-acceso-cliente|Tarjeta "Contactos y acceso a la intranet" y ventana de un contacto}}
 
 ## 12. A quién se avisa de los reportes del cliente
 

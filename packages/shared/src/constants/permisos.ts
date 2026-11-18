@@ -100,7 +100,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'quejas.crear': 'Levantar un reporte como cliente',
   'quejas.gestionar': 'Atender los reportes de los clientes',
   'privacidad.ver': 'Ver quién aceptó el aviso de privacidad',
-  'clientes.accesos': 'Dar acceso al portal a un cliente y definir sus avisos',
+  'clientes.accesos': 'Dar acceso a la intranet a los contactos de un cliente y definir sus avisos',
   'usuarios.dispositivos': 'Ver y quitar los celulares de un guardia',
   'portal.cliente': 'Entrar al portal del cliente (ver sus guardias y sitios)',
   'datos.eliminar_definitivo': 'Eliminar definitivamente usuarios, sitios y clientes (no se puede deshacer)',
@@ -198,6 +198,7 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.QUEJAS_VER,
     P.QUEJAS_GESTIONAR,
     P.PRIVACIDAD_VER,
+    P.CLIENTES_ACCESOS,
     P.INICIO_VER,
   ],
   [ROLES.GUARDIA]: [
@@ -322,6 +323,8 @@ export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
     P.USUARIOS_EDITAR,
     P.USUARIOS_BAJA,
     P.AUDITORIA_VER,
+    // Da acceso a la intranet al contacto de un cliente (A-101): encendido por defecto, se puede apagar.
+    P.CLIENTES_ACCESOS,
   ],
   [ROLES.GUARDIA]: [],
   [ROLES.CLIENTE]: [],

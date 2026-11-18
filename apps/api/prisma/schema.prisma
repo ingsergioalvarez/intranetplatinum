@@ -83,6 +83,7 @@ model Usuario {
   cliente                Cliente?                    @relation(fields: [clienteId], references: [id], onDelete: SetNull)
   asignaciones           SitioGuardia[]
   refreshTokens          RefreshToken[]
+  contactoCliente        ClienteContacto?            @relation("ContactoUsuario")
   passwordResets         PasswordReset[]
   auditoria              Auditoria[]
   reportes               Reporte[]
@@ -247,11 +248,14 @@ model ClienteContacto {
   recibeNotificaciones Boolean        @default(false) @map("recibe_notificaciones")
   // Orden de aparición / escalamiento (menor = primero).
   prioridad            Int            @default(0)
+  /// Usuario con rol cliente que entra a la intranet como este contacto (A-101); null = sin acceso.
+  usuarioId            Int?           @unique @map("usuario_id")
   createdAt            DateTime       @default(now()) @map("created_at")
   updatedAt            DateTime       @updatedAt @map("updated_at")
   // Baja lógica: el historial de notificaciones (F3-08) lo sigue referenciando.
   deletedAt            DateTime?      @map("deleted_at")
   cliente              Cliente        @relation(fields: [clienteId], references: [id])
+  usuario              Usuario?       @relation("ContactoUsuario", fields: [usuarioId], references: [id], onDelete: SetNull)
   notificaciones       Notificacion[]
 
   @@index([clienteId, deletedAt])

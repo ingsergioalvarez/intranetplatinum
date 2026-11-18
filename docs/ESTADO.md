@@ -35,7 +35,7 @@ Se registrarán también como tareas nuevas (con ID, en el PLAN) antes de implem
 - A-41 Correo SMTP y recuperar contraseña (cierra A-06 y A-15): necesita host, puerto, usuario, remitente y SPF/DKIM; la contraseña la pone el usuario en el `.env` del servidor.
 - A-44 Manual de usuario: al final, con capturas definitivas.
 - F4-02 Cola offline de reportes del guardia (después de probar el checador sin señal).
-- Opcionales sin hacer: F4-03 (CI y pruebas de flujos críticos) y Fase 5 (WhatsApp, dashboard de métricas, PDF de reportes, SLA).
+- Opcionales sin hacer: F4-03 (CI y pruebas de flujos críticos) y Fase 5 (dashboard de métricas y SLA; WhatsApp y PDF de reportes se descartaron, D-028).
 
 ## Cómo levantar
 

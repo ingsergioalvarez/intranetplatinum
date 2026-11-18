@@ -21,9 +21,11 @@ export type ClienteFiltroData = Omit<ClienteFiltro, 'page' | 'limit'> & {
   /** Admin cuya cartera se ve (A-65). Sin esto (super admin) se ven todos. */
   cartera?: number;
 };
-export type ClienteUpdateData = Partial<ClienteCreateData>;
+export type ClienteUpdateData = Partial<Omit<ClienteCreateData, 'contactoPrincipal'>>;
 /** Alta de cliente: el dueño es quien lo crea (A-65). */
-export type ClienteNuevoData = ClienteCreateData & { propietarioId?: number | null };
+export type ClienteNuevoData = Omit<ClienteCreateData, 'contactoPrincipal'> & { propietarioId?: number | null };
+/** Alta de contacto: el servicio decide quién es el principal y si lleva acceso (A-101). */
+export type NuevoContactoRow = ContactoData & { esResponsable: boolean; prioridad: number; usuarioId?: number | null };
 
 /** Clientes y lo que cuelga de ellos (contactos y sitios). */
 export abstract class ClientesRepository extends BaseRepository<
@@ -37,9 +39,19 @@ export abstract class ClientesRepository extends BaseRepository<
 
   abstract listContactos(clienteId: number): Promise<Contacto[]>;
   abstract findContacto(id: number): Promise<Contacto | null>;
-  abstract createContacto(clienteId: number, data: ContactoData): Promise<Contacto>;
+  abstract createContacto(clienteId: number, data: NuevoContactoRow): Promise<Contacto>;
   abstract updateContacto(id: number, data: ContactoData): Promise<Contacto>;
   abstract softDeleteContacto(id: number): Promise<void>;
+  /** Nombre de un usuario (para los avisos). */
+  abstract nombreDe(usuarioId: number): Promise<string | null>;
+  /** Liga (o suelta con null) al usuario que entra a la intranet como este contacto (A-101). */
+  abstract vincularContacto(contactoId: number, usuarioId: number | null): Promise<void>;
+  /** Da de baja al usuario de un acceso y le cierra las sesiones. */
+  abstract bajaAcceso(usuarioId: number): Promise<void>;
+  /** Vuelve a activar un acceso quitado, con una contraseña temporal nueva. */
+  abstract reactivarAcceso(usuarioId: number, passwordHash: string): Promise<void>;
+  /** Mantiene el nombre y el correo del usuario igual que los de su contacto. */
+  abstract actualizarAcceso(usuarioId: number, data: { nombre: string; email: string }): Promise<void>;
 
   /** Sitios del cliente; `asignacionesVigentes` se calcula a la fecha `hoy`. */
   abstract listSitios(clienteId: number, hoy: string, incluirBaja?: boolean): Promise<Sitio[]>;
@@ -131,7 +143,24 @@ const contactoSelect = {
   esResponsable: true,
   recibeNotificaciones: true,
   prioridad: true,
+  usuario: { select: { id: true, activo: true, deletedAt: true, ultimoAcceso: true, debeCambiarPassword: true } },
 } satisfies Prisma.ClienteContactoSelect;
+
+type ContactoRow = Prisma.ClienteContactoGetPayload<{ select: typeof contactoSelect }>;
+
+function toContacto({ usuario, ...c }: ContactoRow): Contacto {
+  return {
+    ...c,
+    acceso: usuario
+      ? {
+          usuarioId: usuario.id,
+          activo: usuario.activo && !usuario.deletedAt,
+          ultimoAcceso: usuario.ultimoAcceso?.toISOString() ?? null,
+          debeCambiarPassword: usuario.debeCambiarPassword,
+        }
+      : null,
+  };
+}
 
 /** Asignación vigente a la fecha `hoy` (usa `vigenteHasta`, que ya considera eventos que cruzan medianoche). */
 export function vigenteEn(hoy: string): Prisma.SitioGuardiaWhereInput {
@@ -272,27 +301,57 @@ export class PrismaClientesRepository extends ClientesRepository {
   // ----- Contactos -----
 
   async listContactos(clienteId: number) {
-    return getPrisma().clienteContacto.findMany({
+    const rows = await getPrisma().clienteContacto.findMany({
       where: { clienteId, deletedAt: null },
       select: contactoSelect,
       orderBy: [{ esResponsable: 'desc' }, { prioridad: 'asc' }, { nombre: 'asc' }],
     });
+    return rows.map(toContacto);
   }
 
   async findContacto(id: number) {
-    return getPrisma().clienteContacto.findFirst({ where: { id, deletedAt: null }, select: contactoSelect });
+    const c = await getPrisma().clienteContacto.findFirst({ where: { id, deletedAt: null }, select: contactoSelect });
+    return c && toContacto(c);
   }
 
-  async createContacto(clienteId: number, data: ContactoData) {
-    return getPrisma().clienteContacto.create({ data: { ...data, clienteId }, select: contactoSelect });
+  async createContacto(clienteId: number, data: NuevoContactoRow) {
+    const c = await getPrisma().clienteContacto.create({ data: { ...data, clienteId }, select: contactoSelect });
+    return toContacto(c);
   }
 
   async updateContacto(id: number, data: ContactoData) {
-    return getPrisma().clienteContacto.update({ where: { id }, data, select: contactoSelect });
+    const c = await getPrisma().clienteContacto.update({ where: { id }, data, select: contactoSelect });
+    return toContacto(c);
   }
 
   async softDeleteContacto(id: number) {
     await getPrisma().clienteContacto.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async nombreDe(usuarioId: number) {
+    const u = await getPrisma().usuario.findUnique({ where: { id: usuarioId }, select: { nombre: true } });
+    return u?.nombre ?? null;
+  }
+
+  async vincularContacto(contactoId: number, usuarioId: number | null) {
+    await getPrisma().clienteContacto.update({ where: { id: contactoId }, data: { usuarioId } });
+  }
+
+  async bajaAcceso(usuarioId: number) {
+    const db = getPrisma();
+    await db.usuario.update({ where: { id: usuarioId }, data: { activo: false, deletedAt: new Date() } });
+    await db.refreshToken.updateMany({ where: { usuarioId, revocadoEn: null }, data: { revocadoEn: new Date() } });
+  }
+
+  async reactivarAcceso(usuarioId: number, passwordHash: string) {
+    await getPrisma().usuario.update({
+      where: { id: usuarioId },
+      data: { activo: true, deletedAt: null, passwordHash, debeCambiarPassword: true, bloqueadoHasta: null },
+    });
+  }
+
+  async actualizarAcceso(usuarioId: number, { nombre, email }: { nombre: string; email: string }) {
+    await getPrisma().usuario.update({ where: { id: usuarioId }, data: { nombre, email } });
   }
 
   // ----- Sitios -----

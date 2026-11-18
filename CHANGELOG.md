@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #71 — Contactos y acceso a la intranet del cliente, en una sola tarjeta (A-101)
+
+- Cambiado: las tarjetas "Contactos" y "Acceso a la intranet" del cliente son **una sola**, "Contactos y acceso a la intranet". Cada contacto lleva **puesto, teléfono de la empresa y correo obligatorios** y teléfono personal opcional; se quitaron "Responsable", "Prioridad" y el alta de acceso por separado.
+- Añadido: un contacto puede tener **acceso a la intranet** (hasta **2 por cliente**; el primero es el principal, los demás de respaldo). Se da al agregar el contacto o desde su ficha, y se puede quitar o volver a dar (reactiva la misma cuenta con contraseña temporal nueva). **El cliente siempre conserva al menos un contacto con acceso**: no se deja quitar ni eliminar el último. Si cambia el correo de un contacto con acceso, cambia también el de entrada (no puede ser el de otra cuenta). Eliminar un contacto con acceso le quita el acceso.
+- Añadido: **todo cliente nace con su contacto principal** ("Nuevo cliente" pide nombre, puesto, teléfono de la empresa y correo). Cliente, contacto y usuario se crean juntos y se muestra la contraseña temporal una sola vez.
+- Cambiado: el **supervisor también da acceso** y define a quién se avisa (`clientes.accesos` es opcional del supervisor, encendido por defecto; se apaga en Roles y permisos). Cuando un supervisor crea un cliente o un acceso, al **administrador dueño le llega un aviso**.
+- La opción de ligar un usuario cliente que ya existía sale de la pantalla (la API se conserva). Los datos viejos incompletos no se tocan.
+- Migración `20261118020000_contactos_con_acceso` (liga contacto-usuario y da `clientes.accesos` al supervisor); sin seed. Pruebas: 12 nuevas (747 pasan). Manuales de admin y supervisor actualizados.
+
 ### Sesión 2026-11-18 #70 — El super administrador sin herramientas de otros puestos (A-88)
 
 - Corregido: el super administrador pasa por encima de todos los permisos **menos** los de los puestos de guardia y cliente (marcar asistencia, portal del cliente y levantar quejas). Su menú ya no muestra Checador, Mis sitios, Ausencias propias ni Guardias, y el servidor también rechaza esas rutas, como antes de A-88. Conserva todo lo demás, incluido eliminar y asignar el super admin. Sin migración ni seed.
@@ -12,7 +21,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 ### Sesión 2026-11-18 #69 — Limpieza de pendientes (D-027)
 
 - Quitado: el filtro "Sitios" de la Bitácora del C2 (ya no se registran cambios de estado de sitios desde A-97). Los eventos viejos siguen visibles en "Todo"; no se borra nada y la tabla de la sala del C2 no cambia.
-- Descartados por el usuario: A-42 Respaldos, ligar sitios a cámaras en el C2 y el PDF regenerado de los manuales (D-027). Sin migración ni seed.
+- Descartados por el usuario: A-42 Respaldos, ligar sitios a cámaras en el C2 y el PDF regenerado de los manuales (D-027), y de la Fase 5 los avisos por WhatsApp (F5-02) y exportar un reporte a PDF (F5-04) (D-028). Sin migración ni seed.
 
 ### Sesión 2026-11-18 #68 — Roles y permisos (A-88)
 

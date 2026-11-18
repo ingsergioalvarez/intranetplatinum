@@ -1,11 +1,15 @@
 import {
   MAX_ACCESOS_CLIENTE,
+  PERMISOS,
   ROLES,
   type AccesoCliente,
   type AccesoClienteCreado,
   type AccesoClienteData,
   type UsuarioClienteDisponible,
+  type ClienteCreado,
   type ClienteCreateData,
+  type ContactoCreado,
+  type ContactoNuevoData,
   type ClienteDetalle,
   ClienteFiltro,
   ClienteResumen,
@@ -27,14 +31,21 @@ import {
   hashPassword,
   hoyISO,
   propietarioParaCrear,
+  tienePermiso,
   type AccionCtx,
   type AuthUser,
 } from '../../core';
+import { sinAvisos, type AvisarUsuarios } from '../avisos/avisar';
 import type { ClienteUpdateData, ClientesRepository } from './clientes.repository';
 
 const rfcDuplicado = () =>
   HttpError.conflict('Ya existe un cliente con este RFC', [
     { path: 'rfc', message: 'Ya existe un cliente con este RFC' },
+  ]);
+
+const correoOcupado = (campo: string) =>
+  HttpError.conflict('Ese correo ya pertenece a una cuenta de la plataforma', [
+    { path: campo, message: 'Ese correo ya pertenece a una cuenta de la plataforma' },
   ]);
 
 export class ClientesService extends BaseService {
@@ -43,6 +54,8 @@ export class ClientesService extends BaseService {
     private readonly audit: AuditLogger,
     /** Inyectable en pruebas. */
     private readonly hoy: () => string = () => hoyISO(),
+    /** Avisa al administrador dueño cuando un supervisor crea un cliente o un acceso (A-101). */
+    private readonly avisar: AvisarUsuarios = sinAvisos,
   ) {
     super();
   }
@@ -78,14 +91,42 @@ export class ClientesService extends BaseService {
     return { ...cliente, contactos, sitios, reglasAviso, accesos };
   }
 
-  async crear(data: ClienteCreateData, ctx: AccionCtx): Promise<ClienteResumen> {
+  /**
+   * Alta de cliente (A-101): nace con su contacto principal, que tiene acceso a la intranet. El cliente, el contacto y su
+   * usuario se crean juntos y la contraseña temporal se entrega una sola vez. Quien crea el cliente también puede dar el
+   * acceso (administrador o supervisor); al administrador dueño le llega un aviso si lo hizo un supervisor.
+   */
+  async crear({ contactoPrincipal, ...data }: ClienteCreateData, ctx: AccionCtx): Promise<ClienteCreado> {
+    this.exigirPermisoAcceso(ctx);
     if (data.rfc && (await this.repo.findByRfc(data.rfc))) throw rfcDuplicado();
+    await this.exigirCorreoLibre(contactoPrincipal.email, 'contactoPrincipal.email');
     // Quien lo crea es su dueño (un supervisor, el de su admin): lo ve y lo administra (A-65).
-    const cliente = await this.repo.create({ ...data, propietarioId: ctx.actor ? propietarioParaCrear(ctx.actor) : null });
-    await this.auditar(ctx, 'clientes.crear', 'clientes', cliente.id, {
-      nombreComercial: cliente.nombreComercial,
-    });
-    return cliente;
+    const propietarioId = ctx.actor ? propietarioParaCrear(ctx.actor) : null;
+    const cliente = await this.repo.create({ ...data, propietarioId });
+    let acceso: AccesoCliente;
+    let passwordTemporal: string;
+    try {
+      const nuevo = await this.crearUsuarioAcceso(cliente.id, contactoPrincipal, propietarioId);
+      acceso = nuevo.acceso;
+      passwordTemporal = nuevo.passwordTemporal;
+      await this.repo.createContacto(cliente.id, { ...contactoPrincipal, esResponsable: true, prioridad: 0, usuarioId: acceso.id });
+    } catch (err) {
+      // No se deja un cliente a medias: sin su contacto principal no sirve.
+      await this.repo.softDelete(cliente.id).catch(() => undefined);
+      throw err;
+    }
+    await this.auditar(ctx, 'clientes.crear', 'clientes', cliente.id, { nombreComercial: cliente.nombreComercial });
+    await this.auditar(ctx, 'clientes.acceso_crear', 'usuarios', acceso.id, { clienteId: cliente.id, email: acceso.email, ligado: false });
+    const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
+    await this.avisarAlAdministrador(
+      ctx,
+      propietarioId,
+      `Cliente nuevo: ${cliente.nombreComercial}`,
+      `${quien} creó el cliente ${cliente.nombreComercial} con acceso para ${acceso.nombre} (${acceso.email})`,
+      cliente.id,
+    );
+    const creado = (await this.repo.findById(cliente.id)) ?? cliente;
+    return { ...creado, acceso, passwordTemporal };
   }
 
   async actualizar(id: number, data: ClienteUpdateData, ctx: AccionCtx): Promise<ClienteResumen> {
@@ -190,13 +231,14 @@ export class ClientesService extends BaseService {
     if (!contactos.some((c) => c.email === acceso.email)) {
       await this.repo.createContacto(clienteId, {
         nombre: acceso.nombre,
-        puesto: null,
-        telefono: null,
+        puesto: 'Acceso a la intranet',
+        telefono: 'Sin registrar',
         celular: null,
         email: acceso.email,
         esResponsable: contactos.length === 0,
         recibeNotificaciones: true,
         prioridad: 0,
+        usuarioId: acceso.id,
       });
     }
 
@@ -208,18 +250,51 @@ export class ClientesService extends BaseService {
     return { acceso, passwordTemporal };
   }
 
-  // ---------- Contactos (F2-03) ----------
+  // ---------- Contactos y acceso a la intranet (F2-03, A-101) ----------
 
-  async crearContacto(clienteId: number, data: ContactoData, ctx: AccionCtx): Promise<Contacto> {
-    await this.clienteEditable(clienteId, ctx.actor);
-    const contacto = await this.repo.createContacto(clienteId, data);
+  /**
+   * Alta de un contacto. Con `conAcceso` también le crea su usuario de la intranet (hasta MAX_ACCESOS_CLIENTE por
+   * cliente) y devuelve su contraseña temporal una sola vez.
+   */
+  async crearContacto(clienteId: number, { conAcceso, ...data }: ContactoNuevoData, ctx: AccionCtx): Promise<ContactoCreado> {
+    const cliente = await this.clienteEditable(clienteId, ctx.actor);
+    let usuarioId: number | null = null;
+    let passwordTemporal: string | null = null;
+    if (conAcceso) {
+      this.exigirPermisoAcceso(ctx);
+      await this.exigirCupo(clienteId);
+      await this.exigirCorreoLibre(data.email, 'email');
+      const nuevo = await this.crearUsuarioAcceso(clienteId, data, cliente.propietario?.id ?? null);
+      usuarioId = nuevo.acceso.id;
+      passwordTemporal = nuevo.passwordTemporal;
+    }
+    const existentes = await this.repo.listContactos(clienteId);
+    const contacto = await this.repo.createContacto(clienteId, {
+      ...data,
+      esResponsable: !existentes.some((c) => c.esResponsable),
+      prioridad: 0,
+      usuarioId,
+    });
     await this.auditar(ctx, 'clientes.contacto_crear', 'cliente_contactos', contacto.id, {
       clienteId,
       nombre: contacto.nombre,
+      conAcceso: usuarioId !== null,
     });
-    return contacto;
+    if (usuarioId !== null) {
+      await this.auditar(ctx, 'clientes.acceso_crear', 'usuarios', usuarioId, { clienteId, email: data.email, ligado: false });
+      const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
+      await this.avisarAlAdministrador(
+        ctx,
+        cliente.propietario?.id ?? null,
+        `Acceso nuevo: ${cliente.nombreComercial}`,
+        `${quien} dio acceso a ${data.nombre} (${data.email}) en ${cliente.nombreComercial}`,
+        clienteId,
+      );
+    }
+    return { ...contacto, passwordTemporal };
   }
 
+  /** Edita un contacto. Si tiene acceso, su nombre y su correo de entrada cambian con él (el correo no puede ser de otra cuenta). */
   async actualizarContacto(
     clienteId: number,
     contactoId: number,
@@ -228,9 +303,24 @@ export class ClientesService extends BaseService {
   ): Promise<Contacto> {
     await this.clienteEditable(clienteId, ctx.actor);
     const actual = await this.contactoDe(clienteId, contactoId);
-    const { antes, despues, hayCambios } = calcularCambios<ContactoData>(actual, data);
+    if (actual.acceso && data.email !== actual.email) {
+      const otro = await this.repo.findUsuarioPorEmail(data.email);
+      if (otro && otro.id !== actual.acceso.usuarioId) throw correoOcupado('email');
+    }
+    const previo: ContactoData = {
+      nombre: actual.nombre,
+      puesto: actual.puesto ?? '',
+      telefono: actual.telefono ?? '',
+      celular: actual.celular,
+      email: actual.email ?? '',
+      recibeNotificaciones: actual.recibeNotificaciones,
+    };
+    const { antes, despues, hayCambios } = calcularCambios<ContactoData>(previo, data);
     if (!hayCambios) return actual;
     const contacto = await this.repo.updateContacto(contactoId, data);
+    if (actual.acceso && (data.email !== actual.email || data.nombre !== actual.nombre)) {
+      await this.repo.actualizarAcceso(actual.acceso.usuarioId, { nombre: data.nombre, email: data.email });
+    }
     await this.auditar(ctx, 'clientes.contacto_editar', 'cliente_contactos', contactoId, {
       clienteId,
       antes,
@@ -239,9 +329,60 @@ export class ClientesService extends BaseService {
     return contacto;
   }
 
+  /** Da acceso a la intranet a un contacto que no lo tiene (o lo recupera si se le había quitado). */
+  async darAcceso(clienteId: number, contactoId: number, ctx: AccionCtx): Promise<ContactoCreado> {
+    this.exigirPermisoAcceso(ctx);
+    const cliente = await this.clienteEditable(clienteId, ctx.actor);
+    const contacto = await this.contactoDe(clienteId, contactoId);
+    if (contacto.acceso?.activo) throw HttpError.conflict('Este contacto ya tiene acceso a la intranet');
+    await this.exigirCupo(clienteId);
+    let passwordTemporal: string;
+    let usuarioId: number;
+    if (contacto.acceso) {
+      // Se le había quitado: se reactiva su misma cuenta con una contraseña nueva.
+      passwordTemporal = generateTemporaryPassword();
+      usuarioId = contacto.acceso.usuarioId;
+      await this.repo.reactivarAcceso(usuarioId, await hashPassword(passwordTemporal));
+    } else {
+      await this.exigirCorreoLibre(contacto.email ?? '', 'email');
+      const nuevo = await this.crearUsuarioAcceso(clienteId, { nombre: contacto.nombre, email: contacto.email ?? '' }, cliente.propietario?.id ?? null);
+      passwordTemporal = nuevo.passwordTemporal;
+      usuarioId = nuevo.acceso.id;
+      await this.repo.vincularContacto(contactoId, usuarioId);
+    }
+    await this.auditar(ctx, 'clientes.acceso_crear', 'usuarios', usuarioId, { clienteId, email: contacto.email, ligado: false });
+    const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
+    await this.avisarAlAdministrador(
+      ctx,
+      cliente.propietario?.id ?? null,
+      `Acceso nuevo: ${cliente.nombreComercial}`,
+      `${quien} dio acceso a ${contacto.nombre} (${contacto.email}) en ${cliente.nombreComercial}`,
+      clienteId,
+    );
+    return { ...(await this.contactoDe(clienteId, contactoId)), passwordTemporal };
+  }
+
+  /** Quita el acceso a la intranet a un contacto. El cliente siempre debe conservar al menos uno. */
+  async quitarAcceso(clienteId: number, contactoId: number, ctx: AccionCtx): Promise<Contacto> {
+    this.exigirPermisoAcceso(ctx);
+    await this.clienteEditable(clienteId, ctx.actor);
+    const contacto = await this.contactoDe(clienteId, contactoId);
+    if (!contacto.acceso?.activo) throw HttpError.conflict('Este contacto no tiene acceso a la intranet');
+    await this.exigirOtroAcceso(clienteId);
+    await this.repo.bajaAcceso(contacto.acceso.usuarioId);
+    await this.auditar(ctx, 'clientes.acceso_quitar', 'usuarios', contacto.acceso.usuarioId, { clienteId, email: contacto.email });
+    return this.contactoDe(clienteId, contactoId);
+  }
+
   async eliminarContacto(clienteId: number, contactoId: number, ctx: AccionCtx): Promise<void> {
     await this.clienteEditable(clienteId, ctx.actor);
     const contacto = await this.contactoDe(clienteId, contactoId);
+    if (contacto.acceso?.activo) {
+      this.exigirPermisoAcceso(ctx);
+      await this.exigirOtroAcceso(clienteId);
+      await this.repo.bajaAcceso(contacto.acceso.usuarioId);
+      await this.auditar(ctx, 'clientes.acceso_quitar', 'usuarios', contacto.acceso.usuarioId, { clienteId, email: contacto.email });
+    }
     await this.repo.softDeleteContacto(contactoId);
     await this.auditar(ctx, 'clientes.contacto_eliminar', 'cliente_contactos', contactoId, {
       clienteId,
@@ -294,6 +435,56 @@ export class ClientesService extends BaseService {
   }
 
   // ---------- Apoyo ----------
+
+  /** Dar acceso a la intranet requiere el permiso de accesos (administrador y, por defecto, supervisor). */
+  private exigirPermisoAcceso(ctx: AccionCtx) {
+    if (!ctx.actor || !tienePermiso(ctx.actor, PERMISOS.CLIENTES_ACCESOS)) {
+      throw HttpError.forbidden('No tienes permiso para dar acceso a la intranet');
+    }
+  }
+
+  /** Máximo MAX_ACCESOS_CLIENTE usuarios con acceso activo por cliente. */
+  private async exigirCupo(clienteId: number) {
+    const accesos = await this.repo.listAccesos(clienteId);
+    if (accesos.filter((a) => a.activo).length >= MAX_ACCESOS_CLIENTE) {
+      throw HttpError.conflict(`Un cliente puede tener máximo ${MAX_ACCESOS_CLIENTE} usuarios con acceso`);
+    }
+  }
+
+  /** El cliente siempre conserva al menos un acceso activo. */
+  private async exigirOtroAcceso(clienteId: number) {
+    const accesos = await this.repo.listAccesos(clienteId);
+    if (accesos.filter((a) => a.activo).length <= 1) {
+      throw HttpError.conflict('El cliente debe tener al menos un contacto con acceso a la intranet. Da acceso a otro primero.');
+    }
+  }
+
+  /** El correo con el que se entra es único en toda la plataforma. */
+  private async exigirCorreoLibre(email: string, campo: string) {
+    if (await this.repo.findUsuarioPorEmail(email)) throw correoOcupado(campo);
+  }
+
+  private async crearUsuarioAcceso(
+    clienteId: number,
+    { nombre, email }: { nombre: string; email: string },
+    propietarioId: number | null,
+  ): Promise<{ acceso: AccesoCliente; passwordTemporal: string }> {
+    const passwordTemporal = generateTemporaryPassword();
+    const acceso = await this.repo.crearAcceso(clienteId, {
+      nombre,
+      email,
+      passwordHash: await hashPassword(passwordTemporal),
+      // El acceso del cliente es del mismo dueño que el cliente.
+      propietarioId,
+    });
+    return { acceso, passwordTemporal };
+  }
+
+  /** Cuando un supervisor crea un cliente o un acceso, el administrador dueño se entera (sin limitar al supervisor). */
+  private async avisarAlAdministrador(ctx: AccionCtx, propietarioId: number | null, titulo: string, mensaje: string, clienteId: number) {
+    if (!propietarioId || propietarioId === ctx.actorId) return;
+    await this.avisar([propietarioId], { tipo: 'asignacion', titulo, mensaje, ruta: `/clientes/${clienteId}` });
+  }
 
   private async clienteEditable(id: number, actor?: AuthUser) {
     const cliente = await this.getById(id, actor);

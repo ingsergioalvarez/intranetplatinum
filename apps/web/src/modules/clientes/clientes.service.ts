@@ -6,13 +6,16 @@ import type {
   AsignacionCreate,
   AsignacionUpdate,
   AsignarTurnoInput,
+  ClienteCreado,
   ClienteCreate,
   ClienteDetalle,
   ClienteResumen,
   ClienteUpdate,
   Contacto,
+  ContactoCreado,
   GuardiaDisponible,
   ContactoInput,
+  ContactoNuevoInput,
   MiSitio,
   ReglasAviso,
   ReglasAvisoInput,
@@ -29,6 +32,11 @@ class ClientesService extends CrudService<ClienteResumen, ClienteCreate, Cliente
     return this.api.get<ClienteDetalle>(`${this.resource}/${id}`);
   }
 
+  /** Alta de cliente con su contacto principal y su acceso a la intranet (A-101). */
+  crearConPrincipal(data: ClienteCreate) {
+    return this.api.post<ClienteCreado>(this.resource, data);
+  }
+
   reglasAviso(clienteId: number, reglas: ReglasAvisoInput) {
     return this.api.put<ReglasAviso>(`${this.resource}/${clienteId}/avisos`, reglas);
   }
@@ -43,8 +51,17 @@ class ClientesService extends CrudService<ClienteResumen, ClienteCreate, Cliente
     return this.api.post<AccesoClienteCreado>(`${this.resource}/${clienteId}/accesos`, data);
   }
 
-  crearContacto(clienteId: number, data: ContactoInput) {
-    return this.api.post<Contacto>(`${this.resource}/${clienteId}/contactos`, data);
+  crearContacto(clienteId: number, data: ContactoNuevoInput) {
+    return this.api.post<ContactoCreado>(`${this.resource}/${clienteId}/contactos`, data);
+  }
+
+  /** Da (o devuelve) el acceso a la intranet a un contacto; trae la contraseña temporal una sola vez (A-101). */
+  darAcceso(clienteId: number, id: number) {
+    return this.api.post<ContactoCreado>(`${this.resource}/${clienteId}/contactos/${id}/acceso`);
+  }
+
+  quitarAcceso(clienteId: number, id: number) {
+    return this.api.delete<Contacto>(`${this.resource}/${clienteId}/contactos/${id}/acceso`);
   }
 
   actualizarContacto(clienteId: number, id: number, data: ContactoInput) {

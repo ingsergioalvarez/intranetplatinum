@@ -468,16 +468,16 @@ Entra a **Clientes**. Ves los clientes de la cartera de tu administrador, con su
 1. Toca **"Nuevo cliente"**.
 2. Llena **"Nombre comercial"** y **"Razón social"** (obligatorios). Los demás datos (**RFC**, **Giro**, **Teléfono**, **Correo**, **Dirección fiscal**, **Notas internas**) son opcionales.
 3. En **"Estatus del servicio"** deja **"Activo"**. Con **"Suspendido"** los guardias dejan de ver sus sitios.
-4. Toca **"Crear cliente"**. Verás **"Cliente creado"** y se abre su ficha.
+4. Al final llena el **"Contacto principal"**: **nombre, puesto, teléfono de la empresa y correo** (el teléfono personal es opcional). Ese contacto **tendrá acceso a la app** con ese correo.
+5. Toca **"Crear cliente"**. Se abre **"Cliente creado"** con la **contraseña temporal**: usa **"Copiar mensaje para enviar"** y mándasela a esa persona (no se envía correo). Tu administrador recibe un aviso de que creaste el cliente.
 
 ### La ficha del cliente
 
 Toca un cliente para abrirlo. Tiene estas tarjetas:
 
 - **"Datos generales"**.
-- **"Contactos"**: **"Agregar"** un contacto. Marca **"Responsable del servicio"** para la persona principal y **"Recibe notificaciones de reportes"** para que reciba por correo cada reporte de sus sitios (en ese caso necesita correo).
-- **"Acceso a la intranet"**: los usuarios del portal del cliente (máximo 2). Tú **solo los ves**; el administrador los crea.
-- **"Avisos de reportes"**: a quién se avisa cuando un guardia reporta en sus sitios. Tú solo puedes **verlo**; el administrador lo cambia.
+- **"Contactos y acceso a la intranet"**: **"Agregar contacto"** (puesto, teléfono de la empresa y correo son obligatorios). Marca **"Darle acceso a la intranet"** para que también entre a la app (**máximo 2 contactos con acceso**; el cliente siempre debe conservar al menos uno) o déjalo como **respaldo**. Al abrir un contacto puedes **dar, quitar o volver a dar el acceso**. Al darlo, se abre la **contraseña temporal** para que se la mandes. Tu administrador recibe un aviso cuando das un acceso.
+- **"Avisos de reportes"**: a quién se avisa cuando un guardia reporta en sus sitios. Puedes cambiarlo mientras tengas el permiso de accesos (lo trae el supervisor por defecto; el administrador lo puede apagar).
 - **"Sitios"**: los inmuebles donde se da el servicio.
 
 Con **"Editar"** cambias los datos. Con **"Dar de baja"** el cliente deja de editarse y sus sitios dejan de aparecerles a los guardias (puedes **"Reactivar"** después). **Eliminar definitivamente** un cliente lo hace solo el super administrador.

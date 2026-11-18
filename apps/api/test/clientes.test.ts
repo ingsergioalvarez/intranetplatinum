@@ -2,6 +2,7 @@ import type { EventoNuevo } from '../src/modules/bitacora/registrar';
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import {
+  PERMISOS,
   PERMISOS_POR_ROL,
   ROLES,
   type AccesoCliente,
@@ -20,6 +21,7 @@ import {
   ClientesRepository,
   type ClienteFiltroData,
   type ClienteNuevoData,
+  type NuevoContactoRow,
 } from '../src/modules/clientes/clientes.repository';
 import { createSitiosModule } from '../src/modules/sitios';
 import {
@@ -42,7 +44,12 @@ const DIARIO = { tipo: 'diario' as const };
 // ---------- Dobles en memoria ----------
 class MemoryClientesRepository extends ClientesRepository {
   clientes: ClienteResumen[] = [];
-  contactos: (Contacto & { deletedAt: string | null })[] = [];
+  contactos: (Contacto & { deletedAt: string | null; usuarioId?: number | null })[] = [];
+  /** El contacto como lo entrega el repositorio: con su acceso a la intranet (A-101). */
+  private vista({ deletedAt: _d, usuarioId, ...c }: Contacto & { deletedAt: string | null; usuarioId?: number | null }): Contacto {
+    const u = usuarioId ? this.usuarios.find((x) => x.id === usuarioId) : undefined;
+    return { ...c, acceso: u ? { usuarioId: u.id, activo: !u.deletedAt, ultimoAcceso: null, debeCambiarPassword: true } : null };
+  }
   sitios: Sitio[] = [];
   terminados: number[] = [];
 
@@ -90,20 +97,38 @@ class MemoryClientesRepository extends ClientesRepository {
     (await this.findById(id))!.deletedAt = null;
   }
   async listContactos(clienteId: number) {
-    return this.contactos.filter((c) => c.clienteId === clienteId && !c.deletedAt);
+    return this.contactos.filter((c) => c.clienteId === clienteId && !c.deletedAt).map((c) => this.vista(c));
   }
   async findContacto(id: number) {
-    return this.contactos.find((c) => c.id === id && !c.deletedAt) ?? null;
+    const c = this.contactos.find((x) => x.id === id && !x.deletedAt);
+    return c ? this.vista(c) : null;
   }
-  async createContacto(clienteId: number, data: ContactoData) {
-    const c = { id: this.contactos.length + 1, clienteId, deletedAt: null, ...data } as Contacto & {
+  async createContacto(clienteId: number, data: NuevoContactoRow) {
+    const c = { id: this.contactos.length + 1, clienteId, deletedAt: null, usuarioId: null, acceso: null, celular: null, ...data } as Contacto & {
       deletedAt: null;
+      usuarioId: number | null;
     };
     this.contactos.push(c);
-    return c;
+    return this.vista(c);
   }
   async updateContacto(id: number, data: ContactoData) {
-    return Object.assign((await this.findContacto(id))!, data);
+    Object.assign(this.contactos.find((c) => c.id === id)!, data);
+    return (await this.findContacto(id))!;
+  }
+  async nombreDe(usuarioId: number) {
+    return `Usuario ${usuarioId}`;
+  }
+  async vincularContacto(contactoId: number, usuarioId: number | null) {
+    this.contactos.find((c) => c.id === contactoId)!.usuarioId = usuarioId;
+  }
+  async bajaAcceso(usuarioId: number) {
+    this.usuarios.find((u) => u.id === usuarioId)!.deletedAt = 'x';
+  }
+  async reactivarAcceso(usuarioId: number) {
+    this.usuarios.find((u) => u.id === usuarioId)!.deletedAt = null;
+  }
+  async actualizarAcceso(usuarioId: number, { nombre, email }: { nombre: string; email: string }) {
+    Object.assign(this.usuarios.find((u) => u.id === usuarioId)!, { nombre, email });
   }
   async softDeleteContacto(id: number) {
     this.contactos.find((c) => c.id === id)!.deletedAt = 'x';
@@ -371,6 +396,18 @@ const SUPERVISOR = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 7 });
 const GUARDIA = tokenDe(3, ROLES.GUARDIA);
 const ADMIN = tokenDe(1, ROLES.ADMIN, { esSuperAdmin: true });
 
+/** Contacto con los datos obligatorios (A-101); el correo cambia por persona para no chocar entre pruebas. */
+const contacto = (nombre: string, extra: object = {}) => ({
+  nombre,
+  puesto: 'Gerente',
+  telefono: '5512345678',
+  email: `${nombre.toLowerCase().replace(/\s+/g, '.')}@cliente.mx`,
+  ...extra,
+});
+const PRINCIPAL = contacto('Ana Principal');
+
+let avisosClientes: { usuarioIds: number[]; titulo?: string; mensaje: string }[] = [];
+
 const como = (t: string) => ({
   get: (u: string) => request(app).get(`/api${u}`).set('Authorization', `Bearer ${t}`),
   post: (u: string, b?: object) => request(app).post(`/api${u}`).set('Authorization', `Bearer ${t}`).send(b),
@@ -381,13 +418,19 @@ const como = (t: string) => ({
 });
 
 beforeEach(async () => {
+  avisosClientes = [];
   clientes = new MemoryClientesRepository();
   sitios = new MemorySitiosRepository();
   audit = new MemoryAuditLogger();
   avisos = [];
   bitacora = [];
   app = createApp([
-    createClientesModule({ repo: clientes, audit, hoy: () => HOY }),
+    createClientesModule({
+      repo: clientes,
+      audit,
+      hoy: () => HOY,
+      avisar: async (usuarioIds, a) => void avisosClientes.push({ usuarioIds, titulo: a.titulo, mensaje: a.mensaje }),
+    }),
     createSitiosModule({
       repo: sitios,
       audit,
@@ -425,6 +468,7 @@ describe('clientes (F2-02)', () => {
       razonSocial: 'Nuevo SA',
       rfc: ' nue010101ab1 ',
       email: '',
+      contactoPrincipal: PRINCIPAL,
     });
     expect(ok.status).toBe(201);
     expect(ok.body.data).toMatchObject({ rfc: 'NUE010101AB1', email: null, estatus: 'activo' });
@@ -434,6 +478,7 @@ describe('clientes (F2-02)', () => {
       nombreComercial: 'Otro',
       razonSocial: 'Otro SA',
       rfc: 'PUN010101AB1',
+      contactoPrincipal: contacto('Otra Persona'),
     });
     expect(dup.status).toBe(409);
     expect(dup.body.error.details[0].path).toBe('rfc');
@@ -449,14 +494,14 @@ describe('clientes (F2-02)', () => {
   it('cliente de baja: no se edita ni se le agregan contactos/sitios; reactivar lo permite', async () => {
     expect((await como(SUPERVISOR).patch('/clientes/1/baja')).status).toBe(204);
     expect((await como(SUPERVISOR).patch('/clientes/1', { giro: 'X' })).status).toBe(409);
-    expect((await como(SUPERVISOR).post('/clientes/1/contactos', { nombre: 'Ana' })).status).toBe(409);
+    expect((await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Ana'))).status).toBe(409);
     expect((await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre' })).status).toBe(409);
     expect((await como(SUPERVISOR).patch('/clientes/1/reactivar')).status).toBe(204);
     expect((await como(SUPERVISOR).patch('/clientes/1', { giro: 'X' })).status).toBe(200);
   });
 
   it('detalle incluye contactos y sitios; 404 si no existe', async () => {
-    await como(SUPERVISOR).post('/clientes/1/contactos', { nombre: 'Laura', esResponsable: true });
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura'));
     await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre A' });
     const res = await como(SUPERVISOR).get('/clientes/1');
     expect(res.body.data.contactos).toHaveLength(1);
@@ -485,9 +530,12 @@ describe('reglas de aviso (F3-09)', () => {
     expect((await como(GUARDIA).put('/clientes/1/avisos', { porDefecto: 'ambos' })).status).toBe(403);
   });
 
-  it('el supervisor no puede cambiar a quién se avisa (A-30)', async () => {
+  it('el supervisor puede cambiar a quién se avisa (A-101: ya tiene el permiso de accesos); un guardia no (A-30)', async () => {
     const res = await como(SUPERVISOR).put('/clientes/1/avisos', { porDefecto: 'supervisor' });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
+    expect(clientes.reglas.has(1)).toBe(true);
+    clientes.reglas.clear();
+    expect((await como(GUARDIA).put('/clientes/1/avisos', { porDefecto: 'supervisor' })).status).toBe(403);
     expect(clientes.reglas.has(1)).toBe(false);
   });
 });
@@ -529,7 +577,7 @@ describe('acceso del cliente (A-29)', () => {
     const res = await como(ADMIN).get('/clientes/1/accesos/disponibles');
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual([{ id: 9, nombre: 'Libre', email: 'libre@x.mx' }]);
-    expect((await como(SUPERVISOR).get('/clientes/1/accesos/disponibles')).status).toBe(403);
+    expect((await como(GUARDIA).get('/clientes/1/accesos/disponibles')).status).toBe(403);
   });
 
   it('máximo 2 usuarios activos por cliente', async () => {
@@ -559,28 +607,30 @@ describe('acceso del cliente (A-29)', () => {
     expect((await como(ADMIN).post('/clientes/1/accesos', { usuarioId: 99 })).status).toBe(404);
   });
 
-  it('solo el administrador da acceso', async () => {
-    expect((await como(SUPERVISOR).post('/clientes/1/accesos', alta)).status).toBe(403);
+  it('da acceso quien tiene el permiso (administrador y supervisor); un guardia no', async () => {
+    expect((await como(GUARDIA).post('/clientes/1/accesos', alta)).status).toBe(403);
     expect((await como(ADMIN).post('/clientes/1/accesos', { nombre: 'X', email: 'no-es-correo' })).status).toBe(400);
   });
 });
 
 describe('contactos (F2-03)', () => {
-  it('varios contactos por cliente; notificaciones exigen correo', async () => {
-    expect((await como(SUPERVISOR).post('/clientes/1/contactos', { nombre: 'Laura' })).status).toBe(201);
-    expect((await como(SUPERVISOR).post('/clientes/1/contactos', { nombre: 'Pedro' })).status).toBe(201);
-    const sinCorreo = await como(SUPERVISOR).post('/clientes/1/contactos', {
-      nombre: 'Ana',
-      recibeNotificaciones: true,
-    });
+  it('varios contactos por cliente; puesto, teléfono de la empresa y correo son obligatorios', async () => {
+    expect((await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura'))).status).toBe(201);
+    expect((await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Pedro', { celular: '5500000000' }))).status).toBe(201);
+    const sinPuesto = await como(SUPERVISOR).post('/clientes/1/contactos', { ...contacto('Ana'), puesto: '' });
+    expect(sinPuesto.status).toBe(400);
+    expect(sinPuesto.body.error.details[0].path).toBe('puesto');
+    const sinTelefono = await como(SUPERVISOR).post('/clientes/1/contactos', { ...contacto('Ana'), telefono: '' });
+    expect(sinTelefono.body.error.details[0].path).toBe('telefono');
+    const sinCorreo = await como(SUPERVISOR).post('/clientes/1/contactos', { ...contacto('Ana'), email: '' });
     expect(sinCorreo.status).toBe(400);
     expect(sinCorreo.body.error.details[0].path).toBe('email');
     expect(await clientes.listContactos(1)).toHaveLength(2);
   });
 
   it('no permite editar o borrar un contacto de otro cliente', async () => {
-    await como(SUPERVISOR).post('/clientes/1/contactos', { nombre: 'Laura' });
-    expect((await como(SUPERVISOR).put('/clientes/2/contactos/1', { nombre: 'Xavier' })).status).toBe(404);
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura'));
+    expect((await como(SUPERVISOR).put('/clientes/2/contactos/1', contacto('Xavier'))).status).toBe(404);
     expect((await como(SUPERVISOR).delete('/clientes/2/contactos/1')).status).toBe(404);
     expect((await como(SUPERVISOR).delete('/clientes/1/contactos/1')).status).toBe(204);
     expect(await clientes.listContactos(1)).toHaveLength(0);
@@ -1101,7 +1151,7 @@ describe('clientes: carteras de admin (A-65)', () => {
       expect((await como(A).put(`/clientes/${id}`, { nombreComercial: 'X', razonSocial: 'X SA' })).status).toBe(404);
       expect((await como(A).patch(`/clientes/${id}/baja`)).status).toBe(404);
       expect((await como(A).post(`/clientes/${id}/sitios`, { nombre: 'Sitio' })).status).toBe(404);
-      expect((await como(A).post(`/clientes/${id}/contactos`, { nombre: 'Persona' })).status).toBe(404);
+      expect((await como(A).post(`/clientes/${id}/contactos`, contacto('Persona'))).status).toBe(404);
       expect((await como(A).post(`/clientes/${id}/accesos`, { nombre: 'Ana', email: 'a@x.mx' })).status).toBe(404);
       expect((await como(A).put(`/clientes/${id}/avisos`, { porDefecto: 'supervisor' })).status).toBe(404);
     }
@@ -1110,14 +1160,18 @@ describe('clientes: carteras de admin (A-65)', () => {
   });
 
   it('lo que crea un admin es suyo; un supervisor crea para el admin de su cartera', async () => {
-    const nuevo = { nombreComercial: 'Nuevo de A', razonSocial: 'Nuevo SA' };
+    const nuevo = { nombreComercial: 'Nuevo de A', razonSocial: 'Nuevo SA', contactoPrincipal: contacto('Nuevo Uno') };
     const res = await como(A).post('/clientes', nuevo);
     expect(res.status).toBe(201);
     expect(res.body.data.propietario).toEqual({ id: 10, nombre: 'Admin 10' });
     expect(nombres(await como(B).get('/clientes'))).not.toContain('Nuevo de A');
 
     const supDeB = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 11 });
-    const delSup = await como(supDeB).post('/clientes', { nombreComercial: 'Del sup', razonSocial: 'Sup SA' });
+    const delSup = await como(supDeB).post('/clientes', {
+      nombreComercial: 'Del sup',
+      razonSocial: 'Sup SA',
+      contactoPrincipal: contacto('Sup Uno'),
+    });
     expect(delSup.body.data.propietario).toEqual({ id: 11, nombre: 'Admin 11' });
     expect(nombres(await como(B).get('/clientes'))).toContain('Del sup');
     expect(nombres(await como(A).get('/clientes'))).not.toContain('Del sup');
@@ -1169,5 +1223,127 @@ describe('sitios: carteras de admin (A-65)', () => {
     sitios.guardias.push({ id: 6, nombre: 'Sup ajeno', rol: ROLES.SUPERVISOR, deletedAt: null, propietarioId: 11 });
     expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 6 })).status).toBe(400);
     expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(204);
+  });
+});
+
+describe('contactos con acceso a la intranet (A-101)', () => {
+  const principal = (extra: object = {}) =>
+    como(SUPERVISOR).post('/clientes', { nombreComercial: 'Cliente Nuevo', razonSocial: 'Nuevo SA', contactoPrincipal: PRINCIPAL, ...extra });
+  const accesosActivos = () => clientes.usuarios.filter((u) => u.clienteId !== null && !u.deletedAt);
+
+  it('un cliente nace con su contacto principal, que tiene acceso y contraseña temporal', async () => {
+    const r = await principal();
+    expect(r.status).toBe(201);
+    expect(r.body.data.passwordTemporal).toHaveLength(12);
+    expect(r.body.data.acceso).toMatchObject({ nombre: 'Ana Principal', email: 'ana.principal@cliente.mx' });
+    const detalle = (await como(SUPERVISOR).get(`/clientes/${r.body.data.id}`)).body.data;
+    expect(detalle.contactos).toMatchObject([
+      { nombre: 'Ana Principal', puesto: 'Gerente', esResponsable: true, acceso: { activo: true } },
+    ]);
+  });
+
+  it('sin contacto principal o con datos incompletos no se crea el cliente', async () => {
+    const sin = await como(SUPERVISOR).post('/clientes', { nombreComercial: 'X', razonSocial: 'X SA' });
+    expect(sin.status).toBe(400);
+    const incompleto = await principal({ contactoPrincipal: { nombre: 'Ana', email: 'a@x.mx' } });
+    expect(incompleto.status).toBe(400);
+    expect(clientes.clientes).toHaveLength(2);
+  });
+
+  it('si el correo del principal ya es de otra cuenta, avisa en ese campo y no crea nada', async () => {
+    clientes.usuarios.push({ id: 5, nombre: 'Sofía', email: 'ana.principal@cliente.mx', rol: ROLES.SUPERVISOR, clienteId: null, deletedAt: null });
+    const r = await principal();
+    expect(r.status).toBe(409);
+    expect(r.body.error.details[0].path).toBe('contactoPrincipal.email');
+    expect(clientes.clientes).toHaveLength(2);
+  });
+
+  it('cuando un supervisor crea un cliente, el administrador dueño recibe un aviso', async () => {
+    await principal();
+    const aviso = avisosClientes.find((a) => a.usuarioIds.includes(7));
+    expect(aviso?.mensaje).toContain('Cliente Nuevo');
+    expect(aviso?.mensaje).toContain('Usuario 2');
+  });
+
+  it('un guardia no crea clientes ni da acceso', async () => {
+    expect((await como(GUARDIA).post('/clientes', { nombreComercial: 'X', razonSocial: 'X SA', contactoPrincipal: PRINCIPAL })).status).toBe(403);
+    expect((await como(GUARDIA).post('/clientes/1/contactos/1/acceso')).status).toBe(403);
+  });
+
+  it('un contacto nuevo puede nacer con acceso (hasta 2) o solo como respaldo', async () => {
+    const uno = await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura', { conAcceso: true }));
+    expect(uno.status).toBe(201);
+    expect(uno.body.data.passwordTemporal).toHaveLength(12);
+    expect(uno.body.data).toMatchObject({ esResponsable: true, acceso: { activo: true } });
+    const respaldo = await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Pedro'));
+    expect(respaldo.body.data).toMatchObject({ esResponsable: false, acceso: null, passwordTemporal: null });
+    expect((await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Marta', { conAcceso: true }))).status).toBe(201);
+    const tercero = await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Luis', { conAcceso: true }));
+    expect(tercero.status).toBe(409);
+    expect(accesosActivos()).toHaveLength(2);
+  });
+
+  it('darle acceso a un contacto de respaldo, y quitarlo sin dejar al cliente sin acceso', async () => {
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura', { conAcceso: true }));
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Pedro'));
+    // Laura es el único acceso: no se puede quitar.
+    const ultimo = await como(SUPERVISOR).delete('/clientes/1/contactos/1/acceso');
+    expect(ultimo.status).toBe(409);
+    expect(ultimo.body.error.message).toContain('al menos un contacto con acceso');
+    // Pedro recibe acceso; ahora sí se le puede quitar a Laura.
+    const da = await como(SUPERVISOR).post('/clientes/1/contactos/2/acceso');
+    expect(da.status).toBe(201);
+    expect(da.body.data.passwordTemporal).toHaveLength(12);
+    expect(da.body.data.acceso.activo).toBe(true);
+    const quita = await como(SUPERVISOR).delete('/clientes/1/contactos/1/acceso');
+    expect(quita.status).toBe(200);
+    expect(quita.body.data.acceso.activo).toBe(false);
+    expect(audit.acciones()).toContain('clientes.acceso_quitar');
+  });
+
+  it('volver a dar acceso reactiva la misma cuenta con contraseña nueva', async () => {
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura', { conAcceso: true }));
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Pedro', { conAcceso: true }));
+    await como(SUPERVISOR).delete('/clientes/1/contactos/1/acceso');
+    const antes = clientes.usuarios.length;
+    const otra = await como(SUPERVISOR).post('/clientes/1/contactos/1/acceso');
+    expect(otra.status).toBe(201);
+    expect(otra.body.data.acceso.activo).toBe(true);
+    expect(clientes.usuarios).toHaveLength(antes);
+  });
+
+  it('cambiar el correo de un contacto con acceso cambia el correo con el que entra; si es de otra cuenta, se rechaza', async () => {
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura', { conAcceso: true }));
+    const ok = await como(SUPERVISOR).put('/clientes/1/contactos/1', contacto('Laura', { email: 'nuevo@cliente.mx' }));
+    expect(ok.status).toBe(200);
+    expect(clientes.usuarios.find((u) => u.email === 'nuevo@cliente.mx')).toBeTruthy();
+    clientes.usuarios.push({ id: 5, nombre: 'Sofía', email: 'sofia@x.mx', rol: ROLES.SUPERVISOR, clienteId: null, deletedAt: null });
+    const choque = await como(SUPERVISOR).put('/clientes/1/contactos/1', contacto('Laura', { email: 'sofia@x.mx' }));
+    expect(choque.status).toBe(409);
+    expect(choque.body.error.details[0].path).toBe('email');
+  });
+
+  it('borrar un contacto con acceso lo da de baja, salvo que sea el único acceso', async () => {
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura', { conAcceso: true }));
+    await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Pedro', { conAcceso: true }));
+    expect((await como(SUPERVISOR).delete('/clientes/1/contactos/1')).status).toBe(204);
+    expect(accesosActivos()).toHaveLength(1);
+    const ultimo = await como(SUPERVISOR).delete('/clientes/1/contactos/2');
+    expect(ultimo.status).toBe(409);
+    expect(await clientes.listContactos(1)).toHaveLength(1);
+  });
+
+  it('el permiso de dar acceso se puede quitar: sin él, ni el supervisor crea clientes con acceso', async () => {
+    const sinPermiso = signAccessToken({
+      id: 2,
+      email: 'u2@x.mx',
+      rol: ROLES.SUPERVISOR,
+      permisos: PERMISOS_POR_ROL[ROLES.SUPERVISOR].filter((p) => p !== PERMISOS.CLIENTES_ACCESOS),
+      propietarioId: 7,
+    });
+    expect((await como(sinPermiso).post('/clientes', { nombreComercial: 'Cliente Ye', razonSocial: 'Cliente Ye SA', contactoPrincipal: PRINCIPAL })).status).toBe(403);
+    // Puede crear un contacto sin acceso, pero no con acceso.
+    expect((await como(sinPermiso).post('/clientes/1/contactos', contacto('Solo Respaldo'))).status).toBe(201);
+    expect((await como(sinPermiso).post('/clientes/1/contactos', contacto('Con Acceso', { conAcceso: true }))).status).toBe(403);
   });
 });
