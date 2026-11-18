@@ -8,12 +8,27 @@ import { categoriasService, reportesService } from '../reportes/reportes.service
 import { c2Service } from './c2.service';
 
 /**
- * Reporte del C2 sobre un sitio (A-80). El sitio ya viene fijo (el icono estaba en su fila): no hay nada que buscar. No
- * lleva ubicación ni GPS porque el C2 no está en el sitio. Lo ven supervisor y admin; nunca el cliente.
+ * Reporte del C2 sobre un sitio (A-80). Desde el icono de una fila el sitio ya viene fijo; desde "Nuevo reporte" de Reportes
+ * (A-100) se elige primero el cliente y luego el sitio. No lleva ubicación ni GPS porque el C2 no está en el sitio. Lo ven
+ * supervisor y admin; nunca el cliente.
  */
-export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre: string; cliente: string }; onClose: () => void }) {
+export function ReporteC2Modal({ sitio, onClose }: { sitio?: { id: number; nombre: string; cliente: string }; onClose: () => void }) {
   const queryClient = useQueryClient();
   const categorias = useQuery({ queryKey: categoriasService.keys.arbol(false, 'c2'), queryFn: () => categoriasService.arbol(false, 'c2') });
+  // Sin sitio fijo: se elige el cliente y luego uno de sus sitios.
+  const sitios = useQuery({ queryKey: reportesService.keys.sitios, queryFn: reportesService.sitios, enabled: !sitio });
+  const [clienteId, setClienteId] = useState('');
+  const [sitioElegido, setSitioElegido] = useState('');
+  const clientes = useMemo<SelectOption[]>(() => {
+    const porId = new Map<number, string>();
+    for (const x of sitios.data ?? []) porId.set(x.cliente.id, x.cliente.nombreComercial);
+    return [...porId].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([value, label]) => ({ value, label }));
+  }, [sitios.data]);
+  const sitiosDelCliente = useMemo<SelectOption[]>(
+    () => (sitios.data ?? []).filter((x) => String(x.cliente.id) === clienteId).map((x) => ({ value: x.id, label: x.nombre })),
+    [sitios.data, clienteId],
+  );
+  const sitioId = sitio ? sitio.id : sitioElegido;
   const [categoriaId, setCategoriaId] = useState('');
   const [prioridad, setPrioridad] = useState<PrioridadReporte>('media');
   const [titulo, setTitulo] = useState('');
@@ -33,7 +48,7 @@ export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre
   const quitarError = (campo: string) => setErrores((e) => ({ ...e, [campo]: undefined }));
 
   const crear = useMutation({
-    mutationFn: () => reportesService.crear({ sitioId: sitio.id, categoriaId: Number(categoriaId), prioridad, titulo, descripcion }, fotos),
+    mutationFn: () => reportesService.crear({ sitioId: Number(sitioId), categoriaId: Number(categoriaId), prioridad, titulo, descripcion }, fotos),
     onSuccess: (r) => {
       toast.success(`Reporte ${r.folio} levantado`);
       void queryClient.invalidateQueries({ queryKey: reportesService.keys.all });
@@ -48,7 +63,7 @@ export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre
   });
 
   const enviar = () => {
-    const r = reporteCreateSchema.safeParse({ sitioId: sitio.id, categoriaId, prioridad, titulo, descripcion });
+    const r = reporteCreateSchema.safeParse({ sitioId, categoriaId, prioridad, titulo, descripcion });
     const faltan = r.success ? {} : erroresDeCampos(r.error);
     if (fotos.length === 0) faltan.fotos = 'Agrega al menos una foto (puede ser una captura de la cámara)';
     if (Object.keys(faltan).length) return setErrores(faltan);
@@ -58,14 +73,45 @@ export function ReporteC2Modal({ sitio, onClose }: { sitio: { id: number; nombre
   return (
     <FormModal
       title="Reporte del C2"
-      description={`${sitio.cliente} · ${sitio.nombre}`}
+      description={sitio ? `${sitio.cliente} · ${sitio.nombre}` : 'Elige el cliente y el sitio'}
       onClose={onClose}
       onSubmit={enviar}
       submitLabel="Levantar reporte"
       loading={crear.isPending}
-      dirty={titulo !== '' || descripcion !== '' || fotos.length > 0}
+      dirty={titulo !== '' || descripcion !== '' || fotos.length > 0 || clienteId !== ''}
       size="lg"
     >
+      {!sitio && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Cliente" required>
+            <Select
+              value={clienteId}
+              onChange={(e) => {
+                const id = e.target.value;
+                setClienteId(id);
+                // Un cliente con un solo sitio lo deja elegido.
+                const suyos = (sitios.data ?? []).filter((x) => String(x.cliente.id) === id);
+                setSitioElegido(suyos.length === 1 ? String(suyos[0].id) : '');
+                quitarError('sitioId');
+              }}
+              options={clientes}
+              placeholder={sitios.isPending ? 'Cargando…' : 'Elige el cliente'}
+            />
+          </FormField>
+          <FormField label="Sitio" required error={errores.sitioId}>
+            <Select
+              value={sitioElegido}
+              onChange={(e) => {
+                setSitioElegido(e.target.value);
+                quitarError('sitioId');
+              }}
+              options={sitiosDelCliente}
+              placeholder={clienteId ? 'Elige el sitio' : 'Primero elige el cliente'}
+              disabled={!clienteId}
+            />
+          </FormField>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <FormField label="Categoría" required error={errores.categoriaId}>
           <Select

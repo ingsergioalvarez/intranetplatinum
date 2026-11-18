@@ -5,6 +5,11 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #67 — "Nuevo reporte" del C2 con cliente y sitio (A-100)
+
+- Cambiado: en Reportes, el botón "Nuevo reporte" de la cuenta del C2 abre una ventana (el mismo formulario del icono de la sala) en vez del asistente del guardia: se elige el **cliente**, luego el **sitio** (solo los de ese cliente; con uno solo queda elegido), y el resto con las categorías del C2, prioridad, título, descripción y fotos, sin GPS. Los demás roles conservan su flujo.
+- Sin migración ni seed.
+
 ### Sesión 2026-11-18 #66 — Sala del C2 con sonido siempre armado (A-99)
 
 - Cambiado: para la cuenta del Operador C2 se quitan "Activar sonido" y "Silenciar". El sonido está siempre armado: suena con cada SOS en cualquier pantalla del C2 y se calla solo cuando alguien (C2, supervisor o admin) toca "Estamos atendiendo" (el SOS sigue en rojo hasta cerrarse). El admin conserva su botón en la pantalla del C2.

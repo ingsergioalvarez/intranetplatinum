@@ -17,6 +17,7 @@ import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { formatFechaHora } from '../../core/format/fechas';
 import { useDebounced } from '../../core/hooks/useDebounced';
 import { PageHeader } from '../../components/layout/AppShell';
+import { ReporteC2Modal } from '../c2/ReporteC2Modal';
 import {
   Badge,
   Button,
@@ -107,6 +108,8 @@ const columns: Column<ReporteResumen>[] = [
 export function ReportesPage() {
   const yo = useAuthStore((s) => s.user);
   const navigate = useNavigate();
+  // El C2 levanta sus reportes con su propio formulario (A-100): elige cliente y sitio y no lleva GPS.
+  const [nuevoC2, setNuevoC2] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const verClientes = hasPermission(yo, PERMISOS.CLIENTES_VER);
@@ -252,16 +255,26 @@ export function ReportesPage() {
           lista.data ? `${lista.data.total} ${lista.data.total === 1 ? 'reporte' : 'reportes'}` : undefined
         }
         actions={
-          hasPermission(yo, PERMISOS.REPORTES_CREAR) && (
+          hasPermission(yo, PERMISOS.REPORTES_CREAR) &&
+          (yo?.rol === ROLES.C2 ? (
+            <button
+              type="button"
+              onClick={() => setNuevoC2(true)}
+              className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800 active:bg-brand-900"
+            >
+              <ClipboardPlus className="size-4" /> Nuevo reporte
+            </button>
+          ) : (
             <Link
               to={sitioId ? `/reportes/nuevo?sitioId=${sitioId}` : '/reportes/nuevo'}
               className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800 active:bg-brand-900"
             >
               <ClipboardPlus className="size-4" /> Nuevo reporte
             </Link>
-          )
+          ))
         }
       />
+      {nuevoC2 && <ReporteC2Modal onClose={() => setNuevoC2(false)} />}
 
       {/* Pestañas para el rol guardia (F3-06): 'Mis reportes' vs 'Del sitio' */}
       {soloPropios && yo?.rol === ROLES.GUARDIA && (
