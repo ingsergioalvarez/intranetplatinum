@@ -279,54 +279,65 @@ export function UsuarioModal({
                 restablecer su contraseña se desbloquea y le das una temporal.
               </p>
             )}
-            {(puedeReset || puedeBaja || puedeEliminar || puedeSuper) && (
-              <div className="mt-4 flex flex-col gap-2 md:flex-row">
-                {puedeReset && (
-                  <Button
-                    variant="secondary"
-                    icon={<KeyRound className="size-4" />}
-                    onClick={() => setConfirmar('reset')}
-                  >
-                    Restablecer contraseña
-                  </Button>
+            {(puedeReset || puedeSuper || puedeBaja || puedeEliminar) && (
+              <div className="mt-4 space-y-3">
+                {(puedeReset || puedeSuper || (puedeBaja && deBaja)) && (
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {puedeReset && (
+                      <Button
+                        variant="secondary"
+                        className="w-full justify-start"
+                        icon={<KeyRound className="size-4" />}
+                        onClick={() => setConfirmar('reset')}
+                      >
+                        Restablecer contraseña
+                      </Button>
+                    )}
+                    {puedeSuper && (
+                      <Button
+                        variant="secondary"
+                        className="w-full justify-start"
+                        icon={<ShieldCheck className="size-4" />}
+                        onClick={() => setConfirmarSuper(true)}
+                      >
+                        {usuario?.esSuperAdmin ? 'Quitar super administrador' : 'Hacer super administrador'}
+                      </Button>
+                    )}
+                    {puedeBaja && deBaja && (
+                      <Button
+                        variant="secondary"
+                        className="w-full justify-start"
+                        icon={<UserCheck className="size-4" />}
+                        onClick={() => setConfirmar('reactivar')}
+                      >
+                        Reactivar
+                      </Button>
+                    )}
+                  </div>
                 )}
-                {puedeBaja &&
-                  (deBaja ? (
-                    <Button
-                      variant="secondary"
-                      icon={<UserCheck className="size-4" />}
-                      onClick={() => setConfirmar('reactivar')}
-                    >
-                      Reactivar
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="ghost"
-                      className="text-red-700 hover:bg-red-50"
-                      icon={<UserX className="size-4" />}
-                      onClick={() => (usuario?.rol === ROLES.ADMIN && esSuper ? setPasandoCartera(true) : setConfirmar('baja'))}
-                    >
-                      Dar de baja
-                    </Button>
-                  ))}
-                {puedeSuper && (
-                  <Button
-                    variant="secondary"
-                    icon={<ShieldCheck className="size-4" />}
-                    onClick={() => setConfirmarSuper(true)}
-                  >
-                    {usuario?.esSuperAdmin ? 'Quitar super administrador' : 'Hacer super administrador'}
-                  </Button>
-                )}
-                {puedeEliminar && (
-                  <Button
-                    variant="ghost"
-                    className="text-red-700 hover:bg-red-50"
-                    icon={<Trash2 className="size-4" />}
-                    onClick={() => setEliminando(true)}
-                  >
-                    Eliminar definitivamente
-                  </Button>
+                {((puedeBaja && !deBaja) || puedeEliminar) && (
+                  <div className="grid grid-cols-1 gap-2 border-t border-slate-100 pt-3 sm:grid-cols-2">
+                    {puedeBaja && !deBaja && (
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-start text-red-700 hover:bg-red-50"
+                        icon={<UserX className="size-4" />}
+                        onClick={() => (usuario?.rol === ROLES.ADMIN && esSuper ? setPasandoCartera(true) : setConfirmar('baja'))}
+                      >
+                        Dar de baja
+                      </Button>
+                    )}
+                    {puedeEliminar && (
+                      <Button
+                        variant="ghost"
+                        className="w-full justify-start text-red-700 hover:bg-red-50"
+                        icon={<Trash2 className="size-4" />}
+                        onClick={() => setEliminando(true)}
+                      >
+                        Eliminar definitivamente
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             )}
