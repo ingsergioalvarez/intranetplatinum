@@ -146,17 +146,15 @@ export const TIPO_EVENTO_C2_LABEL: Record<TipoEventoC2, string> = {
   reporte: 'Reporte levantado',
 };
 
-/** Filtro de la bitácora: lo que pasa con los sitios, los SOS o lo que hizo el C2. */
-export const GRUPOS_EVENTO_C2 = ['todo', 'sitios', 'sos', 'acciones'] as const;
+/** Filtro de la bitácora: los SOS o lo que hizo el C2 (A-97 quitó el de "Sitios"; los eventos viejos siguen en "Todo"). */
+export const GRUPOS_EVENTO_C2 = ['todo', 'sos', 'acciones'] as const;
 export type GrupoEventoC2 = (typeof GRUPOS_EVENTO_C2)[number];
 export const GRUPO_EVENTO_C2_LABEL: Record<GrupoEventoC2, string> = {
   todo: 'Todo',
-  sitios: 'Sitios',
   sos: 'SOS',
   acciones: 'Acciones del C2',
 };
 export const TIPOS_DEL_GRUPO: Record<Exclude<GrupoEventoC2, 'todo'>, readonly TipoEventoC2[]> = {
-  sitios: ['sitio_solo', 'sitio_parcial', 'sitio_cubierto', 'sitio_cierre'],
   sos: ['sos_lanzado', 'sos_atendiendo', 'sos_respuesta', 'sos_cerrado', 'sos_sin_respuesta'],
   acciones: ['nota', 'aviso_supervisor', 'reporte'],
 };

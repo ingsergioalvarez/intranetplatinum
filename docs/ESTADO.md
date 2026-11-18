@@ -21,7 +21,7 @@ Se registrarán también como tareas nuevas (con ID, en el PLAN) antes de implem
 
 ## Decisiones tomadas el 2026-11-09
 
-- **A-42 Respaldos:** pospuesta. Todo se queda en el servidor; se le recuerda al usuario cuando lleguemos a esa parte.
+- **A-42 Respaldos:** descartada por el usuario el 2026-11-18 (D-027).
 - **D-001 Señal:** prioridad al checador (entrada, comida y salida) sin señal. DA-53 ya está construido; el usuario lo prueba en modo avión y avisa. Después, reportes del guardia con la misma cola (F4-02). Supervisor y admin no.
 - **Lentes (D-025):** se dejan puestos, funciona bien.
 - **Bcrypt (D-024):** se deja como está.
@@ -34,7 +34,6 @@ Se registrarán también como tareas nuevas (con ID, en el PLAN) antes de implem
 
 - A-41 Correo SMTP y recuperar contraseña (cierra A-06 y A-15): necesita host, puerto, usuario, remitente y SPF/DKIM; la contraseña la pone el usuario en el `.env` del servidor.
 - A-44 Manual de usuario: al final, con capturas definitivas.
-- A-42 Respaldos (pospuesta).
 - F4-02 Cola offline de reportes del guardia (después de probar el checador sin señal).
 - Opcionales sin hacer: F4-03 (CI y pruebas de flujos críticos) y Fase 5 (WhatsApp, dashboard de métricas, PDF de reportes, SLA).
 

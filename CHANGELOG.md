@@ -5,6 +5,11 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #69 — Limpieza de pendientes (D-027)
+
+- Quitado: el filtro "Sitios" de la Bitácora del C2 (ya no se registran cambios de estado de sitios desde A-97). Los eventos viejos siguen visibles en "Todo"; no se borra nada y la tabla de la sala del C2 no cambia.
+- Descartados por el usuario: A-42 Respaldos, ligar sitios a cámaras en el C2 y el PDF regenerado de los manuales (D-027). Sin migración ni seed.
+
 ### Sesión 2026-11-18 #68 — Roles y permisos (A-88)
 
 - Cambiado (etapa 1): las 34 rutas del servidor que dependían del **rol** (`requireRoles`) ahora piden un **permiso**; los menús y las pantallas también. Se agregaron 24 permisos (asistencia.gestionar, coberturas.gestionar, bitacora.gestionar/revertir, informes.administrar, horarios.administrar, ausencias.usar/resolver, cambios.usar, emergencias.lanzar/atender/cerrar, quejas.ver/crear/gestionar, privacidad.ver, clientes.accesos, usuarios.dispositivos, portal.cliente, inicio.ver, datos.eliminar_definitivo, documentos.eliminar, asistencia.eliminar_rostros). El comportamiento de cada rol es el mismo de antes; una prueba vigila que no vuelva a haber rutas por rol.
@@ -32,7 +37,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 - Cambiado (A-97): el C2 ya no muestra estados de asistencia. Salen los colores (Solo, Parcial, Por llegar, Cubierto, Sin turno), la leyenda, los contadores de solos y parciales, la columna "Hace", el sonido por sitio solo y los avisos "Sitio sin guardia / con guardia". La pantalla ahora es **C2 · Sala de emergencias**: SOS arriba (rojo, con sonido) y la lista de sitios con la columna **"En el sitio"** (foto, nombre y hora de entrada de quien está; "Sin guardia registrado" en gris si nadie ha checado) y la última nota. "Con problema" pasa a "Con SOS". El admin ve lo mismo dentro de C2.
 - Cambiado (A-97): el proceso de cada minuto ya no abre episodios, no avisa ni escribe en la bitácora; solo cierra en silencio los episodios que hubieran quedado abiertos. Lo ya guardado (episodios y eventos "sitio solo/parcial/cubierto") se conserva y la bitácora lo sigue mostrando. El aviso "Avisar al supervisor" dice "necesita atención". La asistencia y lo que ve el supervisor no cambian.
-- Cambiado (A-97): ayuda de la pantalla, tips del C2 y manual del C2 reescritos; manuales de supervisor y admin ajustados (el PDF del manual del C2 queda pendiente).
+- Cambiado (A-97): ayuda de la pantalla, tips del C2 y manual del C2 reescritos; manuales de supervisor y admin ajustados.
 - Añadido (A-98): campo "Para quién es" en las categorías principales (guardias/supervisores/administradores, solo C2 o todos) y 9 categorías del C2: Actos inseguros, Actividad sospechosa, Posibles riesgos y lo que derive, Desastres naturales, Alguien durmiendo, Movimiento inusual, Personal no identificado, Falta de equipo de protección y Riesgos operativos. El C2 solo ve las suyas; guardias y clientes nunca las ven; supervisor y admin ven todas en Catálogos.
 - Añadido (A-98): los reportes en una categoría solo del C2 son internos aunque los levante un admin (no los ven el cliente ni los guardias y los avisos solo llegan a supervisor y admin). La prioridad la elige quien levanta el reporte.
 - Migración `20261118000000_categorias_c2` (columna `ambito` + las 9 categorías), sin seed. Pruebas: c2 reescritas, 6 nuevas de categorías y notificador (713 pasan).

@@ -380,7 +380,7 @@ La pantalla **Emergencias** tiene dos filtros, **"Activas"** y **"Todas"**, y gu
 El **C2** (centro de monitoreo) vigila con cámaras que los sitios tengan guardia y atiende los SOS. Todo lo que hace sobre **tus sitios** lo ves tú, sin entrar a su pantalla:
 
 - **En Inicio**, la tarjeta **"Lo que hizo el C2 hoy"**: sus notas, avisos, reportes y respuestas a SOS, con la hora y quién lo hizo. **"Ver la bitácora"** abre el día completo.
-- **En el menú, "Bitácora C2"** (solo lectura): por día, con filtros Sitios / SOS / Acciones del C2 y buscador. Ahí ves los SOS de tus sitios y lo que hizo el C2 (los días anteriores al cambio también traen cuándo un sitio quedó solo o parcial).
+- **En el menú, "Bitácora C2"** (solo lectura): por día, con filtros SOS / Acciones del C2 y buscador. Ahí ves los SOS de tus sitios y lo que hizo el C2 (los días anteriores al cambio también traen cuándo un sitio quedó solo o parcial).
 - **En Asistencia del día**, bajo el sitio, la **última nota del C2** de hoy ("Nota del C2 · Carla 2:24 p.m.: Llamé a Pedro…").
 - **En la campanita**, "**Aviso del C2**" cuando te avisa de un sitio, "**Respuesta del C2**" cuando registra algo sobre un SOS y "**Reporte del C2**" cuando levanta un reporte. Los reportes del C2 llevan la etiqueta **C2** en la lista; los ven tú y el administrador, no el cliente ni los guardias.
 - **En un SOS**, debajo de la emergencia, **"Lo que ya se hizo"**: quién la atiende y lo que registró el C2 (llamó al guardia, avisó al supervisor, pidió apoyo externo…), con la hora.
