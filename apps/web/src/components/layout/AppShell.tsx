@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleUser, Ellipsis, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleUser, Ellipsis, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
 import { ROL_DESCRIPCIONES } from '@platinum/shared';
 import { hasPermission, hasRole, useAuthStore } from '../../core/auth/authStore';
 import { authService } from '../../core/auth/AuthService';
@@ -21,7 +21,8 @@ import { ExigirPush } from './ExigirPush';
 import { FranjaAvisos } from './FranjaAvisos';
 import { useBarraLateral } from './barraLateral';
 import { useBadgesMenu } from './badgesMenu';
-import { navItems, ordenarMenu, type MenuOrdenado } from './navItems';
+import { iconoDeGrupo, rutaActiva, useGruposMenu } from './gruposMenu';
+import { navItems, ordenarMenu, type MenuOrdenado, type NavItem } from './navItems';
 
 /** El menú del rol en sesión, ya ordenado (A-83): barra de abajo, "Más" con títulos y orden de la barra de escritorio. */
 function useMenu(): MenuOrdenado {
@@ -248,11 +249,158 @@ function CuentaBarra({ reducida }: { reducida: boolean }) {
   );
 }
 
+/** Burbuja roja con el número de pendientes de la barra de escritorio. */
+function BurbujaBarra({ n, reducida }: { n: number; reducida: boolean }) {
+  const texto = n > 99 ? '99+' : n;
+  return reducida ? (
+    <span
+      className="absolute top-0.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white ring-2 ring-brand-900"
+      aria-hidden
+    >
+      {texto}
+    </span>
+  ) : (
+    <span
+      className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs leading-none font-bold text-white shadow-xs"
+      aria-label={`${n} pendientes`}
+    >
+      {texto}
+    </span>
+  );
+}
+
+function EnlaceBarra({ item, pendientes, reducida }: { item: NavItem; pendientes: number; reducida: boolean }) {
+  const { to, label, icon: Icon } = item;
+  return (
+    <NavLink
+      to={to}
+      end={to === '/'}
+      title={reducida ? label : undefined}
+      aria-label={reducida ? (pendientes > 0 ? `${label}, ${pendientes} pendientes` : label) : undefined}
+      className={({ isActive }) =>
+        cn(
+          'relative flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors',
+          reducida ? 'justify-center px-0' : 'gap-3 px-3',
+          isActive ? 'bg-brand-700 text-white' : 'text-brand-100 hover:bg-brand-800 hover:text-white',
+        )
+      }
+    >
+      <Icon className="size-5 shrink-0" />
+      {!reducida && <span className="flex-1 truncate">{label}</span>}
+      {pendientes > 0 && <BurbujaBarra n={pendientes} reducida={reducida} />}
+    </NavLink>
+  );
+}
+
+type GrupoMenu = { titulo: string; items: NavItem[] };
+
+/** Grupo desplegable de la barra abierta: encabezado con su contador de pendientes y, debajo, sus opciones. */
+function GrupoBarra({ grupo, badges }: { grupo: GrupoMenu; badges: Map<string, number> }) {
+  const abierto = useGruposMenu((s) => !!s.abiertos[grupo.titulo]);
+  const alternar = useGruposMenu((s) => s.alternar);
+  const Icono = iconoDeGrupo(grupo.titulo);
+  const pendientes = grupo.items.reduce((n, i) => n + (badges.get(i.to) ?? 0), 0);
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => alternar(grupo.titulo)}
+        aria-expanded={abierto}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-xs font-semibold tracking-wide text-brand-200 uppercase hover:bg-brand-800 hover:text-white"
+      >
+        <Icono className="size-5 shrink-0" aria-hidden />
+        <span className="flex-1 truncate">{grupo.titulo}</span>
+        {!abierto && pendientes > 0 && <BurbujaBarra n={pendientes} reducida={false} />}
+        {!abierto && pendientes === 0 && <span className="text-[11px] font-normal text-brand-300 normal-case">{grupo.items.length}</span>}
+        <ChevronDown className={cn('size-4 shrink-0 transition-transform', !abierto && '-rotate-90')} aria-hidden />
+      </button>
+      {abierto && (
+        <div className="mt-0.5 ml-5 space-y-1 border-l border-brand-700 pl-2">
+          {grupo.items.map((i) => (
+            <EnlaceBarra key={i.to} item={i} pendientes={badges.get(i.to) ?? 0} reducida={false} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Grupo de la barra reducida: un icono que abre un cuadro flotante con sus opciones. */
+function GrupoFlotante({ grupo, badges }: { grupo: GrupoMenu; badges: Map<string, number> }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+  const Icono = iconoDeGrupo(grupo.titulo);
+  const pendientes = grupo.items.reduce((n, i) => n + (badges.get(i.to) ?? 0), 0);
+  const activo = grupo.items.some((i) => rutaActiva(i.to, pathname));
+
+  useEffect(() => setPos(null), [pathname]);
+  useEffect(() => {
+    if (!pos) return;
+    const fuera = (e: PointerEvent) => {
+      if (!raiz.current?.contains(e.target as Node)) setPos(null);
+    };
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setPos(null);
+    document.addEventListener('pointerdown', fuera);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', fuera);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [pos]);
+
+  return (
+    <div ref={raiz} className="relative">
+      <button
+        type="button"
+        title={grupo.titulo}
+        aria-label={pendientes > 0 ? `${grupo.titulo}, ${pendientes} pendientes` : grupo.titulo}
+        aria-haspopup="menu"
+        aria-expanded={pos !== null}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setPos((p) => (p ? null : { top: Math.max(8, Math.min(r.top, window.innerHeight - 64 - grupo.items.length * 44)), left: r.right + 8 }));
+        }}
+        className={cn(
+          'relative flex w-full items-center justify-center rounded-lg py-2.5 transition-colors',
+          activo ? 'bg-brand-800 text-white' : 'text-brand-100 hover:bg-brand-800 hover:text-white',
+        )}
+      >
+        <Icono className="size-5" aria-hidden />
+        {pendientes > 0 && <BurbujaBarra n={pendientes} reducida />}
+      </button>
+      {pos && (
+        <div
+          role="menu"
+          style={{ top: pos.top, left: pos.left }}
+          className="fixed z-50 w-56 rounded-xl bg-brand-900 p-2 shadow-xl ring-1 ring-brand-600"
+        >
+          <p className="px-3 pt-1 pb-1.5 text-xs font-semibold tracking-wide text-brand-200 uppercase">{grupo.titulo}</p>
+          <div className="space-y-1">
+            {grupo.items.map((i) => (
+              <EnlaceBarra key={i.to} item={i} pendientes={badges.get(i.to) ?? 0} reducida={false} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Sidebar() {
-  const items = useMenu().todos;
+  const { barra, grupos } = useMenu();
+  const todos = [...barra, ...grupos.flatMap((g) => g.items)];
   const user = useAuthStore((s) => s.user);
-  const badges = useBadgesMenu(items.map((i) => i.to));
+  const badges = useBadgesMenu(todos.map((i) => i.to));
   const { reducida, alternar } = useBarraLateral();
+  const abrirGrupo = useGruposMenu((s) => s.abrir);
+  const { pathname } = useLocation();
+
+  // El grupo de la pantalla en que se está se abre solo.
+  useEffect(() => {
+    const g = grupos.find((x) => x.titulo && x.items.some((i) => rutaActiva(i.to, pathname)));
+    if (g) abrirGrupo(g.titulo);
+  }, [pathname, grupos, abrirGrupo]);
 
   return (
     // Fija (no `sticky`): al abrir un modal el `body` queda con `overflow: hidden` y una barra `sticky` se despegaba
@@ -268,44 +416,18 @@ function Sidebar() {
         <Campanita />
       </div>
       <nav aria-label="Menú principal" className="scroll-fino min-h-0 flex-1 space-y-1 overflow-y-auto px-2 py-2">
-        {items.map(({ to, label, icon: Icon }) => {
-          const pendientes = badges.get(to) ?? 0;
-          return (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              title={reducida ? label : undefined}
-              aria-label={reducida ? (pendientes > 0 ? `${label}, ${pendientes} pendientes` : label) : undefined}
-              className={({ isActive }) =>
-                cn(
-                  'relative flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors',
-                  reducida ? 'justify-center px-0' : 'gap-3 px-3',
-                  isActive ? 'bg-brand-700 text-white' : 'text-brand-100 hover:bg-brand-800 hover:text-white',
-                )
-              }
-            >
-              <Icon className="size-5 shrink-0" />
-              {!reducida && <span className="flex-1 truncate">{label}</span>}
-              {pendientes > 0 &&
-                (reducida ? (
-                  <span
-                    className="absolute top-0.5 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white ring-2 ring-brand-900"
-                    aria-hidden
-                  >
-                    {pendientes > 99 ? '99+' : pendientes}
-                  </span>
-                ) : (
-                  <span
-                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs leading-none font-bold text-white shadow-xs"
-                    aria-label={`${pendientes} pendientes`}
-                  >
-                    {pendientes > 99 ? '99+' : pendientes}
-                  </span>
-                ))}
-            </NavLink>
-          );
-        })}
+        {barra.map((i) => (
+          <EnlaceBarra key={i.to} item={i} pendientes={badges.get(i.to) ?? 0} reducida={reducida} />
+        ))}
+        {grupos.map((g) =>
+          g.titulo === '' ? (
+            g.items.map((i) => <EnlaceBarra key={i.to} item={i} pendientes={badges.get(i.to) ?? 0} reducida={reducida} />)
+          ) : reducida ? (
+            <GrupoFlotante key={g.titulo} grupo={g} badges={badges} />
+          ) : (
+            <GrupoBarra key={g.titulo} grupo={g} badges={badges} />
+          ),
+        )}
       </nav>
       {user && <CuentaBarra reducida={reducida} />}
       <button
@@ -359,6 +481,7 @@ function BottomNav() {
   const badges = useBadgesMenu(todos.map((i) => i.to));
   const { pathname } = useLocation();
   const [masAbierto, setMasAbierto] = useState(false);
+  const [abiertosMas, setAbiertosMas] = useState<Record<string, boolean>>({});
   // Si no caben todos, la barra lleva los primeros (los de uso diario del rol) y el resto va en la hoja "Más", con títulos.
   const desborda = todos.length > MAX_BARRA;
   const items = desborda ? todos.slice(0, MAX_BARRA - 1) : todos;
@@ -425,35 +548,64 @@ function BottomNav() {
       </ul>
       <Modal open={masAbierto} onClose={() => setMasAbierto(false)} title="Más módulos" size="sm">
         <div className="-mx-2 space-y-3">
-          {gruposMas.map((g) => (
-            <section key={g.titulo || 'otros'} aria-label={g.titulo || undefined}>
-              {g.titulo && <h3 className="px-3 pb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.titulo}</h3>}
-              <ul className="space-y-1">
-                {g.items.map(({ to, label, icon: Icon }) => (
-                  <li key={to}>
-                    <NavLink
-                      to={to}
-                      onClick={() => setMasAbierto(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex h-12 items-center gap-3 rounded-lg px-3 text-base font-medium',
-                          isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-700 active:bg-slate-100',
-                        )
-                      }
-                    >
-                      <Icon className="size-5" />
-                      <span className="flex-1">{label}</span>
-                      {(badges.get(to) ?? 0) > 0 && (
-                        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">
-                          {(badges.get(to) ?? 0) > 99 ? '99+' : badges.get(to)}
-                        </span>
-                      )}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+          {gruposMas.map((g) => {
+            const contieneActiva = g.items.some((i) => rutaActiva(i.to, pathname));
+            const abierto = g.titulo === '' || (abiertosMas[g.titulo] ?? contieneActiva);
+            const pendientes = g.items.reduce((n, i) => n + (badges.get(i.to) ?? 0), 0);
+            const Icono = iconoDeGrupo(g.titulo);
+            return (
+              <section
+                key={g.titulo || 'otros'}
+                aria-label={g.titulo || undefined}
+                className={g.titulo ? 'rounded-xl bg-slate-50 p-1 ring-1 ring-slate-200' : undefined}
+              >
+                {g.titulo && (
+                  <button
+                    type="button"
+                    onClick={() => setAbiertosMas((a) => ({ ...a, [g.titulo]: !abierto }))}
+                    aria-expanded={abierto}
+                    className="flex h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-semibold tracking-wide text-slate-600 uppercase active:bg-slate-100"
+                  >
+                    <Icono className="size-5 text-slate-500" aria-hidden />
+                    <span className="flex-1">{g.titulo}</span>
+                    {!abierto && pendientes > 0 && (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">
+                        {pendientes > 99 ? '99+' : pendientes}
+                      </span>
+                    )}
+                    {!abierto && pendientes === 0 && <span className="text-xs font-normal text-slate-400 normal-case">{g.items.length}</span>}
+                    <ChevronDown className={cn('size-4 text-slate-400 transition-transform', !abierto && '-rotate-90')} aria-hidden />
+                  </button>
+                )}
+                {abierto && (
+                  <ul className="space-y-1">
+                    {g.items.map(({ to, label, icon: Icon }) => (
+                      <li key={to}>
+                        <NavLink
+                          to={to}
+                          onClick={() => setMasAbierto(false)}
+                          className={({ isActive }) =>
+                            cn(
+                              'flex h-12 items-center gap-3 rounded-lg px-3 text-base font-medium',
+                              isActive ? 'bg-brand-50 text-brand-800' : 'text-slate-700 active:bg-slate-100',
+                            )
+                          }
+                        >
+                          <Icon className="size-5" />
+                          <span className="flex-1">{label}</span>
+                          {(badges.get(to) ?? 0) > 0 && (
+                            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">
+                              {(badges.get(to) ?? 0) > 99 ? '99+' : badges.get(to)}
+                            </span>
+                          )}
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            );
+          })}
         </div>
       </Modal>
     </nav>

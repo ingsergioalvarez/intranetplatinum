@@ -17,7 +17,7 @@ export function CarterasPage() {
   return (
     <>
       <PageHeader
-        title="Carteras"
+        title="Mis administradores"
         subtitle="Lo que ve y administra cada administrador. Tú ves todo."
       />
       {resumen.isPending ? (

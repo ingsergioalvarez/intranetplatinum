@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-18 #64 — Barra en contenedores y nombre "Mis administradores" (A-95, A-96)
+
+- Cambiado (A-96): la barra de escritorio agrupa el menú en contenedores (Seguimiento, Operación, Administración, Consulta) que se abren y cierran; Inicio, Asistencia, Reportes y Clientes quedan siempre a la vista. Cerrado, el grupo muestra cuántas opciones guarda o la burbuja roja con sus pendientes. El grupo de la pantalla actual se abre solo y se recuerda cuáles dejaste abiertos en ese equipo. Con la barra reducida, cada grupo es un icono que abre un cuadro flotante. En el celular, "Más" usa los mismos contenedores (abre el de la pantalla actual).
+- Cambiado: el menú "Carteras" ahora es **Mis administradores** (pantalla y manual del admin).
+- Cambiado (A-95): `logo.svg` ya no dice "AGENCY": escudo con "Grupo Platinum · Seguridad Privada".
+- Sin migración ni seed. Los grupos salen de `MENU_POR_ROL`, así que escritorio y celular siguen igual.
+
 ### Sesión 2026-11-17 #63 — Documentos: categoría dentro de su tarjeta y eliminar (A-94)
 
 - Cambiado: al elegir "Informe de incidencia", el selector de categoría aparece dentro de esa misma tarjeta.

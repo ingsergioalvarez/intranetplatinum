@@ -4,7 +4,7 @@
 
 ## 1. Tu papel como administrador
 
-Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, Asistencia, Reportes y Clientes**; lo demás está en **"Más"**, con títulos: **Seguimiento** (C2, Quejas), **Operación** (Grupos, Turnos), **Administración** (Usuarios, Catálogos y, si eres super administrador, Carteras) y **Consulta** (Privacidad). En tu Inicio, la tarjeta **"Hoy en el C2"** cuenta lo que hizo el C2 hoy en tu cartera y te lleva a su bitácora. Lo que te distingue del supervisor:
+Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, Asistencia, Reportes y Clientes**; lo demás está en **"Más"**, con títulos: **Seguimiento** (C2, Quejas), **Operación** (Grupos, Turnos), **Administración** (Usuarios, Catálogos y, si eres super administrador, Mis administradores) y **Consulta** (Privacidad). En tu Inicio, la tarjeta **"Hoy en el C2"** cuenta lo que hizo el C2 hoy en tu cartera y te lleva a su bitácora. Lo que te distingue del supervisor:
 
 | Solo tú puedes… | Dónde |
 |---|---|
@@ -348,12 +348,12 @@ El super administrador es un administrador con más alcance. Ves **todo**, de to
 - **Solo tú creas o cambias administradores.** En **Usuarios**, el rol *Administrador* solo aparece para ti.
 - **Nadie más puede modificar tu cuenta.** Un administrador normal ni siquiera te ve en la lista.
 - En **Usuarios** y **Clientes** tienes una columna **"Administrador"** (de quién es cada uno, o **"Sin asignar"** en ámbar) y un filtro por administrador.
-- Tienes el menú **"Carteras"**.
+- Tienes el menú **"Mis administradores"**.
 - Tienes el menú **"Correo"** (en **"Más › Administración"** en el celular).
 
-### Carteras
+### Mis administradores (carteras)
 
-Entra a **Carteras**: *"Lo que ve y administra cada administrador. Tú ves todo."* Cada administrador es una tarjeta con **"N usuarios · N clientes · N grupos"**.
+Entra a **Mis administradores**: *"Lo que ve y administra cada administrador. Tú ves todo."* Cada administrador es una tarjeta con **"N usuarios · N clientes · N grupos"**.
 
 **Sin asignar:** si hay cosas que no tienen administrador, aparece una tarjeta ámbar. Dice cuántos usuarios, clientes y grupos son. **Solo tú los ves y siguen funcionando**, pero nadie los atiende. Toca **"Ver usuarios"** o **"Asignar"**.
 

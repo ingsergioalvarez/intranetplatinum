@@ -81,7 +81,7 @@ export const navItems: NavItem[] = [
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },
-  { label: 'Carteras', to: '/carteras', icon: Briefcase, superAdmin: true },
+  { label: 'Mis administradores', to: '/carteras', icon: Briefcase, superAdmin: true },
   // Datos del servidor de correo (A-87).
   // Cartas e informes en hoja con membrete (A-91).
   { label: 'Documentos', to: '/documentos', icon: FileText, permiso: PERMISOS.DOCUMENTOS_VER, roles: [ROLES.ADMIN, ROLES.SUPERVISOR] },
