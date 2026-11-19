@@ -482,28 +482,43 @@ Toca un cliente para abrirlo. Tiene estas tarjetas:
 
 Con **"Editar"** cambias los datos. Con **"Dar de baja"** el cliente deja de editarse y sus sitios dejan de aparecerles a los guardias (puedes **"Reactivar"** después). **Eliminar definitivamente** un cliente lo hace solo el super administrador.
 
-### Agregar y editar un sitio
+### Agregar un sitio (dos pasos)
 
-1. En la ficha del cliente, toca **"Agregar sitio"** (o toca un sitio existente para editarlo).
-2. Escribe el **"Nombre del sitio"** (obligatorio), la **"Dirección"** y las **"Referencias"** (cómo llegar, caseta, acceso).
-3. **Ubicación.** Pon **"Latitud"** y **"Longitud"**, o toca **"Usar mi ubicación actual"** estando parado en el sitio. La app tarda hasta 15 segundos en obtenerla.
+En la ficha del cliente toca **"Agregar sitio"**. Se abre una ventana ancha de **dos pasos**: arriba ves **"Paso 1 de 2"** y una barrita de avance.
+
+**Paso 1: ¿Dónde está?**
+
+1. **"Nombre del sitio"** (obligatorio).
+2. **"Supervisor"**: elige quién supervisa el sitio. A esa persona le llegan los avisos del sitio y revisa a sus guardias. Sin supervisor, los avisos le llegan al administrador.
+3. **"Ubicación"** (obligatoria). Tienes tres formas de llenarla:
+   - **"Pegar coordenadas"**: copia las coordenadas de Google Maps (se ven así: `19.4326, -99.1332`) y pégalas en esa casilla. La **latitud** y la **longitud** se llenan solas. Si no se pueden leer, la app te lo dice.
+   - **"Usar mi ubicación"**: estando parado en el sitio. La app tarda hasta 15 segundos en obtenerla.
+   - Escribir **"Latitud"** y **"Longitud"** a mano.
 4. **"Radio para marcar asistencia (m)"**: hasta qué distancia del centro puede checar un guardia. Va de **20 a 2,000 metros** (por omisión 100). Amplíalo en plazas o bodegas grandes.
-5. **"Supervisor"**: elige quién supervisa el sitio. A esa persona le llegan los avisos del sitio y revisa a sus guardias. Sin supervisor, los avisos le llegan al administrador. Aparece como **"Sin supervisor: los avisos le llegan al admin"**.
-6. Toca **"Agregar sitio"** o **"Guardar cambios"**.
+5. **"Referencias"**: cómo llegar, caseta, acceso.
+6. **"Dirección"** (opcional): toca para abrirla y llena **calle, número exterior e interior, colonia, C.P., alcaldía o municipio y estado**. Con eso la app arma la dirección completa.
 
-> **IMPORTANTE:** **sin ubicación no hay geocerca.** Un sitio que no tiene latitud y longitud muestra **"Sin ubicación: las marcas de asistencia de este sitio llevarán alerta"**, y todas las checadas de ese sitio saldrán con alerta. Agrégala cuanto antes.
+**"Siguiente"** solo avanza si el nombre y las coordenadas están bien.
+
+**Paso 2: ¿Qué necesita el sitio?** Es el **primer puesto** del sitio (obligatorio): nombre, horas que se cubren, hora de entrada, días y cuántos guardias presentes a la vez (ver sección 19). Si necesita más puestos (por ejemplo, día y noche), los agregas después desde **"Cobertura"**. Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias.
+
+> **IMPORTANTE:** **sin ubicación no hay geocerca**, por eso las coordenadas son obligatorias: sin ellas, las checadas del sitio saldrían con alerta.
+
+### Editar un sitio
+
+Toca el sitio en la ficha del cliente. Se abre un solo formulario con los mismos datos del paso 1 (nombre, supervisor, ubicación, radio, referencias y dirección). Los puestos se cambian desde **"Cobertura"**. Toca **"Guardar cambios"**.
 
 Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de guardias y dejan de verlo. **"Reactivar sitio"** lo regresa, pero hay que **asignar de nuevo** a los guardias. **Eliminar** un sitio lo hace solo el administrador.
 
 ## 19. Puestos del sitio y asignar guardias
 
-En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"** con tres pestañas: **"Puestos"**, **"Eventos"** y **"Coberturas"**. La casilla **"Ver terminadas"** muestra el historial.
+En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"** con dos pestañas: **"Puestos"** y **"Coberturas"**. La casilla **"Ver terminadas"** muestra el historial.
 
 ### Puestos: lo que el sitio necesita cubrir
 
 Un **puesto** dice **qué necesita el sitio**: cuántas horas se cubren, a qué hora entra, qué días y cuántos guardias deben estar presentes a la vez. Es distinto del turno del guardia: el puesto es el **requerimiento** y el turno es **cómo organizas a cada guardia** (puede entrar a otra hora que el puesto, y la app te lo marca como hueco).
 
-Cada sitio nace con un puesto **"General"** sin horario (todavía no exige nada). Para definirlo toca **"Definir horario"**. Para otros puestos (por ejemplo, un turno de día y uno de noche) toca **"Agregar puesto"**.
+Todo sitio nace con su primer puesto (se define al crear el sitio, paso 2). Para otros puestos (por ejemplo, un turno de día y uno de noche) toca **"Agregar puesto"**. Con **"Editar puesto"** abres **"Qué necesita este puesto"**. Mientras un puesto no tenga horario, **"Asignar guardia"** está bloqueado.
 
 En **"Nuevo puesto"** llena:
 
@@ -549,10 +564,6 @@ En el renglón de la asignación toca **"Quitar"**:
 - Si **aún no empieza**: se llama **"Cancelar asignación"**.
 
 Eliminar una asignación del todo lo hace solo el administrador.
-
-### Eventos (turnos eventuales)
-
-En la pestaña **"Eventos"** toca **"Nuevo evento"** para una guardia o grupo en un día concreto (**"Día"**, **"Inicio"** y **"Término"**). Dura **máximo 7 días**. Toca **"Agregar evento"**.
 
 ### Coberturas del sitio
 

@@ -120,6 +120,8 @@ export class SitiosService extends BaseService {
   }
 
   async asignar(sitioId: number, data: AsignacionCreateData, ctx: AccionCtx): Promise<Asignacion> {
+    // Los eventos ya no se crean (A-103): para cubrir unos días se usa una cobertura.
+    if ((data.tipo as string) === 'eventual') throw invalido('tipo', 'Los eventos ya no se crean: para cubrir unos días usa una cobertura');
     const sitio = await this.sitio(sitioId);
     if (sitio.deletedAt || sitio.clienteDeBaja) {
       throw HttpError.conflict('No se pueden asignar guardias a un sitio o cliente dado de baja');

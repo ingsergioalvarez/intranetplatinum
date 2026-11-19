@@ -23,6 +23,7 @@ import type {
   ReglasAviso,
   ReglasAvisoInput,
   Sitio,
+  SitioCrearInput,
   SitioInput,
   SitioConMisGuardias,
   SupervisorOpcion,
@@ -75,7 +76,8 @@ class ClientesService extends CrudService<ClienteResumen, ClienteCreate, Cliente
     return this.api.delete(`${this.resource}/${clienteId}/contactos/${id}`);
   }
 
-  crearSitio(clienteId: number, data: SitioInput) {
+  /** Crea el sitio con su primer puesto (A-103). */
+  crearSitio(clienteId: number, data: SitioCrearInput) {
     return this.api.post<Sitio>(`${this.resource}/${clienteId}/sitios`, data);
   }
 

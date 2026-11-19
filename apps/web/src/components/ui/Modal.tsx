@@ -12,14 +12,14 @@ export interface ModalProps {
   children: ReactNode;
   /** Botones de acción; en celular quedan fijos abajo. */
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Evita cerrar al tocar fuera (formularios con cambios). */
   dismissible?: boolean;
   /** Sin botón de cerrar ni Escape: la persona debe resolver lo que pide el modal. */
   cerrable?: boolean;
 }
 
-const sizes = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-3xl' };
+const sizes = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-3xl', xl: 'md:max-w-4xl' };
 
 /**
  * Modal accesible. En celular se muestra como bottom-sheet; en escritorio, centrado.

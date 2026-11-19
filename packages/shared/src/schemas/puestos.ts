@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { horaSchema } from './clientes';
+import { horaSchema, sitioSchema } from './clientes';
 import { horaSalida, type DiasTurno } from './turnos';
 
 // ---------- Puestos del sitio (A-102): lo que el sitio necesita cubrir ----------
@@ -104,3 +104,8 @@ export interface EstadoSitio {
 
 /** Texto corto del horario de un puesto: "24 h · de 08:00 a 08:00". */
 export const textoVentana = (horas: number, horaEntrada: string) => `${horas} h · de ${horaEntrada} a ${horaSalida(horas, horaEntrada)}`;
+
+/** Alta de un sitio (A-103): sus datos y su primer puesto, que es obligatorio (ningún sitio nace sin requerimiento). */
+export const sitioCrearSchema = sitioSchema.extend({ puesto: puestoSchema });
+export type SitioCrearInput = z.input<typeof sitioCrearSchema>;
+export type SitioCrearData = z.output<typeof sitioCrearSchema>;

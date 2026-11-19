@@ -10,12 +10,14 @@ import type {
   PrioridadReporte,
   ReglasAviso,
   PaginationQuery,
+  PuestoData,
   Sitio,
   SitioData,
 } from '@platinum/shared';
 import { BaseRepository, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
+import { puestoADb } from '../puestos/puestos.repository';
 
 export type ClienteFiltroData = Omit<ClienteFiltro, 'page' | 'limit'> & {
   /** Admin cuya cartera se ve (A-65). Sin esto (super admin) se ven todos. */
@@ -28,6 +30,9 @@ export type ClienteNuevoData = Omit<ClienteCreateData, 'contactoPrincipal'> & { 
 export type NuevoContactoRow = ContactoData & { esResponsable: boolean; prioridad: number; usuarioId?: number | null };
 
 /** Clientes y lo que cuelga de ellos (contactos y sitios). */
+/** El sitio como se guarda: sus datos y la dirección ya armada con los campos (A-103). */
+export type SitioGuardar = Omit<SitioData, 'lat' | 'lng'> & { lat: number | null; lng: number | null; direccion: string | null };
+
 export abstract class ClientesRepository extends BaseRepository<
   ClienteResumen,
   ClienteNuevoData,
@@ -56,8 +61,9 @@ export abstract class ClientesRepository extends BaseRepository<
   /** Sitios del cliente; `asignacionesVigentes` se calcula a la fecha `hoy`. */
   abstract listSitios(clienteId: number, hoy: string, incluirBaja?: boolean): Promise<Sitio[]>;
   abstract findSitio(id: number, hoy: string): Promise<Sitio | null>;
-  abstract createSitio(clienteId: number, data: SitioData): Promise<Sitio>;
-  abstract updateSitio(id: number, data: Partial<SitioData>): Promise<void>;
+  /** Crea el sitio junto con su primer puesto (A-103). */
+  abstract createSitio(clienteId: number, data: SitioGuardar, puesto: PuestoData): Promise<Sitio>;
+  abstract updateSitio(id: number, data: Partial<SitioGuardar>): Promise<void>;
   /** Baja del sitio y término (al día `hoy`) de sus asignaciones vigentes. */
   abstract softDeleteSitio(id: number, hoy: string): Promise<void>;
   abstract restoreSitio(id: number): Promise<void>;
@@ -189,6 +195,13 @@ const sitioSelect = (hoy: string) =>
     clienteId: true,
     nombre: true,
     direccion: true,
+    calle: true,
+    numExterior: true,
+    numInterior: true,
+    colonia: true,
+    codigoPostal: true,
+    municipio: true,
+    estado: true,
     referencias: true,
     lat: true,
     lng: true,
@@ -370,18 +383,24 @@ export class PrismaClientesRepository extends ClientesRepository {
     return s && toSitio(s);
   }
 
-  async createSitio(clienteId: number, data: SitioData) {
+  async createSitio(clienteId: number, data: SitioGuardar, puesto: PuestoData) {
     // Recién creado no tiene asignaciones: la fecha del conteo es irrelevante.
     return toSitio(
       await getPrisma().sitio.create({
-        // Todo sitio nace con su puesto "General", todavía sin horario (A-102).
-        data: { ...data, clienteId, puestos: { create: { nombre: 'General' } } },
+        // Todo sitio nace con su primer puesto: lo que necesita cubrir (A-102, A-103).
+        data: {
+          ...data,
+          clienteId,
+          puestos: {
+            create: { nombre: puesto.nombre, horas: puesto.horas, horaEntrada: puesto.horaEntrada, presentes: puesto.presentes, ...puestoADb(puesto.dias) },
+          },
+        },
         select: sitioSelect('1970-01-01'),
       }),
     );
   }
 
-  async updateSitio(id: number, data: Partial<SitioData>) {
+  async updateSitio(id: number, data: Partial<SitioGuardar>) {
     await getPrisma().sitio.update({ where: { id }, data });
   }
 

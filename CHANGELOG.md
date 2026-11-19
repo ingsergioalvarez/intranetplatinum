@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-19 #73 — Alta de sitio en dos pasos, dirección en campos y sin Eventos (A-103)
+
+- Cambiado: **"Agregar sitio" es un asistente de dos pasos** en un formulario ancho y bajo (dos columnas): 1) dónde está (nombre, supervisor, ubicación con **coordenadas obligatorias**, radio, referencias y dirección opcional) y 2) **qué necesita el sitio**: su primer puesto, obligatorio (ningún sitio nace sin requerimiento). Todo se guarda al final. Al editar, un solo formulario con los datos del paso 1 y las coordenadas también obligatorias.
+- Añadido: **"Pegar coordenadas"**: se pegan tal cual de Google Maps ("19.4326, -99.1332") y la latitud y la longitud se llenan solas; "Usar mi ubicación" queda junto a ellas.
+- Añadido: **dirección en campos** (calle, número exterior e interior, colonia, C.P., alcaldía o municipio, estado), todos opcionales; el servidor arma la dirección completa y se conserva la columna `direccion`, así la tarjeta del sitio y el mapa siguen igual.
+- Cambiado: el modal del puesto se llama **"Qué necesita este puesto"**; "Asignar guardia" se bloquea mientras el puesto no tenga horario.
+- Quitado: la **pestaña Eventos** y el alta de eventos (la API responde 400 al crearlos; el cálculo de asistencia conserva los registros viejos).
+- Migración `20261119020000_direccion_del_sitio` (siete columnas nuevas en `sitios`); sin seed. Pruebas: 8 nuevas (785 pasan). Manual del supervisor actualizado.
+- Los sitios de prueba que ya existían (sin coordenadas o sin puesto) se borran, no se migran.
+
 ### Sesión 2026-11-19 #72 — Puestos del sitio: el sitio declara lo que necesita cubrir (A-102, parte 1)
 
 - Añadido: **puestos del sitio**. Cada puesto dice qué necesita el sitio: horas que se cubren, hora de entrada, días (todos, lunes a viernes o los que se elijan) y guardias presentes a la vez. Todo sitio nace con un puesto "General" sin horario; los sitios que ya existían reciben el suyo con la migración.

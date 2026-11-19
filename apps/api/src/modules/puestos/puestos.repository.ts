@@ -32,7 +32,8 @@ export abstract class PuestosRepository {
 
 const select = { id: true, sitioId: true, nombre: true, horas: true, horaEntrada: true, diasTipo: true, diasSemana: true, presentes: true } as const;
 
-const aDb = (d: DiasPuesto) => ({
+/** Columnas de la BD para los días de un puesto. */
+export const puestoADb = (d: DiasPuesto) => ({
   diasTipo: d.tipo,
   diasSemana: d.tipo === 'semanal' ? d.semana.reduce((bits, dia) => bits | (1 << dia), 0) : null,
 });
@@ -60,7 +61,7 @@ export class PrismaPuestosRepository extends PuestosRepository {
   }
 
   async crear(sitioId: number, data: PuestoData | { nombre: string }) {
-    const horario = 'dias' in data ? { horas: data.horas, horaEntrada: data.horaEntrada, ...aDb(data.dias), presentes: data.presentes } : {};
+    const horario = 'dias' in data ? { horas: data.horas, horaEntrada: data.horaEntrada, ...puestoADb(data.dias), presentes: data.presentes } : {};
     return aRow(await getPrisma().puesto.create({ data: { sitioId, nombre: data.nombre, ...horario }, select }));
   }
 
@@ -68,7 +69,7 @@ export class PrismaPuestosRepository extends PuestosRepository {
     return aRow(
       await getPrisma().puesto.update({
         where: { id },
-        data: { nombre: data.nombre, horas: data.horas, horaEntrada: data.horaEntrada, ...aDb(data.dias), presentes: data.presentes },
+        data: { nombre: data.nombre, horas: data.horas, horaEntrada: data.horaEntrada, ...puestoADb(data.dias), presentes: data.presentes },
         select,
       }),
     );

@@ -22,6 +22,7 @@ import {
   type ClienteFiltroData,
   type ClienteNuevoData,
   type NuevoContactoRow,
+  type SitioGuardar,
 } from '../src/modules/clientes/clientes.repository';
 import { createSitiosModule } from '../src/modules/sitios';
 import {
@@ -139,14 +140,20 @@ class MemoryClientesRepository extends ClientesRepository {
   async findSitio(id: number) {
     return this.sitios.find((s) => s.id === id) ?? null;
   }
-  async createSitio(clienteId: number, data: SitioData) {
+  puestosCreados: unknown[] = [];
+  async createSitio(clienteId: number, data: SitioGuardar, puesto?: unknown) {
+    if (puesto) this.puestosCreados.push(puesto);
     const s = {
       id: this.sitios.length + 1,
       clienteId,
-      direccion: null,
+      calle: null,
+      numExterior: null,
+      numInterior: null,
+      colonia: null,
+      codigoPostal: null,
+      municipio: null,
+      estado: null,
       referencias: null,
-      lat: null,
-      lng: null,
       ...data,
       deletedAt: null,
       asignacionesVigentes: 0,
@@ -415,6 +422,10 @@ const contacto = (nombre: string, extra: object = {}) => ({
 });
 const PRINCIPAL = contacto('Ana Principal');
 
+/** Primer puesto de un sitio nuevo (A-103): obligatorio. */
+const PUESTO = { nombre: 'General', horas: 24, horaEntrada: '08:00', dias: { tipo: 'diario' }, presentes: 1 };
+const sitioNuevo = (extra: object = {}) => ({ nombre: 'Torre', lat: 19.4326, lng: -99.1332, puesto: PUESTO, ...extra });
+
 let avisosClientes: { usuarioIds: number[]; titulo?: string; mensaje: string }[] = [];
 
 const como = (t: string) => ({
@@ -504,14 +515,14 @@ describe('clientes (F2-02)', () => {
     expect((await como(SUPERVISOR).patch('/clientes/1/baja')).status).toBe(204);
     expect((await como(SUPERVISOR).patch('/clientes/1', { giro: 'X' })).status).toBe(409);
     expect((await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Ana'))).status).toBe(409);
-    expect((await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre' })).status).toBe(409);
+    expect((await como(SUPERVISOR).post('/clientes/1/sitios', sitioNuevo())).status).toBe(409);
     expect((await como(SUPERVISOR).patch('/clientes/1/reactivar')).status).toBe(204);
     expect((await como(SUPERVISOR).patch('/clientes/1', { giro: 'X' })).status).toBe(200);
   });
 
   it('detalle incluye contactos y sitios; 404 si no existe', async () => {
     await como(SUPERVISOR).post('/clientes/1/contactos', contacto('Laura'));
-    await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre A' });
+    await como(SUPERVISOR).post('/clientes/1/sitios', sitioNuevo({ nombre: 'Torre A' }));
     const res = await como(SUPERVISOR).get('/clientes/1');
     expect(res.body.data.contactos).toHaveLength(1);
     expect(res.body.data.sitios).toHaveLength(1);
@@ -647,15 +658,64 @@ describe('contactos (F2-03)', () => {
 });
 
 describe('sitios (F2-04)', () => {
-  it('valida coordenadas y da de baja terminando asignaciones', async () => {
-    const malo = await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre', lat: 200 });
-    expect(malo.status).toBe(400);
-    expect((await como(SUPERVISOR).post('/clientes/1/sitios', { nombre: 'Torre', lat: '19.4' })).status).toBe(
-      201,
+  it('las coordenadas y el primer puesto son obligatorios', async () => {
+    const c = como(SUPERVISOR);
+    const campo = (r: { body: { error: { details: { path: string }[] } } }) => r.body.error.details.map((d) => d.path);
+    const lejos = await c.post('/clientes/1/sitios', sitioNuevo({ lat: 200 }));
+    expect(lejos.status).toBe(400);
+    expect(campo(lejos)).toEqual(['lat']);
+    const sinLat = await c.post('/clientes/1/sitios', sitioNuevo({ lat: '' }));
+    expect(campo(sinLat)).toEqual(['lat']);
+    expect(sinLat.body.error.details[0].message).toBe('Escribe la latitud');
+    expect(campo(await c.post('/clientes/1/sitios', { nombre: 'Torre', puesto: PUESTO }))).toEqual(['lat', 'lng']);
+    const sinPuesto = await c.post('/clientes/1/sitios', { nombre: 'Torre', lat: 19.4, lng: -99.1 });
+    expect(sinPuesto.status).toBe(400);
+    expect(campo(sinPuesto)[0]).toBe('puesto');
+    expect(clientes.sitios).toHaveLength(0);
+  });
+
+  it('crea el sitio con su primer puesto (coordenadas como texto o número)', async () => {
+    const r = await como(SUPERVISOR).post('/clientes/1/sitios', sitioNuevo({ lat: '19.4', lng: '-99.1' }));
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ nombre: 'Torre', lat: 19.4, lng: -99.1, radioM: 100, direccion: null });
+    expect(clientes.puestosCreados).toEqual([{ nombre: 'General', horas: 24, horaEntrada: '08:00', dias: { tipo: 'diario' }, presentes: 1 }]);
+    expect(audit.acciones()).toContain('clientes.sitio_crear');
+  });
+
+  it('el puesto del alta se valida igual que al agregarlo después', async () => {
+    const c = como(SUPERVISOR);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, horas: 30 } }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, horaEntrada: '8am' } }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, presentes: 0 } }))).status).toBe(400);
+  });
+
+  it('la dirección va en campos opcionales y el servidor arma la dirección completa', async () => {
+    const c = como(SUPERVISOR);
+    const r = await c.post(
+      '/clientes/1/sitios',
+      sitioNuevo({ calle: 'Reforma', numExterior: '100', numInterior: '4', colonia: 'Juárez', codigoPostal: '06600', municipio: 'Cuauhtémoc', estado: 'Ciudad de México' }),
     );
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ calle: 'Reforma', codigoPostal: '06600', direccion: 'Reforma 100 Int. 4, Col. Juárez, C.P. 06600, Cuauhtémoc, Ciudad de México' });
+    const edit = await c.put('/clientes/1/sitios/1', { nombre: 'Torre', lat: 19.4, lng: -99.1, calle: 'Insurgentes', colonia: 'Roma' });
+    expect(edit.body.data.direccion).toBe('Insurgentes, Col. Roma');
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ codigoPostal: '123' }))).body.error.details[0].path).toBe('codigoPostal');
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ estado: 'Narnia' }))).body.error.details[0].path).toBe('estado');
+  });
+
+  it('al editar también se exigen las coordenadas', async () => {
+    const c = como(SUPERVISOR);
+    await c.post('/clientes/1/sitios', sitioNuevo());
+    const r = await c.put('/clientes/1/sitios/1', { nombre: 'Torre' });
+    expect(r.status).toBe(400);
+    expect(r.body.error.details.map((d: { path: string }) => d.path)).toEqual(['lat', 'lng']);
+  });
+
+  it('da de baja terminando asignaciones', async () => {
+    await como(SUPERVISOR).post('/clientes/1/sitios', sitioNuevo());
     expect((await como(SUPERVISOR).patch('/clientes/1/sitios/1/baja')).status).toBe(204);
     expect(clientes.terminados).toEqual([1]);
-    expect((await como(SUPERVISOR).put('/clientes/1/sitios/1', { nombre: 'Otro' })).status).toBe(409);
+    expect((await como(SUPERVISOR).put('/clientes/1/sitios/1', sitioNuevo({ nombre: 'Otro' }))).status).toBe(409);
     expect((await como(SUPERVISOR).patch('/clientes/2/sitios/1/reactivar')).status).toBe(404);
     expect((await como(SUPERVISOR).patch('/clientes/1/sitios/1/reactivar')).status).toBe(204);
   });
@@ -698,38 +758,15 @@ describe('asignación de sitios (F2-05, F2-07)', () => {
     expect((await asignar(fija({ grupoId: 7 }))).body.error.details[0].path).toBe('usuarioId');
   });
 
-  it('reglas por tipo: fija sin fin, temporal con fin, eventual con horario', async () => {
+  it('reglas por tipo: fija sin fin, temporal con fin; los eventos ya no se crean (A-103)', async () => {
     expect((await asignar(fija({ hasta: '2026-12-31' }))).body.error.details[0].path).toBe('hasta');
     expect((await asignar(fija({ tipo: 'temporal' }))).body.error.details[0].path).toBe('hasta');
-    const ev = await asignar({ usuarioId: 3, tipo: 'eventual', desde: '2026-10-20' });
-    expect(ev.body.error.details.map((d: { path: string }) => d.path).sort()).toEqual([
-      'horaFin',
-      'horaInicio',
+    const ev = await asignar({ usuarioId: 3, tipo: 'eventual', desde: '2026-10-20', horaInicio: '18:00', horaFin: '02:00' });
+    expect(ev.status).toBe(400);
+    expect(ev.body.error.details).toEqual([
+      { path: 'tipo', message: 'Los eventos ya no se crean: para cubrir unos días usa una cobertura' },
     ]);
-    const largo = await asignar({
-      usuarioId: 3,
-      tipo: 'eventual',
-      desde: '2026-10-20',
-      hasta: '2026-10-30',
-      horaInicio: '08:00',
-      horaFin: '18:00',
-    });
-    expect(largo.status).toBe(400);
-  });
-
-  it('evento que cruza medianoche sigue vigente la madrugada siguiente; no lleva turno', async () => {
-    const r = await asignar({
-      usuarioId: 3,
-      tipo: 'eventual',
-      turno: 'diurno',
-      desde: '2026-10-11',
-      horaInicio: '18:00',
-      horaFin: '02:00',
-    });
-    expect(r.status).toBe(201);
-    // HOY = 2026-10-12: el evento del día 11 que termina a las 02:00 sigue vigente.
-    expect(r.body.data).toMatchObject({ vigente: true, turno: null, horaInicio: '18:00', horaFin: '02:00' });
-    expect(sitios.asignaciones[0].vigenteHasta).toBe('2026-10-12');
+    expect(sitios.asignaciones).toHaveLength(0);
   });
 
   it('rechaza cruces del mismo guardia o grupo; permite consecutivas', async () => {
@@ -1169,7 +1206,7 @@ describe('clientes: carteras de admin (A-65)', () => {
       expect((await como(A).get(`/clientes/${id}`)).status).toBe(404);
       expect((await como(A).put(`/clientes/${id}`, { nombreComercial: 'X', razonSocial: 'X SA' })).status).toBe(404);
       expect((await como(A).patch(`/clientes/${id}/baja`)).status).toBe(404);
-      expect((await como(A).post(`/clientes/${id}/sitios`, { nombre: 'Sitio' })).status).toBe(404);
+      expect((await como(A).post(`/clientes/${id}/sitios`, sitioNuevo({ nombre: 'Sitio' }))).status).toBe(404);
       expect((await como(A).post(`/clientes/${id}/contactos`, contacto('Persona'))).status).toBe(404);
       expect((await como(A).post(`/clientes/${id}/accesos`, { nombre: 'Ana', email: 'a@x.mx' })).status).toBe(404);
       expect((await como(A).put(`/clientes/${id}/avisos`, { porDefecto: 'supervisor' })).status).toBe(404);

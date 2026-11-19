@@ -15,7 +15,6 @@ import {
   ESTADO_PUESTO_LABEL,
   MOTIVO_HUECO_LABEL,
   ROLES,
-  asignacionCreateSchema,
   esUnoYUno,
   horaLegible,
   letraDia,
@@ -31,17 +30,13 @@ import {
 import { mensajeDeError } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 import { formatFecha, hoyLocal } from '../../core/format/fechas';
-import { useForm } from '../../core/forms/useForm';
 import {
   Badge,
   Button,
   Checkbox,
   ConfirmDialog,
   EmptyState,
-  FormField,
-  Input,
   Modal,
-  Select,
   Spinner,
   cn,
   toast,
@@ -101,7 +96,7 @@ export function CoberturaSitioModal({
   const qc = useQueryClient();
   const hoy = hoyLocal();
   const editable = puedeEditar && !sitio.deletedAt;
-  const [pestana, setPestana] = useState<'puestos' | 'eventos' | 'coberturas'>('puestos');
+  const [pestana, setPestana] = useState<'puestos' | 'coberturas'>('puestos');
   const [historial, setHistorial] = useState(false);
   const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo; existentes: Asignacion[]; puestoId: number | null } | null>(null);
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
@@ -164,7 +159,6 @@ export function CoberturaSitioModal({
 
   const lista = asignaciones.data ?? [];
   const deTurno = lista.filter((a) => a.tipo !== 'eventual');
-  const eventos = lista.filter((a) => a.tipo === 'eventual');
   /** Asignaciones anteriores a los puestos: no cubren ningún puesto. */
   const sinPuesto = deTurno.filter((a) => !a.puestoId);
 
@@ -304,8 +298,8 @@ export function CoberturaSitioModal({
         }
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="grid grid-cols-3 rounded-lg bg-slate-100 p-1 text-sm font-medium" role="tablist">
-            {(['puestos', 'eventos', 'coberturas'] as const).map((p) => (
+          <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium" role="tablist">
+            {(['puestos', 'coberturas'] as const).map((p) => (
               <button
                 key={p}
                 type="button"
@@ -317,11 +311,7 @@ export function CoberturaSitioModal({
                   pestana === p ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600',
                 )}
               >
-                {p === 'puestos'
-                  ? 'Puestos'
-                  : p === 'coberturas'
-                    ? 'Coberturas'
-                    : `Eventos${eventos.length ? ` (${eventos.length})` : ''}`}
+                {p === 'puestos' ? 'Puestos' : 'Coberturas'}
               </button>
             ))}
           </div>
@@ -392,7 +382,13 @@ export function CoberturaSitioModal({
                       {agrupar(propias).map((g) => bloqueTurno(g, p.id))}
                       {editable && (
                         <div className="flex flex-wrap gap-2">
-                          <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => setEligiendo({ puesto: p })}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<Plus className="size-4" />}
+                            disabled={sinHorario}
+                            onClick={() => setEligiendo({ puesto: p })}
+                          >
                             Asignar guardia
                           </Button>
                           <Button
@@ -401,10 +397,11 @@ export function CoberturaSitioModal({
                             icon={<Pencil className="size-4" />}
                             onClick={() => setEditandoPuesto({ puesto: p })}
                           >
-                            {sinHorario ? 'Definir horario' : 'Editar puesto'}
+                            {sinHorario ? 'Definir qué necesita' : 'Editar puesto'}
                           </Button>
                         </div>
                       )}
+                      {sinHorario && editable && <p className="text-xs text-slate-500">Primero define qué necesita este puesto para poder asignarle guardias.</p>}
                     </div>
                   )}
                 </section>
@@ -486,18 +483,7 @@ export function CoberturaSitioModal({
               </section>
             )}
           </div>
-        ) : (
-          <div className="space-y-4">
-            {editable && <NuevoEvento sitio={sitio} onCreado={refrescar} />}
-            {eventos.length === 0 ? (
-              <EmptyState icon={<CalendarDays className="size-9" />} title="Sin eventos" />
-            ) : (
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {eventos.map((a) => renglon(a, null))}
-              </ul>
-            )}
-          </div>
-        )}
+        ) : null}
       </Modal>
 
       {eligiendo && (
@@ -657,137 +643,5 @@ function ElegirTurnoModal({
         </div>
       )}
     </Modal>
-  );
-}
-
-/** Evento puntual (uno o pocos días con horario) para un guardia o un grupo. */
-function NuevoEvento({ sitio, onCreado }: { sitio: Sitio; onCreado: () => void }) {
-  const hoy = hoyLocal();
-  const [abierto, setAbierto] = useState(false);
-  const [destino, setDestino] = useState<'guardia' | 'grupo'>('guardia');
-  const disponibles = useQuery({
-    queryKey: sitiosService.keys.disponibles,
-    queryFn: sitiosService.guardiasDisponibles,
-    enabled: abierto,
-  });
-  const grupos = useQuery({
-    queryKey: gruposService.keys.list('activos'),
-    queryFn: () => gruposService.list('activos'),
-    enabled: abierto,
-  });
-  const form = useForm({ usuarioId: '', grupoId: '', desde: hoy, hasta: '', horaInicio: '', horaFin: '' });
-  const crear = useMutation({
-    mutationFn: (data: ReturnType<typeof asignacionCreateSchema.parse>) =>
-      sitiosService.asignar(sitio.id, data),
-    onSuccess: () => {
-      toast.success('Evento agregado');
-      onCreado();
-      setAbierto(false);
-    },
-    onError: (e) => {
-      if (!form.aplicarErrorApi(e)) toast.error(mensajeDeError(e));
-    },
-  });
-  const v = form.values;
-  const cruza = v.horaInicio && v.horaFin && v.horaFin <= v.horaInicio;
-
-  if (!abierto) {
-    return (
-      <Button
-        variant="secondary"
-        fullWidth
-        icon={<Plus className="size-4" />}
-        onClick={() => setAbierto(true)}
-      >
-        Nuevo evento
-      </Button>
-    );
-  }
-  return (
-    <form
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        const data = form.validar(asignacionCreateSchema, {
-          usuarioId: destino === 'guardia' ? v.usuarioId || null : null,
-          grupoId: destino === 'grupo' ? v.grupoId || null : null,
-          tipo: 'eventual',
-          turno: null,
-          desde: v.desde,
-          hasta: v.hasta || null,
-          horaInicio: v.horaInicio || null,
-          horaFin: v.horaFin || null,
-        });
-        if (data) crear.mutate(data);
-      }}
-      className="space-y-3 rounded-xl border border-slate-200 p-3"
-    >
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Para">
-        {(['guardia', 'grupo'] as const).map((d) => (
-          <button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={destino === d}
-            onClick={() => setDestino(d)}
-            className={cn(
-              'rounded-lg border-2 px-3 py-2 text-sm font-medium',
-              destino === d
-                ? 'border-brand-600 bg-brand-50 text-brand-800'
-                : 'border-slate-200 text-slate-600',
-            )}
-          >
-            {d === 'guardia' ? 'Un guardia' : 'Un grupo'}
-          </button>
-        ))}
-      </div>
-      {destino === 'guardia' ? (
-        <FormField label="Guardia" required error={form.errors.usuarioId}>
-          <Select
-            {...form.bind('usuarioId')}
-            options={(disponibles.data ?? []).map((g) => ({ value: g.id, label: g.nombre }))}
-            placeholder={disponibles.isPending ? 'Cargando…' : 'Selecciona…'}
-          />
-        </FormField>
-      ) : (
-        <FormField label="Grupo" required error={form.errors.grupoId ?? form.errors.usuarioId}>
-          <Select
-            {...form.bind('grupoId')}
-            options={(grupos.data ?? []).map((g) => ({
-              value: g.id,
-              label: `${g.nombre} (${g.integrantes.length})`,
-            }))}
-            placeholder={grupos.isPending ? 'Cargando…' : 'Selecciona…'}
-          />
-        </FormField>
-      )}
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Día" required error={form.errors.desde}>
-          <Input {...form.bind('desde')} type="date" min={hoy} />
-        </FormField>
-        <FormField label="Hasta (opcional)" error={form.errors.hasta}>
-          <Input {...form.bind('hasta')} type="date" min={v.desde} />
-        </FormField>
-        <FormField label="Inicio" required error={form.errors.horaInicio}>
-          <Input {...form.bind('horaInicio')} type="time" />
-        </FormField>
-        <FormField label="Término" required error={form.errors.horaFin}>
-          <Input {...form.bind('horaFin')} type="time" />
-        </FormField>
-      </div>
-      {cruza && (
-        <p className="flex items-center gap-1.5 text-sm text-slate-500">
-          <Clock className="size-4" /> Termina al día siguiente
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={() => setAbierto(false)}>
-          Cancelar
-        </Button>
-        <Button type="submit" loading={crear.isPending}>
-          Agregar evento
-        </Button>
-      </div>
-    </form>
   );
 }

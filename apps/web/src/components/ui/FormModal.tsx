@@ -15,7 +15,7 @@ interface FormModalProps {
   submitDisabled?: boolean;
   /** Sin permiso de edición: solo botón "Cerrar". */
   readOnly?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Acción secundaria (eliminar, dar de baja): a la izquierda en escritorio, al final en celular. */
   secondaryAction?: ReactNode;
   children: ReactNode;

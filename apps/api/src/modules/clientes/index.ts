@@ -10,6 +10,7 @@ import {
   contactoSchema,
   idParamSchema,
   reglasAvisoSchema,
+  sitioCrearSchema,
   sitioSchema,
 } from '@platinum/shared';
 import {
@@ -97,7 +98,7 @@ export function createClientesModule({
   router.post('/:id/contactos/:contactoId/acceso', accesos, validate({ params: contactoParams }), c.darAcceso);
   router.delete('/:id/contactos/:contactoId/acceso', accesos, validate({ params: contactoParams }), c.quitarAcceso);
 
-  router.post('/:id/sitios', editar, validate({ params: idParamSchema, body: sitioSchema }), c.createSitio);
+  router.post('/:id/sitios', editar, validate({ params: idParamSchema, body: sitioCrearSchema }), c.createSitio);
   router.put(
     '/:id/sitios/:sitioId',
     editar,

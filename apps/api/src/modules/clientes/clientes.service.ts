@@ -2,6 +2,7 @@ import {
   MAX_ACCESOS_CLIENTE,
   PERMISOS,
   ROLES,
+  componerDireccion,
   type AccesoCliente,
   type AccesoClienteCreado,
   type AccesoClienteData,
@@ -19,6 +20,7 @@ import {
   ReglasAviso,
   Sitio,
   SitioData,
+  type SitioCrearData,
 } from '@platinum/shared';
 import {
   AuditLogger,
@@ -36,7 +38,10 @@ import {
   type AuthUser,
 } from '../../core';
 import { sinAvisos, type AvisarUsuarios } from '../avisos/avisar';
-import type { ClienteUpdateData, ClientesRepository } from './clientes.repository';
+import type { ClienteUpdateData, ClientesRepository, SitioGuardar } from './clientes.repository';
+
+/** El sitio con su dirección completa armada con los campos (A-103). */
+const conDireccion = (d: SitioData): SitioGuardar => ({ ...d, direccion: componerDireccion(d) });
 
 const rfcDuplicado = () =>
   HttpError.conflict('Ya existe un cliente con este RFC', [
@@ -392,10 +397,12 @@ export class ClientesService extends BaseService {
 
   // ---------- Sitios (F2-04) ----------
 
-  async crearSitio(clienteId: number, data: SitioData, ctx: AccionCtx): Promise<Sitio> {
+  /** Crea el sitio con su primer puesto (A-103): ningún sitio nace sin decir qué necesita cubrir. */
+  async crearSitio(clienteId: number, data: SitioCrearData, ctx: AccionCtx): Promise<Sitio> {
     await this.clienteEditable(clienteId, ctx.actor);
-    const sitio = await this.repo.createSitio(clienteId, data);
-    await this.auditar(ctx, 'clientes.sitio_crear', 'sitios', sitio.id, { clienteId, nombre: sitio.nombre });
+    const { puesto, ...datos } = data;
+    const sitio = await this.repo.createSitio(clienteId, conDireccion(datos), puesto);
+    await this.auditar(ctx, 'clientes.sitio_crear', 'sitios', sitio.id, { clienteId, nombre: sitio.nombre, puesto: puesto.nombre });
     return sitio;
   }
 
@@ -403,7 +410,7 @@ export class ClientesService extends BaseService {
     await this.clienteEditable(clienteId, ctx.actor);
     const actual = await this.sitioDe(clienteId, sitioId);
     if (actual.deletedAt) throw HttpError.conflict('El sitio está dado de baja; reactívalo primero');
-    const { antes, despues, hayCambios } = calcularCambios<SitioData>(actual, data);
+    const { antes, despues, hayCambios } = calcularCambios<SitioGuardar>(actual, conDireccion(data));
     if (!hayCambios) return actual;
     await this.repo.updateSitio(sitioId, despues);
     await this.auditar(ctx, 'clientes.sitio_editar', 'sitios', sitioId, { clienteId, antes, despues });

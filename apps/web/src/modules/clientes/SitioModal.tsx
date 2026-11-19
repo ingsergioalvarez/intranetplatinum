@@ -1,26 +1,20 @@
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Crosshair, MapPinOff, RotateCcw, Trash2 } from 'lucide-react';
-import { PERMISOS, RADIO_SITIO_DEFAULT_M, sitioSchema, type Sitio } from '@platinum/shared';
-import { mensajeDeError } from '../../core/api';
+import { useId, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, ArrowRight, MapPinOff, RotateCcw, Trash2 } from 'lucide-react';
+import { PERMISOS, sitioSchema, type Sitio, type SitioCrearInput } from '@platinum/shared';
+import { ApiError, mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
-import { useForm } from '../../core/forms/useForm';
-import {
-  Button,
-  ConfirmDialog,
-  FormField,
-  FormModal,
-  Input,
-  Select,
-  Textarea,
-  toast,
-} from '../../components/ui';
+import { Button, ConfirmDialog, FormModal, Modal, cn, toast } from '../../components/ui';
 import { clientesService, sitiosService } from './clientes.service';
 import { EliminarSitioDialog } from './EliminarSitioClienteDialogs';
+import { PuestoCampos } from './PuestoCampos';
+import { SitioCampos } from './SitioCampos';
+import { usePuestoForm } from './usePuestoForm';
+import { useSitioForm } from './useSitioForm';
 
 type Accion = 'baja' | 'reactivar';
 
-/** Alta / edición de un sitio o inmueble del cliente (F2-04). */
+/** Alta (en dos pasos) o edición de un sitio o inmueble del cliente (F2-04, A-103). */
 export function SitioModal({
   clienteId,
   sitio,
@@ -32,51 +26,137 @@ export function SitioModal({
   readOnly?: boolean;
   onClose: () => void;
 }) {
+  return sitio === null ? (
+    <AltaSitioModal clienteId={clienteId} onClose={onClose} />
+  ) : (
+    <EditarSitioModal clienteId={clienteId} sitio={sitio} readOnly={readOnly} onClose={onClose} />
+  );
+}
+
+/**
+ * Alta de un sitio en dos pasos (A-103): 1) dónde está (nombre y coordenadas obligatorias) y 2) qué necesita (su primer
+ * puesto, obligatorio). Todo se guarda al final: si se cancela en el paso 2 no queda un sitio a medias.
+ */
+function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: () => void }) {
   const qc = useQueryClient();
-  const esNuevo = sitio === null;
-  const deBaja = !!sitio?.deletedAt;
+  const formId = useId();
+  const [paso, setPaso] = useState<1 | 2>(1);
+  const sitio = useSitioForm(null);
+  const puesto = usePuestoForm(null, 'General');
+
+  const crear = useMutation({
+    mutationFn: async (data: SitioCrearInput) => {
+      const creado = await clientesService.crearSitio(clienteId, data);
+      if (sitio.supervisorId) await sitiosService.asignarSupervisor(creado.id, Number(sitio.supervisorId));
+      return creado;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: clientesService.keys.all });
+      void qc.invalidateQueries({ queryKey: sitiosService.keys.all });
+      onClose();
+      toast.success('Sitio agregado');
+    },
+    onError: (e) => {
+      const campos = e instanceof ApiError ? e.fieldErrors : {};
+      const dePuesto = Object.entries(campos).filter(([k]) => k.startsWith('puesto'));
+      if (dePuesto.length > 0) puesto.setErrores(Object.fromEntries(dePuesto.map(([k, v]) => [k.replace(/^puesto\./, ''), v])));
+      else if (sitio.form.aplicarErrorApi(e)) setPaso(1);
+      else toast.error(mensajeDeError(e));
+    },
+  });
+
+  const onSubmit = () => {
+    const datos = sitio.form.validar(sitioSchema);
+    if (!datos) return setPaso(1);
+    if (paso === 1) return setPaso(2);
+    const primerPuesto = puesto.validar();
+    if (primerPuesto) crear.mutate({ ...datos, puesto: primerPuesto });
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      size="xl"
+      dismissible={!sitio.form.cambiado}
+      title="Nuevo sitio"
+      description={
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span>{paso === 1 ? 'Paso 1 de 2 · ¿Dónde está?' : 'Paso 2 de 2 · ¿Qué necesita el sitio?'}</span>
+          <span className="flex w-32 gap-1.5" aria-hidden>
+            <span className="h-1.5 flex-1 rounded-full bg-brand-600" />
+            <span className={cn('h-1.5 flex-1 rounded-full', paso === 2 ? 'bg-brand-600' : 'bg-slate-200')} />
+          </span>
+        </span>
+      }
+      footer={
+        <>
+          {paso === 2 && (
+            <Button variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={() => setPaso(1)} className="md:mr-auto">
+              Atrás
+            </Button>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" form={formId} loading={crear.isPending}>
+            {paso === 1 ? (
+              <>
+                Siguiente <ArrowRight className="ml-1.5 size-4" aria-hidden />
+              </>
+            ) : (
+              'Crear sitio'
+            )}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={formId}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmit();
+        }}
+      >
+        {paso === 1 ? (
+          <SitioCampos estado={sitio} sitio={null} />
+        ) : (
+          <div className="space-y-4">
+            <PuestoCampos form={puesto} ancho />
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">
+              ¿Necesita más puestos, por ejemplo uno de día y otro de noche? Agrégalos después desde <strong>Cobertura</strong>.
+            </p>
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}
+
+/** Edición de un sitio: un solo formulario con los datos del paso 1 (los puestos se editan desde Cobertura). */
+function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: number; sitio: Sitio; readOnly?: boolean; onClose: () => void }) {
+  const qc = useQueryClient();
+  const deBaja = !!sitio.deletedAt;
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
-  const [ubicando, setUbicando] = useState(false);
   // Borrar definitivamente requiere el permiso de eliminar (DA-50, A-86, A-88); quien no lo tiene da de baja.
   const esAdmin = useAuthStore((s) => hasPermission(s.user, PERMISOS.DATOS_ELIMINAR_DEFINITIVO));
   const [eliminando, setEliminando] = useState(false);
-  const form = useForm({
-    nombre: sitio?.nombre ?? '',
-    direccion: sitio?.direccion ?? '',
-    referencias: sitio?.referencias ?? '',
-    lat: sitio?.lat?.toString() ?? '',
-    lng: sitio?.lng?.toString() ?? '',
-    radioM: String(sitio?.radioM ?? RADIO_SITIO_DEFAULT_M),
-  });
-  // Supervisor del sitio (DA-45): se guarda aparte, después del sitio.
-  const supervisorInicial = sitio?.supervisor ? String(sitio.supervisor.id) : '';
-  const [supervisorId, setSupervisorId] = useState(supervisorInicial);
-  const cambiaSupervisor = supervisorId !== supervisorInicial;
-  const supervisores = useQuery({
-    queryKey: sitiosService.keys.supervisores,
-    queryFn: sitiosService.supervisores,
-    enabled: !readOnly,
-  });
+  const estado = useSitioForm(sitio);
+  const { form, supervisorId, cambiaSupervisor } = estado;
 
   const refrescar = () => qc.invalidateQueries({ queryKey: clientesService.keys.all });
 
   const guardar = useMutation({
     mutationFn: async (data: ReturnType<typeof sitioSchema.parse>) => {
-      const guardado =
-        esNuevo || form.cambiado
-          ? await (esNuevo
-              ? clientesService.crearSitio(clienteId, data)
-              : clientesService.actualizarSitio(clienteId, sitio.id, data))
-          : sitio;
-      if (cambiaSupervisor) {
-        await sitiosService.asignarSupervisor(guardado.id, supervisorId ? Number(supervisorId) : null);
-      }
-      return guardado;
+      if (form.cambiado) await clientesService.actualizarSitio(clienteId, sitio.id, data);
+      if (cambiaSupervisor) await sitiosService.asignarSupervisor(sitio.id, supervisorId ? Number(supervisorId) : null);
     },
     onSuccess: () => {
       void refrescar();
+      void qc.invalidateQueries({ queryKey: sitiosService.keys.all });
       onClose();
-      toast.success(esNuevo ? 'Sitio agregado' : 'Sitio actualizado');
+      toast.success('Sitio actualizado');
     },
     onError: (e) => {
       if (!form.aplicarErrorApi(e)) toast.error(mensajeDeError(e));
@@ -84,10 +164,7 @@ export function SitioModal({
   });
 
   const accion = useMutation({
-    mutationFn: (a: Accion) =>
-      a === 'baja'
-        ? clientesService.bajaSitio(clienteId, sitio!.id)
-        : clientesService.reactivarSitio(clienteId, sitio!.id),
+    mutationFn: (a: Accion) => (a === 'baja' ? clientesService.bajaSitio(clienteId, sitio.id) : clientesService.reactivarSitio(clienteId, sitio.id)),
     onSuccess: (_r, a) => {
       void refrescar();
       void qc.invalidateQueries({ queryKey: ['sitios'] });
@@ -100,72 +177,40 @@ export function SitioModal({
     },
   });
 
-  const usarUbicacion = () => {
-    if (!navigator.geolocation) return toast.error('Este dispositivo no permite obtener la ubicación');
-    setUbicando(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        form.set('lat', coords.latitude.toFixed(7));
-        form.set('lng', coords.longitude.toFixed(7));
-        setUbicando(false);
-      },
-      () => {
-        setUbicando(false);
-        toast.error('No se pudo obtener la ubicación. Revisa los permisos del navegador.');
-      },
-      { enableHighAccuracy: true, timeout: 15000 },
-    );
-  };
-
   const onSubmit = () => {
     const data = form.validar(sitioSchema);
     if (data) guardar.mutate(data);
   };
 
-  const { errors, bind } = form;
   const soloLectura = readOnly || deBaja;
 
   return (
     <>
       <FormModal
-        title={esNuevo ? 'Nuevo sitio' : sitio.nombre}
+        title={sitio.nombre}
         description={deBaja ? 'Sitio dado de baja' : 'Inmueble donde se presta el servicio'}
+        size="xl"
         onClose={onClose}
         onSubmit={onSubmit}
-        submitLabel={esNuevo ? 'Agregar sitio' : 'Guardar cambios'}
+        submitLabel="Guardar cambios"
         loading={guardar.isPending}
         dirty={form.cambiado || cambiaSupervisor}
-        submitDisabled={!esNuevo && !form.cambiado && !cambiaSupervisor}
+        submitDisabled={!form.cambiado && !cambiaSupervisor}
         readOnly={soloLectura}
         secondaryAction={
-          !esNuevo &&
           !readOnly && (
             <div className="flex flex-wrap gap-2">
               {deBaja ? (
-                <Button
-                  variant="secondary"
-                  icon={<RotateCcw className="size-4" />}
-                  onClick={() => setConfirmar('reactivar')}
-                >
+                <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setConfirmar('reactivar')}>
                   Reactivar sitio
                 </Button>
               ) : (
-                <Button
-                  variant="ghost"
-                  className="text-red-700 hover:bg-red-50"
-                  icon={<MapPinOff className="size-4" />}
-                  onClick={() => setConfirmar('baja')}
-                >
+                <Button variant="ghost" className="text-red-700 hover:bg-red-50" icon={<MapPinOff className="size-4" />} onClick={() => setConfirmar('baja')}>
                   Dar de baja
                 </Button>
               )}
               {esAdmin && (
-                <Button
-                  variant="ghost"
-                  className="text-red-700 hover:bg-red-50"
-                  icon={<Trash2 className="size-4" />}
-                  onClick={() => setEliminando(true)}
-                >
+                <Button variant="ghost" className="text-red-700 hover:bg-red-50" icon={<Trash2 className="size-4" />} onClick={() => setEliminando(true)}>
                   Eliminar
                 </Button>
               )}
@@ -173,67 +218,10 @@ export function SitioModal({
           )
         }
       >
-        <FormField label="Nombre del sitio" required error={errors.nombre}>
-          <Input {...bind('nombre')} placeholder="Ej. Torre A, Bodega Norte" autoFocus={esNuevo} />
-        </FormField>
-        <FormField label="Dirección" error={errors.direccion}>
-          <Textarea {...bind('direccion')} rows={2} />
-        </FormField>
-        <FormField label="Referencias" error={errors.referencias} hint="Cómo llegar, acceso, caseta, etc.">
-          <Input {...bind('referencias')} />
-        </FormField>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Latitud" error={errors.lat}>
-            <Input {...bind('lat')} inputMode="decimal" placeholder="19.4326" />
-          </FormField>
-          <FormField label="Longitud" error={errors.lng}>
-            <Input {...bind('lng')} inputMode="decimal" placeholder="-99.1332" />
-          </FormField>
-        </div>
-        <FormField
-          label="Supervisor"
-          hint="Le llegan los avisos de este sitio y revisa a sus guardias. Sin supervisor, los avisos le llegan al admin."
-        >
-          <Select
-            value={supervisorId}
-            onChange={(e) => setSupervisorId(e.target.value)}
-            disabled={soloLectura}
-            placeholder="Sin supervisor"
-            options={[
-              // El actual aparece aunque la lista aún no cargue.
-              ...(sitio?.supervisor && !supervisores.data?.some((s) => s.id === sitio.supervisor!.id)
-                ? [{ value: String(sitio.supervisor.id), label: sitio.supervisor.nombre }]
-                : []),
-              ...(supervisores.data ?? []).map((s) => ({
-                value: String(s.id),
-                label: s.sitios
-                  ? `${s.nombre} (${s.sitios} ${s.sitios === 1 ? 'sitio' : 'sitios'})`
-                  : s.nombre,
-              })),
-            ]}
-          />
-        </FormField>
-        <FormField
-          label="Radio para marcar asistencia (m)"
-          error={errors.radioM}
-          hint="Fuera de este radio el guardia no puede marcar entrada ni salida. Amplíalo en plazas o bodegas grandes."
-        >
-          <Input {...bind('radioM')} type="number" inputMode="numeric" min={20} max={2000} step={10} />
-        </FormField>
-        {!soloLectura && (
-          <Button
-            variant="secondary"
-            fullWidth
-            loading={ubicando}
-            icon={<Crosshair className="size-4" />}
-            onClick={usarUbicacion}
-          >
-            Usar mi ubicación actual
-          </Button>
-        )}
+        <SitioCampos estado={estado} sitio={sitio} soloLectura={soloLectura} />
       </FormModal>
 
-      {sitio && eliminando && (
+      {eliminando && (
         <EliminarSitioDialog
           sitio={sitio}
           onCancel={() => setEliminando(false)}
@@ -247,22 +235,20 @@ export function SitioModal({
         />
       )}
 
-      {sitio && (
-        <ConfirmDialog
-          open={confirmar !== null}
-          title={confirmar === 'baja' ? 'Dar de baja el sitio' : 'Reactivar sitio'}
-          description={
-            confirmar === 'baja'
-              ? `Se terminarán hoy las asignaciones de guardias en ${sitio.nombre} y dejará de aparecerles.`
-              : `${sitio.nombre} volverá a estar disponible. Las asignaciones de guardias deben registrarse de nuevo.`
-          }
-          confirmLabel={confirmar === 'baja' ? 'Dar de baja' : 'Reactivar'}
-          variant={confirmar === 'baja' ? 'danger' : 'primary'}
-          loading={accion.isPending}
-          onConfirm={() => confirmar && accion.mutate(confirmar)}
-          onCancel={() => setConfirmar(null)}
-        />
-      )}
+      <ConfirmDialog
+        open={confirmar !== null}
+        title={confirmar === 'baja' ? 'Dar de baja el sitio' : 'Reactivar sitio'}
+        description={
+          confirmar === 'baja'
+            ? `Se terminarán hoy las asignaciones de guardias en ${sitio.nombre} y dejará de aparecerles.`
+            : `${sitio.nombre} volverá a estar disponible. Las asignaciones de guardias deben registrarse de nuevo.`
+        }
+        confirmLabel={confirmar === 'baja' ? 'Dar de baja' : 'Reactivar'}
+        variant={confirmar === 'baja' ? 'danger' : 'primary'}
+        loading={accion.isPending}
+        onConfirm={() => confirmar && accion.mutate(confirmar)}
+        onCancel={() => setConfirmar(null)}
+      />
     </>
   );
 }

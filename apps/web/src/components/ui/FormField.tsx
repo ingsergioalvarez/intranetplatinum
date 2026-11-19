@@ -1,10 +1,10 @@
-import { cloneElement, isValidElement, useId, type ReactElement } from 'react';
+import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react';
 import { cn } from './cn';
 
 interface FormFieldProps {
   label: string;
   error?: string;
-  hint?: string;
+  hint?: ReactNode;
   required?: boolean;
   className?: string;
   /** Un Input/Select/Textarea; recibe id, invalid y aria-describedby automáticamente. */

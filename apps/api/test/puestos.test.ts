@@ -3,8 +3,10 @@ import request from 'supertest';
 import {
   PERMISOS_POR_ROL,
   ROLES,
+  componerDireccion,
   elementosNecesarios,
   huecosDeVentana,
+  parseCoordenadas,
   puestoRequiereDia,
   type DiasTurno,
   type PatronTurno,
@@ -387,5 +389,34 @@ describe('puestos del sitio: rutas (A-102)', () => {
       { sitioId: 1, estado: 'sin_horario', diasConHueco: 0 },
       { sitioId: 2, estado: 'sin_horario', diasConHueco: 0 },
     ]);
+  });
+});
+
+describe('alta de sitio: coordenadas y dirección (A-103)', () => {
+  it('lee las coordenadas pegadas de Google Maps', () => {
+    expect(parseCoordenadas('19.4326, -99.1332')).toEqual({ lat: 19.4326, lng: -99.1332 });
+    expect(parseCoordenadas('  19.4326,-99.1332 ')).toEqual({ lat: 19.4326, lng: -99.1332 });
+    expect(parseCoordenadas('(19.4326 -99.1332)')).toEqual({ lat: 19.4326, lng: -99.1332 });
+    expect(parseCoordenadas('19.4326; -99.1332')).toEqual({ lat: 19.4326, lng: -99.1332 });
+    expect(parseCoordenadas('20, -100')).toEqual({ lat: 20, lng: -100 });
+  });
+
+  it('rechaza lo que no son exactamente dos coordenadas en rango', () => {
+    expect(parseCoordenadas('')).toBeNull();
+    expect(parseCoordenadas('19.4326')).toBeNull();
+    expect(parseCoordenadas('19.4326, -99.1332, 2240')).toBeNull();
+    expect(parseCoordenadas('95, -99')).toBeNull();
+    expect(parseCoordenadas('19, -190')).toBeNull();
+    expect(parseCoordenadas('Torre A')).toBeNull();
+  });
+
+  it('arma la dirección completa con los campos que haya', () => {
+    expect(componerDireccion({})).toBeNull();
+    expect(componerDireccion({ calle: ' ', colonia: '' })).toBeNull();
+    expect(componerDireccion({ calle: 'Reforma', numExterior: '100' })).toBe('Reforma 100');
+    expect(componerDireccion({ calle: 'Reforma', numExterior: '100', numInterior: '4', colonia: 'Juárez', codigoPostal: '06600', municipio: 'Cuauhtémoc', estado: 'Ciudad de México' })).toBe(
+      'Reforma 100 Int. 4, Col. Juárez, C.P. 06600, Cuauhtémoc, Ciudad de México',
+    );
+    expect(componerDireccion({ colonia: 'Centro', estado: 'Jalisco' })).toBe('Col. Centro, Jalisco');
   });
 });

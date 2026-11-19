@@ -1,6 +1,6 @@
 import type { DiasTurno } from './turnos';
 import { z } from 'zod';
-import { coordenada, fechaSchema, textoOpcional } from './comunes';
+import { fechaSchema, textoOpcional } from './comunes';
 import type { ReglasAviso } from './avisos';
 import { paginationQuerySchema } from './pagination';
 
@@ -156,12 +156,74 @@ export type ContactoCreado = Contacto & { passwordTemporal: string | null };
 /** Radio de la geocerca de un sitio si no se indica otro (DA-36). */
 export const RADIO_SITIO_DEFAULT_M = 100;
 
+/** Estados de la república, para la dirección del sitio. */
+export const ESTADOS_MX = [
+  'Aguascalientes',
+  'Baja California',
+  'Baja California Sur',
+  'Campeche',
+  'Chiapas',
+  'Chihuahua',
+  'Ciudad de México',
+  'Coahuila',
+  'Colima',
+  'Durango',
+  'Guanajuato',
+  'Guerrero',
+  'Hidalgo',
+  'Jalisco',
+  'México',
+  'Michoacán',
+  'Morelos',
+  'Nayarit',
+  'Nuevo León',
+  'Oaxaca',
+  'Puebla',
+  'Querétaro',
+  'Quintana Roo',
+  'San Luis Potosí',
+  'Sinaloa',
+  'Sonora',
+  'Tabasco',
+  'Tamaulipas',
+  'Tlaxcala',
+  'Veracruz',
+  'Yucatán',
+  'Zacatecas',
+] as const;
+
+/** Coordenada obligatoria (número o texto de un formulario). */
+const coordenadaObligatoria = (min: number, max: number, nombre: string) =>
+  z.preprocess(
+    (v) => (typeof v === 'string' ? (v.trim() === '' ? undefined : Number(v.trim())) : v),
+    z.number(`Escribe la ${nombre}`).min(min, 'Coordenada fuera de rango').max(max, 'Coordenada fuera de rango'),
+  );
+
+const estadoOpcional = textoOpcional(60).refine((v) => !v || (ESTADOS_MX as readonly string[]).includes(v), 'Elige un estado de la lista');
+
+const codigoPostalOpcional = z
+  .string()
+  .trim()
+  .regex(/^(\d{5})?$/, 'El C.P. tiene 5 dígitos')
+  .transform((v) => v || null)
+  .nullish();
+
+/**
+ * Alta y edición de un sitio (A-103): nombre y coordenadas son obligatorios (sin ubicación no hay geocerca); la
+ * dirección va en campos y es opcional. La dirección completa (`direccion`) la arma el servidor con esos campos.
+ */
 export const sitioSchema = z.object({
   nombre: z.string().trim().min(2, 'Escribe el nombre del sitio').max(150),
-  direccion: textoOpcional(300),
   referencias: textoOpcional(300),
-  lat: coordenada(-90, 90),
-  lng: coordenada(-180, 180),
+  calle: textoOpcional(120),
+  numExterior: textoOpcional(20),
+  numInterior: textoOpcional(20),
+  colonia: textoOpcional(100),
+  codigoPostal: codigoPostalOpcional,
+  municipio: textoOpcional(100),
+  estado: estadoOpcional,
+  lat: coordenadaObligatoria(-90, 90, 'latitud'),
+  lng: coordenadaObligatoria(-180, 180, 'longitud'),
   /** Radio en metros para marcar asistencia (sitios grandes: plazas, bodegas). */
   radioM: z.coerce
     .number('Escribe el radio en metros')
@@ -171,6 +233,43 @@ export const sitioSchema = z.object({
     .default(RADIO_SITIO_DEFAULT_M),
 });
 
+/** Campos de la dirección de un sitio. */
+export interface DireccionSitio {
+  calle?: string | null;
+  numExterior?: string | null;
+  numInterior?: string | null;
+  colonia?: string | null;
+  codigoPostal?: string | null;
+  municipio?: string | null;
+  estado?: string | null;
+}
+
+/** "Calle 12 Int. 3, Col. Centro, C.P. 06000, Cuauhtémoc, Ciudad de México"; null si no hay ningún campo. */
+export function componerDireccion(d: DireccionSitio): string | null {
+  const limpio = (v?: string | null) => v?.trim() || '';
+  const calle = [limpio(d.calle), limpio(d.numExterior)].filter(Boolean).join(' ');
+  const partes = [
+    [calle, limpio(d.numInterior) && `Int. ${limpio(d.numInterior)}`].filter(Boolean).join(' '),
+    limpio(d.colonia) && `Col. ${limpio(d.colonia)}`,
+    limpio(d.codigoPostal) && `C.P. ${limpio(d.codigoPostal)}`,
+    limpio(d.municipio),
+    limpio(d.estado),
+  ].filter(Boolean);
+  return partes.length ? partes.join(', ') : null;
+}
+
+/**
+ * Lee unas coordenadas pegadas tal cual de Google Maps ("19.4326, -99.1332", con paréntesis, espacios o punto y
+ * coma). null si no son exactamente dos números dentro de rango.
+ */
+export function parseCoordenadas(texto: string): { lat: number; lng: number } | null {
+  const numeros = texto.match(/-?\d+(?:\.\d+)?/g);
+  if (!numeros || numeros.length !== 2) return null;
+  const [lat, lng] = numeros.map(Number);
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { lat, lng };
+}
+
 export type SitioInput = z.input<typeof sitioSchema>;
 export type SitioData = z.output<typeof sitioSchema>;
 
@@ -178,7 +277,15 @@ export interface Sitio {
   id: number;
   clienteId: number;
   nombre: string;
+  /** Dirección armada con los campos de abajo (A-103). */
   direccion: string | null;
+  calle: string | null;
+  numExterior: string | null;
+  numInterior: string | null;
+  colonia: string | null;
+  codigoPostal: string | null;
+  municipio: string | null;
+  estado: string | null;
   referencias: string | null;
   lat: number | null;
   lng: number | null;

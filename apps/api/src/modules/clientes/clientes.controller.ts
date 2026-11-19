@@ -7,6 +7,7 @@ import type {
   ContactoNuevoData,
   IdParam,
   ReglasAviso,
+  SitioCrearData,
   SitioData,
 } from '@platinum/shared';
 import { BaseController } from '../../core';
@@ -123,7 +124,7 @@ export class ClientesController extends BaseController {
       res,
       await this.service.crearSitio(
         this.params<IdParam>(req).id,
-        this.body<SitioData>(req),
+        this.body<SitioCrearData>(req),
         this.accionCtx(req),
       ),
     );
