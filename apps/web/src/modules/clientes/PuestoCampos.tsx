@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { HORAS_SUGERIDAS, PRESENTES_MAX, horaLegible, horaSalida, textoDias } from '@platinum/shared';
-import { FormField, Input, cn } from '../../components/ui';
+import { FormField, Input, Select, cn } from '../../components/ui';
 import type { PuestoForm } from './usePuestoForm';
 
 const SEMANA = [
@@ -24,6 +24,13 @@ const aMinutos = (hhmm: string) => {
   return h * 60 + m;
 };
 
+/** Horas enteras del día (00:00 a 23:00); si el valor actual trae minutos (datos viejos), también aparece. */
+const opcionesHora = (actual: string) => {
+  const horas = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+  if (actual && !horas.includes(actual)) horas.push(actual);
+  return horas.map((v) => ({ value: v, label: horaLegible(v) }));
+};
+
 /**
  * Campos de lo que el sitio necesita cubrir (A-102, A-104), escritos como preguntas: horario (desde / hasta, con
  * atajos), días y cuántos guardias a la vez, con un resumen de lo que quedó. `conNombre` pide el nombre del puesto
@@ -31,19 +38,17 @@ const aMinutos = (hhmm: string) => {
  */
 export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; conNombre?: boolean }) {
   const { errores } = form;
-  const [errorHasta, setErrorHasta] = useState('');
+  const [otro, setOtro] = useState(!HORAS_SUGERIDAS.some((h) => String(h) === form.horas));
   const nHoras = Number(form.horas);
   const horasValidas = Number.isInteger(nHoras) && nHoras >= 1 && nHoras <= 24;
   const hasta = horasValidas && form.hora ? horaSalida(nHoras, form.hora) : '';
   const nPresentes = Number(form.presentes);
 
-  // "Hasta" define las horas: la misma hora que "Desde" son las 24 horas.
+  // Con "Otro horario", "Termina a las" define las horas; la misma hora que "Empieza" son las 24 horas.
   const cambiarHasta = (valor: string) => {
     if (!valor || !form.hora) return;
     const dif = (aMinutos(valor) - aMinutos(form.hora) + 1440) % 1440;
-    if (dif % 60 !== 0) return setErrorHasta('Usa horas completas (por ejemplo 20:00).');
-    setErrorHasta('');
-    form.setHoras(String(dif === 0 ? 24 : dif / 60));
+    form.setHoras(String(dif === 0 ? 24 : Math.max(1, Math.round(dif / 60))));
   };
 
   const dias = form.tipoDias === 'diario' ? { tipo: 'diario' as const } : { tipo: 'semanal' as const, semana: form.tipoDias === 'lv' ? [1, 2, 3, 4, 5] : form.semana };
@@ -64,36 +69,44 @@ export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; con
         <p className="text-sm font-medium text-slate-700">
           ¿En qué horario necesita vigilancia? <span className="text-red-600">*</span>
         </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Horario de vigilancia">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Horario de vigilancia">
           {HORAS_SUGERIDAS.map((h) => (
             <button
               key={h}
               type="button"
               role="radio"
-              aria-checked={form.horas === String(h)}
+              aria-checked={!otro && form.horas === String(h)}
               onClick={() => {
-                setErrorHasta('');
+                setOtro(false);
                 form.setHoras(String(h));
               }}
-              className={boton(form.horas === String(h))}
+              className={boton(!otro && form.horas === String(h))}
             >
-              {h === 24 ? 'Las 24 horas' : `${h} horas`}
+              {h} horas
             </button>
           ))}
+          <button type="button" role="radio" aria-checked={otro} onClick={() => setOtro(true)} className={boton(otro)}>
+            Otro horario
+          </button>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Desde las" required error={errores.horaEntrada}>
-            <Input type="time" step={3600} value={form.hora} onChange={(e) => form.setHora(e.target.value)} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <FormField label="Empieza a las" required error={errores.horaEntrada}>
+            <Select value={form.hora} onChange={(e) => form.setHora(e.target.value)} placeholder="Elige la hora" options={opcionesHora(form.hora)} />
           </FormField>
-          <FormField
-            label="Hasta las"
-            error={errorHasta || (errores.horas && !horasValidas ? errores.horas : undefined)}
-            hint={!form.hora ? 'Primero elige desde qué hora.' : undefined}
-          >
-            <Input type="time" step={3600} value={hasta} disabled={!form.hora} onChange={(e) => cambiarHasta(e.target.value)} />
+          <FormField label="Termina a las" error={errores.horas && !horasValidas ? errores.horas : undefined} hint={!form.hora ? 'Primero elige cuándo empieza.' : undefined}>
+            {otro ? (
+              <Select value={hasta} onChange={(e) => cambiarHasta(e.target.value)} disabled={!form.hora} placeholder="Elige la hora" options={opcionesHora(hasta)} />
+            ) : (
+              <Input value={hasta ? horaLegible(hasta) : ''} readOnly disabled placeholder="Se calcula sola" />
+            )}
+          </FormField>
+          <FormField label="Horas en total">
+            <Input value={horasValidas ? `${nHoras} ${nHoras === 1 ? 'hora' : 'horas'}` : ''} readOnly disabled placeholder="—" />
           </FormField>
         </div>
-        <p className="text-xs text-slate-500">Si "Desde" y "Hasta" son la misma hora, el sitio se vigila las 24 horas.</p>
+        <p className="text-xs text-slate-500">
+          {otro ? 'Si empieza y termina a la misma hora, son las 24 horas.' : 'Con 24 horas, es la hora en que arranca y termina cada jornada.'}
+        </p>
       </div>
 
       <div className="space-y-1">

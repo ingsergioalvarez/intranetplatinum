@@ -7,7 +7,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ### Sesión 2026-11-19 #74 — Formulario de qué necesita el sitio, más claro (A-104)
 
-- Cambiado: el paso 2 del alta y el modal del puesto **hacen preguntas** sobre el sitio: "¿En qué horario necesita vigilancia?" (atajos "Las 24 horas / 12 / 8" y **Desde / Hasta**), "¿Qué días?" y "¿Cuántos guardias a la vez?", con un **resumen en una línea**.
+- Cambiado: el paso 2 del alta y el modal del puesto **hacen preguntas** sobre el sitio: "¿En qué horario necesita vigilancia?" (atajos "24 / 12 / 8 horas" y "Otro horario"; **Empieza / Termina** en un menú de horas enteras, con "Horas en total" de apoyo), "¿Qué días?" y "¿Cuántos guardias a la vez?", con un **resumen en una línea**.
 - Quitado del alta: el nombre del puesto (el primero se guarda como "General"); solo se pide al agregar otros ("¿Qué parte del sitio es?").
 - Sin migración ni cambios de API: el dato guardado es el mismo (horas + hora de entrada). Manual del supervisor actualizado.
 

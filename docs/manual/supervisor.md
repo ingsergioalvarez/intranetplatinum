@@ -523,7 +523,7 @@ Todo sitio nace con su primer puesto (se define al crear el sitio, paso 2). Para
 El formulario hace preguntas sobre el sitio (en el alta del sitio no pide nombre: ese primer puesto se llama "General"):
 
 1. **"¿Qué parte del sitio es?"** (solo al agregar otro puesto; ej. *Caseta principal*, *Recorrido de noche*).
-2. **"¿En qué horario necesita vigilancia?"**: toca **"Las 24 horas"**, **"12 horas"** u **"8 horas"**, o escribe **"Desde las"** y **"Hasta las"** (horas completas). Si ambas son la misma hora, son las 24 horas.
+2. **"¿En qué horario necesita vigilancia?"**: toca **"24 horas"**, **"12 horas"** u **"8 horas"** y elige a qué hora **"Empieza"**; la hora en que **"Termina"** se calcula sola. Con **"Otro horario"** eliges las dos horas (solo horas completas). **"Horas en total"** te dice cuántas son.
 3. **"¿Qué días?"**: todos los días, lunes a viernes o los días que elijas.
 4. **"¿Cuántos guardias a la vez?"**: casi siempre **1**.
 
