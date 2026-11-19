@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-19 #74 — Formulario de qué necesita el sitio, más claro (A-104)
+
+- Cambiado: el paso 2 del alta y el modal del puesto **hacen preguntas** sobre el sitio: "¿En qué horario necesita vigilancia?" (atajos "Las 24 horas / 12 / 8" y **Desde / Hasta**), "¿Qué días?" y "¿Cuántos guardias a la vez?", con un **resumen en una línea**.
+- Quitado del alta: el nombre del puesto (el primero se guarda como "General"); solo se pide al agregar otros ("¿Qué parte del sitio es?").
+- Sin migración ni cambios de API: el dato guardado es el mismo (horas + hora de entrada). Manual del supervisor actualizado.
+
 ### Sesión 2026-11-19 #73 — Alta de sitio en dos pasos, dirección en campos y sin Eventos (A-103)
 
 - Cambiado: **"Agregar sitio" es un asistente de dos pasos** en un formulario ancho y bajo (dos columnas): 1) dónde está (nombre, supervisor, ubicación con **coordenadas obligatorias**, radio, referencias y dirección opcional) y 2) **qué necesita el sitio**: su primer puesto, obligatorio (ningún sitio nace sin requerimiento). Todo se guarda al final. Al editar, un solo formulario con los datos del paso 1 y las coordenadas también obligatorias.

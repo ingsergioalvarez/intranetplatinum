@@ -1,6 +1,6 @@
-import { HORAS_SUGERIDAS, PRESENTES_MAX } from '@platinum/shared';
+import { useState } from 'react';
+import { HORAS_SUGERIDAS, PRESENTES_MAX, horaLegible, horaSalida, textoDias } from '@platinum/shared';
 import { FormField, Input, cn } from '../../components/ui';
-import { textoHorario } from '../catalogos/turnos.texto';
 import type { PuestoForm } from './usePuestoForm';
 
 const SEMANA = [
@@ -19,75 +19,91 @@ const boton = (activo: boolean) =>
     activo ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600',
   );
 
+const aMinutos = (hhmm: string) => {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+};
+
 /**
- * Campos de un puesto: lo que el sitio necesita cubrir. Con `ancho` se acomodan en dos columnas (alta de sitio);
- * sin él, en una (ventana angosta).
+ * Campos de lo que el sitio necesita cubrir (A-102, A-104), escritos como preguntas: horario (desde / hasta, con
+ * atajos), días y cuántos guardias a la vez, con un resumen de lo que quedó. `conNombre` pide el nombre del puesto
+ * (solo al agregar otros: el primero del sitio se llama "General").
  */
-export function PuestoCampos({ form, ancho = false }: { form: PuestoForm; ancho?: boolean }) {
+export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; conNombre?: boolean }) {
   const { errores } = form;
+  const [errorHasta, setErrorHasta] = useState('');
   const nHoras = Number(form.horas);
   const horasValidas = Number.isInteger(nHoras) && nHoras >= 1 && nHoras <= 24;
-  const dosColumnas = ancho ? 'md:grid-cols-2' : '';
+  const hasta = horasValidas && form.hora ? horaSalida(nHoras, form.hora) : '';
+  const nPresentes = Number(form.presentes);
+
+  // "Hasta" define las horas: la misma hora que "Desde" son las 24 horas.
+  const cambiarHasta = (valor: string) => {
+    if (!valor || !form.hora) return;
+    const dif = (aMinutos(valor) - aMinutos(form.hora) + 1440) % 1440;
+    if (dif % 60 !== 0) return setErrorHasta('Usa horas completas (por ejemplo 20:00).');
+    setErrorHasta('');
+    form.setHoras(String(dif === 0 ? 24 : dif / 60));
+  };
+
+  const dias = form.tipoDias === 'diario' ? { tipo: 'diario' as const } : { tipo: 'semanal' as const, semana: form.tipoDias === 'lv' ? [1, 2, 3, 4, 5] : form.semana };
+  const resumen =
+    hasta && form.presentes && Number.isInteger(nPresentes) && nPresentes >= 1 && (form.tipoDias !== 'semanal' || form.semana.length > 0)
+      ? `Vigilancia de ${horaLegible(form.hora)} a ${horaLegible(hasta)}${hasta <= form.hora ? ' del día siguiente' : ''} (${nHoras} h) · ${textoDias(dias)} · ${nPresentes} ${nPresentes === 1 ? 'guardia' : 'guardias'} a la vez.`
+      : null;
 
   return (
-    <div className="space-y-4">
-      <div className={cn('grid grid-cols-1 gap-4', dosColumnas)}>
-        <FormField label="Nombre del puesto" required error={errores.nombre}>
+    <div className="space-y-5">
+      {conNombre && (
+        <FormField label="¿Qué parte del sitio es?" required error={errores.nombre} hint="Ejemplo: Caseta principal, Recorrido de noche.">
           <Input value={form.nombre} onChange={(e) => form.setNombre(e.target.value)} placeholder="Ej. Caseta principal" autoComplete="off" />
         </FormField>
+      )}
 
-        <FormField label="Hora de entrada" required error={errores.horaEntrada} hint={horasValidas && form.hora ? textoHorario(nHoras, form.hora) : undefined}>
-          <Input type="time" value={form.hora} onChange={(e) => form.setHora(e.target.value)} />
-        </FormField>
-
-        <div>
-          <p className="mb-1.5 text-sm font-medium text-slate-700">Horas que se cubren</p>
-          <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="Horas que se cubren">
-            {HORAS_SUGERIDAS.map((h) => (
-              <button
-                key={h}
-                type="button"
-                role="radio"
-                aria-checked={form.horas === String(h)}
-                onClick={() => form.setHoras(String(h))}
-                className={boton(form.horas === String(h))}
-              >
-                {h} h
-              </button>
-            ))}
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={24}
-              aria-label="Otra cantidad de horas"
-              placeholder="Otra"
-              value={HORAS_SUGERIDAS.some((h) => String(h) === form.horas) ? '' : form.horas}
-              onChange={(e) => form.setHoras(e.target.value)}
-              invalid={!horasValidas}
-            />
-          </div>
-          {(errores.horas || !horasValidas) && <p className="mt-1 text-sm text-red-600">{errores.horas ?? 'De 1 a 24 horas'}</p>}
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-slate-700">
+          ¿En qué horario necesita vigilancia? <span className="text-red-600">*</span>
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Horario de vigilancia">
+          {HORAS_SUGERIDAS.map((h) => (
+            <button
+              key={h}
+              type="button"
+              role="radio"
+              aria-checked={form.horas === String(h)}
+              onClick={() => {
+                setErrorHasta('');
+                form.setHoras(String(h));
+              }}
+              className={boton(form.horas === String(h))}
+            >
+              {h === 24 ? 'Las 24 horas' : `${h} horas`}
+            </button>
+          ))}
         </div>
-
-        <FormField
-          label="Guardias presentes a la vez"
-          required
-          error={errores.presentes}
-          hint={`Casi siempre es 1. Pon más solo si el puesto exige varias personas juntas (máximo ${PRESENTES_MAX}).`}
-        >
-          <Input type="number" inputMode="numeric" min={1} max={PRESENTES_MAX} value={form.presentes} onChange={(e) => form.setPresentes(e.target.value)} />
-        </FormField>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Desde las" required error={errores.horaEntrada}>
+            <Input type="time" step={3600} value={form.hora} onChange={(e) => form.setHora(e.target.value)} />
+          </FormField>
+          <FormField
+            label="Hasta las"
+            error={errorHasta || (errores.horas && !horasValidas ? errores.horas : undefined)}
+            hint={!form.hora ? 'Primero elige desde qué hora.' : undefined}
+          >
+            <Input type="time" step={3600} value={hasta} disabled={!form.hora} onChange={(e) => cambiarHasta(e.target.value)} />
+          </FormField>
+        </div>
+        <p className="text-xs text-slate-500">Si "Desde" y "Hasta" son la misma hora, el sitio se vigila las 24 horas.</p>
       </div>
 
       <div className="space-y-1">
-        <p className="text-sm font-medium text-slate-700">Días que se cubre</p>
+        <p className="text-sm font-medium text-slate-700">¿Qué días?</p>
         <div className="flex flex-col gap-x-6 md:flex-row md:flex-wrap">
           {(
             [
               ['diario', 'Todos los días'],
               ['lv', 'Lunes a viernes'],
-              ['semanal', 'Días de la semana'],
+              ['semanal', 'Elegir días'],
             ] as const
           ).map(([t, label]) => (
             <label key={t} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
@@ -117,6 +133,21 @@ export function PuestoCampos({ form, ancho = false }: { form: PuestoForm; ancho?
         )}
         {errores.dias && <p className="text-sm text-red-600">{errores.dias}</p>}
       </div>
+
+      <FormField
+        label="¿Cuántos guardias a la vez?"
+        required
+        error={errores.presentes}
+        hint={`Casi siempre es 1. Pon más solo si exige varias personas juntas (máximo ${PRESENTES_MAX}).`}
+      >
+        <Input type="number" inputMode="numeric" min={1} max={PRESENTES_MAX} value={form.presentes} onChange={(e) => form.setPresentes(e.target.value)} className="sm:max-w-40" />
+      </FormField>
+
+      {resumen && (
+        <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm font-medium text-brand-900 ring-1 ring-brand-200 ring-inset">
+          <span className="font-semibold">Resumen:</span> {resumen}
+        </p>
+      )}
     </div>
   );
 }

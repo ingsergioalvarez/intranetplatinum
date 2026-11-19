@@ -289,7 +289,7 @@ export function CoberturaSitioModal({
         description={
           sitio.deletedAt
             ? 'Sitio dado de baja'
-            : 'Qué necesita el sitio y quién lo cubre. Solo quien lo tiene asignado lo ve en su celular.'
+            : 'Lo que el sitio necesita y quién lo cubre. Cada guardia sigue su propio horario. Solo quien lo tiene asignado lo ve en su celular.'
         }
         footer={
           <Button variant="secondary" onClick={onClose}>

@@ -71,7 +71,7 @@ export function PuestoModal({
     <>
       <FormModal
         title={esNuevo ? 'Nuevo puesto' : 'Qué necesita este puesto'}
-        description="Lo que el sitio necesita cubrir: horas, hora de entrada y qué días"
+        description="Lo que el sitio necesita: horario, días y cuántos guardias a la vez. El horario de cada guardia se define al asignarlo."
         onClose={onClose}
         onSubmit={onSubmit}
         submitLabel="Guardar"

@@ -82,7 +82,7 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
       title="Nuevo sitio"
       description={
         <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span>{paso === 1 ? 'Paso 1 de 2 · ¿Dónde está?' : 'Paso 2 de 2 · ¿Qué necesita el sitio?'}</span>
+          <span>{paso === 1 ? 'Paso 1 de 2 · ¿Dónde está?' : 'Paso 2 de 2 · ¿Qué vigilancia necesita este sitio?'}</span>
           <span className="flex w-32 gap-1.5" aria-hidden>
             <span className="h-1.5 flex-1 rounded-full bg-brand-600" />
             <span className={cn('h-1.5 flex-1 rounded-full', paso === 2 ? 'bg-brand-600' : 'bg-slate-200')} />
@@ -123,9 +123,9 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
           <SitioCampos estado={sitio} sitio={null} />
         ) : (
           <div className="space-y-4">
-            <PuestoCampos form={puesto} ancho />
+            <PuestoCampos form={puesto} conNombre={false} />
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">
-              ¿Necesita más puestos, por ejemplo uno de día y otro de noche? Agrégalos después desde <strong>Cobertura</strong>.
+              ¿Necesita más de un horario o zona, por ejemplo día y noche? Agrégalos después desde <strong>Cobertura</strong>.
             </p>
           </div>
         )}

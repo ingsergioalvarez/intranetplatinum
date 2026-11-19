@@ -500,7 +500,7 @@ En la ficha del cliente toca **"Agregar sitio"**. Se abre una ventana ancha de *
 
 **"Siguiente"** solo avanza si el nombre y las coordenadas están bien.
 
-**Paso 2: ¿Qué necesita el sitio?** Es el **primer puesto** del sitio (obligatorio): nombre, horas que se cubren, hora de entrada, días y cuántos guardias presentes a la vez (ver sección 19). Si necesita más puestos (por ejemplo, día y noche), los agregas después desde **"Cobertura"**. Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias.
+**Paso 2: ¿Qué necesita el sitio?** Es el **primer puesto** del sitio (obligatorio) y pregunta **¿En qué horario necesita vigilancia?**, **¿Qué días?** y **¿Cuántos guardias a la vez?** (ver sección 19); no pide nombre. Si necesita más puestos (por ejemplo, día y noche), los agregas después desde **"Cobertura"**. Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias.
 
 > **IMPORTANTE:** **sin ubicación no hay geocerca**, por eso las coordenadas son obligatorias: sin ellas, las checadas del sitio saldrían con alerta.
 
@@ -520,13 +520,14 @@ Un **puesto** dice **qué necesita el sitio**: cuántas horas se cubren, a qué 
 
 Todo sitio nace con su primer puesto (se define al crear el sitio, paso 2). Para otros puestos (por ejemplo, un turno de día y uno de noche) toca **"Agregar puesto"**. Con **"Editar puesto"** abres **"Qué necesita este puesto"**. Mientras un puesto no tenga horario, **"Asignar guardia"** está bloqueado.
 
-En **"Nuevo puesto"** llena:
+El formulario hace preguntas sobre el sitio (en el alta del sitio no pide nombre: ese primer puesto se llama "General"):
 
-1. **"Nombre del puesto"** (ej. *Caseta principal*).
-2. **"Horas que se cubren"**: 24, 12, 8 u otra cantidad.
-3. **"Hora de entrada"**. Abajo se lee a qué hora termina.
-4. **"Días que se cubre"**: todos los días, lunes a viernes o días de la semana que elijas.
-5. **"Guardias presentes a la vez"**: casi siempre **1**.
+1. **"¿Qué parte del sitio es?"** (solo al agregar otro puesto; ej. *Caseta principal*, *Recorrido de noche*).
+2. **"¿En qué horario necesita vigilancia?"**: toca **"Las 24 horas"**, **"12 horas"** u **"8 horas"**, o escribe **"Desde las"** y **"Hasta las"** (horas completas). Si ambas son la misma hora, son las 24 horas.
+3. **"¿Qué días?"**: todos los días, lunes a viernes o los días que elijas.
+4. **"¿Cuántos guardias a la vez?"**: casi siempre **1**.
+
+Al final aparece un **resumen** de una línea con lo que quedó, por ejemplo: *Vigilancia de 8:00 a.m. a 8:00 p.m. (12 h) · Todos los días · 1 guardia a la vez.*
 
 Cada puesto muestra su **estado**:
 
