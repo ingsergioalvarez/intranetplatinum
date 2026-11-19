@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-19 #72 — Puestos del sitio: el sitio declara lo que necesita cubrir (A-102, parte 1)
+
+- Añadido: **puestos del sitio**. Cada puesto dice qué necesita el sitio: horas que se cubren, hora de entrada, días (todos, lunes a viernes o los que se elijan) y guardias presentes a la vez. Todo sitio nace con un puesto "General" sin horario; los sitios que ya existían reciben el suyo con la migración.
+- Cambiado: la pestaña "Turnos" de la ventana de Cobertura pasa a **"Puestos"**. Dentro de cada puesto se asignan guardias con el turno del catálogo (los que coinciden con el puesto salen primero); el catálogo de turnos y la vista del guardia no cambian. Las asignaciones anteriores quedan aparte, sin puesto, y no cuentan para la cobertura.
+- Añadido: **estado de cobertura por puesto** (Cubierto / Cubierto a medias / Sin asignar / Sin horario) para los próximos 14 días, cruzando lo que el puesto pide con los turnos de quienes lo cubren **día por día y hora por hora**: dice qué días y horas quedan sin cubrir y por qué (nadie asignado, descansan, ausencia o cobertura en otro sitio, faltan horas) y cuántos guardias hacen falta con ese turno. La tarjeta del sitio en la ficha del cliente muestra ese estado.
+- Cambiado: el **calendario de cobertura** exige la franja del puesto aunque nadie esté asignado (antes el sitio no aparecía) y el **aviso de turnos sin cubrir** mira **14 días** (antes 7).
+- Rutas nuevas: `GET/POST /sitios/:id/puestos`, `PUT/DELETE /sitios/:id/puestos/:puestoId`, `GET /sitios/estado-cobertura?clienteId=`. Asignar turno acepta `puestoId` (sin él, el primer puesto del sitio).
+- Migración `20261119010000_puestos_del_sitio` (tabla `puestos`, `sitio_guardia.puesto_id` y un puesto General por sitio); sin seed. Pruebas: 33 nuevas (777 pasan; el PDF de horarios solo se pasa de tiempo cuando corre toda la suite junta). Manual del supervisor actualizado.
+- Pendiente (partes 2 y 3 de A-102): más causas en el calendario, tablero de huecos, avisos nuevos, corregir a mano los elementos necesarios y vista del cliente.
+
 ### Sesión 2026-11-18 #71 — Contactos y acceso a la intranet del cliente, en una sola tarjeta (A-101)
 
 - Cambiado: las tarjetas "Contactos" y "Acceso a la intranet" del cliente son **una sola**, "Contactos y acceso a la intranet". Cada contacto lleva **puesto, teléfono de la empresa y correo obligatorios** y teléfono personal opcional; se quitaron "Responsable", "Prioridad" y el alta de acceso por separado.

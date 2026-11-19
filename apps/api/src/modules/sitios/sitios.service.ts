@@ -340,6 +340,9 @@ export class SitiosService extends BaseService {
     }
     const turno = await this.repo.findTurno(data.turnoId);
     if (!turno || !turno.activo) throw invalido('turnoId', 'Elige un turno activo');
+    // Puesto del sitio que cubre la asignación (A-102): el elegido o, sin elegir, el primero del sitio.
+    const puestoId = await this.repo.resolverPuesto(sitioId, data.puestoId ?? null);
+    if (data.puestoId && puestoId === null) throw invalido('puestoId', 'Elige un puesto de este sitio');
     const hoy = this.hoy();
     const tipo = data.hasta ? ('temporal' as const) : ('fija' as const);
     const patron = (desde: string): PatronTurno => ({
@@ -368,7 +371,7 @@ export class SitiosService extends BaseService {
         throw invalido(`guardias.${i}.usuarioId`, 'Selecciona guardias activos');
       }
       nuevas.push({
-        data: this.nuevaDeTurno(sitioId, turno, tipo, g.desde, data.hasta, { usuarioId: g.usuarioId }),
+        data: this.nuevaDeTurno(sitioId, turno, tipo, g.desde, data.hasta, { usuarioId: g.usuarioId }, puestoId),
         quienes: [g.usuarioId],
         nombre: guardia.nombre,
         path: `guardias.${i}.desde`,
@@ -380,7 +383,7 @@ export class SitiosService extends BaseService {
       const grupo = await this.repo.findGrupo(g.grupoId);
       if (!grupo || grupo.deletedAt) throw invalido(`grupos.${i}.grupoId`, 'Selecciona grupos activos');
       nuevas.push({
-        data: this.nuevaDeTurno(sitioId, turno, tipo, g.desde, data.hasta, { grupoId: g.grupoId }),
+        data: this.nuevaDeTurno(sitioId, turno, tipo, g.desde, data.hasta, { grupoId: g.grupoId }, puestoId),
         quienes: await this.repo.integrantesGrupo(g.grupoId),
         nombre: `Grupo ${grupo.nombre}`,
         path: `grupos.${i}.desde`,
@@ -520,10 +523,12 @@ export class SitiosService extends BaseService {
     desde: string,
     hasta: string | null | undefined,
     quien: { usuarioId?: number; grupoId?: number },
+    puestoId: number | null,
   ): AsignacionData {
     return {
       sitioId,
       ...quien,
+      puestoId,
       turnoId: turno.id,
       tipo,
       turno: null,

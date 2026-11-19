@@ -16,6 +16,8 @@ export interface TurnoProgramado {
   asignacionId: number | null;
   /** Cobertura de otro sitio (DA-39). */
   coberturaId?: number;
+  /** Puesto del sitio que cubre la asignación (A-102); null en las anteriores a los puestos. */
+  puestoId?: number | null;
   sitio: { id: number; nombre: string };
   guardia: { id: number; nombre: string };
   patron: PatronTurno;

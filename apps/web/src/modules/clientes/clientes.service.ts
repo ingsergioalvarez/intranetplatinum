@@ -6,6 +6,9 @@ import type {
   AsignacionCreate,
   AsignacionUpdate,
   AsignarTurnoInput,
+  EstadoSitio,
+  Puesto,
+  PuestoInput,
   ClienteCreado,
   ClienteCreate,
   ClienteDetalle,
@@ -100,6 +103,8 @@ export const sitiosService = {
     misGuardias: ['sitios', 'del-cliente'] as const,
     disponibles: ['sitios', 'guardias-disponibles'] as const,
     supervisores: ['sitios', 'supervisores'] as const,
+    puestos: (sitioId: number) => ['sitios', sitioId, 'puestos'] as const,
+    estadoCobertura: (clienteId: number) => ['sitios', 'estado-cobertura', clienteId] as const,
   },
   asignaciones: (sitioId: number, historial = false) =>
     api.get<Asignacion[]>(`/sitios/${sitioId}/guardias`, { query: { historial } }),
@@ -112,6 +117,13 @@ export const sitiosService = {
   /** Asigna un turno del catálogo a varios guardias y/o grupos (DA-37). */
   asignarTurno: (sitioId: number, data: AsignarTurnoInput) =>
     api.post<Asignacion[]>(`/sitios/${sitioId}/turnos`, data),
+  /** Puestos del sitio (lo que necesita cubrir) con su estado de cobertura (A-102). */
+  puestos: (sitioId: number) => api.get<Puesto[]>(`/sitios/${sitioId}/puestos`),
+  crearPuesto: (sitioId: number, data: PuestoInput) => api.post<Puesto>(`/sitios/${sitioId}/puestos`, data),
+  actualizarPuesto: (sitioId: number, id: number, data: PuestoInput) => api.put<Puesto>(`/sitios/${sitioId}/puestos/${id}`, data),
+  eliminarPuesto: (sitioId: number, id: number) => api.delete(`/sitios/${sitioId}/puestos/${id}`),
+  /** Cómo va la cobertura de los sitios de un cliente. */
+  estadoCobertura: (clienteId: number) => api.get<EstadoSitio[]>('/sitios/estado-cobertura', { query: { clienteId } }),
   /** Guardias activos con su foto y lo que ya tienen asignado. */
   guardiasDisponibles: () => api.get<GuardiaDisponible[]>('/sitios/guardias-disponibles'),
   mios: () => api.get<MiSitio[]>('/sitios/mios'),

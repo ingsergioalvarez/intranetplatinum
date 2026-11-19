@@ -15,7 +15,7 @@ import {
   UserCog,
   Trash2,
 } from 'lucide-react';
-import { PERMISOS, type Sitio } from '@platinum/shared';
+import { ESTADO_PUESTO_LABEL, PERMISOS, type EstadoPuesto, type Sitio } from '@platinum/shared';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { mapsUrl } from '../../core/format/mapas';
@@ -36,7 +36,13 @@ import { EstatusClienteBadge } from './EstatusClienteBadge';
 import { ReglasAvisoCard } from './ReglasAviso';
 import { CoberturaSitioModal } from './CoberturaSitioModal';
 import { SitioModal } from './SitioModal';
-import { clientesService } from './clientes.service';
+import { clientesService, sitiosService } from './clientes.service';
+
+const TONO_COBERTURA: Record<Exclude<EstadoPuesto, 'sin_horario'>, 'success' | 'warning' | 'danger'> = {
+  cubierto: 'success',
+  a_medias: 'warning',
+  sin_asignar: 'danger',
+};
 
 /** Modal abierto en la ficha: `null` en contacto/sitio = alta. */
 type Abierto =
@@ -68,6 +74,14 @@ export function ClienteDetallePage() {
     queryFn: () => clientesService.detalle(id),
     enabled: Number.isInteger(id),
   });
+
+  // Estado de cobertura de cada sitio, según los puestos con horario (A-102).
+  const cobertura = useQuery({
+    queryKey: sitiosService.keys.estadoCobertura(id),
+    queryFn: () => sitiosService.estadoCobertura(id),
+    enabled: Number.isInteger(id),
+  });
+  const coberturaPorSitio = new Map((cobertura.data ?? []).map((e) => [e.sitioId, e]));
 
   const baja = useMutation({
     mutationFn: (deBaja: boolean) => (deBaja ? clientesService.restore(id) : clientesService.deactivate(id)),
@@ -254,12 +268,26 @@ export function ClienteDetallePage() {
                       {s.deletedAt ? (
                         <Badge>De baja</Badge>
                       ) : (
-                        <Badge tone={s.asignacionesVigentes ? 'success' : 'warning'}>
-                          <Shield className="mr-1 size-3" />
-                          {s.asignacionesVigentes
-                            ? `${s.asignacionesVigentes} ${s.asignacionesVigentes === 1 ? 'asignación' : 'asignaciones'}`
-                            : 'Sin asignar'}
-                        </Badge>
+                        (() => {
+                          // Con puestos con horario, el estado real de cobertura (A-102); si no, el conteo de siempre.
+                          const cob = coberturaPorSitio.get(s.id);
+                          if (cob && cob.estado !== 'sin_horario') {
+                            return (
+                              <Badge tone={TONO_COBERTURA[cob.estado]}>
+                                <Shield className="mr-1 size-3" />
+                                {ESTADO_PUESTO_LABEL[cob.estado]}
+                              </Badge>
+                            );
+                          }
+                          return (
+                            <Badge tone={s.asignacionesVigentes ? 'success' : 'warning'}>
+                              <Shield className="mr-1 size-3" />
+                              {s.asignacionesVigentes
+                                ? `${s.asignacionesVigentes} ${s.asignacionesVigentes === 1 ? 'asignación' : 'asignaciones'}`
+                                : 'Sin asignar'}
+                            </Badge>
+                          );
+                        })()
                       )}
                     </div>
                     <p className="mt-1 text-sm text-slate-500">{s.direccion ?? 'Sin dirección'}</p>

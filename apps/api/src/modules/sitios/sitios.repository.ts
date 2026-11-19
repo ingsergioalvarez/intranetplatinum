@@ -86,6 +86,8 @@ export interface AsignacionData {
   usuarioId?: number | null;
   grupoId?: number | null;
   turnoId?: number | null;
+  /** Puesto del sitio que cubre (A-102). */
+  puestoId?: number | null;
   /** Copia del horario del turno del catálogo. */
   horas?: number | null;
   dias?: DiasTurno | null;
@@ -144,6 +146,13 @@ export abstract class SitiosRepository {
   /** Usuarios activos del portal de ese cliente (para avisarles de los cambios de sus guardias). */
   abstract usuariosDelCliente(clienteId: number): Promise<number[]>;
   abstract findTurno(id: number): Promise<TurnoEstado | null>;
+  /**
+   * Puesto al que se liga una asignación nueva (A-102): el pedido (debe ser del sitio) o, sin pedir, el primero del
+   * sitio. null si no existe o el sitio no tiene puestos.
+   */
+  async resolverPuesto(_sitioId: number, _puestoId: number | null): Promise<number | null> {
+    return null;
+  }
   /** Asignaciones vigentes o programadas de cada guardia, directas o por sus grupos. */
   abstract asignacionesDeGuardias(
     usuarioIds: number[],
@@ -165,6 +174,7 @@ const fecha = (d: Date | null) => (d ? dateAFecha(d) : null);
 const asignacionSelect = {
   id: true,
   sitioId: true,
+  puestoId: true,
   tipo: true,
   turno: true,
   horaInicio: true,
@@ -600,6 +610,15 @@ export class PrismaSitiosRepository extends SitiosRepository {
           pausas,
         }),
       );
+  }
+
+  async resolverPuesto(sitioId: number, puestoId: number | null) {
+    const p = await getPrisma().puesto.findFirst({
+      where: { sitioId, deletedAt: null, ...(puestoId ? { id: puestoId } : {}) },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return p?.id ?? null;
   }
 
   async findTurno(id: number) {

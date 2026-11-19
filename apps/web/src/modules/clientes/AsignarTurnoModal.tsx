@@ -93,11 +93,14 @@ const bloquea = (s: Situacion) => s.tipo === 'yaEsta' || s.tipo === 'grupoSitio'
 export function AsignarTurnoModal({
   sitio,
   turno,
+  puestoId,
   existentes,
   onClose,
 }: {
   sitio: Sitio;
   turno: TurnoCatalogo;
+  /** Puesto del sitio que cubre la asignación (A-102). */
+  puestoId?: number | null;
   /** Asignaciones de este turno en el sitio (referencia para Día A / Día B). */
   existentes: Asignacion[];
   onClose: () => void;
@@ -208,6 +211,7 @@ export function AsignarTurnoModal({
       }
       return sitiosService.asignarTurno(sitio.id, {
         turnoId: turno.id,
+        puestoId: puestoId ?? null,
         hasta: hasta || null,
         guardias: guardiasSel,
         grupos: gruposSel,

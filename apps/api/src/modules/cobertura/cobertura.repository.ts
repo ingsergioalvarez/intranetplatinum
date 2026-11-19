@@ -2,7 +2,7 @@ import { sumarDiasFecha } from '@platinum/shared';
 import { dateAFecha, fechaADate, inicioDelDia } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import { PrismaAsistenciaRepository } from '../asistencia/asistencia.repository';
-import type { RealesCobertura } from './cobertura.calculo';
+import type { PuestoCobertura, RealesCobertura } from './cobertura.calculo';
 
 /** Datos que el cálculo de cobertura necesita además de los turnos programados. */
 export abstract class CoberturaRepository {
@@ -13,6 +13,10 @@ export abstract class CoberturaRepository {
   abstract marcarEnviado(clave: string): Promise<boolean>;
   /** A quién avisar de un sitio: su supervisor; sin supervisor, los admin. */
   abstract revisoresDe(sitioId: number): Promise<number[]>;
+  /** Puestos con horario de los sitios activos (A-102): lo que cada sitio necesita cubrir. */
+  async puestosDe(_sitioIds: number[] | null): Promise<PuestoCobertura[]> {
+    return [];
+  }
 }
 
 /** Margen antes de la primera hora del rango para las entradas de quien llega temprano. */
@@ -69,6 +73,27 @@ export class PrismaCoberturaRepository extends CoberturaRepository {
       // Ya existía: el aviso se envió antes.
       return false;
     }
+  }
+
+  async puestosDe(sitioIds: number[] | null): Promise<PuestoCobertura[]> {
+    const rows = await getPrisma().puesto.findMany({
+      where: {
+        deletedAt: null,
+        horas: { not: null },
+        horaEntrada: { not: null },
+        ...(sitioIds ? { sitioId: { in: sitioIds } } : {}),
+        sitio: { deletedAt: null, cliente: { deletedAt: null, estatus: 'activo' } },
+      },
+      select: { id: true, nombre: true, horas: true, horaEntrada: true, diasTipo: true, diasSemana: true, sitio: { select: { id: true, nombre: true } } },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      sitio: r.sitio,
+      nombre: r.nombre,
+      horas: r.horas!,
+      horaEntrada: r.horaEntrada!,
+      dias: r.diasTipo === 'semanal' ? { tipo: 'semanal', semana: [0, 1, 2, 3, 4, 5, 6].filter((d) => ((r.diasSemana ?? 0) >> d) & 1) } : { tipo: 'diario' },
+    }));
   }
 
   revisoresDe(sitioId: number) {

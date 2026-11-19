@@ -5,7 +5,7 @@ import type { CoberturaRepository } from './cobertura.repository';
 import type { CoberturaService } from './cobertura.service';
 
 /** Días hacia adelante (desde mañana) que se revisan. */
-const DIAS_ADELANTE = 7;
+const DIAS_ADELANTE = 14;
 /** Cada cuánto se revisa (el aviso de un sitio sale una sola vez al día). */
 const CADA_MS = 30 * 60_000;
 

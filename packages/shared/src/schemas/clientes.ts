@@ -335,6 +335,8 @@ export interface Asignacion {
   horaFin: string | null;
   /** Turno del catálogo (DA-37); null en eventos, asignaciones anteriores o si se borró el turno. */
   turnoCatalogo: { id: number; nombre: string } | null;
+  /** Puesto del sitio que cubre (A-102); null en las anteriores a los puestos y en eventos. */
+  puestoId?: number | null;
   /** Copia del horario del turno: horas de trabajo y qué días (null en eventos y anteriores). */
   horas: number | null;
   dias: DiasTurno | null;

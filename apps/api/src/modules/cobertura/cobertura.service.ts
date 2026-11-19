@@ -20,15 +20,17 @@ export class CoberturaService {
   async sitio(q: CoberturaQuery, alcance: Alcance | null): Promise<CoberturaSitio> {
     const sitio = alcance && !alcance.sitioIds.has(q.sitioId) ? null : await this.repo.sitio(q.sitioId);
     if (!sitio) throw HttpError.notFound('Sitio no encontrado');
-    const [turnos, reales] = await Promise.all([
+    const [turnos, reales, puestos] = await Promise.all([
       this.turnos(q.desde, q.hasta),
       this.repo.reales(sitio.id, q.desde, q.hasta),
+      this.repo.puestosDe([sitio.id]),
     ]);
     return calcularCobertura({
       sitio,
       desde: q.desde,
       hasta: q.hasta,
       turnos: turnos.filter((t) => t.sitio.id === sitio.id),
+      puestos,
       reales,
       ahora: this.ahora(),
     });
@@ -43,6 +45,11 @@ export class CoberturaService {
       g.turnos.push(t);
       porSitio.set(t.sitio.id, g);
     }
+    // Los sitios con puesto con horario salen aunque no tengan a nadie asignado (A-102).
+    const puestos = (await this.repo.puestosDe(alcance ? [...alcance.sitioIds] : null)).filter((p) => !alcance || alcance.sitioIds.has(p.sitio.id));
+    for (const p of puestos) {
+      if (!porSitio.has(p.sitio.id)) porSitio.set(p.sitio.id, { sitio: p.sitio, turnos: [] });
+    }
     const ahora = this.ahora();
     const hoy = hoyISO(undefined, ahora);
     const calculados = await Promise.all(
@@ -52,6 +59,7 @@ export class CoberturaService {
           desde: q.desde,
           hasta: q.hasta,
           turnos: g.turnos,
+          puestos: puestos.filter((p) => p.sitio.id === g.sitio.id),
           reales: await this.repo.reales(g.sitio.id, q.desde, q.hasta),
           ahora,
         }),

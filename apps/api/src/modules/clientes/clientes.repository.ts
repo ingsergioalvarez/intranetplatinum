@@ -373,7 +373,11 @@ export class PrismaClientesRepository extends ClientesRepository {
   async createSitio(clienteId: number, data: SitioData) {
     // Recién creado no tiene asignaciones: la fecha del conteo es irrelevante.
     return toSitio(
-      await getPrisma().sitio.create({ data: { ...data, clienteId }, select: sitioSelect('1970-01-01') }),
+      await getPrisma().sitio.create({
+        // Todo sitio nace con su puesto "General", todavía sin horario (A-102).
+        data: { ...data, clienteId, puestos: { create: { nombre: 'General' } } },
+        select: sitioSelect('1970-01-01'),
+      }),
     );
   }
 

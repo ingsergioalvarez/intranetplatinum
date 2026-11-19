@@ -267,6 +267,15 @@ class MemorySitiosRepository extends SitiosRepository {
     { id: 8, nombre: 'Eventos', deletedAt: new Date() as Date | null },
   ];
   asignaciones: (AsignacionData & { id: number })[] = [];
+  /** Puestos del sitio de prueba (A-102). */
+  puestos = [
+    { id: 10, sitioId: 1 },
+    { id: 11, sitioId: 1 },
+  ];
+  async resolverPuesto(sitioId: number, puestoId: number | null) {
+    const p = this.puestos.find((x) => x.sitioId === sitioId && (!puestoId || x.id === puestoId));
+    return p?.id ?? null;
+  }
 
   async findSitio(id: number) {
     return id === 1 ? this.sitio : null;
@@ -931,6 +940,16 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
       expect.objectContaining({ usuarioIds: [4] }),
     ]);
     expect(audit.acciones().filter((a) => a === 'sitios.asignar')).toHaveLength(2);
+  });
+
+  it('liga la asignación al puesto elegido; sin elegir, al primero del sitio; uno ajeno se rechaza (A-102)', async () => {
+    await asignarTurno({ turnoId: 1, guardias: [{ usuarioId: 3, desde: '2026-10-12' }] });
+    expect(sitios.asignaciones[0].puestoId).toBe(10);
+    await asignarTurno({ turnoId: 1, puestoId: 11, guardias: [{ usuarioId: 4, desde: '2026-10-13' }] });
+    expect(sitios.asignaciones[1].puestoId).toBe(11);
+    const ajeno = await asignarTurno({ turnoId: 1, puestoId: 99, guardias: [{ usuarioId: 3, desde: '2026-10-20' }] });
+    expect(ajeno.status).toBe(400);
+    expect(ajeno.body.error.details).toEqual([{ path: 'puestoId', message: 'Elige un puesto de este sitio' }]);
   });
 
   it('a un grupo: avisa a sus integrantes; con fecha de fin queda temporal', async () => {

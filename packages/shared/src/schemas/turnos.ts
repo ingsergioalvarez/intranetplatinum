@@ -133,6 +133,8 @@ export interface TurnoCatalogo {
 export const asignarTurnoSchema = z
   .object({
     turnoId: z.coerce.number().int().positive('Elige un turno'),
+    /** Puesto del sitio que cubre (A-102); sin él, el primer puesto del sitio. */
+    puestoId: z.coerce.number().int().positive().nullish(),
     hasta: fechaSchema.nullish(),
     guardias: z
       .array(z.object({ usuarioId: z.coerce.number().int().positive(), desde: fechaSchema }))
@@ -244,12 +246,16 @@ export function trabajaEl(fecha: string, a: PatronTurno): boolean {
   return true;
 }
 
-/** Tramos [inicio, fin) en minutos absolutos (día × 1440 + minuto) de los turnos que empiezan en [desde, hasta]. */
-function tramos(a: PatronTurno, desde: string, hasta: string): [number, number][] {
+/**
+ * Tramos [inicio, fin) en minutos absolutos (día × 1440 + minuto) de los turnos que empiezan en [desde, hasta].
+ * Los días en `pausas` (ausencia, cobertura en otro sitio…) no se cuentan.
+ */
+function tramos(a: PatronTurno, desde: string, hasta: string, pausas?: { desde: string; hasta: string }[]): [number, number][] {
   const dur = duracionMin(a);
   if (!a.horaInicio || !dur) return [];
   const res: [number, number][] = [];
   for (let f = desde; f <= hasta; f = sumarDiasFecha(f, 1)) {
+    if (pausas?.some((p) => f >= p.desde && f <= p.hasta)) continue;
     if (trabajaEl(f, a)) {
       const ini = numeroDia(f) * 1440 + minutos(a.horaInicio);
       res.push([ini, ini + dur]);
@@ -335,3 +341,64 @@ export function letraDia(desde: string, referencia: string): 'A' | 'B' {
 /** ¿El patrón es "un día sí, uno no"? (para mostrar Día A / Día B) */
 export const esUnoYUno = (d: DiasTurno | null | undefined) =>
   d?.tipo === 'ciclo' && d.trabaja === 1 && d.descansa === 1;
+
+// ---------- Puestos del sitio (A-102) ----------
+
+/** Quien cubre un puesto: el patrón de su turno y los días en que está en pausa (ausencia, cobertura en otro sitio). */
+export interface CubreVentana {
+  patron: PatronTurno;
+  pausas?: { desde: string; hasta: string }[];
+}
+
+/**
+ * Horas de la ventana que empieza ese día (p. ej. 8:00 por 24 h) en las que hay menos guardias de los pedidos.
+ * `HH:MM` a `HH:MM`; vacío si queda cubierta completa. Considera los turnos que vienen del día anterior y los que
+ * empiezan al día siguiente dentro de la ventana.
+ */
+export function huecosDeVentana(
+  fecha: string,
+  ventana: { horaEntrada: string; horas: number },
+  cubren: CubreVentana[],
+  presentes = 1,
+): { desde: string; hasta: string }[] {
+  const ini = numeroDia(fecha) * 1440 + minutos(ventana.horaEntrada);
+  const fin = ini + ventana.horas * 60;
+  const intervalos: [number, number][] = [];
+  for (const c of cubren) {
+    for (const [i, f] of tramos(c.patron, sumarDiasFecha(fecha, -1), sumarDiasFecha(fecha, 1), c.pausas)) {
+      if (f > ini && i < fin) intervalos.push([Math.max(i, ini), Math.min(f, fin)]);
+    }
+  }
+  const cortes = [...new Set([ini, fin, ...intervalos.flat()])].sort((x, y) => x - y);
+  const huecos: [number, number][] = [];
+  for (let k = 0; k + 1 < cortes.length; k++) {
+    const a = cortes[k];
+    const b = cortes[k + 1];
+    const n = intervalos.filter(([i, f]) => i <= a && f >= b).length;
+    if (n >= presentes) continue;
+    const ultimo = huecos.at(-1);
+    if (ultimo && ultimo[1] === a) ultimo[1] = b;
+    else huecos.push([a, b]);
+  }
+  return huecos.map(([a, b]) => ({ desde: hhmm(a % 1440), hasta: hhmm(b % 1440) }));
+}
+
+/** ¿El puesto se cubre ese día? (todos los días o ciertos días de la semana) */
+export function puestoRequiereDia(fecha: string, dias: DiasTurno): boolean {
+  if (dias.tipo === 'semanal') return dias.semana.includes(new Date(`${fecha}T12:00:00Z`).getUTCDay());
+  return true;
+}
+
+/**
+ * Cuántos guardias hacen falta para el puesto con ese turno: cada guardia cubre solo una parte de las horas
+ * (turno más corto que el puesto) y de los días (ciclos como 24x24). Con `presentes` a la vez.
+ */
+export function elementosNecesarios(
+  puesto: { horas: number; presentes: number },
+  turno: { horas: number; dias: DiasTurno },
+): number {
+  const porDia = Math.ceil(puesto.horas / Math.min(turno.horas, puesto.horas));
+  const d = turno.dias;
+  const fraccion = d.tipo === 'ciclo' ? d.trabaja / (d.trabaja + d.descansa) : 1;
+  return Math.ceil((puesto.presentes * porDia) / fraccion - 1e-9);
+}

@@ -41,6 +41,7 @@ export class PrismaVigilanciaRepository extends VigilanciaRepository {
       },
       select: {
         id: true,
+        puestoId: true,
         tipo: true,
         turno: true,
         horas: true,
@@ -74,7 +75,7 @@ export class PrismaVigilanciaRepository extends VigilanciaRepository {
         hasta: r.hasta && dateAFecha(r.hasta),
       };
       const guardias = r.usuario ? [r.usuario] : (r.grupo?.integrantes.map((i) => i.usuario) ?? []);
-      for (const guardia of guardias) turnos.push({ asignacionId: r.id, sitio: r.sitio, guardia, patron });
+      for (const guardia of guardias) turnos.push({ asignacionId: r.id, puestoId: r.puestoId, sitio: r.sitio, guardia, patron });
     }
     // Coberturas (DA-39): se vigilan como un turno más, y pausan el turno normal de quien cubre.
     const coberturas = await getPrisma().cobertura.findMany({

@@ -344,13 +344,13 @@ describe('aviso de huecos al supervisor (AS6-04)', () => {
     return { job, avisos, mover: (d: Date) => (reloj = d) };
   }
 
-  it('avisa al supervisor de los turnos sin cubrir de los próximos 7 días, con ruta al calendario', async () => {
+  it('avisa al supervisor de los turnos sin cubrir de los próximos 14 días, con ruta al calendario', async () => {
     const { job, avisos } = armar();
     await job.revisar();
     expect(avisos).toHaveLength(1);
     expect(avisos[0].ids).toEqual([5]);
     expect(avisos[0].aviso.tipo).toBe('cobertura');
-    expect(avisos[0].aviso.mensaje).toContain('POETAS: 3 turnos sin cubrir en los próximos 7 días');
+    expect(avisos[0].aviso.mensaje).toContain('POETAS: 7 turnos sin cubrir en los próximos 14 días');
     expect(avisos[0].aviso.ruta).toBe('/asistencia/calendario?sitio=1&dia=2026-10-29');
   });
 

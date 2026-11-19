@@ -6,6 +6,7 @@ import {
   asignacionUpdateSchema,
   asignarTurnoSchema,
   idParamSchema,
+  puestoSchema,
   supervisorSitioSchema,
 } from '@platinum/shared';
 import {
@@ -18,12 +19,19 @@ import {
 } from '../../core';
 import { bitacoraConPrisma, type RegistrarBitacora } from '../bitacora/registrar';
 import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
+import { PuestosController } from '../puestos/puestos.controller';
+import { PrismaPuestosRepository, PuestosRepository } from '../puestos/puestos.repository';
+import { PuestosService, type TurnosDelRango } from '../puestos/puestos.service';
+import { PrismaVigilanciaRepository } from '../asistencia/vigilancia.repository';
+import { alcanceConPrisma, type AlcanceFn } from './alcance';
 import { SitiosController } from './sitios.controller';
 import { PrismaSitiosRepository, SitiosRepository } from './sitios.repository';
 import { SitiosService } from './sitios.service';
 
 const asignacionParams = idParamSchema.extend({ asignacionId: z.coerce.number().int().positive() });
+const puestoParams = idParamSchema.extend({ puestoId: z.coerce.number().int().positive() });
 const historialQuery = z.object({ historial: z.stringbool().optional() });
+const estadoQuery = z.object({ clienteId: z.coerce.number().int().positive() });
 
 interface SitiosModuleDeps {
   repo?: SitiosRepository;
@@ -31,6 +39,10 @@ interface SitiosModuleDeps {
   hoy?: () => string;
   avisar?: AvisarUsuarios;
   bitacora?: RegistrarBitacora;
+  /** Puestos del sitio (A-102). */
+  puestosRepo?: PuestosRepository;
+  turnos?: TurnosDelRango;
+  alcance?: AlcanceFn;
 }
 
 /** Asignación de guardias a sitios y "mis sitios" del guardia (F2-05). */
@@ -40,8 +52,12 @@ export function createSitiosModule({
   hoy,
   avisar = avisarConPrisma,
   bitacora = bitacoraConPrisma,
+  puestosRepo = new PrismaPuestosRepository(),
+  turnos = (desde, hasta) => new PrismaVigilanciaRepository().turnosVigentes(desde, hasta),
+  alcance = alcanceConPrisma,
 }: SitiosModuleDeps = {}): AppModule {
   const c = new SitiosController(new SitiosService(repo, audit, hoy, avisar, bitacora));
+  const p = new PuestosController(new PuestosService(puestosRepo, turnos, audit, hoy), alcance);
   const editar = requirePermission(PERMISOS.CLIENTES_EDITAR);
 
   const router = Router();
@@ -55,6 +71,8 @@ export function createSitiosModule({
   });
 
   router.get('/mios', c.mios);
+  // Cómo va la cobertura de los sitios de un cliente (tarjeta de sitios de su ficha, A-102).
+  router.get('/estado-cobertura', requirePermission(PERMISOS.CLIENTES_VER), validate({ query: estadoQuery }), p.estadoDeCliente);
   // Portal del cliente (A-38): sus guardias asignados y quién cubre; solo el rol cliente.
   router.get('/del-cliente', requirePermission(PERMISOS.PORTAL_CLIENTE), c.delCliente);
   // Para elegir a quién asignar: guardias con su foto y lo que ya tienen (DA-37).
@@ -67,6 +85,11 @@ export function createSitiosModule({
     validate({ params: idParamSchema, body: supervisorSitioSchema }),
     c.asignarSupervisor,
   );
+  // Puestos del sitio: lo que necesita cubrir (A-102).
+  router.get('/:id/puestos', requirePermission(PERMISOS.CLIENTES_VER), validate({ params: idParamSchema }), p.listar);
+  router.post('/:id/puestos', editar, validate({ params: idParamSchema, body: puestoSchema }), p.crear);
+  router.put('/:id/puestos/:puestoId', editar, validate({ params: puestoParams, body: puestoSchema }), p.actualizar);
+  router.delete('/:id/puestos/:puestoId', editar, validate({ params: puestoParams }), p.eliminar);
   router.post(
     '/:id/turnos',
     editar,

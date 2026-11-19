@@ -287,6 +287,7 @@ model Sitio {
   incidencias          IncidenciaRostro[]
   bitacora             EventoBitacora[]
   turnosDia            TurnoDia[]
+  puestos              Puesto[]
   coberturas           Cobertura[]
   solicitudesCobertura SolicitudCobertura[]
   emergencias          Emergencia[]
@@ -328,6 +329,8 @@ model SitioGuardia {
   /// Turno del catálogo (DA-37). Su horario se copia aquí (horas y días) y se actualiza al editarlo;
   /// si el turno se borra, la asignación sigue con su copia.
   turnoId       Int?           @map("turno_id")
+  /// Puesto del sitio que cubre esta asignación (A-102); null en las anteriores a los puestos.
+  puestoId      Int?           @map("puesto_id")
   horas         Int?
   diasTipo      DiasTurnoTipo? @map("dias_tipo")
   diasTrabajo   Int?           @map("dias_trabajo")
@@ -349,12 +352,38 @@ model SitioGuardia {
   usuario       Usuario?       @relation(fields: [usuarioId], references: [id])
   grupo         GrupoGuardias? @relation(fields: [grupoId], references: [id])
   turnoCatalogo Turno?         @relation(fields: [turnoId], references: [id])
+  puesto        Puesto?        @relation(fields: [puestoId], references: [id], onDelete: SetNull)
 
+  @@index([puestoId])
   @@index([sitioId, vigenteHasta])
   @@index([usuarioId, vigenteHasta])
   @@index([grupoId, vigenteHasta])
   @@index([turnoId])
   @@map("sitio_guardia")
+}
+
+/// Puesto de un sitio (A-102): lo que el sitio necesita cubrir (horas, hora de entrada, días y guardias
+/// presentes a la vez). Sin horario definido (horas null) no exige nada. Las asignaciones lo cubren.
+model Puesto {
+  id           Int            @id @default(autoincrement())
+  sitioId      Int            @map("sitio_id")
+  nombre       String         @db.VarChar(80)
+  /// Horas que se cubren (1 a 24) desde la hora de entrada; null = aún sin horario.
+  horas        Int?
+  horaEntrada  String?        @map("hora_entrada") @db.Char(5)
+  /// Qué días se cubre: todos o ciertos días de la semana (bits: 1 = domingo … 64 = sábado).
+  diasTipo     DiasTurnoTipo  @default(diario) @map("dias_tipo")
+  diasSemana   Int?           @map("dias_semana")
+  /// Guardias que deben estar presentes a la vez.
+  presentes    Int            @default(1)
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  deletedAt    DateTime?      @map("deleted_at")
+  sitio        Sitio          @relation(fields: [sitioId], references: [id], onDelete: Cascade)
+  asignaciones SitioGuardia[]
+
+  @@index([sitioId, deletedAt])
+  @@map("puestos")
 }
 
 /// Grupo de guardias (cuadrilla, turno, eventos…). Un guardia puede estar en varios.

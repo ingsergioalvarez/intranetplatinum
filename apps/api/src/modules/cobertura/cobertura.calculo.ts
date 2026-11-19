@@ -2,9 +2,11 @@ import {
   diasDe,
   duracionPatronMin,
   horaLegible,
+  puestoRequiereDia,
   sumarDiasFecha,
   trabajaEl,
   type CoberturaSitio,
+  type DiasPuesto,
   type DiaCobertura,
   type GuardiaCobertura,
   type SituacionGuardia,
@@ -30,11 +32,23 @@ export interface RealesCobertura {
   extras: { usuarioId: number; fecha: string }[];
 }
 
+/** Lo que un sitio necesita cubrir (A-102): un puesto con horario. */
+export interface PuestoCobertura {
+  id: number;
+  sitio: { id: number; nombre: string };
+  nombre: string;
+  horas: number;
+  horaEntrada: string;
+  dias: DiasPuesto;
+}
+
 export interface EntradaCobertura {
   sitio: { id: number; nombre: string };
   desde: string;
   hasta: string;
   turnos: TurnoProgramado[];
+  /** Puestos con horario del sitio: exigen su franja aunque nadie esté asignado. */
+  puestos?: PuestoCobertura[];
   reales: RealesCobertura;
   ahora: Date;
 }
@@ -56,7 +70,7 @@ interface Franja extends TurnoCobertura {
 
 const claveDe = (horaInicio: string, durMin: number) => `${horaInicio}|${durMin}`;
 
-function franjasDe(turnos: TurnoProgramado[]): Franja[] {
+function franjasDe(turnos: TurnoProgramado[], puestos: PuestoCobertura[] = []): Franja[] {
   const mapa = new Map<string, Franja>();
   for (const t of turnos) {
     const dur = t.patron.horaInicio ? duracionPatronMin(t.patron) : null;
@@ -77,6 +91,17 @@ function franjasDe(turnos: TurnoProgramado[]): Franja[] {
       base,
       etiqueta: `${horaLegible(t.patron.horaInicio)} · ${horas} h`,
     });
+  }
+  // Cada puesto con horario es una franja que el sitio exige (A-102).
+  for (const p of puestos) {
+    const durMin = p.horas * 60;
+    const clave = claveDe(p.horaEntrada, durMin);
+    const actual = mapa.get(clave);
+    if (actual) {
+      actual.base = true;
+      continue;
+    }
+    mapa.set(clave, { clave, horaInicio: p.horaEntrada, horas: p.horas, durMin, base: true, etiqueta: `${horaLegible(p.horaEntrada)} · ${p.horas} h` });
   }
   return [...mapa.values()].sort((a, b) => minutosDe(a.horaInicio) - minutosDe(b.horaInicio) || a.durMin - b.durMin);
 }
@@ -113,7 +138,7 @@ function situacionDe(
  * ya empezaron se miden con lo que pasó (entradas, faltas); los demás, con lo planeado.
  */
 export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
-  const franjas = franjasDe(e.turnos);
+  const franjas = franjasDe(e.turnos, e.puestos);
   const turnosDia = new Map(e.reales.turnosDia.map((t) => [`${t.usuarioId}|${t.programadaEntrada.getTime()}`, t]));
   const entradasDe = new Map<number, Date[]>();
   for (const x of e.reales.entradas) entradasDe.set(x.usuarioId, [...(entradasDe.get(x.usuarioId) ?? []), x.registradaEn]);
@@ -127,7 +152,7 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
       // Se exige el turno mientras alguna asignación fija suya esté vigente ese día. Las de días de la
       // semana (p. ej. lunes a viernes) solo lo exigen en sus días: sábado y domingo salen "sin turno".
       // Los ciclos (24x24, 12x12) y los diarios lo exigen siempre: ahí un día vacío sí es un hueco.
-      const exigido =
+      const porAsignacion =
         f.base &&
         delTurno.some(
           (t) =>
@@ -137,6 +162,9 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
             (!t.patron.hasta || fecha <= t.patron.hasta) &&
             (diasDe(t.patron).tipo !== 'semanal' || trabajaEl(fecha, t.patron)),
         );
+      // El puesto exige su franja los días que se cubre, haya o no alguien asignado (A-102).
+      const porPuesto = (e.puestos ?? []).some((p) => claveDe(p.horaEntrada, p.horas * 60) === f.clave && puestoRequiereDia(fecha, p.dias));
+      const exigido = porAsignacion || porPuesto;
 
       const guardias = new Map<string, GuardiaCobertura>();
       for (const t of delTurno) {
