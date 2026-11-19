@@ -186,7 +186,7 @@ Un cliente puede entrar a la app para ver **sus sitios, sus guardias y sus repor
 - El correo del contacto es **con el que entra**. Si lo cambias, también cambia el de entrada. Un correo que ya pertenece a otra cuenta de la plataforma no se puede usar para dar acceso.
 - Eliminar un contacto con acceso **también le quita el acceso**.
 - **El supervisor también puede** crear clientes y dar acceso (es un permiso que se puede apagar en Roles y permisos). Cuando un supervisor crea un cliente o un acceso, **a ti te llega un aviso**.
-- Para **restablecer la contraseña, dar de baja o reactivar** a un usuario del portal, se hace en **Usuarios**, como con cualquier otra persona (secciones 5 y 6).
+- En **Usuarios** el rol *Cliente* **no se ofrece al crear**: los usuarios de un cliente nacen desde sus contactos. Al abrir uno ahí ves **"Se administra desde el cliente…"**: su nombre, correo y acceso se cambian en el contacto. En Usuarios solo puedes **restablecer su contraseña** (sección 5). Tampoco se puede dar de baja ni eliminar a su **único acceso** (da acceso a otro contacto primero).
 
 > **IMPORTANTE:** hoy **no sale ningún correo** al crear el acceso. La contraseña se la entregas tú, por WhatsApp o en persona.
 

@@ -40,6 +40,8 @@ export abstract class UsuariosRepository extends BaseRepository<
   abstract countAdminsActivos(): Promise<number>;
   /** Super administradores activos (A-88): siempre debe quedar al menos uno. */
   abstract countSuperAdmins(): Promise<number>;
+  /** Usuarios con acceso activo de un cliente (A-101): siempre debe quedar al menos uno. */
+  abstract countAccesosActivos(clienteId: number): Promise<number>;
   abstract setSuperAdmin(id: number, valor: boolean): Promise<void>;
   /** Contraseña temporal (D-012): marca cambio obligatorio y desbloquea la cuenta. */
   abstract setPasswordTemporal(id: number, passwordHash: string): Promise<void>;
@@ -58,6 +60,7 @@ const select = {
   activo: true,
   esSuperAdmin: true,
   propietario: { select: { id: true, nombre: true } },
+  cliente: { select: { id: true, nombreComercial: true } },
   debeCambiarPassword: true,
   bloqueadoHasta: true,
   ultimoAcceso: true,
@@ -78,6 +81,7 @@ function toUsuario(u: UsuarioRow): Usuario {
     rol: u.rol.clave as Rol,
     esSuperAdmin: u.esSuperAdmin,
     propietario: u.propietario,
+    cliente: u.cliente ? { id: u.cliente.id, nombre: u.cliente.nombreComercial } : null,
     activo: u.activo,
     debeCambiarPassword: u.debeCambiarPassword,
     bloqueadoHasta: u.bloqueadoHasta?.toISOString() ?? null,
@@ -136,6 +140,10 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
       prisma.usuario.count({ where }),
     ]);
     return { items: rows.map(toUsuario), total, page, limit };
+  }
+
+  countAccesosActivos(clienteId: number) {
+    return getPrisma().usuario.count({ where: { clienteId, activo: true, deletedAt: null, rol: { clave: 'cliente' } } });
   }
 
   countSuperAdmins() {

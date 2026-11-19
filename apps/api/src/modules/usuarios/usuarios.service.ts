@@ -1,4 +1,5 @@
 import {
+  MAX_ACCESOS_CLIENTE,
   MENSAJE_TELEFONO_OBLIGATORIO,
   ROLES,
   ROLES_CON_TELEFONO,
@@ -87,8 +88,20 @@ export class UsuariosService extends BaseService {
     }
   }
 
+  /** Los usuarios de un cliente nacen y se cambian desde sus contactos (A-101): aquí solo se ven y se restablece su contraseña. */
+  private seAdministraDesdeElCliente(u: Usuario) {
+    return HttpError.conflict(
+      `Este usuario se administra desde el contacto del cliente ${u.cliente?.nombre ?? ''}: cambia sus datos o su acceso allá.`.replace('  ', ' '),
+    );
+  }
+
   /** Alta con contraseña temporal que el usuario cambia al entrar (D-012). */
   async crear(data: UsuarioCreate, ctx: AccionCtx, actor: AuthUser): Promise<UsuarioConPassword> {
+    if (data.rol === ROLES.CLIENTE) {
+      throw HttpError.badRequest('Los usuarios de un cliente se crean desde sus contactos: abre el cliente y agrega un contacto con acceso a la intranet.', [
+        { path: 'rol', message: 'Se crea desde los contactos del cliente' },
+      ]);
+    }
     this.exigirSuperAdminParaAdmin(data.rol, actor);
     if (await this.repo.findByEmail(data.email)) throw correoDuplicado();
 
@@ -112,6 +125,16 @@ export class UsuariosService extends BaseService {
     this.protegerSuperAdmin(actual, actor);
     this.exigirSuperAdminParaAdmin(actual.rol, actor);
     if (data.rol && data.rol !== actual.rol) this.exigirSuperAdminParaAdmin(data.rol, actor);
+    // Nombre, correo y rol del usuario de un cliente se cambian en su contacto (ahí se sincronizan).
+    if (
+      actual.rol === ROLES.CLIENTE &&
+      actual.cliente &&
+      ((data.nombre !== undefined && data.nombre !== actual.nombre) ||
+        (data.email !== undefined && data.email !== actual.email) ||
+        (data.rol !== undefined && data.rol !== actual.rol))
+    ) {
+      throw this.seAdministraDesdeElCliente(actual);
+    }
 
     if (data.email && data.email !== actual.email) {
       const otro = await this.repo.findByEmail(data.email);
@@ -173,6 +196,10 @@ export class UsuariosService extends BaseService {
     this.exigirSuperAdminParaAdmin(usuario.rol, actor);
     if (usuario.deletedAt) return;
     if (usuario.rol === ROLES.ADMIN && (await this.repo.countAdminsActivos()) <= 1) throw ultimoAdmin();
+    // El cliente siempre conserva al menos un acceso a la intranet (A-101).
+    if (usuario.rol === ROLES.CLIENTE && usuario.cliente && usuario.activo && (await this.repo.countAccesosActivos(usuario.cliente.id)) <= 1) {
+      throw HttpError.conflict(`Es el único acceso de ${usuario.cliente.nombre}. Da acceso a otro contacto del cliente primero.`);
+    }
 
     await this.repo.softDelete(id);
     await this.repo.revocarSesiones(id);
@@ -185,6 +212,9 @@ export class UsuariosService extends BaseService {
     const usuario = await this.getById(id, actor);
     this.exigirSuperAdminParaAdmin(usuario.rol, actor);
     if (!usuario.deletedAt) return;
+    if (usuario.rol === ROLES.CLIENTE && usuario.cliente && (await this.repo.countAccesosActivos(usuario.cliente.id)) >= MAX_ACCESOS_CLIENTE) {
+      throw HttpError.conflict(`${usuario.cliente.nombre} ya tiene ${MAX_ACCESOS_CLIENTE} contactos con acceso (el máximo).`);
+    }
     await this.repo.restore(id);
     await this.auditar(ctx, 'usuarios.reactivar', id, { email: usuario.email });
   }

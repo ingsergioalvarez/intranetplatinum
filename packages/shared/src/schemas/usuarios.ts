@@ -67,6 +67,8 @@ export interface Usuario {
   esSuperAdmin: boolean;
   /** Admin dueño (A-65); null = sin asignar. */
   propietario: { id: number; nombre: string } | null;
+  /** Si es un usuario de un cliente (A-101): el cliente al que pertenece; se administra desde sus contactos. */
+  cliente?: { id: number; nombre: string } | null;
   activo: boolean;
   debeCambiarPassword: boolean;
   bloqueadoHasta: string | null;

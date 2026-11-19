@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { KeyRound, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
   PERMISOS,
@@ -78,7 +79,12 @@ export function UsuarioModal({
   const esSuper = !!yo?.esSuperAdmin;
   const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).
-  const rolOptions = todosLosRoles.filter((r) => r.value !== ROLES.ADMIN || esSuper || usuario?.rol === ROLES.ADMIN);
+  // Los usuarios de un cliente nacen desde sus contactos (A-101): no se ofrece el rol Cliente al crear.
+  const rolOptions = todosLosRoles
+    .filter((r) => r.value !== ROLES.ADMIN || esSuper || usuario?.rol === ROLES.ADMIN)
+    .filter((r) => !(esNuevo && r.value === ROLES.CLIENTE));
+  // Nombre, correo y rol del usuario de un cliente se cambian en su contacto.
+  const deCliente = !!usuario?.cliente && usuario.rol === ROLES.CLIENTE;
   const cambiado = (Object.keys(inicial) as (keyof Campos)[]).some((k) => form[k] !== inicial[k]);
 
   const refrescar = () => qc.invalidateQueries({ queryKey: usuariosService.keys.all });
@@ -180,12 +186,21 @@ export function UsuarioModal({
         }
       >
         <form id={formId} onSubmit={onSubmit} noValidate className="space-y-4">
+          {deCliente && usuario?.cliente && (
+            <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 ring-1 ring-brand-200 ring-inset">
+              Este usuario se administra desde el cliente{' '}
+              <Link to={`/clientes/${usuario.cliente.id}`} className="font-semibold underline" onClick={onClose}>
+                {usuario.cliente.nombre}
+              </Link>
+              : su nombre, su correo y su acceso se cambian en su contacto. Aquí puedes restablecer su contraseña.
+            </p>
+          )}
           <FormField label="Nombre completo" required error={fieldErrors.nombre}>
             <Input
               value={form.nombre}
               onChange={onChange('nombre')}
               autoComplete="off"
-              disabled={!puedeEditar}
+              disabled={!puedeEditar || deCliente}
               autoFocus={esNuevo}
             />
           </FormField>
@@ -197,7 +212,7 @@ export function UsuarioModal({
               autoComplete="off"
               value={form.email}
               onChange={onChange('email')}
-              disabled={!puedeEditar}
+              disabled={!puedeEditar || deCliente}
             />
           </FormField>
           <div className="grid gap-4 md:grid-cols-2">
@@ -227,7 +242,7 @@ export function UsuarioModal({
                 placeholder="Selecciona…"
                 value={form.rol}
                 onChange={onChange('rol')}
-                disabled={!puedeEditar || esYo}
+                disabled={!puedeEditar || esYo || deCliente}
               />
             </FormField>
           </div>

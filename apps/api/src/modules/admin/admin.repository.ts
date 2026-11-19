@@ -12,12 +12,16 @@ export interface UsuarioEliminable {
   /** Admin dueño (A-65). */
   propietarioId?: number | null;
   esSuperAdmin?: boolean;
+  /** Cliente al que pertenece un usuario cliente (A-101). */
+  clienteId?: number | null;
 }
 
 /** Eliminación definitiva de usuarios (solo admin, para limpiar pruebas). */
 export abstract class AdminRepository {
   abstract findUsuario(id: number): Promise<UsuarioEliminable | null>;
   abstract adminsActivos(): Promise<number>;
+  /** Usuarios con acceso activo de un cliente (A-101). */
+  abstract accesosActivosDe(clienteId: number): Promise<number>;
   abstract historial(id: number): Promise<HistorialUsuario>;
   /**
    * Borra al usuario y todo lo que depende de él, en una transacción: sus reportes (con
@@ -55,10 +59,15 @@ export class PrismaAdminRepository extends AdminRepository {
         deletedAt: true,
         propietarioId: true,
         esSuperAdmin: true,
+        clienteId: true,
         rol: { select: { clave: true } },
       },
     });
     return u && { ...u, rol: u.rol.clave };
+  }
+
+  accesosActivosDe(clienteId: number) {
+    return getPrisma().usuario.count({ where: { clienteId, activo: true, deletedAt: null, rol: { clave: 'cliente' } } });
   }
 
   adminsActivos() {

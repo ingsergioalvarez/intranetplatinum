@@ -41,6 +41,10 @@ export class AdminService extends BaseService {
     ) {
       throw HttpError.conflict('No se puede eliminar al único administrador activo');
     }
+    // El cliente siempre conserva al menos un acceso a la intranet (A-101).
+    if (usuario.rol === 'cliente' && usuario.clienteId && usuario.activo && !usuario.deletedAt && (await this.repo.accesosActivosDe(usuario.clienteId)) <= 1) {
+      throw HttpError.conflict('Es el único acceso de su cliente. Da acceso a otro contacto del cliente primero.');
+    }
     const historial = await this.repo.historial(id);
     const archivos = await this.repo.eliminarUsuario(id);
     await Promise.all(archivos.map((a) => this.storage.eliminar(a).catch(() => undefined)));

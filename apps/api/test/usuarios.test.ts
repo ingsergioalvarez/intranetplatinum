@@ -93,6 +93,9 @@ class MemoryUsuariosRepository extends UsuariosRepository {
   async countAdminsActivos() {
     return this.filas.filter((f) => f.rol === 'admin' && !f.deletedAt).length;
   }
+  async countAccesosActivos(clienteId: number) {
+    return this.filas.filter((f) => f.rol === 'cliente' && f.cliente?.id === clienteId && f.activo && !f.deletedAt).length;
+  }
   async countSuperAdmins() {
     return this.filas.filter((f) => f.esSuperAdmin && !f.deletedAt).length;
   }
@@ -522,5 +525,43 @@ describe('super administrador asignable (A-88)', () => {
     const ultimo = await como(tokenDe(20, ROLES.ADMIN, { esSuperAdmin: true })).patch('/20/super-admin', { activo: false });
     expect(ultimo.status).toBe(409);
     expect(repo.filas.find((f) => f.id === 20)!.esSuperAdmin).toBe(true);
+  });
+});
+
+describe('usuarios de un cliente: se administran desde sus contactos (A-101)', () => {
+  const cliente = { id: 1, nombre: 'Plaza Uno' };
+  beforeEach(() => {
+    repo.filas.push(
+      semilla(30, ROLES.CLIENTE, { nombre: 'Ana Cliente', email: 'ana@plaza.mx', cliente }),
+      semilla(31, ROLES.CLIENTE, { nombre: 'Luis Cliente', email: 'luis@plaza.mx', cliente, deletedAt: new Date().toISOString(), activo: false }),
+    );
+  });
+
+  it('no se crea un usuario con rol Cliente desde Usuarios', async () => {
+    const r = await como(ADMIN).post('/', { nombre: 'Marta', email: 'marta@x.mx', rol: 'cliente' });
+    expect(r.status).toBe(400);
+    expect(r.body.error.details[0].path).toBe('rol');
+  });
+
+  it('su nombre, correo y rol se cambian en el contacto; el teléfono sí se puede editar aquí', async () => {
+    for (const cambio of [{ nombre: 'Otro Nombre' }, { email: 'nuevo@plaza.mx' }, { rol: 'guardia', telefono: '5512345678' }]) {
+      const r = await como(ADMIN).patch('/30', cambio);
+      expect(r.status).toBe(409);
+      expect(r.body.error.message).toContain('Plaza Uno');
+    }
+    expect((await como(ADMIN).patch('/30', { telefono: '5512345678' })).status).toBe(200);
+  });
+
+  it('no se da de baja al único acceso del cliente; con otro activo, sí', async () => {
+    const unico = await como(ADMIN).patch('/30/baja');
+    expect(unico.status).toBe(409);
+    expect(unico.body.error.message).toContain('único acceso');
+    Object.assign(repo.filas.find((f) => f.id === 31)!, { deletedAt: null, activo: true });
+    expect((await como(ADMIN).patch('/30/baja')).status).toBe(204);
+  });
+
+  it('no se reactiva un acceso si el cliente ya tiene el máximo', async () => {
+    repo.filas.push(semilla(32, ROLES.CLIENTE, { email: 'tres@plaza.mx', cliente }), semilla(33, ROLES.CLIENTE, { email: 'cuatro@plaza.mx', cliente }));
+    expect((await como(ADMIN).patch('/31/reactivar')).status).toBe(409);
   });
 });

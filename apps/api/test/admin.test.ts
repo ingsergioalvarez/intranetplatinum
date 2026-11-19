@@ -19,6 +19,9 @@ class MemoryAdminRepository extends AdminRepository {
   async findUsuario(id: number) {
     return this.usuarios.get(id) ?? null;
   }
+  async accesosActivosDe(clienteId: number) {
+    return [...this.usuarios.values()].filter((u) => u.rol === 'cliente' && (u as { clienteId?: number }).clienteId === clienteId && u.activo && !u.deletedAt).length;
+  }
   async adminsActivos() {
     return [...this.usuarios.values()].filter((u) => u.rol === 'admin' && u.activo && !u.deletedAt).length;
   }
@@ -241,5 +244,18 @@ describe('admin: eliminar definitivamente es del super admin (A-86)', () => {
     for (const rol of ['supervisor', 'guardia', 'cliente'] as const) {
       expect((await del('/usuarios/20', token(2, rol, false))).status, rol).toBe(403);
     }
+  });
+});
+
+describe('admin: el único acceso de un cliente no se elimina (A-101)', () => {
+  const SUPER = `Bearer ${signAccessToken({ id: 1, email: 'u1@x.mx', rol: 'admin', permisos: PERMISOS_POR_ROL.admin, esSuperAdmin: true })}`;
+  it('con otro acceso activo se elimina; si es el único, 409', async () => {
+    const base = { activo: true, deletedAt: null, archivos: [], historial: { ...sinHistorial } };
+    repo.usuarios.set(30, { ...base, id: 30, nombre: 'Ana', email: 'ana@c.mx', rol: 'cliente', clienteId: 3 });
+    const unico = await request(app).delete('/api/admin/usuarios/30').set('Authorization', SUPER);
+    expect(unico.status).toBe(409);
+    expect(repo.usuarios.has(30)).toBe(true);
+    repo.usuarios.set(31, { ...base, id: 31, nombre: 'Luis', email: 'l@c.mx', rol: 'cliente', clienteId: 3 });
+    expect((await request(app).delete('/api/admin/usuarios/30').set('Authorization', SUPER)).status).toBe(204);
   });
 });
