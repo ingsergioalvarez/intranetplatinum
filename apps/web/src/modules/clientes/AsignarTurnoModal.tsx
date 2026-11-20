@@ -9,17 +9,23 @@ import {
   seCruzan,
   sumarDiasFecha,
   textoDias,
+  textoVentana,
   type Asignacion,
   type AsignacionDeGuardia,
+  type DiasTurno,
   type GuardiaDisponible,
   type PatronTurno,
+  type Puesto,
   type Sitio,
   type TurnoCatalogo,
 } from '@platinum/shared';
-import { mensajeDeError } from '../../core/api';
+import { ApiError, mensajeDeError } from '../../core/api';
 import { hoyLocal } from '../../core/format/fechas';
 import { Button, Checkbox, FormField, Input, Modal, Spinner, cn, toast } from '../../components/ui';
-import { asignacionActual, textoHorario } from '../catalogos/turnos.texto';
+import { TurnoModal } from '../catalogos/TurnoModal';
+import { turnosService } from '../catalogos/turnos.service';
+import { asignacionActual, nombreSugerido, textoHorario } from '../catalogos/turnos.texto';
+import { coberturaService } from '../cobertura/cobertura.service';
 import { gruposService } from '../grupos/grupos.service';
 import { clientesService, sitiosService } from './clientes.service';
 
@@ -90,23 +96,62 @@ const bloquea = (s: Situacion) => s.tipo === 'yaEsta' || s.tipo === 'grupoSitio'
  * horario en este sitio, el supervisor elige si lo cambia; solo se bloquea si ya está en este turno,
  * si cubre el sitio con otro grupo o si se le encima con su turno en otro sitio.
  */
+type Modo = 'puesto' | 'unoYUno' | 'otro';
+interface TurnoEfectivo {
+  /** null = aún no está en el catálogo: se crea solo al asignar (A-110). */
+  id: number | null;
+  nombre: string;
+  horas: number;
+  horaEntrada: string;
+  dias: DiasTurno;
+}
+
 export function AsignarTurnoModal({
   sitio,
-  turno,
-  puestoId,
+  turno: turnoDado = null,
+  puesto = null,
+  puestoId: puestoIdDado,
   existentes,
   onClose,
 }: {
   sitio: Sitio;
-  turno: TurnoCatalogo;
+  /** Turno del catálogo ya elegido (asignaciones sin puesto). Con `puesto`, el turno sale del puesto (A-110). */
+  turno?: TurnoCatalogo | null;
+  /** Puesto al que se asigna: su horario manda; solo se elige cómo trabaja el guardia (A-110). */
+  puesto?: Puesto | null;
   /** Puesto del sitio que cubre la asignación (A-102). */
   puestoId?: number | null;
-  /** Asignaciones de este turno en el sitio (referencia para Día A / Día B). */
+  /** Asignaciones del puesto o del turno en el sitio (referencia para Día A / Día B). */
   existentes: Asignacion[];
   onClose: () => void;
 }) {
   const qc = useQueryClient();
   const hoy = hoyLocal();
+  const puestoId = puesto?.id ?? puestoIdDado ?? null;
+  const catalogo = useQuery({ queryKey: turnosService.keys.all, queryFn: turnosService.list });
+  const activos = (catalogo.data ?? []).filter((t) => t.activo);
+  // Un puesto de 24 h casi siempre se cubre un día sí y uno no: así viene marcado.
+  const [modo, setModo] = useState<Modo>(puesto?.horas === 24 ? 'unoYUno' : 'puesto');
+  const [otroId, setOtroId] = useState<number | null>(null);
+  const [nuevoHorario, setNuevoHorario] = useState(false);
+
+  const efectivo: TurnoEfectivo | null = (() => {
+    if (turnoDado) return turnoDado;
+    if (!puesto?.horas || !puesto.horaEntrada) return null;
+    if (modo === 'otro') return activos.find((t) => t.id === otroId) ?? null;
+    const dias: DiasTurno = modo === 'unoYUno' ? { tipo: 'ciclo', trabaja: 1, descansa: 1 } : puesto.dias;
+    const igual = activos.find(
+      (t) => t.horas === puesto.horas && t.horaEntrada === puesto.horaEntrada && JSON.stringify(t.dias) === JSON.stringify(dias),
+    );
+    return igual ?? { id: null, nombre: nombreSugerido(puesto.horas, puesto.horaEntrada, dias), horas: puesto.horas, horaEntrada: puesto.horaEntrada, dias };
+  })();
+  const turno: TurnoEfectivo = efectivo ?? {
+    id: null,
+    nombre: '',
+    horas: puesto?.horas ?? 24,
+    horaEntrada: puesto?.horaEntrada ?? '08:00',
+    dias: { tipo: 'diario' },
+  };
   const unoYUno = esUnoYUno(turno.dias);
   const [pestana, setPestana] = useState<'guardias' | 'grupos'>('guardias');
   const [busqueda, setBusqueda] = useState('');
@@ -128,7 +173,7 @@ export function AsignarTurnoModal({
     queryFn: () => gruposService.list('activos'),
   });
 
-  const referencia = existentes.map((a) => a.desde).sort()[0] ?? hoy;
+  const referencia = existentes.filter((a) => turno.id !== null && a.turnoCatalogo?.id === turno.id).map((a) => a.desde).sort()[0] ?? hoy;
   const patron = (desde: string): PatronTurno => ({
     tipo: hasta ? 'temporal' : 'fija',
     horas: turno.horas,
@@ -143,7 +188,7 @@ export function AsignarTurnoModal({
   const primerDiaSugerido = (seleccion: Map<number, string>) => {
     if (!unoYUno) return hoy;
     const fechas = [
-      ...existentes.filter((a) => a.vigente || a.desde > hoy).map((a) => a.desde),
+      ...existentes.filter((a) => turno.id !== null && a.turnoCatalogo?.id === turno.id && (a.vigente || a.desde > hoy)).map((a) => a.desde),
       ...seleccion.values(),
     ];
     const enA = fechas.filter((f) => letraDia(f, referencia) === 'A').length;
@@ -157,7 +202,7 @@ export function AsignarTurnoModal({
       if (e.sitio.id === sitio.id) {
         if (e.grupo !== null) return { tipo: 'grupoSitio', e };
         if (mismoHorario(nuevo, e))
-          return !crearGrupo && e.turnoId === turno.id ? { tipo: 'yaEsta' } : { tipo: 'mismo' };
+          return !crearGrupo && turno.id !== null && e.turnoId === turno.id ? { tipo: 'yaEsta' } : { tipo: 'mismo' };
         return { tipo: 'otroHorario', e };
       }
       if (seCruzan(nuevo, e)) return { tipo: 'cruce', e };
@@ -202,6 +247,17 @@ export function AsignarTurnoModal({
 
   const asignar = useMutation({
     mutationFn: async () => {
+      // El turno del catálogo se busca o se crea solo: el supervisor no lo ve (A-110).
+      let turnoId = turno.id;
+      if (turnoId === null) {
+        const datos = { nombre: turno.nombre, horas: turno.horas, horaEntrada: turno.horaEntrada, dias: turno.dias };
+        try {
+          turnoId = (await turnosService.crear(datos)).id;
+        } catch (e) {
+          if (!(e instanceof ApiError && e.status === 409)) throw e;
+          turnoId = (await turnosService.crear({ ...datos, nombre: `${turno.nombre} · ${sitio.nombre}` })).id;
+        }
+      }
       const gruposSel = [...grupos].map(([grupoId, desde]) => ({ grupoId, desde }));
       let guardiasSel = [...guardias].map(([usuarioId, desde]) => ({ usuarioId, desde }));
       if (crearGrupo) {
@@ -210,8 +266,8 @@ export function AsignarTurnoModal({
         guardiasSel = [];
       }
       return sitiosService.asignarTurno(sitio.id, {
-        turnoId: turno.id,
-        puestoId: puestoId ?? null,
+        turnoId,
+        puestoId,
         hasta: hasta || null,
         guardias: guardiasSel,
         grupos: gruposSel,
@@ -222,6 +278,8 @@ export function AsignarTurnoModal({
       void qc.invalidateQueries({ queryKey: sitiosService.keys.all });
       void qc.invalidateQueries({ queryKey: clientesService.keys.all });
       void qc.invalidateQueries({ queryKey: gruposService.keys.all });
+      void qc.invalidateQueries({ queryKey: turnosService.keys.all });
+      void qc.invalidateQueries({ queryKey: coberturaService.keys.all });
       toast.success(creadas.length === 1 ? 'Turno asignado' : `Turno asignado a ${creadas.length}`);
       onClose();
     },
@@ -272,8 +330,12 @@ export function AsignarTurnoModal({
       open
       onClose={onClose}
       size="lg"
-      title={`Asignar: ${turno.nombre}`}
-      description={`${sitio.nombre} · ${textoHorario(turno.horas, turno.horaEntrada)} · ${textoDias(turno.dias).toLowerCase()}`}
+      title={puesto ? `Asignar guardia · ${puesto.nombre}` : `Asignar: ${turno.nombre}`}
+      description={
+        puesto
+          ? `${sitio.nombre} · ${textoVentana(turno.horas, turno.horaEntrada)} · pide ${puesto.presentes} a la vez`
+          : `${sitio.nombre} · ${textoHorario(turno.horas, turno.horaEntrada)} · ${textoDias(turno.dias).toLowerCase()}`
+      }
       footer={
         <>
           <span className="mr-auto hidden text-sm text-slate-500 md:inline">
@@ -285,6 +347,7 @@ export function AsignarTurnoModal({
           <Button
             disabled={
               total === 0 ||
+              (!turnoDado && !efectivo) ||
               pendientes.length > 0 ||
               bloqueados.length > 0 ||
               (crearGrupo && nombreGrupo.trim().length < 2)
@@ -298,6 +361,48 @@ export function AsignarTurnoModal({
       }
     >
       <div className="space-y-4">
+        {puesto && !turnoDado && (
+          <div className="space-y-1 rounded-xl border border-slate-200 p-3">
+            <p className="text-sm font-medium text-slate-700">Cómo trabaja</p>
+            {(
+              [
+                ['puesto', textoDias(puesto.dias)],
+                ['unoYUno', 'Un día sí y uno no'],
+                ['otro', 'Otro horario…'],
+              ] as const
+            ).map(([m, label]) => (
+              <label key={m} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
+                <input type="radio" name="modo" className="size-4 accent-brand-700" checked={modo === m} onChange={() => setModo(m)} />
+                <span className="text-sm text-slate-800">{label}</span>
+              </label>
+            ))}
+            {modo === 'otro' && (
+              <div className="space-y-2 pl-8 pt-1">
+                {activos.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={otroId === t.id}
+                    onClick={() => setOtroId(t.id)}
+                    className={cn('w-full rounded-lg border-2 px-3 py-2 text-left', otroId === t.id ? 'border-brand-600 bg-brand-50' : 'border-slate-200')}
+                  >
+                    <span className="block text-sm font-medium text-slate-900">{t.nombre}</span>
+                    <span className="block text-xs text-slate-500">
+                      {textoHorario(t.horas, t.horaEntrada)} · {textoDias(t.dias).toLowerCase()}
+                    </span>
+                  </button>
+                ))}
+                <Button size="sm" variant="ghost" onClick={() => setNuevoHorario(true)}>
+                  Crear otro horario
+                </Button>
+              </div>
+            )}
+            {modo !== 'otro' && unoYUno && (
+              <p className="pl-8 text-xs text-slate-500">Cada guardia cubre un lugar cada dos días: para este puesto hacen falta 2 guardias por lugar.</p>
+            )}
+          </div>
+        )}
         <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium" role="tablist">
           {(['guardias', 'grupos'] as const).map((p) => (
             <button
@@ -569,6 +674,16 @@ export function AsignarTurnoModal({
           />
         </FormField>
       </div>
+      {nuevoHorario && (
+        <TurnoModal
+          turno={null}
+          onClose={() => setNuevoHorario(false)}
+          onGuardado={(t) => {
+            setOtroId(t.id);
+            setNuevoHorario(false);
+          }}
+        />
+      )}
     </Modal>
   );
 }

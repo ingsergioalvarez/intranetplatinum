@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #83 — Asignar guardia en una sola ventana (A-110)
+
+- Cambiado: **"Asignar guardia"** de un puesto ya no pide elegir un turno del catálogo. Se abre una sola ventana con el horario del puesto, **"Cómo trabaja"** (los días del puesto / Un día sí y uno no / Otro horario…), los guardias o grupos, el primer día y "Hasta". En puestos de 24 h viene marcado "Un día sí y uno no".
+- Cambiado: el turno del catálogo se **busca o se crea solo** al asignar (mismas horas, hora y días; si el nombre ya existe con otro horario, se le añade el sitio). "Otro horario…" deja elegir uno del catálogo o crear uno con descansos a la medida.
+- Cambiado: "Asignar guardia" desde el detalle de un día también abre esta ventana.
+- Sin cambios en la API ni en el cálculo de cobertura ("Faltan N" sigue saliendo de los guardias que pide el turno). Sin migración ni seed. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #82 — Calendario de cobertura con puestos (A-113)
 
 - Cambiado: en el calendario de cobertura (Por sitio) cada línea de un día lleva el **punto de color del puesto** y su **nombre** en vez de la hora suelta; si dos puestos piden el mismo horario salen juntos ("Día / Refuerzo"). En celular se ve el punto y el símbolo. El detalle del día muestra el color junto al puesto y su horario.

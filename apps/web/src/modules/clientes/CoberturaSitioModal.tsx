@@ -81,7 +81,7 @@ export function CoberturaSitioModal({
   const qc = useQueryClient();
   const hoy = hoyLocal();
   const editable = puedeEditar && !sitio.deletedAt;
-  const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo; existentes: Asignacion[]; puestoId: number | null } | null>(null);
+  const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo | null; puesto: Puesto | null; existentes: Asignacion[]; puestoId: number | null } | null>(null);
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
   const [verDia, setVerDia] = useState<{ puesto: Puesto; fecha: string } | null>(null);
   const [cubriendo, setCubriendo] = useState<{ puesto: Puesto; fecha: string } | null>(null);
@@ -240,7 +240,7 @@ export function CoberturaSitioModal({
               size="sm"
               variant="secondary"
               icon={<Plus className="size-4" />}
-              onClick={() => setAsignando({ turno: t, existentes: g.asignaciones, puestoId })}
+              onClick={() => setAsignando({ turno: t, puesto: null, existentes: g.asignaciones, puestoId })}
             >
               Guardias o grupo
             </Button>
@@ -336,7 +336,7 @@ export function CoberturaSitioModal({
                           variant="secondary"
                           icon={<Plus className="size-4" />}
                           disabled={sinHorario}
-                          onClick={() => setEligiendo({ puesto: p })}
+                          onClick={() => setAsignando({ turno: null, puesto: p, puestoId: p.id, existentes: propias })}
                         >
                           Asignar guardia
                         </Button>
@@ -372,6 +372,7 @@ export function CoberturaSitioModal({
             setEligiendo(null);
             setAsignando({
               turno: t,
+              puesto: null,
               puestoId,
               existentes: deTurno.filter((a) => a.turnoCatalogo?.id === t.id && (a.puestoId ?? null) === puestoId),
             });
@@ -389,7 +390,7 @@ export function CoberturaSitioModal({
           onAsignar={() => {
             const puesto = verDia.puesto;
             setVerDia(null);
-            setEligiendo({ puesto });
+            setAsignando({ turno: null, puesto, puestoId: puesto.id, existentes: deTurno.filter((a) => a.puestoId === puesto.id) });
           }}
           onCubrir={() => {
             const dia = verDia;
@@ -431,6 +432,7 @@ export function CoberturaSitioModal({
         <AsignarTurnoModal
           sitio={sitio}
           turno={asignando.turno}
+          puesto={asignando.puesto}
           puestoId={asignando.puestoId}
           existentes={asignando.existentes}
           onClose={() => setAsignando(null)}

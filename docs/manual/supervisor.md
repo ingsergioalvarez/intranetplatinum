@@ -557,13 +557,14 @@ En la ficha del cliente, la tarjeta de cada sitio muestra ese estado: **Cubierto
 
 ### Asignar un turno a guardias o a un grupo
 
-1. Dentro del puesto toca **"Asignar guardia"** y elige un turno del catálogo (los que **coinciden con el puesto** salen primero). Si no existe el que necesitas, toca **"Nuevo turno"** (o créalo antes en el catálogo de turnos, sección 21). Toca **"Continuar"**.
-2. Se abre **"Asignar: (turno)"**. En la pestaña **"Guardias"** busca y marca con la casilla a los guardias. El filtro **"Todos"**, **"Sin asignar"**, **"Asignados"** te ayuda. Cada guardia dice su situación actual.
-3. Elige el **"Primer día de turno"** de cada uno. En los turnos de **"un día sí, uno no"** la app te sugiere el **Día A** o **Día B** con menos gente.
-4. Si marcas **2 o más** guardias, puedes marcar **"Crear un grupo con los seleccionados"** (entran juntos el mismo día como cuadrilla) y ponerle **"Nombre del grupo"**. El botón cambia a **"Crear grupo y asignar"**.
-5. O en la pestaña **"Grupos"**, elige un grupo que ya exista.
-6. En **"Hasta (opcional)"** pon una fecha final, o déjalo vacío para que dure hasta que lo termines.
-7. Toca **"Asignar"**. Verás **"Turno asignado"**. Los guardias reciben **"Te asignaron a un sitio"**.
+1. Dentro del puesto toca **"Asignar guardia"**. Se abre una sola ventana, **"Asignar guardia · (puesto)"**, con el horario del puesto arriba. Ya no pide elegir un turno: el puesto ya dice las horas y la hora de entrada.
+2. En **"Cómo trabaja"** elige: los días del puesto (por ejemplo, **"Todos los días"**), **"Un día sí y uno no"** u **"Otro horario…"** (elige uno del catálogo o toca **"Crear otro horario"** para un descanso a la medida). En los puestos de **24 h** viene marcado **"Un día sí y uno no"**, porque un guardia no cubre 24 h todos los días; con esa opción hacen falta **2 guardias por lugar**. El turno del catálogo se busca o se crea solo.
+3. En la pestaña **"Guardias"** busca y marca con la casilla a los guardias. El filtro **"Todos"**, **"Sin asignar"**, **"Asignados"** te ayuda. Cada guardia dice su situación actual.
+4. Elige el **"Primer día de turno"** de cada uno. En los turnos de **"un día sí, uno no"** la app te sugiere el **Día A** o **Día B** con menos gente.
+5. Si marcas **2 o más** guardias, puedes marcar **"Crear un grupo con los seleccionados"** (entran juntos el mismo día como cuadrilla) y ponerle **"Nombre del grupo"**. El botón cambia a **"Crear grupo y asignar"**.
+6. O en la pestaña **"Grupos"**, elige un grupo que ya exista.
+7. En **"Hasta (opcional)"** pon una fecha final, o déjalo vacío para que dure hasta que lo termines.
+8. Toca **"Asignar"**. Verás **"Turno asignado"**. Los guardias reciben **"Te asignaron a un sitio"**.
 
 **Avisos que puede darte la app al asignar:**
 
