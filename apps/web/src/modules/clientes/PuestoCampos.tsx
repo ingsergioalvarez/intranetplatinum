@@ -1,35 +1,15 @@
 import { useState } from 'react';
 import { HORAS_SUGERIDAS, PRESENTES_MAX, horaLegible, horaSalida, textoDias } from '@platinum/shared';
 import { FormField, Input, Select, cn } from '../../components/ui';
+import { DiasCampos } from './DiasCampos';
+import { aMinutos, opcionesHora } from './horasMenu';
 import type { PuestoForm } from './usePuestoForm';
 
-const SEMANA = [
-  [1, 'L'],
-  [2, 'M'],
-  [3, 'M'],
-  [4, 'J'],
-  [5, 'V'],
-  [6, 'S'],
-  [0, 'D'],
-] as const;
-const NOMBRE_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const boton = (activo: boolean) =>
   cn(
     'rounded-lg border-2 px-3 py-2 text-sm font-medium',
     activo ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-slate-200 text-slate-600',
   );
-
-const aMinutos = (hhmm: string) => {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-};
-
-/** Horas enteras del día (00:00 a 23:00); si el valor actual trae minutos (datos viejos), también aparece. */
-const opcionesHora = (actual: string) => {
-  const horas = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
-  if (actual && !horas.includes(actual)) horas.push(actual);
-  return horas.map((v) => ({ value: v, label: horaLegible(v) }));
-};
 
 /**
  * Campos de lo que el sitio necesita cubrir (A-102, A-104), escritos como preguntas: horario (desde / hasta, con
@@ -109,43 +89,7 @@ export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; con
         </p>
       </div>
 
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-slate-700">¿Qué días?</p>
-        <div className="flex flex-col gap-x-6 md:flex-row md:flex-wrap">
-          {(
-            [
-              ['diario', 'Todos los días'],
-              ['lv', 'Lunes a viernes'],
-              ['semanal', 'Elegir días'],
-            ] as const
-          ).map(([t, label]) => (
-            <label key={t} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
-              <input type="radio" name="dias-puesto" className="size-4 accent-brand-700" checked={form.tipoDias === t} onChange={() => form.setTipoDias(t)} />
-              <span className="text-sm text-slate-800">{label}</span>
-            </label>
-          ))}
-        </div>
-        {form.tipoDias === 'semanal' && (
-          <div className="flex flex-wrap gap-1.5 pl-1" role="group" aria-label="Días de la semana">
-            {SEMANA.map(([dia, letra]) => {
-              const activo = form.semana.includes(dia);
-              return (
-                <button
-                  key={dia}
-                  type="button"
-                  aria-pressed={activo}
-                  aria-label={NOMBRE_DIA[dia]}
-                  onClick={() => form.setSemana(activo ? form.semana.filter((x) => x !== dia) : [...form.semana, dia])}
-                  className={cn('size-10 rounded-full text-sm font-semibold', activo ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600')}
-                >
-                  {letra}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {errores.dias && <p className="text-sm text-red-600">{errores.dias}</p>}
-      </div>
+      <DiasCampos tipoDias={form.tipoDias} setTipoDias={form.setTipoDias} semana={form.semana} setSemana={form.setSemana} error={errores.dias} />
 
       <FormField
         label="¿Cuántos guardias a la vez?"

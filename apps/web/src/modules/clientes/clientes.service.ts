@@ -76,7 +76,7 @@ class ClientesService extends CrudService<ClienteResumen, ClienteCreate, Cliente
     return this.api.delete(`${this.resource}/${clienteId}/contactos/${id}`);
   }
 
-  /** Crea el sitio con su primer puesto (A-103). */
+  /** Crea el sitio con sus puestos, de 1 a 3 (A-103, A-105). */
   crearSitio(clienteId: number, data: SitioCrearInput) {
     return this.api.post<Sitio>(`${this.resource}/${clienteId}/sitios`, data);
   }

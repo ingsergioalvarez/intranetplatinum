@@ -141,8 +141,8 @@ class MemoryClientesRepository extends ClientesRepository {
     return this.sitios.find((s) => s.id === id) ?? null;
   }
   puestosCreados: unknown[] = [];
-  async createSitio(clienteId: number, data: SitioGuardar, puesto?: unknown) {
-    if (puesto) this.puestosCreados.push(puesto);
+  async createSitio(clienteId: number, data: SitioGuardar, puestos?: unknown[]) {
+    if (puestos) this.puestosCreados.push(...puestos);
     const s = {
       id: this.sitios.length + 1,
       clienteId,
@@ -422,9 +422,9 @@ const contacto = (nombre: string, extra: object = {}) => ({
 });
 const PRINCIPAL = contacto('Ana Principal');
 
-/** Primer puesto de un sitio nuevo (A-103): obligatorio. */
+/** Puestos de un sitio nuevo (A-103, A-105): al menos uno es obligatorio. */
 const PUESTO = { nombre: 'General', horas: 24, horaEntrada: '08:00', dias: { tipo: 'diario' }, presentes: 1 };
-const sitioNuevo = (extra: object = {}) => ({ nombre: 'Torre', lat: 19.4326, lng: -99.1332, puesto: PUESTO, ...extra });
+const sitioNuevo = (extra: object = {}) => ({ nombre: 'Torre', lat: 19.4326, lng: -99.1332, puestos: [PUESTO], ...extra });
 
 let avisosClientes: { usuarioIds: number[]; titulo?: string; mensaje: string }[] = [];
 
@@ -658,7 +658,7 @@ describe('contactos (F2-03)', () => {
 });
 
 describe('sitios (F2-04)', () => {
-  it('las coordenadas y el primer puesto son obligatorios', async () => {
+  it('las coordenadas y al menos un puesto son obligatorios', async () => {
     const c = como(SUPERVISOR);
     const campo = (r: { body: { error: { details: { path: string }[] } } }) => r.body.error.details.map((d) => d.path);
     const lejos = await c.post('/clientes/1/sitios', sitioNuevo({ lat: 200 }));
@@ -667,10 +667,10 @@ describe('sitios (F2-04)', () => {
     const sinLat = await c.post('/clientes/1/sitios', sitioNuevo({ lat: '' }));
     expect(campo(sinLat)).toEqual(['lat']);
     expect(sinLat.body.error.details[0].message).toBe('Escribe la latitud');
-    expect(campo(await c.post('/clientes/1/sitios', { nombre: 'Torre', puesto: PUESTO }))).toEqual(['lat', 'lng']);
+    expect(campo(await c.post('/clientes/1/sitios', { nombre: 'Torre', puestos: [PUESTO] }))).toEqual(['lat', 'lng']);
     const sinPuesto = await c.post('/clientes/1/sitios', { nombre: 'Torre', lat: 19.4, lng: -99.1 });
     expect(sinPuesto.status).toBe(400);
-    expect(campo(sinPuesto)[0]).toBe('puesto');
+    expect(campo(sinPuesto)[0]).toBe('puestos');
     expect(clientes.sitios).toHaveLength(0);
   });
 
@@ -678,15 +678,28 @@ describe('sitios (F2-04)', () => {
     const r = await como(SUPERVISOR).post('/clientes/1/sitios', sitioNuevo({ lat: '19.4', lng: '-99.1' }));
     expect(r.status).toBe(201);
     expect(r.body.data).toMatchObject({ nombre: 'Torre', lat: 19.4, lng: -99.1, radioM: 100, direccion: null });
-    expect(clientes.puestosCreados).toEqual([{ nombre: 'General', horas: 24, horaEntrada: '08:00', dias: { tipo: 'diario' }, presentes: 1 }]);
+    expect(clientes.puestosCreados).toEqual([PUESTO]);
     expect(audit.acciones()).toContain('clientes.sitio_crear');
   });
 
   it('el puesto del alta se valida igual que al agregarlo después', async () => {
     const c = como(SUPERVISOR);
-    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, horas: 30 } }))).status).toBe(400);
-    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, horaEntrada: '8am' } }))).status).toBe(400);
-    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puesto: { ...PUESTO, presentes: 0 } }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [{ ...PUESTO, horas: 30 }] }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [{ ...PUESTO, horaEntrada: '8am' }] }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [{ ...PUESTO, presentes: 0 }] }))).status).toBe(400);
+  });
+
+  it('crea el sitio con varios puestos (día y noche, tres turnos) y rechaza vacío, repetidos o más de tres (A-105)', async () => {
+    const c = como(SUPERVISOR);
+    const dia = { ...PUESTO, nombre: 'Día', horas: 12, presentes: 2 };
+    const noche = { ...PUESTO, nombre: 'Noche', horas: 12, horaEntrada: '20:00' };
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [] }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, { ...noche, nombre: 'día' }] }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, noche, { ...noche, nombre: 'A' }, { ...noche, nombre: 'B' }] }))).status).toBe(400);
+    expect(clientes.sitios).toHaveLength(0);
+    const r = await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, noche] }));
+    expect(r.status).toBe(201);
+    expect(clientes.puestosCreados).toEqual([dia, noche]);
   });
 
   it('la dirección va en campos opcionales y el servidor arma la dirección completa', async () => {

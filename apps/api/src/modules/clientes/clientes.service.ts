@@ -397,12 +397,12 @@ export class ClientesService extends BaseService {
 
   // ---------- Sitios (F2-04) ----------
 
-  /** Crea el sitio con su primer puesto (A-103): ningún sitio nace sin decir qué necesita cubrir. */
+  /** Crea el sitio con sus puestos (A-103, A-105): ningún sitio nace sin decir qué necesita cubrir. */
   async crearSitio(clienteId: number, data: SitioCrearData, ctx: AccionCtx): Promise<Sitio> {
     await this.clienteEditable(clienteId, ctx.actor);
-    const { puesto, ...datos } = data;
-    const sitio = await this.repo.createSitio(clienteId, conDireccion(datos), puesto);
-    await this.auditar(ctx, 'clientes.sitio_crear', 'sitios', sitio.id, { clienteId, nombre: sitio.nombre, puesto: puesto.nombre });
+    const { puestos, ...datos } = data;
+    const sitio = await this.repo.createSitio(clienteId, conDireccion(datos), puestos);
+    await this.auditar(ctx, 'clientes.sitio_crear', 'sitios', sitio.id, { clienteId, nombre: sitio.nombre, puestos: puestos.map((p) => p.nombre) });
     return sitio;
   }
 

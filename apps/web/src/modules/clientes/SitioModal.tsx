@@ -7,14 +7,14 @@ import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { Button, ConfirmDialog, FormModal, Modal, cn, toast } from '../../components/ui';
 import { clientesService, sitiosService } from './clientes.service';
 import { EliminarSitioDialog } from './EliminarSitioClienteDialogs';
-import { PuestoCampos } from './PuestoCampos';
 import { SitioCampos } from './SitioCampos';
-import { usePuestoForm } from './usePuestoForm';
 import { useSitioForm } from './useSitioForm';
+import { useVigilanciaForm } from './useVigilanciaForm';
+import { VigilanciaCampos } from './VigilanciaCampos';
 
 type Accion = 'baja' | 'reactivar';
 
-/** Alta (en dos pasos) o edición de un sitio o inmueble del cliente (F2-04, A-103). */
+/** Alta (en dos pasos) o edición de un sitio o inmueble del cliente (F2-04, A-103, A-105). */
 export function SitioModal({
   clienteId,
   sitio,
@@ -34,15 +34,15 @@ export function SitioModal({
 }
 
 /**
- * Alta de un sitio en dos pasos (A-103): 1) dónde está (nombre y coordenadas obligatorias) y 2) qué necesita (su primer
- * puesto, obligatorio). Todo se guarda al final: si se cancela en el paso 2 no queda un sitio a medias.
+ * Alta de un sitio en dos pasos (A-103): 1) dónde está (nombre y coordenadas obligatorias) y 2) cómo se vigila (de 1 a 3
+ * puestos, obligatorio). Todo se guarda al final: si se cancela en el paso 2 no queda un sitio a medias.
  */
 function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: () => void }) {
   const qc = useQueryClient();
   const formId = useId();
   const [paso, setPaso] = useState<1 | 2>(1);
   const sitio = useSitioForm(null);
-  const puesto = usePuestoForm(null, 'General');
+  const vigilancia = useVigilanciaForm();
 
   const crear = useMutation({
     mutationFn: async (data: SitioCrearInput) => {
@@ -58,8 +58,8 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
     },
     onError: (e) => {
       const campos = e instanceof ApiError ? e.fieldErrors : {};
-      const dePuesto = Object.entries(campos).filter(([k]) => k.startsWith('puesto'));
-      if (dePuesto.length > 0) puesto.setErrores(Object.fromEntries(dePuesto.map(([k, v]) => [k.replace(/^puesto\./, ''), v])));
+      const dePuesto = Object.values(Object.fromEntries(Object.entries(campos).filter(([k]) => k.startsWith('puesto'))));
+      if (dePuesto.length > 0) toast.error(dePuesto[0]);
       else if (sitio.form.aplicarErrorApi(e)) setPaso(1);
       else toast.error(mensajeDeError(e));
     },
@@ -69,8 +69,8 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
     const datos = sitio.form.validar(sitioSchema);
     if (!datos) return setPaso(1);
     if (paso === 1) return setPaso(2);
-    const primerPuesto = puesto.validar();
-    if (primerPuesto) crear.mutate({ ...datos, puesto: primerPuesto });
+    const puestos = vigilancia.validar();
+    if (puestos) crear.mutate({ ...datos, puestos });
   };
 
   return (
@@ -123,9 +123,9 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
           <SitioCampos estado={sitio} sitio={null} />
         ) : (
           <div className="space-y-4">
-            <PuestoCampos form={puesto} conNombre={false} />
+            <VigilanciaCampos form={vigilancia} />
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">
-              ¿Necesita más de un horario o zona, por ejemplo día y noche? Agrégalos después desde <strong>Cobertura</strong>.
+              ¿Necesita días distintos por horario, u otra zona del sitio? Ajústalo o agrégalo después desde <strong>Cobertura</strong>.
             </p>
           </div>
         )}

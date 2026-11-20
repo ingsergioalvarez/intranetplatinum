@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-19 #75 — Alta del sitio: «¿Cómo se vigila este sitio?» con tarjetas (A-105)
+
+- Cambiado: el paso 2 del alta ofrece **tarjetas con barra de 24 h** (Las 24 horas, Solo de día, Solo de noche, Día y noche, 3 turnos de 8 h, Otro horario). Una hora de arranque mueve todo el esquema; **guardias a la vez por cada horario**; días iguales para todos; resumen con lo que se crea y lo que hará el sistema. "Las 24 horas" no pide hora (se guarda desde las 00:00).
+- Cambiado: **el alta crea de 1 a 3 puestos** (nombres distintos); la API recibe `puestos[]` en vez de `puesto` (`POST /clientes/:id/sitios`). Los días distintos por puesto se ajustan en Cobertura (su revisión sigue pendiente).
+- Sin migración ni seed. Prueba nueva (varios puestos, vacío, repetidos, más de tres). Manual del supervisor actualizado.
+
 ### Sesión 2026-11-19 #74 — Formulario de qué necesita el sitio, más claro (A-104)
 
 - Cambiado: el paso 2 del alta y el modal del puesto **hacen preguntas** sobre el sitio: "¿En qué horario necesita vigilancia?" (atajos "24 / 12 / 8 horas" y "Otro horario"; **Empieza / Termina** en un menú de horas enteras, con "Horas en total" de apoyo), "¿Qué días?" y "¿Cuántos guardias a la vez?", con un **resumen en una línea**.

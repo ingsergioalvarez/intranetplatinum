@@ -500,7 +500,7 @@ En la ficha del cliente toca **"Agregar sitio"**. Se abre una ventana ancha de *
 
 **"Siguiente"** solo avanza si el nombre y las coordenadas están bien.
 
-**Paso 2: ¿Qué necesita el sitio?** Es el **primer puesto** del sitio (obligatorio) y pregunta **¿En qué horario necesita vigilancia?**, **¿Qué días?** y **¿Cuántos guardias a la vez?** (ver sección 19); no pide nombre. Si necesita más puestos (por ejemplo, día y noche), los agregas después desde **"Cobertura"**. Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias.
+**Paso 2: ¿Qué necesita el sitio?** Pregunta **"¿Cómo se vigila este sitio?"** (obligatorio) con tarjetas: **Las 24 horas**, **Solo de día**, **Solo de noche**, **Día y noche**, **3 turnos de 8 h** u **Otro horario**. Cada tarjeta dibuja una barrita de las 24 horas. Elige la hora en que empieza (los demás horarios la siguen solos), cuántos **guardias a la vez** quieres en cada horario (por ejemplo, 2 de día y 1 de noche) y qué días. Al final un **resumen** te dice qué se creó y qué hará el sistema. Se crean de 1 a 3 puestos (ver sección 19) con nombres como *Día*, *Noche*, *Mañana*, *Tarde* o *General*; los días son iguales para todos y, si necesitas otros, los ajustas por puesto desde **"Cobertura"**. "Las 24 horas" no pide hora. Si necesita más puestos (por ejemplo, día y noche), los agregas después desde **"Cobertura"**. Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias.
 
 > **IMPORTANTE:** **sin ubicación no hay geocerca**, por eso las coordenadas son obligatorias: sin ellas, las checadas del sitio saldrían con alerta.
 

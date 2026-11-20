@@ -61,8 +61,8 @@ export abstract class ClientesRepository extends BaseRepository<
   /** Sitios del cliente; `asignacionesVigentes` se calcula a la fecha `hoy`. */
   abstract listSitios(clienteId: number, hoy: string, incluirBaja?: boolean): Promise<Sitio[]>;
   abstract findSitio(id: number, hoy: string): Promise<Sitio | null>;
-  /** Crea el sitio junto con su primer puesto (A-103). */
-  abstract createSitio(clienteId: number, data: SitioGuardar, puesto: PuestoData): Promise<Sitio>;
+  /** Crea el sitio junto con sus puestos (A-103, A-105). */
+  abstract createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[]): Promise<Sitio>;
   abstract updateSitio(id: number, data: Partial<SitioGuardar>): Promise<void>;
   /** Baja del sitio y término (al día `hoy`) de sus asignaciones vigentes. */
   abstract softDeleteSitio(id: number, hoy: string): Promise<void>;
@@ -383,16 +383,16 @@ export class PrismaClientesRepository extends ClientesRepository {
     return s && toSitio(s);
   }
 
-  async createSitio(clienteId: number, data: SitioGuardar, puesto: PuestoData) {
+  async createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[]) {
     // Recién creado no tiene asignaciones: la fecha del conteo es irrelevante.
     return toSitio(
       await getPrisma().sitio.create({
-        // Todo sitio nace con su primer puesto: lo que necesita cubrir (A-102, A-103).
+        // Todo sitio nace con sus puestos: lo que necesita cubrir (A-102, A-103, A-105).
         data: {
           ...data,
           clienteId,
           puestos: {
-            create: { nombre: puesto.nombre, horas: puesto.horas, horaEntrada: puesto.horaEntrada, presentes: puesto.presentes, ...puestoADb(puesto.dias) },
+            create: puestos.map((p) => ({ nombre: p.nombre, horas: p.horas, horaEntrada: p.horaEntrada, presentes: p.presentes, ...puestoADb(p.dias) })),
           },
         },
         select: sitioSelect('1970-01-01'),

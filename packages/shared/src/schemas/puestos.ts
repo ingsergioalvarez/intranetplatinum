@@ -105,7 +105,19 @@ export interface EstadoSitio {
 /** Texto corto del horario de un puesto: "24 h · de 08:00 a 08:00". */
 export const textoVentana = (horas: number, horaEntrada: string) => `${horas} h · de ${horaEntrada} a ${horaSalida(horas, horaEntrada)}`;
 
-/** Alta de un sitio (A-103): sus datos y su primer puesto, que es obligatorio (ningún sitio nace sin requerimiento). */
-export const sitioCrearSchema = sitioSchema.extend({ puesto: puestoSchema });
+/** Puestos que puede crear el alta de un sitio: un horario, día y noche o tres turnos (A-105). */
+export const PUESTOS_ALTA_MAX = 3;
+
+/**
+ * Alta de un sitio (A-103, A-105): sus datos y sus puestos (de 1 a 3, con nombres distintos); es obligatorio al menos
+ * uno, porque ningún sitio nace sin requerimiento.
+ */
+export const sitioCrearSchema = sitioSchema.extend({
+  puestos: z
+    .array(puestoSchema, 'Define qué necesita el sitio')
+    .min(1, 'Define qué necesita el sitio')
+    .max(PUESTOS_ALTA_MAX, `Máximo ${PUESTOS_ALTA_MAX} puestos al crear el sitio`)
+    .refine((p) => new Set(p.map((x) => x.nombre.toLowerCase())).size === p.length, 'Los puestos deben llamarse distinto'),
+});
 export type SitioCrearInput = z.input<typeof sitioCrearSchema>;
 export type SitioCrearData = z.output<typeof sitioCrearSchema>;
