@@ -504,7 +504,7 @@ En la ficha del cliente toca **"Agregar sitio"**. Se abre una ventana ancha de *
 
 1. Toca un atajo para empezar: **"24 horas"**, **"Día"**, **"Noche"**, **"Día y noche"** o **"3 turnos"** (o **"En blanco"**). Se agregan a la lista y puedes tocar **"Editar"** para ajustarlos.
 2. Toca **"Agregar puesto"** para sumar más. Así puedes combinar, por ejemplo, **2 guardias las 24 horas** y **2 más de refuerzo de día de lunes a viernes**. Hasta **10 puestos**. Cada puesto se edita con **"Editar"** y se termina con **"Listo"**.
-3. Abajo, **"Guardias presentes en total, según la hora"** suma todos los puestos: para cada hora del día dice cuántos guardias hay. Los días con la misma suma se juntan (por ejemplo, "Lun a Vie" y "Sáb, Dom"). Úsalo para revisar que coincida con lo que pidió el cliente.
+3. Abajo, **"Cómo se cubre el día"** dibuja **una barra por puesto**, con el mismo color de su tarjeta y su número de guardias, y después **"Total de guardias presentes, según la hora"**, que suma todos los puestos (los días con la misma suma se juntan, por ejemplo "Lun a Vie" y "Sáb, Dom"). Úsalo para revisar que coincida con lo que pidió el cliente.
 4. El **resumen** dice cuántos puestos se crean y qué hará el sistema.
 
 Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias. La rotación de los guardias (24x24, 12x12) no se pone aquí: se hace al asignar guardias, desde **"Cobertura"**.
@@ -516,7 +516,7 @@ Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no que
 Toca el sitio en la ficha del cliente. Se abre con **dos pestañas**:
 
 - **"Datos del sitio"**: nombre, supervisor, ubicación, radio, referencias y dirección. Toca **"Guardar cambios"**.
-- **"Vigilancia"**: los puestos que ya tiene el sitio y la suma de guardias por hora. **"Editar"** y **"Agregar puesto"** abren la ventana del puesto y se guardan al momento. Quién cubre cada puesto se asigna desde **"Cobertura"**.
+- **"Vigilancia"**: los puestos que ya tiene el sitio y las barras de cobertura por hora. **"Editar"** y **"Agregar puesto"** abren la ventana del puesto y se guardan al momento. Quién cubre cada puesto se asigna desde **"Cobertura"**.
 
 Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de guardias y dejan de verlo. **"Reactivar sitio"** lo regresa, pero hay que **asignar de nuevo** a los guardias. **Eliminar** un sitio lo hace solo el administrador.
 

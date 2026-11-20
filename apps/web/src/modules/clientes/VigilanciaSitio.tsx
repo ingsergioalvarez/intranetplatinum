@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Pencil, Plus } from 'lucide-react';
 import { type Puesto, type Sitio } from '@platinum/shared';
-import { Button, Spinner } from '../../components/ui';
+import { Button, Spinner, cn } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { sitiosService } from './clientes.service';
-import { textoPuesto } from './puestoTexto';
+import { colorPuesto, textoPuesto } from './puestoTexto';
 import { SumaGuardias } from './SumaGuardias';
 
 /**
@@ -35,11 +35,14 @@ export function VigilanciaSitio({
 
       <div className="space-y-2">
         <p className="text-sm font-medium text-slate-700">Puestos del sitio</p>
-        {puestos.data.map((p) => (
+        {puestos.data.map((p, i) => (
           <div key={p.id} className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 p-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">{p.nombre}</p>
-              <p className="text-sm text-slate-600">{textoPuesto(p)}</p>
+            <div className="flex min-w-0 gap-3">
+              <span className={cn('w-1.5 shrink-0 self-stretch rounded-full', colorPuesto(i))} aria-hidden />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-slate-900">{p.nombre}</p>
+                <p className="text-sm text-slate-600">{textoPuesto(p)}</p>
+              </div>
             </div>
             {!readOnly && (
               <Button variant="ghost" size="sm" icon={<Pencil className="size-4" />} aria-label={`Editar ${p.nombre}`} onClick={() => onEditar(p)}>

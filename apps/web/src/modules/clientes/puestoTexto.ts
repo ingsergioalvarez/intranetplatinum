@@ -59,3 +59,18 @@ export function gruposDeSemana(puestos: PuestoVista[]): GrupoSemana[] {
     horas: firma.split(',').map(Number),
   }));
 }
+
+/** Un color por puesto (el mismo en su tarjeta y en la barra del día); se repite pasado el décimo. */
+export const COLORES_PUESTO = [
+  'bg-amber-400',
+  'bg-indigo-600',
+  'bg-emerald-500',
+  'bg-rose-500',
+  'bg-sky-500',
+  'bg-orange-500',
+  'bg-violet-500',
+  'bg-teal-600',
+  'bg-lime-500',
+  'bg-fuchsia-500',
+];
+export const colorPuesto = (i: number) => COLORES_PUESTO[i % COLORES_PUESTO.length];

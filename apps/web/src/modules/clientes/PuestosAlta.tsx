@@ -3,7 +3,7 @@ import { PUESTOS_ALTA_MAX, textoDias, type PuestoData } from '@platinum/shared';
 import { Button, cn } from '../../components/ui';
 import { ATAJOS } from './atajosPuestos';
 import { PuestoCampos } from './PuestoCampos';
-import { textoPuesto, textoRango } from './puestoTexto';
+import { colorPuesto, textoPuesto, textoRango } from './puestoTexto';
 import { SumaGuardias } from './SumaGuardias';
 import type { PuestosAltaEstado } from './usePuestosAlta';
 import { usePuestoForm } from './usePuestoForm';
@@ -79,9 +79,12 @@ export function PuestosAlta({ estado }: { estado: PuestosAltaEstado }) {
             <EditorPuesto key={i} inicial={p} otros={nombres(i)} onListo={(d) => guardar(i, d)} onCancelar={() => setEditando(null)} />
           ) : (
             <div key={i} className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 p-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-900">{p.nombre}</p>
-                <p className="text-sm text-slate-600">{textoPuesto(p)}</p>
+              <div className="flex min-w-0 gap-3">
+                <span className={cn('w-1.5 shrink-0 self-stretch rounded-full', colorPuesto(i))} aria-hidden />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-900">{p.nombre}</p>
+                  <p className="text-sm text-slate-600">{textoPuesto(p)}</p>
+                </div>
               </div>
               <div className="flex shrink-0 gap-1">
                 <Button variant="ghost" size="sm" icon={<Pencil className="size-4" />} aria-label={`Editar ${p.nombre}`} onClick={() => setEditando(i)}>

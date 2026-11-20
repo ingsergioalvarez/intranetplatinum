@@ -5,6 +5,11 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #77 — Barra del día por puesto (A-107)
+
+- Cambiado: la barra de guardias del sitio (paso 2 del alta y pestaña Vigilancia) muestra **una fila por puesto**, con su número de guardias y **su propio color**, que es el mismo de la barrita en su tarjeta de la lista. Debajo queda el **total** por hora (los días con la misma suma se juntan), así se ve qué parte del día pone cada puesto y no solo la suma.
+- Solo pantalla: sin migración, sin seed, sin cambios de API. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #76 — Paso 2 del alta como lista de puestos y pestaña Vigilancia (A-106)
 
 - Cambiado: el paso 2 del alta (y la edición del sitio) es una **lista de puestos**: atajos (24 horas, Día, Noche, Día y noche, 3 turnos, En blanco) que la llenan; cada puesto con su nombre, horario, días y guardias a la vez, así se pueden combinar (por ejemplo, 2 guardias las 24 horas y 2 de refuerzo de día). **Hasta 10 puestos** por sitio (la API ya aceptaba la lista; el tope pasó de 3 a 10). Sustituye las tarjetas de A-105 (se retiraron `VigilanciaCampos` y `useVigilanciaForm`).
