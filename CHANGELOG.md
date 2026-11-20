@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #80 — Suplencias desde el día (A-111)
+
+- Cambiado: el detalle de un día con hueco (en "Esta semana") tiene **"Cubrir este hueco"**, que abre "Enviar a cubrir" con el puesto, el día y el horario del hueco ya puestos; solo falta elegir quién cubre y el motivo.
+- Cambiado: bajo "Esta semana" aparece **"Suplencias próximas"** (solo si hay) con "Cancelar". "Enviar a cubrir" de Asistencia e Inicio no cambia.
+- Quitado del modal Cobertura: la pestaña **"Coberturas"** y la casilla **"Ver terminadas"** (la información histórica irá en el Historial del sitio, A-112).
+- Registradas en el PLAN: A-110 (asignar guardia en una ventana, en espera), A-112 (Historial del sitio) y A-113 (calendario con puestos).
+- Solo pantalla: sin migración ni seed. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #79 — Cobertura del sitio, acomodo (A-109)
 
 - Cambiado: la semana de Cobertura ocupa **todo el ancho** (antes los días quedaban pegados a la derecha) y suma la columna **"Guardias"** con cuántos guardias pide cada puesto; las tarjetas de puesto son más cortas (color, nombre, horario y estado arriba; "N de M guardias asignados", "Sin cubrir N días" y "Faltan N" abajo).

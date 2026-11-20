@@ -35,6 +35,7 @@ export function EnviarCubrirModal({
   horaInicio = '',
   horas = 12,
   cubreA = null,
+  puestoNombre,
   onClose,
 }: {
   sitio: { id: number; nombre: string };
@@ -43,6 +44,8 @@ export function EnviarCubrirModal({
   horas?: number | null;
   /** Guardia al que se cubre (si es por su falta). */
   cubreA?: { id: number; nombre: string } | null;
+  /** Puesto del sitio cuyo hueco se cubre (A-111). */
+  puestoNombre?: string;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -126,7 +129,9 @@ export function EnviarCubrirModal({
       <FormModal
         title={`Enviar a cubrir ${sitio.nombre}`}
         description={
-          cubreA ? `En lugar de ${cubreA.nombre}` : 'Un turno o unos días; su sitio queda en pausa'
+          cubreA
+            ? `En lugar de ${cubreA.nombre}`
+            : `${puestoNombre ? `Para el puesto «${puestoNombre}». ` : ''}Un turno o unos días; su sitio queda en pausa`
         }
         onClose={onClose}
         onSubmit={onSubmit}

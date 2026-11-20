@@ -4,6 +4,14 @@ import { puestoRequiereDia, type Puesto } from '@platinum/shared';
 export const diaLargo = (f: string) =>
   new Intl.DateTimeFormat('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${f}T12:00:00`));
 
+/** Horario del hueco de un puesto un día (su primer tramo sin cubrir) para precargar "Enviar a cubrir". */
+export function datosDelHueco(p: Puesto, fecha: string): { horaInicio: string; horas: number } {
+  const tramo = p.huecos.find((h) => h.fecha === fecha)?.tramos[0];
+  if (!tramo) return { horaInicio: p.horaEntrada ?? '', horas: p.horas ?? 12 };
+  const min = (minutos(tramo.hasta) - minutos(tramo.desde) + 1440) % 1440 || 1440;
+  return { horaInicio: tramo.desde, horas: Math.min(24, Math.max(1, Math.ceil(min / 60))) };
+}
+
 export type EstadoDia = 'cubierto' | 'a_medias' | 'sin_cubrir' | 'no_aplica';
 
 const minutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));

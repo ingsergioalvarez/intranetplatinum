@@ -21,7 +21,6 @@ import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import {
   Badge,
   Button,
-  Checkbox,
   ConfirmDialog,
   EmptyState,
   Modal,
@@ -39,7 +38,9 @@ import { AsignarTurnoModal, Avatar } from './AsignarTurnoModal';
 import { clientesService, sitiosService } from './clientes.service';
 import { CoberturasDelSitio } from './CoberturasDelSitio';
 import { DiaPuestoModal } from './DiaPuestoModal';
+import { EnviarCubrirModal } from './EnviarCubrirModal';
 import { colorPuesto } from './puestoTexto';
+import { datosDelHueco } from './semanaPuestos';
 import { SemanaCobertura } from './SemanaCobertura';
 
 function estadoAsignacion(a: Asignacion, hoy: string): { label: string; tone: BadgeTone } {
@@ -80,19 +81,18 @@ export function CoberturaSitioModal({
   const qc = useQueryClient();
   const hoy = hoyLocal();
   const editable = puedeEditar && !sitio.deletedAt;
-  const [pestana, setPestana] = useState<'puestos' | 'coberturas'>('puestos');
-  const [historial, setHistorial] = useState(false);
   const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo; existentes: Asignacion[]; puestoId: number | null } | null>(null);
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
   const [verDia, setVerDia] = useState<{ puesto: Puesto; fecha: string } | null>(null);
+  const [cubriendo, setCubriendo] = useState<{ puesto: Puesto; fecha: string } | null>(null);
   const [legado, setLegado] = useState<Asignacion | null>(null);
   const [quitar, setQuitar] = useState<Asignacion | null>(null);
   const [eliminar, setEliminar] = useState<Asignacion | null>(null);
   const esAdmin = useAuthStore((s) => s.user?.rol === ROLES.ADMIN);
 
   const asignaciones = useQuery({
-    queryKey: sitiosService.keys.guardias(sitio.id, historial),
-    queryFn: () => sitiosService.asignaciones(sitio.id, historial),
+    queryKey: sitiosService.keys.guardias(sitio.id, false),
+    queryFn: () => sitiosService.asignaciones(sitio.id, false),
   });
   const turnos = useQuery({ queryKey: turnosService.keys.all, queryFn: turnosService.list });
   const puestos = useQuery({ queryKey: sitiosService.keys.puestos(sitio.id), queryFn: () => sitiosService.puestos(sitio.id) });
@@ -261,7 +261,7 @@ export function CoberturaSitioModal({
         description={
           sitio.deletedAt
             ? 'Sitio dado de baja'
-            : 'Aquí asignas guardias a lo que el sitio necesita. Los puestos se definen en la pestaña Vigilancia del sitio. Cada guardia sigue su propio horario.'
+            : 'Aquí asignas guardias a lo que el sitio necesita y cubres los huecos. Los puestos se definen en la pestaña Vigilancia del sitio. Cada guardia sigue su propio horario.'
         }
         footer={
           <Button variant="secondary" onClick={onClose}>
@@ -269,41 +269,14 @@ export function CoberturaSitioModal({
           </Button>
         }
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium" role="tablist">
-            {(['puestos', 'coberturas'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                role="tab"
-                aria-selected={pestana === p}
-                onClick={() => setPestana(p)}
-                className={cn(
-                  'rounded-md px-4 py-2',
-                  pestana === p ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600',
-                )}
-              >
-                {p === 'puestos' ? 'Puestos' : 'Coberturas'}
-              </button>
-            ))}
-          </div>
-          <Checkbox
-            label="Ver terminadas"
-            checked={historial}
-            onChange={(e) => setHistorial(e.target.checked)}
-            className="py-0"
-          />
-        </div>
-
-        {pestana === 'coberturas' ? (
-          <CoberturasDelSitio sitio={sitio} editable={editable} />
-        ) : asignaciones.isPending ? (
+        {asignaciones.isPending ? (
           <div className="flex justify-center py-8 text-brand-600">
             <Spinner className="size-6" />
           </div>
-        ) : pestana === 'puestos' ? (
+        ) : (
           <div className="space-y-4">
             <SemanaCobertura puestos={puestos.data ?? []} hoy={hoy} sitioId={sitio.id} onDia={(puesto, fecha) => setVerDia({ puesto, fecha })} />
+            <CoberturasDelSitio sitio={sitio} editable={editable} />
             {puestos.data?.length === 0 && (
               <EmptyState
                 icon={<Clock className="size-9" />}
@@ -386,7 +359,7 @@ export function CoberturaSitioModal({
               </section>
             )}
           </div>
-        ) : null}
+        )}
       </Modal>
 
       {eligiendo && (
@@ -418,7 +391,24 @@ export function CoberturaSitioModal({
             setVerDia(null);
             setEligiendo({ puesto });
           }}
+          onCubrir={() => {
+            const dia = verDia;
+            setVerDia(null);
+            setCubriendo(dia);
+          }}
           onClose={() => setVerDia(null)}
+        />
+      )}
+      {cubriendo && (
+        <EnviarCubrirModal
+          sitio={sitio}
+          fecha={cubriendo.fecha}
+          puestoNombre={cubriendo.puesto.nombre}
+          {...datosDelHueco(cubriendo.puesto, cubriendo.fecha)}
+          onClose={() => {
+            setCubriendo(null);
+            refrescar();
+          }}
         />
       )}
       {legado && (

@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { Plus, Shuffle } from 'lucide-react';
 import { MOTIVO_HUECO_LABEL, horaLegible, textoVentana, type Puesto } from '@platinum/shared';
 import { Badge, Button, Modal, type BadgeTone } from '../../components/ui';
 import { diaLargo, estadoDelDia, type EstadoDia } from './semanaPuestos';
@@ -20,6 +20,7 @@ export function DiaPuestoModal({
   guardias,
   puedeAsignar,
   onAsignar,
+  onCubrir,
   onClose,
 }: {
   puesto: Puesto;
@@ -28,6 +29,8 @@ export function DiaPuestoModal({
   guardias: { nombre: string; turno: string }[];
   puedeAsignar: boolean;
   onAsignar: () => void;
+  /** Mandar a otro guardia a cubrir el hueco de ese día (suplencia). */
+  onCubrir: () => void;
   onClose: () => void;
 }) {
   const estado = estadoDelDia(puesto, fecha);
@@ -45,6 +48,11 @@ export function DiaPuestoModal({
       }
       footer={
         <>
+          {puedeAsignar && hueco && (
+            <Button variant="secondary" icon={<Shuffle className="size-4" />} onClick={onCubrir}>
+              Cubrir este hueco
+            </Button>
+          )}
           {puedeAsignar && (
             <Button variant="secondary" icon={<Plus className="size-4" />} onClick={onAsignar}>
               Asignar guardia
@@ -85,7 +93,6 @@ export function DiaPuestoModal({
             <p className="mt-1 text-xs">Causa: {MOTIVO_HUECO_LABEL[hueco.motivo]}</p>
           </div>
         )}
-        <p className="text-xs text-slate-500">Para cubrir solo ese día con otro guardia, usa la pestaña Coberturas.</p>
       </div>
     </Modal>
   );

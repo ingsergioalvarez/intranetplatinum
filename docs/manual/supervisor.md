@@ -522,9 +522,9 @@ Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de
 
 ## 19. Puestos del sitio y asignar guardias
 
-En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"** con dos pestañas: **"Puestos"** y **"Coberturas"**. Aquí **asignas guardias a lo que el sitio necesita**; los puestos se definen en la pestaña **"Vigilancia"** del sitio. La casilla **"Ver terminadas"** muestra el historial.
+En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"**. Aquí **asignas guardias a lo que el sitio necesita** y **cubres los huecos**; los puestos se definen en la pestaña **"Vigilancia"** del sitio.
 
-**"Esta semana"** (arriba de la pestaña Puestos) muestra una fila por puesto, con una columna **"Guardias"** (cuántos guardias pide a la vez) y un cuadro por cada uno de los próximos 7 días: **verde con palomita** = cubierto, **amarillo con triángulo** = a medias, **rojo con X** = sin cubrir y **gris** = ese día no se cubre. Toca un cuadro para ver el día de ese puesto: quiénes están asignados, qué horas faltan y **por qué**, con el botón **"Asignar guardia"**. El enlace **"Ver calendario"** abre el calendario mensual de cobertura, donde cada franja lleva el nombre del puesto que la pide.
+**"Esta semana"** (arriba del modal) muestra una fila por puesto, con una columna **"Guardias"** (cuántos guardias pide a la vez) y un cuadro por cada uno de los próximos 7 días: **verde con palomita** = cubierto, **amarillo con triángulo** = a medias, **rojo con X** = sin cubrir y **gris** = ese día no se cubre. Toca un cuadro para ver el día de ese puesto: quiénes están asignados, qué horas faltan y **por qué**, con los botones **"Cubrir este hueco"** (solo si falta cubrir) y **"Asignar guardia"**. El enlace **"Ver calendario"** abre el calendario mensual de cobertura, donde cada franja lleva el nombre del puesto que la pide.
 
 ### Puestos: lo que el sitio necesita cubrir
 
@@ -578,9 +578,11 @@ En el renglón de la asignación toca **"Quitar"**:
 
 Eliminar una asignación del todo lo hace solo el administrador.
 
-### Coberturas del sitio
+### Cubrir un hueco (suplencias)
 
-En la pestaña **"Coberturas"** ves quién cubre el sitio y puedes **"Enviar a cubrir"** (sección 4) o **"Cancelar"** una cobertura (se avisa al guardia).
+Una **suplencia** manda a un guardia a cubrir un hueco de un puesto en unos días, por una falta, incapacidad o evento. Para planearla, toca en **"Esta semana"** el día en rojo o amarillo y luego **"Cubrir este hueco"**: se abre **"Enviar a cubrir"** (sección 4) con el puesto, el día y el horario ya puestos. Solo eliges **quién cubre** y escribes el **motivo**. Si el mismo día alguien no llegó, también puedes hacerlo desde **Inicio** o **Asistencia**.
+
+Las suplencias que ya están programadas aparecen bajo **"Esta semana"**, en **"Suplencias próximas"**, con el botón **"Cancelar"** (se avisa al guardia). Las asignaciones que ya terminaron se verán en el historial del sitio.
 
 Al supervisor del sitio (y, si no tiene, al administrador) le llega un aviso en la campanita cuando un turno va a quedar **sin cubrir en los próximos 14 días**.
 
