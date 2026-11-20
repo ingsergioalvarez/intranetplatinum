@@ -29,7 +29,7 @@ export function TodosLosSitios({
               <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
                 <div className="min-w-0">
                   <h3 className="truncate font-semibold text-slate-900">{s.sitio.nombre}</h3>
-                  <p className="truncate text-xs text-slate-500">{s.turnos.map((t) => t.etiqueta).join(' · ')}</p>
+                  <p className="truncate text-xs text-slate-500">{s.turnos.map((t) => (t.puestos.length > 0 ? t.puestos.map((p) => p.nombre).join(' / ') : t.etiqueta)).join(' · ')}</p>
                 </div>
                 {huecos > 0 ? (
                   <span className="shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">

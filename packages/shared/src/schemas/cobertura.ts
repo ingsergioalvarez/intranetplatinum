@@ -58,6 +58,8 @@ export interface TurnoCobertura {
   horaInicio: string;
   horas: number;
   etiqueta: string;
+  /** Puestos del sitio que piden esta franja (A-113); vacío si solo viene de asignaciones anteriores a los puestos. */
+  puestos: { id: number; nombre: string; /** Posición entre los puestos del sitio: da su color. */ orden: number }[];
 }
 
 export interface GuardiaCobertura {

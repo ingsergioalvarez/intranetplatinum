@@ -1,5 +1,6 @@
 import { ESTADO_COBERTURA_LABEL, type CoberturaSitio, type TurnoDiaCobertura } from '@platinum/shared';
 import { cn } from '../../components/ui';
+import { colorPuesto } from '../clientes/puestoTexto';
 import { EstadoIcono } from './EstadoIcono';
 import { ESTILO_ESTADO, numeroDia, peorEstado, primerNombre, semanasDelMes } from './estados';
 
@@ -67,17 +68,24 @@ export function CalendarioMes({
                   <span className={cn('text-xs font-semibold text-slate-700', fecha === hoy && 'text-brand-700')}>
                     {numeroDia(fecha)}
                   </span>
-                  {turnos.map((t) => (
-                    <span key={t.clave} className="flex min-w-0 items-center gap-1 text-[11px] leading-tight">
-                      <EstadoIcono estado={t.estado} />
-                      <span className={cn('hidden min-w-0 truncate sm:inline', ESTILO_ESTADO[t.estado].texto)}>
-                        {varios && t.estado !== 'sin_turno' && (
-                          <span className="mr-1 text-slate-400">{data.turnos.find((x) => x.clave === t.clave)?.horaInicio}</span>
-                        )}
-                        {textoTurno(t)}
+                  {turnos.map((t) => {
+                    const franja = data.turnos.find((x) => x.clave === t.clave);
+                    const puestos = franja?.puestos ?? [];
+                    return (
+                      <span key={t.clave} className="flex min-w-0 items-center gap-1 text-[11px] leading-tight">
+                        {puestos.length > 0 && <span className={cn('size-2 shrink-0 rounded-full', colorPuesto(puestos[0].orden))} aria-hidden />}
+                        <EstadoIcono estado={t.estado} />
+                        <span className={cn('hidden min-w-0 truncate sm:inline', ESTILO_ESTADO[t.estado].texto)}>
+                          {puestos.length > 0 ? (
+                            <span className="mr-1 font-medium text-slate-700">{puestos.map((p) => p.nombre).join(' / ')}</span>
+                          ) : (
+                            varios && t.estado !== 'sin_turno' && <span className="mr-1 text-slate-400">{franja?.horaInicio}</span>
+                          )}
+                          {t.estado === 'sin_cubrir' && puestos.length > 0 ? '' : textoTurno(t)}
+                        </span>
                       </span>
-                    </span>
-                  ))}
+                    );
+                  })}
                 </button>
               );
             })}

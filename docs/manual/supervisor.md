@@ -294,12 +294,12 @@ Al guardia le llega **"Plan confirmado"** con lo que debe hacer. Si pasa de la h
 
 Entra a **Asistencia → "Calendario"**. Te dice **quién cubre cada turno y dónde hay huecos**.
 
-- **"Por sitio":** elige el **"Sitio"** y ve el mes. La casilla **"Solo huecos"** apaga los días sin problema.
-- **"Todos los sitios":** los próximos 14 días de todos tus sitios. Trae un globo rojo con los turnos sin cubrir.
+- **"Por sitio":** elige el **"Sitio"** y ve el mes. Cada día tiene **una línea por puesto**, con un punto del **color del puesto** (el mismo de su tarjeta en Vigilancia y en Cobertura), su nombre y el símbolo de su estado. Si dos puestos piden el mismo horario salen juntos (por ejemplo, *Día / Refuerzo*). En el celular solo se ven el punto y el símbolo; el nombre aparece al tocar el día. Las asignaciones anteriores a los puestos siguen saliendo con su hora, sin punto. La casilla **"Solo huecos"** apaga los días sin problema.
+- **"Todos los sitios":** los próximos 14 días de todos tus sitios, con el nombre de sus puestos. Trae un globo rojo con los turnos sin cubrir.
 
 **Símbolos:** **Cubierto**, **Cobertura**, **Con horas extra**, **Sin cubrir**, **Sin registro**, **Sin turno**.
 
-Toca un día para ver sus turnos y quién está programado, presente o ausente. Si un turno está **"Sin cubrir"** y es de hoy en adelante, toca **"Asignar quién cubre"** (abre la misma ventana de la sección 4).
+Toca un día para ver sus puestos (con su color y horario) y quién está programado, presente o ausente. Si un turno está **"Sin cubrir"** y es de hoy en adelante, toca **"Asignar quién cubre"** (abre la misma ventana de la sección 4).
 
 La app te avisa con **"Turno sin cubrir"** cuando un sitio tendrá turnos sin guardia en los próximos 7 días.
 

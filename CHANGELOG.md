@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #82 — Calendario de cobertura con puestos (A-113)
+
+- Cambiado: en el calendario de cobertura (Por sitio) cada línea de un día lleva el **punto de color del puesto** y su **nombre** en vez de la hora suelta; si dos puestos piden el mismo horario salen juntos ("Día / Refuerzo"). En celular se ve el punto y el símbolo. El detalle del día muestra el color junto al puesto y su horario.
+- Cambiado: "Todos los sitios" nombra los puestos de cada sitio en vez de listar horas.
+- Interno: cada franja del calendario trae ahora los puestos que la piden (`puestos`: id, nombre y posición, que da el color); la franja que solo viene de asignaciones anteriores a los puestos sigue con su hora y sin punto.
+- Pendiente (aviso): el calendario todavía no cuenta cuántos guardias a la vez pide el puesto, así que un puesto de 2 con 1 guardia sale "Cubierto" aquí y "A medias" en Cobertura.
+- Sin migración ni seed. 2 pruebas nuevas. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #81 — Bitácora del sitio (A-112)
 
 - Añadido: tercera pestaña del sitio, **"Bitácora"** (solo lectura): **"Quién está y quién estuvo"** (guardia o grupo, puesto, turno, desde y hasta, con Vigente / Programada / Terminada) y **"Cambios"**, la línea de lo que ha pasado en el sitio (alta, edición, baja, supervisor, puestos creados, cambiados con antes y después o eliminados, guardias asignados, terminados, cancelados o eliminados, suplencias creadas o canceladas), con filtros por tipo y "Ver más".

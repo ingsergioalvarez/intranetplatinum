@@ -86,7 +86,21 @@ export class PrismaCoberturaRepository extends CoberturaRepository {
       },
       select: { id: true, nombre: true, horas: true, horaEntrada: true, diasTipo: true, diasSemana: true, sitio: { select: { id: true, nombre: true } } },
     });
+    // El color de un puesto sale de su posición entre todos los del sitio (con o sin horario), igual que en Cobertura.
+    const todos = await getPrisma().puesto.findMany({
+      where: { deletedAt: null, sitioId: { in: [...new Set(rows.map((r) => r.sitio.id))] } },
+      select: { id: true, sitioId: true },
+      orderBy: { id: 'asc' },
+    });
+    const orden = new Map<number, number>();
+    const porSitio = new Map<number, number>();
+    for (const t of todos) {
+      const n = porSitio.get(t.sitioId) ?? 0;
+      orden.set(t.id, n);
+      porSitio.set(t.sitioId, n + 1);
+    }
     return rows.map((r) => ({
+      orden: orden.get(r.id) ?? 0,
       id: r.id,
       sitio: r.sitio,
       nombre: r.nombre,

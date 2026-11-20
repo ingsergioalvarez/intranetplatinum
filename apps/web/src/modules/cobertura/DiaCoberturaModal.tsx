@@ -6,7 +6,8 @@ import {
   type TurnoDiaCobertura,
 } from '@platinum/shared';
 import { Shuffle } from 'lucide-react';
-import { Badge, Button, Modal } from '../../components/ui';
+import { Badge, Button, Modal, cn } from '../../components/ui';
+import { colorPuesto } from '../clientes/puestoTexto';
 import { ESTILO_ESTADO, diaLargo } from './estados';
 
 const MOTIVO: Record<NonNullable<TurnoDiaCobertura['motivo']>, string> = {
@@ -49,7 +50,10 @@ export function DiaCoberturaModal({
             return (
               <li key={t.clave} className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{turno.etiqueta}</span>
+                  <span className="flex min-w-0 items-center gap-2 font-semibold text-slate-900">
+                    {turno.puestos.length > 0 && <span className={cn('size-2.5 shrink-0 rounded-full', colorPuesto(turno.puestos[0].orden))} aria-hidden />}
+                    <span className="truncate">{turno.etiqueta}</span>
+                  </span>
                   <Badge tone={ESTILO_ESTADO[t.estado].tono}>{ESTADO_COBERTURA_LABEL[t.estado]}</Badge>
                 </div>
                 {t.motivo && <p className="mt-1 text-sm text-red-700">{MOTIVO[t.motivo]}</p>}

@@ -218,6 +218,19 @@ describe('calendario de cobertura con puestos (A-102)', () => {
     expect(r.turnos.map((t) => t.etiqueta)).toEqual(['Día / Refuerzo · 8:00 a.m. · 12 h', 'Noche · 8:00 p.m. · 12 h']);
   });
 
+  it('cada franja dice qué puestos la piden y en qué posición va cada uno (A-113)', () => {
+    const r = calcular([
+      puesto({ id: 7, nombre: 'Día', horas: 12, horaEntrada: '08:00', orden: 0 }),
+      puesto({ id: 9, nombre: 'Noche', horas: 12, horaEntrada: '20:00', orden: 2 }),
+    ]);
+    expect(r.turnos.map((t) => t.puestos)).toEqual([[{ id: 7, nombre: 'Día', orden: 0 }], [{ id: 9, nombre: 'Noche', orden: 2 }]]);
+  });
+
+  it('una franja que solo viene de asignaciones anteriores no trae puestos (A-113)', () => {
+    const r = calcular([], [juan()]);
+    expect(r.turnos.map((t) => t.puestos)).toEqual([[]]);
+  });
+
   it('un puesto de lunes a viernes no exige sábado ni domingo', () => {
     const r = calcular([puesto({ dias: { tipo: 'semanal', semana: [1, 2, 3, 4, 5] } })]);
     const estado = (f: string) => r.dias.find((d) => d.fecha === f)!.turnos[0].estado;

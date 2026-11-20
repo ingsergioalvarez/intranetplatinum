@@ -40,6 +40,8 @@ export interface PuestoCobertura {
   horas: number;
   horaEntrada: string;
   dias: DiasPuesto;
+  /** Posición entre todos los puestos del sitio (A-113): le da su color en pantalla. */
+  orden?: number;
 }
 
 export interface EntradaCobertura {
@@ -90,24 +92,24 @@ function franjasDe(turnos: TurnoProgramado[], puestos: PuestoCobertura[] = []): 
       durMin: dur,
       base,
       etiqueta: `${horaLegible(t.patron.horaInicio)} · ${horas} h`,
+      puestos: [],
     });
   }
   // Cada puesto con horario es una franja que el sitio exige (A-102); la franja lleva el nombre de los puestos que la piden (A-108).
-  const nombresDe = new Map<string, string[]>();
   for (const p of puestos) {
     const durMin = p.horas * 60;
     const clave = claveDe(p.horaEntrada, durMin);
-    nombresDe.set(clave, [...(nombresDe.get(clave) ?? []), p.nombre]);
-    const actual = mapa.get(clave);
-    if (actual) {
-      actual.base = true;
-      continue;
+    let franja = mapa.get(clave);
+    if (franja) {
+      franja.base = true;
+    } else {
+      franja = { clave, horaInicio: p.horaEntrada, horas: p.horas, durMin, base: true, etiqueta: `${horaLegible(p.horaEntrada)} · ${p.horas} h`, puestos: [] };
+      mapa.set(clave, franja);
     }
-    mapa.set(clave, { clave, horaInicio: p.horaEntrada, horas: p.horas, durMin, base: true, etiqueta: `${horaLegible(p.horaEntrada)} · ${p.horas} h` });
+    franja.puestos.push({ id: p.id, nombre: p.nombre, orden: p.orden ?? 0 });
   }
-  for (const [clave, nombres] of nombresDe) {
-    const f = mapa.get(clave)!;
-    f.etiqueta = `${nombres.join(' / ')} · ${f.etiqueta}`;
+  for (const f of mapa.values()) {
+    if (f.puestos.length > 0) f.etiqueta = `${f.puestos.map((p) => p.nombre).join(' / ')} · ${f.etiqueta}`;
   }
   return [...mapa.values()].sort((a, b) => minutosDe(a.horaInicio) - minutosDe(b.horaInicio) || a.durMin - b.durMin);
 }
@@ -212,7 +214,7 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
     sitio: e.sitio,
     desde: e.desde,
     hasta: e.hasta,
-    turnos: franjas.map(({ clave, horaInicio, horas, etiqueta }) => ({ clave, horaInicio, horas, etiqueta })),
+    turnos: franjas.map(({ clave, horaInicio, horas, etiqueta, puestos: delPuesto }) => ({ clave, horaInicio, horas, etiqueta, puestos: delPuesto })),
     dias,
   };
 }
