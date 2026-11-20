@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #81 — Bitácora del sitio (A-112)
+
+- Añadido: tercera pestaña del sitio, **"Bitácora"** (solo lectura): **"Quién está y quién estuvo"** (guardia o grupo, puesto, turno, desde y hasta, con Vigente / Programada / Terminada) y **"Cambios"**, la línea de lo que ha pasado en el sitio (alta, edición, baja, supervisor, puestos creados, cambiados con antes y después o eliminados, guardias asignados, terminados, cancelados o eliminados, suplencias creadas o canceladas), con filtros por tipo y "Ver más".
+- Añadido: `GET /sitios/:id/bitacora` (permiso de ver clientes; el supervisor solo ve los de su cartera; 404 si el sitio no existe). Se arma con la tabla de auditoría, sin tabla nueva.
+- Cambiado: la auditoría de suplencias guarda ahora el sitio (`sitioId`) y la de editar una asignación guarda a quién pertenece (`destinatario`), para que la bitácora los pueda mostrar. Las suplencias y terminaciones **anteriores a este cambio no aparecen** en "Cambios" (siguen en la tabla de guardias, con sus fechas).
+- Nombre: "Bitácora" a petición del usuario. Ya existe la bitácora de cada guardia (otro lugar); esta es la del sitio.
+- Sin migración ni seed. 7 pruebas nuevas. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #80 — Suplencias desde el día (A-111)
 
 - Cambiado: el detalle de un día con hueco (en "Esta semana") tiene **"Cubrir este hueco"**, que abre "Enviar a cubrir" con el puesto, el día y el horario del hueco ya puestos; solo falta elegir quién cubre y el motivo.

@@ -15,6 +15,7 @@ export * from './schemas/c2';
 export * from './schemas/asistencia';
 export * from './schemas/turnos';
 export * from './schemas/puestos';
+export * from './schemas/bitacoraSitio';
 export * from './schemas/bitacora';
 export * from './schemas/medidas';
 export * from './schemas/coberturas';

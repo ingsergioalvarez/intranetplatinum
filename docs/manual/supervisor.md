@@ -513,10 +513,11 @@ Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no que
 
 ### Editar un sitio
 
-Toca el sitio en la ficha del cliente. Se abre con **dos pestañas**:
+Toca el sitio en la ficha del cliente. Se abre con **tres pestañas**:
 
 - **"Datos del sitio"**: nombre, supervisor, ubicación, radio, referencias y dirección. Toca **"Guardar cambios"**.
 - **"Vigilancia"**: los puestos que ya tiene el sitio y las barras de cobertura por hora. **"Editar"** y **"Agregar puesto"** abren la ventana del puesto y se guardan al momento. Quién cubre cada puesto se asigna desde **"Cobertura"**.
+- **"Bitácora"**: solo lectura. Arriba, **"Quién está y quién estuvo"**: cada guardia o grupo con su puesto, su turno y desde cuándo (y hasta cuándo, si ya terminó), con la etiqueta **Vigente**, **Programada** o **Terminada**. Abajo, **"Cambios"**: la línea de lo que ha pasado en el sitio, de lo más reciente a lo más viejo, con quién lo hizo y cuándo (se creó el sitio, se editó, cambió el supervisor, se creó o cambió un puesto, se asignó o quitó a un guardia, hubo una suplencia). Los botones **Todo**, **Sitio**, **Puestos**, **Guardias** y **Suplencias** filtran la lista, y **"Ver más"** trae los cambios anteriores.
 
 Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de guardias y dejan de verlo. **"Reactivar sitio"** lo regresa, pero hay que **asignar de nuevo** a los guardias. **Eliminar** un sitio lo hace solo el administrador.
 
@@ -582,7 +583,7 @@ Eliminar una asignación del todo lo hace solo el administrador.
 
 Una **suplencia** manda a un guardia a cubrir un hueco de un puesto en unos días, por una falta, incapacidad o evento. Para planearla, toca en **"Esta semana"** el día en rojo o amarillo y luego **"Cubrir este hueco"**: se abre **"Enviar a cubrir"** (sección 4) con el puesto, el día y el horario ya puestos. Solo eliges **quién cubre** y escribes el **motivo**. Si el mismo día alguien no llegó, también puedes hacerlo desde **Inicio** o **Asistencia**.
 
-Las suplencias que ya están programadas aparecen bajo **"Esta semana"**, en **"Suplencias próximas"**, con el botón **"Cancelar"** (se avisa al guardia). Las asignaciones que ya terminaron se verán en el historial del sitio.
+Las suplencias que ya están programadas aparecen bajo **"Esta semana"**, en **"Suplencias próximas"**, con el botón **"Cancelar"** (se avisa al guardia). Las asignaciones que ya terminaron se ven en la pestaña **"Bitácora"** del sitio.
 
 Al supervisor del sitio (y, si no tiene, al administrador) le llega un aviso en la campanita cuando un turno va a quedar **sin cubrir en los próximos 14 días**.
 

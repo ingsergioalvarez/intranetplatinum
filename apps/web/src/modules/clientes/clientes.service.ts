@@ -7,6 +7,7 @@ import type {
   AsignacionUpdate,
   AsignarTurnoInput,
   EstadoSitio,
+  EventoBitacoraSitio,
   Puesto,
   PuestoInput,
   ClienteCreado,
@@ -106,6 +107,7 @@ export const sitiosService = {
     disponibles: ['sitios', 'guardias-disponibles'] as const,
     supervisores: ['sitios', 'supervisores'] as const,
     puestos: (sitioId: number) => ['sitios', sitioId, 'puestos'] as const,
+    bitacora: (sitioId: number) => ['sitios', sitioId, 'bitacora'] as const,
     estadoCobertura: (clienteId: number) => ['sitios', 'estado-cobertura', clienteId] as const,
   },
   asignaciones: (sitioId: number, historial = false) =>
@@ -124,6 +126,8 @@ export const sitiosService = {
   crearPuesto: (sitioId: number, data: PuestoInput) => api.post<Puesto>(`/sitios/${sitioId}/puestos`, data),
   actualizarPuesto: (sitioId: number, id: number, data: PuestoInput) => api.put<Puesto>(`/sitios/${sitioId}/puestos/${id}`, data),
   eliminarPuesto: (sitioId: number, id: number) => api.delete(`/sitios/${sitioId}/puestos/${id}`),
+  /** Qué ha pasado con el sitio, sus puestos, guardias y suplencias (A-112). */
+  bitacora: (sitioId: number) => api.get<EventoBitacoraSitio[]>(`/sitios/${sitioId}/bitacora`),
   /** Cómo va la cobertura de los sitios de un cliente. */
   estadoCobertura: (clienteId: number) => api.get<EstadoSitio[]>('/sitios/estado-cobertura', { query: { clienteId } }),
   /** Guardias activos con su foto y lo que ya tienen asignado. */

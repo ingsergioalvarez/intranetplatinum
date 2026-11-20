@@ -182,6 +182,7 @@ export class CoberturasService extends BaseService {
     const horario = `${horaLegible(data.horaInicio)} · ${data.horas} h`;
 
     await this.audit.registrarAccion(ctx, 'coberturas.crear', 'coberturas', cobertura.id, {
+      sitioId: data.sitioId,
       guardia: guardia.nombre,
       sitio: sitio.nombre,
       desde: data.desde,
@@ -264,6 +265,7 @@ export class CoberturasService extends BaseService {
     await this.repo.cancelar(id, this.ahora());
     const rango = rangoTexto(c.desde, c.hasta);
     await this.audit.registrarAccion(ctx, 'coberturas.cancelar', 'coberturas', id, {
+      sitioId: c.sitio.id,
       guardia: c.guardia.nombre,
       sitio: c.sitio.nombre,
       desde: c.desde,

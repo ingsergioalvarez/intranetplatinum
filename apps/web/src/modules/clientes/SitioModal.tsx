@@ -8,6 +8,7 @@ import { Button, ConfirmDialog, FormModal, Modal, cn, toast } from '../../compon
 import { clientesService, sitiosService } from './clientes.service';
 import { EliminarSitioDialog } from './EliminarSitioClienteDialogs';
 import { SitioCampos } from './SitioCampos';
+import { BitacoraSitio } from './BitacoraSitio';
 import { PuestoModal } from './PuestoModal';
 import { PuestosAlta } from './PuestosAlta';
 import { usePuestosAlta } from './usePuestosAlta';
@@ -146,7 +147,7 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
   const [eliminando, setEliminando] = useState(false);
   const estado = useSitioForm(sitio);
   const { form, supervisorId, cambiaSupervisor } = estado;
-  const [pestana, setPestana] = useState<'datos' | 'vigilancia'>('datos');
+  const [pestana, setPestana] = useState<'datos' | 'vigilancia' | 'bitacora'>('datos');
   /** Puesto que se edita en su modal ('nuevo' = agregar). Va fuera del formulario del sitio. */
   const [puestoModal, setPuestoModal] = useState<Puesto | 'nuevo' | null>(null);
 
@@ -200,7 +201,7 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
         submitLabel="Guardar cambios"
         loading={guardar.isPending}
         dirty={form.cambiado || cambiaSupervisor}
-        submitDisabled={pestana === 'vigilancia' || (!form.cambiado && !cambiaSupervisor)}
+        submitDisabled={pestana !== 'datos' || (!form.cambiado && !cambiaSupervisor)}
         readOnly={soloLectura}
         secondaryAction={
           !readOnly && (
@@ -228,6 +229,7 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
             [
               ['datos', 'Datos del sitio'],
               ['vigilancia', 'Vigilancia'],
+              ['bitacora', 'Bitácora'],
             ] as const
           ).map(([id, etiqueta]) => (
             <button
@@ -245,11 +247,11 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
             </button>
           ))}
         </div>
-        {pestana === 'datos' ? (
-          <SitioCampos estado={estado} sitio={sitio} soloLectura={soloLectura} />
-        ) : (
+        {pestana === 'datos' && <SitioCampos estado={estado} sitio={sitio} soloLectura={soloLectura} />}
+        {pestana === 'vigilancia' && (
           <VigilanciaSitio sitio={sitio} readOnly={soloLectura} onEditar={setPuestoModal} onAgregar={() => setPuestoModal('nuevo')} />
         )}
+        {pestana === 'bitacora' && <BitacoraSitio sitio={sitio} />}
       </FormModal>
 
       {puestoModal !== null && (

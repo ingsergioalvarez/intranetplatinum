@@ -255,6 +255,7 @@ export class SitiosService extends BaseService {
     const { vigenteHasta: _vh, ...asignacion } = (await this.repo.findAsignacion(asignacionId, hoy))!;
     await this.audit.registrarAccion(ctx, 'sitios.editar_asignacion', 'sitio_guardia', asignacionId, {
       sitioId,
+      destinatario: actual.grupo ? `Grupo ${actual.grupo.nombre}` : actual.guardia?.nombre,
       antes: { turno: actual.turno, horaInicio: actual.horaInicio, hasta: actual.hasta },
       despues: { turno: asignacion.turno, horaInicio: asignacion.horaInicio, hasta: asignacion.hasta },
     });

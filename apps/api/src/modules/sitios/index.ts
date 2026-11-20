@@ -24,6 +24,7 @@ import { PrismaPuestosRepository, PuestosRepository } from '../puestos/puestos.r
 import { PuestosService, type TurnosDelRango } from '../puestos/puestos.service';
 import { PrismaVigilanciaRepository } from '../asistencia/vigilancia.repository';
 import { alcanceConPrisma, type AlcanceFn } from './alcance';
+import { BitacoraSitioController, BitacoraSitioRepository, PrismaBitacoraSitioRepository } from './bitacoraSitio';
 import { SitiosController } from './sitios.controller';
 import { PrismaSitiosRepository, SitiosRepository } from './sitios.repository';
 import { SitiosService } from './sitios.service';
@@ -43,6 +44,8 @@ interface SitiosModuleDeps {
   puestosRepo?: PuestosRepository;
   turnos?: TurnosDelRango;
   alcance?: AlcanceFn;
+  /** Bitácora del sitio, leída de la auditoría (A-112). */
+  bitacoraSitio?: BitacoraSitioRepository;
 }
 
 /** Asignación de guardias a sitios y "mis sitios" del guardia (F2-05). */
@@ -55,9 +58,11 @@ export function createSitiosModule({
   puestosRepo = new PrismaPuestosRepository(),
   turnos = (desde, hasta) => new PrismaVigilanciaRepository().turnosVigentes(desde, hasta),
   alcance = alcanceConPrisma,
+  bitacoraSitio = new PrismaBitacoraSitioRepository(),
 }: SitiosModuleDeps = {}): AppModule {
   const c = new SitiosController(new SitiosService(repo, audit, hoy, avisar, bitacora));
   const p = new PuestosController(new PuestosService(puestosRepo, turnos, audit, hoy), alcance);
+  const b = new BitacoraSitioController(bitacoraSitio);
   const editar = requirePermission(PERMISOS.CLIENTES_EDITAR);
 
   const router = Router();
@@ -85,6 +90,8 @@ export function createSitiosModule({
     validate({ params: idParamSchema, body: supervisorSitioSchema }),
     c.asignarSupervisor,
   );
+  // Bitácora del sitio: qué ha pasado con él, sus puestos, sus guardias y sus suplencias (A-112).
+  router.get('/:id/bitacora', requirePermission(PERMISOS.CLIENTES_VER), validate({ params: idParamSchema }), b.listar);
   // Puestos del sitio: lo que necesita cubrir (A-102).
   router.get('/:id/puestos', requirePermission(PERMISOS.CLIENTES_VER), validate({ params: idParamSchema }), p.listar);
   router.post('/:id/puestos', editar, validate({ params: idParamSchema, body: puestoSchema }), p.crear);
