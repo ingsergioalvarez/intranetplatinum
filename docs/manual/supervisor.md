@@ -525,7 +525,7 @@ Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de
 
 En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"**. Aquí **asignas guardias a lo que el sitio necesita** y **cubres los huecos**; los puestos se definen en la pestaña **"Vigilancia"** del sitio.
 
-**"Esta semana"** (arriba del modal) muestra una fila por puesto, con una columna **"Guardias"** (cuántos guardias pide a la vez) y un cuadro por cada uno de los próximos 7 días: **verde con palomita** = cubierto, **amarillo con triángulo** = a medias, **rojo con X** = sin cubrir y **gris** = ese día no se cubre. Toca un cuadro para ver el día de ese puesto: quiénes están asignados, qué horas faltan y **por qué**, con los botones **"Cubrir este hueco"** (solo si falta cubrir) y **"Asignar guardia"**. El enlace **"Ver calendario"** abre el calendario mensual de cobertura, donde cada franja lleva el nombre del puesto que la pide.
+**"Esta semana"** (arriba del modal) muestra una fila por puesto, con una columna **"Guardias"** (cuántos guardias pide a la vez) y un cuadro por cada uno de los próximos 7 días: **verde con palomita** = cubierto, **amarillo con triángulo** = a medias (hay guardias, pero menos de los que pide el puesto, o faltan horas), **rojo con X** = sin cubrir y **gris** = ese día no se cubre. Toca un cuadro para ver el día de ese puesto: quiénes están asignados, qué horas faltan y **por qué**, con los botones **"Cubrir este hueco"** (solo si falta cubrir) y **"Asignar guardia"**. El enlace **"Ver calendario"** abre el calendario mensual de cobertura, donde cada franja lleva el nombre del puesto que la pide.
 
 ### Puestos: lo que el sitio necesita cubrir
 
@@ -559,6 +559,7 @@ En la ficha del cliente, la tarjeta de cada sitio muestra ese estado: **Cubierto
 
 1. Dentro del puesto toca **"Asignar guardia"**. Se abre una sola ventana, **"Asignar guardia · (puesto)"**, con el horario del puesto arriba. Ya no pide elegir un turno: el puesto ya dice las horas y la hora de entrada.
 2. En **"Cómo trabaja"** elige: los días del puesto (por ejemplo, **"Todos los días"**), **"Un día sí y uno no"** u **"Otro horario…"** (elige uno del catálogo o toca **"Crear otro horario"** para un descanso a la medida). En los puestos de **24 h** viene marcado **"Un día sí y uno no"**, porque un guardia no cubre 24 h todos los días; con esa opción hacen falta **2 guardias por lugar**. El turno del catálogo se busca o se crea solo.
+   Arriba de la lista verás **"Así queda (puesto) esta semana"**: una fila **"Ahora"** y, en cuanto marques a alguien, otra **"Con tu selección"**, con el color de cada día, y debajo cuántos guardias faltan con ese horario. Es una referencia de los turnos: no cuenta ausencias ni suplencias.
 3. En la pestaña **"Guardias"** busca y marca con la casilla a los guardias. El filtro **"Todos"**, **"Sin asignar"**, **"Asignados"** te ayuda. Cada guardia dice su situación actual.
 4. Elige el **"Primer día de turno"** de cada uno. En los turnos de **"un día sí, uno no"** la app te sugiere el **Día A** o **Día B** con menos gente.
 5. Si marcas **2 o más** guardias, puedes marcar **"Crear un grupo con los seleccionados"** (entran juntos el mismo día como cuadrilla) y ponerle **"Nombre del grupo"**. El botón cambia a **"Crear grupo y asignar"**.

@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #84 — A medias por guardias a la vez y vista previa al asignar (A-114)
+
+- Corregido: en "Esta semana" y en el detalle del día, un puesto que pide 2 o más guardias a la vez y tiene a alguien pero no a todos sale **amarillo (a medias)**, no rojo "sin cubrir". El rojo queda para cuando no hay nadie. La causa del hueco dice **"Faltan guardias a la vez"**.
+- Añadido: la ventana **"Asignar guardia"** de un puesto trae una **vista previa de la semana**: "Ahora" y "Con tu selección" (cambia al marcar guardias, grupos, primer día o "Cómo trabaja") y un resumen de cuántos guardias faltan con ese horario. No cuenta ausencias ni suplencias: es una referencia de los turnos.
+- Cambiado: el aviso al asignar "Tiene otro horario en este sitio" dice ahora "Hoy está en este sitio con otro horario (…): pasaría a este".
+- Interno: cada hueco de un puesto trae `sinNadie` (true = ni un guardia en todo el horario) y el nuevo motivo `guardias`. Sin migración ni seed. 2 pruebas nuevas.
+- Pendiente (aviso): el calendario mensual (A-113) todavía no cuenta los guardias a la vez.
+
 ### Sesión 2026-11-20 #83 — Asignar guardia en una sola ventana (A-110)
 
 - Cambiado: **"Asignar guardia"** de un puesto ya no pide elegir un turno del catálogo. Se abre una sola ventana con el horario del puesto, **"Cómo trabaja"** (los días del puesto / Un día sí y uno no / Otro horario…), los guardias o grupos, el primer día y "Hasta". En puestos de 24 h viene marcado "Un día sí y uno no".

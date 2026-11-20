@@ -153,13 +153,25 @@ describe('estado de un puesto (A-102)', () => {
   it('distingue la ausencia de un guardia del descanso', () => {
     const p = calcularPuesto(caseta(), [juan(), pedro({ pausas: [{ desde: '2026-11-05', hasta: '2026-11-05' }] })], HOY);
     expect(p.estado).toBe('a_medias');
-    expect(p.huecos).toEqual([{ fecha: '2026-11-05', motivo: 'ausencia', tramos: [{ desde: '08:00', hasta: '08:00' }] }]);
+    expect(p.huecos).toEqual([{ fecha: '2026-11-05', motivo: 'ausencia', sinNadie: true, tramos: [{ desde: '08:00', hasta: '08:00' }] }]);
   });
 
   it('si el turno no cubre todas las horas, el motivo son las horas', () => {
     const p = calcularPuesto(caseta(), [juan(), pedro({}, '09:00')], HOY);
     expect(p.estado).toBe('a_medias');
     expect(p.huecos.every((h) => h.motivo === 'horas' && h.tramos[0].desde === '08:00' && h.tramos[0].hasta === '09:00')).toBe(true);
+  });
+
+  it('con 2 guardias a la vez y solo 1 presente el día queda a medias, no "sin nadie" (A-114)', () => {
+    const p = calcularPuesto(caseta({ presentes: 2 }), [turno(10, 'Juan', patron('08:00', 24, diario, { desde: '2026-11-02' }))], HOY);
+    expect(p.estado).toBe('a_medias');
+    expect(p.huecos.length).toBeGreaterThan(0);
+    expect(p.huecos.every((h) => h.sinNadie === false && h.motivo === 'guardias')).toBe(true);
+  });
+
+  it('si no hay nadie, el hueco dice sin nadie (A-114)', () => {
+    const p = calcularPuesto(caseta({ presentes: 2 }), [], HOY);
+    expect(p.huecos.every((h) => h.sinNadie === true)).toBe(true);
   });
 
   it('una cobertura de otro guardia cubre el hueco', () => {

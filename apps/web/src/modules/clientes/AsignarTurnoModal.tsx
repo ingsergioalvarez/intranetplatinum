@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Search, UserRound, UsersRound } from 'lucide-react';
 import {
+  elementosNecesarios,
   esUnoYUno,
   horaSalida,
   letraDia,
   mismoHorario,
+  patronDe,
   seCruzan,
   sumarDiasFecha,
   textoDias,
@@ -28,6 +30,7 @@ import { asignacionActual, nombreSugerido, textoHorario } from '../catalogos/tur
 import { coberturaService } from '../cobertura/cobertura.service';
 import { gruposService } from '../grupos/grupos.service';
 import { clientesService, sitiosService } from './clientes.service';
+import { VistaPreviaAsignar } from './VistaPreviaAsignar';
 
 /** Foto del guardia (o sus iniciales). */
 export function Avatar({
@@ -287,6 +290,22 @@ export function AsignarTurnoModal({
   });
 
   const total = guardias.size + grupos.size;
+
+  // Vista previa (A-114): los turnos que ya cubren el puesto y los que se sumarían con lo marcado.
+  const veces = (n: number, p: PatronTurno) => Array.from({ length: n }, () => p);
+  const actuales = existentes
+    .filter((a) => a.tipo !== 'eventual' && (a.vigente || a.desde > hoy))
+    .flatMap((a) => veces(a.grupo?.integrantes ?? 1, patronDe(a)));
+  const nuevos: PatronTurno[] = crearGrupo
+    ? veces(guardias.size, patron(desdeGrupo))
+    : [
+        ...[...guardias.keys()].map((id) => patron(desdeDe(id))),
+        ...[...grupos].flatMap(([id, desde]) => veces(listaGrupos.data?.find((g) => g.id === id)?.integrantes.length ?? 1, patron(desde))),
+      ];
+  const faltan =
+    puesto?.horas
+      ? elementosNecesarios({ horas: puesto.horas, presentes: puesto.presentes }, { horas: turno.horas, dias: turno.dias }) - actuales.length - nuevos.length
+      : 0;
   const puedeCrearGrupo = guardias.size >= 2;
 
   /** Texto bajo el nombre según su situación. */
@@ -304,8 +323,8 @@ export function AsignarTurnoModal({
       case 'otroHorario':
         return (
           <span className="flex items-center gap-1 text-xs font-medium text-amber-700">
-            <AlertTriangle className="size-3.5 shrink-0" /> Tiene otro horario en este sitio (
-            {s.e.turnoNombre ?? 'turno anterior'})
+            <AlertTriangle className="size-3.5 shrink-0" /> Hoy está en este sitio con otro horario (
+            {s.e.turnoNombre ?? 'turno anterior'}): pasaría a este
           </span>
         );
       case 'grupoSitio':
@@ -402,6 +421,9 @@ export function AsignarTurnoModal({
               <p className="pl-8 text-xs text-slate-500">Cada guardia cubre un lugar cada dos días: para este puesto hacen falta 2 guardias por lugar.</p>
             )}
           </div>
+        )}
+        {puesto && !turnoDado && efectivo && (
+          <VistaPreviaAsignar puesto={puesto} hoy={hoy} actuales={actuales} nuevos={nuevos} faltan={faltan} />
         )}
         <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1 text-sm font-medium" role="tablist">
           {(['guardias', 'grupos'] as const).map((p) => (

@@ -55,7 +55,7 @@ export const ESTADO_PUESTO_LABEL: Record<EstadoPuesto, string> = {
 };
 
 /** Por qué un día queda sin cubrir. */
-export const MOTIVOS_HUECO = ['sin_asignar', 'descanso', 'ausencia', 'horas'] as const;
+export const MOTIVOS_HUECO = ['sin_asignar', 'descanso', 'ausencia', 'horas', 'guardias'] as const;
 export type MotivoHueco = (typeof MOTIVOS_HUECO)[number];
 
 export const MOTIVO_HUECO_LABEL: Record<MotivoHueco, string> = {
@@ -63,6 +63,7 @@ export const MOTIVO_HUECO_LABEL: Record<MotivoHueco, string> = {
   descanso: 'Los guardias asignados descansan',
   ausencia: 'Ausencia o cobertura en otro sitio',
   horas: 'Faltan horas del turno',
+  guardias: 'Faltan guardias a la vez',
 };
 
 /** Un día con horas sin cubrir. */
@@ -70,6 +71,8 @@ export interface HuecoPuesto {
   fecha: string;
   tramos: { desde: string; hasta: string }[];
   motivo: MotivoHueco;
+  /** true = en todo el horario no hay ni un guardia; false = hay alguien, pero menos de los que pide el puesto (A-114). */
+  sinNadie: boolean;
 }
 
 /** Días hacia adelante (desde hoy) que se revisan para el estado y los avisos de un puesto. */

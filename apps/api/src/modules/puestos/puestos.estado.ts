@@ -63,11 +63,15 @@ export function calcularPuesto(p: PuestoRow, turnos: TurnoProgramado[], hoy: str
     );
     if (tramos.length === 0) continue;
     let motivo: HuecoPuesto['motivo'] = 'horas';
-    if (sinNadie(tramos, p.horas)) {
+    // Con más de un guardia a la vez, "sin nadie" se mide contra uno solo (A-114): el resto es "a medias".
+    const conUno = p.presentes > 1 ? huecosDeVentana(fecha, ventana, cubren.map((t) => ({ patron: t.patron, pausas: t.coberturaId ? undefined : t.pausas })), 1) : tramos;
+    const nadie = sinNadie(conUno, p.horas);
+    if (!nadie && conUno.length === 0) motivo = 'guardias';
+    if (nadie) {
       if (propios.length === 0) motivo = 'sin_asignar';
       else motivo = propios.some((t) => t.pausas?.some((x) => fecha >= x.desde && fecha <= x.hasta)) ? 'ausencia' : 'descanso';
     }
-    huecos.push({ fecha, tramos, motivo });
+    huecos.push({ fecha, tramos, motivo, sinNadie: nadie });
   }
   const estado: EstadoPuesto = huecos.length === 0 ? 'cubierto' : asignados === 0 ? 'sin_asignar' : 'a_medias';
   return { ...base, estado, huecos, necesarios };
