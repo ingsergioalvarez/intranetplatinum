@@ -689,13 +689,13 @@ describe('sitios (F2-04)', () => {
     expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [{ ...PUESTO, presentes: 0 }] }))).status).toBe(400);
   });
 
-  it('crea el sitio con varios puestos (día y noche, tres turnos) y rechaza vacío, repetidos o más de tres (A-105)', async () => {
+  it('crea el sitio con varios puestos (día y noche, tres turnos) y rechaza vacío, repetidos o más de diez (A-105, A-106)', async () => {
     const c = como(SUPERVISOR);
     const dia = { ...PUESTO, nombre: 'Día', horas: 12, presentes: 2 };
     const noche = { ...PUESTO, nombre: 'Noche', horas: 12, horaEntrada: '20:00' };
     expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [] }))).status).toBe(400);
     expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, { ...noche, nombre: 'día' }] }))).status).toBe(400);
-    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, noche, { ...noche, nombre: 'A' }, { ...noche, nombre: 'B' }] }))).status).toBe(400);
+    expect((await c.post('/clientes/1/sitios', sitioNuevo({ puestos: Array.from({ length: 11 }, (_, i) => ({ ...noche, nombre: `P${i}` })) }))).status).toBe(400);
     expect(clientes.sitios).toHaveLength(0);
     const r = await c.post('/clientes/1/sitios', sitioNuevo({ puestos: [dia, noche] }));
     expect(r.status).toBe(201);

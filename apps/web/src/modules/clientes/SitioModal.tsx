@@ -1,16 +1,18 @@
 import { useId, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, MapPinOff, RotateCcw, Trash2 } from 'lucide-react';
-import { PERMISOS, sitioSchema, type Sitio, type SitioCrearInput } from '@platinum/shared';
+import { PERMISOS, sitioSchema, type Puesto, type Sitio, type SitioCrearInput } from '@platinum/shared';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { Button, ConfirmDialog, FormModal, Modal, cn, toast } from '../../components/ui';
 import { clientesService, sitiosService } from './clientes.service';
 import { EliminarSitioDialog } from './EliminarSitioClienteDialogs';
 import { SitioCampos } from './SitioCampos';
+import { PuestoModal } from './PuestoModal';
+import { PuestosAlta } from './PuestosAlta';
+import { usePuestosAlta } from './usePuestosAlta';
 import { useSitioForm } from './useSitioForm';
-import { useVigilanciaForm } from './useVigilanciaForm';
-import { VigilanciaCampos } from './VigilanciaCampos';
+import { VigilanciaSitio } from './VigilanciaSitio';
 
 type Accion = 'baja' | 'reactivar';
 
@@ -34,15 +36,15 @@ export function SitioModal({
 }
 
 /**
- * Alta de un sitio en dos pasos (A-103): 1) dónde está (nombre y coordenadas obligatorias) y 2) cómo se vigila (de 1 a 3
- * puestos, obligatorio). Todo se guarda al final: si se cancela en el paso 2 no queda un sitio a medias.
+ * Alta de un sitio en dos pasos (A-103): 1) dónde está (nombre y coordenadas obligatorias) y 2) qué necesita (su lista de
+ * puestos, de 1 a 10, obligatoria). Todo se guarda al final: si se cancela en el paso 2 no queda un sitio a medias.
  */
 function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: () => void }) {
   const qc = useQueryClient();
   const formId = useId();
   const [paso, setPaso] = useState<1 | 2>(1);
   const sitio = useSitioForm(null);
-  const vigilancia = useVigilanciaForm();
+  const puestos = usePuestosAlta();
 
   const crear = useMutation({
     mutationFn: async (data: SitioCrearInput) => {
@@ -69,8 +71,8 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
     const datos = sitio.form.validar(sitioSchema);
     if (!datos) return setPaso(1);
     if (paso === 1) return setPaso(2);
-    const puestos = vigilancia.validar();
-    if (puestos) crear.mutate({ ...datos, puestos });
+    const lista = puestos.validar();
+    if (lista) crear.mutate({ ...datos, puestos: lista });
   };
 
   return (
@@ -123,9 +125,9 @@ function AltaSitioModal({ clienteId, onClose }: { clienteId: number; onClose: ()
           <SitioCampos estado={sitio} sitio={null} />
         ) : (
           <div className="space-y-4">
-            <VigilanciaCampos form={vigilancia} />
+            <PuestosAlta estado={puestos} />
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">
-              ¿Necesita días distintos por horario, u otra zona del sitio? Ajústalo o agrégalo después desde <strong>Cobertura</strong>.
+              Después podrás cambiar o agregar puestos desde la pestaña <strong>Vigilancia</strong> del sitio y asignarles guardias desde <strong>Cobertura</strong>.
             </p>
           </div>
         )}
@@ -144,6 +146,9 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
   const [eliminando, setEliminando] = useState(false);
   const estado = useSitioForm(sitio);
   const { form, supervisorId, cambiaSupervisor } = estado;
+  const [pestana, setPestana] = useState<'datos' | 'vigilancia'>('datos');
+  /** Puesto que se edita en su modal ('nuevo' = agregar). Va fuera del formulario del sitio. */
+  const [puestoModal, setPuestoModal] = useState<Puesto | 'nuevo' | null>(null);
 
   const refrescar = () => qc.invalidateQueries({ queryKey: clientesService.keys.all });
 
@@ -195,7 +200,7 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
         submitLabel="Guardar cambios"
         loading={guardar.isPending}
         dirty={form.cambiado || cambiaSupervisor}
-        submitDisabled={!form.cambiado && !cambiaSupervisor}
+        submitDisabled={pestana === 'vigilancia' || (!form.cambiado && !cambiaSupervisor)}
         readOnly={soloLectura}
         secondaryAction={
           !readOnly && (
@@ -218,8 +223,38 @@ function EditarSitioModal({ clienteId, sitio, readOnly, onClose }: { clienteId: 
           )
         }
       >
-        <SitioCampos estado={estado} sitio={sitio} soloLectura={soloLectura} />
+        <div role="tablist" className="mb-4 flex gap-1 border-b border-slate-200">
+          {(
+            [
+              ['datos', 'Datos del sitio'],
+              ['vigilancia', 'Vigilancia'],
+            ] as const
+          ).map(([id, etiqueta]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={pestana === id}
+              onClick={() => setPestana(id)}
+              className={cn(
+                '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+                pestana === id ? 'border-brand-600 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-700',
+              )}
+            >
+              {etiqueta}
+            </button>
+          ))}
+        </div>
+        {pestana === 'datos' ? (
+          <SitioCampos estado={estado} sitio={sitio} soloLectura={soloLectura} />
+        ) : (
+          <VigilanciaSitio sitio={sitio} readOnly={soloLectura} onEditar={setPuestoModal} onAgregar={() => setPuestoModal('nuevo')} />
+        )}
       </FormModal>
+
+      {puestoModal !== null && (
+        <PuestoModal sitioId={sitio.id} puesto={puestoModal === 'nuevo' ? null : puestoModal} onClose={() => setPuestoModal(null)} />
+      )}
 
       {eliminando && (
         <EliminarSitioDialog

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { puestoSchema, type DiasPuesto, type Puesto, type PuestoData } from '@platinum/shared';
+import { puestoSchema, type DiasPuesto, type PuestoData } from '@platinum/shared';
 
 export const LUNES_A_VIERNES = [1, 2, 3, 4, 5];
 
@@ -8,11 +8,20 @@ export type TipoDias = 'diario' | 'lv' | 'semanal';
 const tipoInicial = (d: DiasPuesto | undefined): TipoDias =>
   !d || d.tipo === 'diario' ? 'diario' : d.semana.join() === LUNES_A_VIERNES.join() ? 'lv' : 'semanal';
 
+/** Lo que el formulario necesita de un puesto existente (sirve un `Puesto` de la API o un `PuestoData` del alta). */
+export interface PuestoBase {
+  nombre: string;
+  horas: number | null;
+  horaEntrada: string | null;
+  dias: DiasPuesto;
+  presentes: number;
+}
+
 /** Estado del formulario de un puesto (A-102): lo comparten "Nuevo puesto", "Qué necesita este puesto" y el alta de sitio. */
-export function usePuestoForm(puesto: Puesto | null = null, nombreInicial = '') {
+export function usePuestoForm(puesto: PuestoBase | null = null, nombreInicial = '') {
   const [nombre, setNombre] = useState(puesto?.nombre ?? nombreInicial);
   const [horas, setHoras] = useState(String(puesto?.horas ?? 24));
-  const [hora, setHora] = useState(puesto?.horaEntrada ?? '');
+  const [hora, setHora] = useState(puesto?.horaEntrada ?? '00:00');
   const [tipoDias, setTipoDias] = useState<TipoDias>(tipoInicial(puesto?.dias));
   const [semana, setSemana] = useState<number[]>(puesto?.dias.tipo === 'semanal' ? puesto.dias.semana : LUNES_A_VIERNES);
   const [presentes, setPresentes] = useState(String(puesto?.presentes ?? 1));

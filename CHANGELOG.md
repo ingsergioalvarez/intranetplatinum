@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #76 — Paso 2 del alta como lista de puestos y pestaña Vigilancia (A-106)
+
+- Cambiado: el paso 2 del alta (y la edición del sitio) es una **lista de puestos**: atajos (24 horas, Día, Noche, Día y noche, 3 turnos, En blanco) que la llenan; cada puesto con su nombre, horario, días y guardias a la vez, así se pueden combinar (por ejemplo, 2 guardias las 24 horas y 2 de refuerzo de día). **Hasta 10 puestos** por sitio (la API ya aceptaba la lista; el tope pasó de 3 a 10). Sustituye las tarjetas de A-105 (se retiraron `VigilanciaCampos` y `useVigilanciaForm`).
+- Añadido: **barra de guardias presentes por hora**, sumando todos los puestos y juntando los días con la misma suma ("Lun a Vie", "Sáb, Dom"); sirve para comparar con lo que pidió el cliente.
+- Añadido: al abrir un sitio, **pestañas "Datos del sitio" y "Vigilancia"**; la segunda lista los puestos existentes con editar y agregar (usa el modal del puesto y el cálculo de Cobertura sin cambios).
+- Cambiado: el formulario del puesto no pide hora con "24 horas" (se guarda desde las 00:00); al pasar a 12 u 8 horas sugiere las 8:00 a.m.
+- Sin migración ni seed. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-19 #75 — Alta del sitio: «¿Cómo se vigila este sitio?» con tarjetas (A-105)
 
 - Cambiado: el paso 2 del alta ofrece **tarjetas con barra de 24 h** (Las 24 horas, Solo de día, Solo de noche, Día y noche, 3 turnos de 8 h, Otro horario). Una hora de arranque mueve todo el esquema; **guardias a la vez por cada horario**; días iguales para todos; resumen con lo que se crea y lo que hará el sistema. "Las 24 horas" no pide hora (se guarda desde las 00:00).

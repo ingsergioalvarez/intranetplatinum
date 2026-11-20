@@ -23,6 +23,8 @@ export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; con
   const horasValidas = Number.isInteger(nHoras) && nHoras >= 1 && nHoras <= 24;
   const hasta = horasValidas && form.hora ? horaSalida(nHoras, form.hora) : '';
   const nPresentes = Number(form.presentes);
+  // 24 horas desde las 00:00: no hace falta preguntar la hora.
+  const sin24 = !otro && nHoras === 24 && form.hora === '00:00';
 
   // Con "Otro horario", "Termina a las" define las horas; la misma hora que "Empieza" son las 24 horas.
   const cambiarHasta = (valor: string) => {
@@ -59,6 +61,9 @@ export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; con
               onClick={() => {
                 setOtro(false);
                 form.setHoras(String(h));
+                // "24 horas" arranca a las 00:00 y no pide hora; al pasar a 12 u 8 horas se sugieren las 8:00 a.m.
+                if (h === 24 && !form.hora) form.setHora('00:00');
+                if (h !== 24 && (!form.hora || form.hora === '00:00')) form.setHora('08:00');
               }}
               className={boton(!otro && form.horas === String(h))}
             >
@@ -69,23 +74,27 @@ export function PuestoCampos({ form, conNombre = true }: { form: PuestoForm; con
             Otro horario
           </button>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <FormField label="Empieza a las" required error={errores.horaEntrada}>
-            <Select value={form.hora} onChange={(e) => form.setHora(e.target.value)} placeholder="Elige la hora" options={opcionesHora(form.hora)} />
-          </FormField>
-          <FormField label="Termina a las" error={errores.horas && !horasValidas ? errores.horas : undefined} hint={!form.hora ? 'Primero elige cuándo empieza.' : undefined}>
-            {otro ? (
-              <Select value={hasta} onChange={(e) => cambiarHasta(e.target.value)} disabled={!form.hora} placeholder="Elige la hora" options={opcionesHora(hasta)} />
-            ) : (
-              <Input value={hasta ? horaLegible(hasta) : ''} readOnly disabled placeholder="Se calcula sola" />
-            )}
-          </FormField>
+        <div className={cn('grid grid-cols-1 gap-3', sin24 ? 'sm:grid-cols-1' : 'sm:grid-cols-3')}>
+          {!sin24 && (
+            <FormField label="Empieza a las" required error={errores.horaEntrada}>
+              <Select value={form.hora} onChange={(e) => form.setHora(e.target.value)} placeholder="Elige la hora" options={opcionesHora(form.hora)} />
+            </FormField>
+          )}
+          {!sin24 && (
+            <FormField label="Termina a las" error={errores.horas && !horasValidas ? errores.horas : undefined} hint={!form.hora ? 'Primero elige cuándo empieza.' : undefined}>
+              {otro ? (
+                <Select value={hasta} onChange={(e) => cambiarHasta(e.target.value)} disabled={!form.hora} placeholder="Elige la hora" options={opcionesHora(hasta)} />
+              ) : (
+                <Input value={hasta ? horaLegible(hasta) : ''} readOnly disabled placeholder="Se calcula sola" />
+              )}
+            </FormField>
+          )}
           <FormField label="Horas en total">
             <Input value={horasValidas ? `${nHoras} ${nHoras === 1 ? 'hora' : 'horas'}` : ''} readOnly disabled placeholder="—" />
           </FormField>
         </div>
         <p className="text-xs text-slate-500">
-          {otro ? 'Si empieza y termina a la misma hora, son las 24 horas.' : 'Con 24 horas, es la hora en que arranca y termina cada jornada.'}
+          {otro ? 'Si empieza y termina a la misma hora, son las 24 horas.' : sin24 ? 'Vigilancia todo el día, sin hora de inicio.' : 'La hora en que termina se calcula sola.'}
         </p>
       </div>
 
