@@ -73,7 +73,7 @@ export function SumaGuardias({ puestos }: { puestos: PuestoVista[] }) {
               <span className="min-w-0 truncate font-semibold">{p.nombre}</span>
               <span className="shrink-0 text-slate-500">
                 {p.dias.tipo === 'semanal' ? `${textoDias(p.dias)} · ` : ''}
-                {p.presentes} {p.presentes === 1 ? 'guardia' : 'guardias'}
+                {p.presentes} a la vez
               </span>
             </p>
             <Barra horas={horasDe(p)} color={(n) => (n > 0 ? `${colorPuesto(i)} text-white` : 'bg-slate-100')} />
@@ -83,7 +83,7 @@ export function SumaGuardias({ puestos }: { puestos: PuestoVista[] }) {
       </div>
 
       <div className="space-y-2">
-        <p className="text-sm font-medium text-slate-700">Total de guardias presentes, según la hora</p>
+        <p className="text-sm font-medium text-slate-700">Guardias en el sitio a la vez, según la hora</p>
         {grupos.map((g) => (
           <div key={g.etiqueta} className="space-y-1" role="img" aria-label={`${g.etiqueta}: ${g.horas.join(', ')} guardias por hora, de las 12 de la noche a las 11 de la noche`}>
             <p className="text-xs font-semibold text-slate-600">{g.etiqueta}</p>

@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #85 — Cuántos guardias hacen falta y por qué (A-115)
+
+- Añadido: **"Personas que necesita este sitio"** arriba de Cobertura: lo que pide el cliente (a la vez), las personas necesarias según cómo trabaja cada una, las asignadas y las que faltan.
+- Añadido: en cada puesto, "Pide N a la vez · con este horario necesitas M personas" y, si rotan un día sí y uno no, el desglose **Día A / Día B** con los días, quién lo cubre y cuántos faltan.
+- Añadido: el detalle de un día dice cuántos trabajan ese día de los que pide el puesto, quiénes y cuántos faltan (según su turno; no cuenta ausencias).
+- Cambiado: en "Asignar guardia", **"Otro horario…" se reemplaza** por preguntas simples: "Trabaja unos días y descansa otros" (N y M) y "Solo ciertos días de la semana"; ya no lista turnos del catálogo. Una línea explica cuántas personas hacen falta con el horario elegido.
+- Cambiado: palabras. Los requerimientos dicen "N a la vez" (lo que pide el cliente) y "Guardias en el sitio a la vez, según la hora"; "personas" queda para las que hay que tener.
+- Sin cambios en la API ni migración. Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #84 — A medias por guardias a la vez y vista previa al asignar (A-114)
 
 - Corregido: en "Esta semana" y en el detalle del día, un puesto que pide 2 o más guardias a la vez y tiene a alguien pero no a todos sale **amarillo (a medias)**, no rojo "sin cubrir". El rojo queda para cuando no hay nadie. La causa del hueco dice **"Faltan guardias a la vez"**.

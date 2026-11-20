@@ -24,7 +24,6 @@ import {
 import { ApiError, mensajeDeError } from '../../core/api';
 import { hoyLocal } from '../../core/format/fechas';
 import { Button, Checkbox, FormField, Input, Modal, Spinner, cn, toast } from '../../components/ui';
-import { TurnoModal } from '../catalogos/TurnoModal';
 import { turnosService } from '../catalogos/turnos.service';
 import { asignacionActual, nombreSugerido, textoHorario } from '../catalogos/turnos.texto';
 import { coberturaService } from '../cobertura/cobertura.service';
@@ -99,7 +98,17 @@ const bloquea = (s: Situacion) => s.tipo === 'yaEsta' || s.tipo === 'grupoSitio'
  * horario en este sitio, el supervisor elige si lo cambia; solo se bloquea si ya está en este turno,
  * si cubre el sitio con otro grupo o si se le encima con su turno en otro sitio.
  */
-type Modo = 'puesto' | 'unoYUno' | 'otro';
+type Modo = 'puesto' | 'unoYUno' | 'ciclo' | 'semanal';
+
+const SEMANA = [
+  [1, 'L', 'lunes'],
+  [2, 'M', 'martes'],
+  [3, 'M', 'miércoles'],
+  [4, 'J', 'jueves'],
+  [5, 'V', 'viernes'],
+  [6, 'S', 'sábado'],
+  [0, 'D', 'domingo'],
+] as const;
 interface TurnoEfectivo {
   /** null = aún no está en el catálogo: se crea solo al asignar (A-110). */
   id: number | null;
@@ -135,14 +144,25 @@ export function AsignarTurnoModal({
   const activos = (catalogo.data ?? []).filter((t) => t.activo);
   // Un puesto de 24 h casi siempre se cubre un día sí y uno no: así viene marcado.
   const [modo, setModo] = useState<Modo>(puesto?.horas === 24 ? 'unoYUno' : 'puesto');
-  const [otroId, setOtroId] = useState<number | null>(null);
-  const [nuevoHorario, setNuevoHorario] = useState(false);
+  const [trabaja, setTrabaja] = useState('1');
+  const [descansa, setDescansa] = useState('2');
+  const [semana, setSemana] = useState<number[]>([1, 2, 3, 4, 5]);
 
   const efectivo: TurnoEfectivo | null = (() => {
     if (turnoDado) return turnoDado;
     if (!puesto?.horas || !puesto.horaEntrada) return null;
-    if (modo === 'otro') return activos.find((t) => t.id === otroId) ?? null;
-    const dias: DiasTurno = modo === 'unoYUno' ? { tipo: 'ciclo', trabaja: 1, descansa: 1 } : puesto.dias;
+    const nT = Number(trabaja);
+    const nD = Number(descansa);
+    if (modo === 'ciclo' && !(Number.isInteger(nT) && Number.isInteger(nD) && nT >= 1 && nD >= 1 && nT <= 30 && nD <= 30)) return null;
+    if (modo === 'semanal' && semana.length === 0) return null;
+    const dias: DiasTurno =
+      modo === 'unoYUno'
+        ? { tipo: 'ciclo', trabaja: 1, descansa: 1 }
+        : modo === 'ciclo'
+          ? { tipo: 'ciclo', trabaja: nT, descansa: nD }
+          : modo === 'semanal'
+            ? { tipo: 'semanal', semana: [...semana].sort() }
+            : puesto.dias;
     const igual = activos.find(
       (t) => t.horas === puesto.horas && t.horaEntrada === puesto.horaEntrada && JSON.stringify(t.dias) === JSON.stringify(dias),
     );
@@ -302,6 +322,7 @@ export function AsignarTurnoModal({
         ...[...guardias.keys()].map((id) => patron(desdeDe(id))),
         ...[...grupos].flatMap(([id, desde]) => veces(listaGrupos.data?.find((g) => g.id === id)?.integrantes.length ?? 1, patron(desde))),
       ];
+  const necesarias = puesto?.horas ? elementosNecesarios({ horas: puesto.horas, presentes: puesto.presentes }, { horas: turno.horas, dias: turno.dias }) : 0;
   const faltan =
     puesto?.horas
       ? elementosNecesarios({ horas: puesto.horas, presentes: puesto.presentes }, { horas: turno.horas, dias: turno.dias }) - actuales.length - nuevos.length
@@ -387,7 +408,8 @@ export function AsignarTurnoModal({
               [
                 ['puesto', textoDias(puesto.dias)],
                 ['unoYUno', 'Un día sí y uno no'],
-                ['otro', 'Otro horario…'],
+                ['ciclo', 'Trabaja unos días y descansa otros'],
+                ['semanal', 'Solo ciertos días de la semana'],
               ] as const
             ).map(([m, label]) => (
               <label key={m} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-1.5">
@@ -395,31 +417,46 @@ export function AsignarTurnoModal({
                 <span className="text-sm text-slate-800">{label}</span>
               </label>
             ))}
-            {modo === 'otro' && (
-              <div className="space-y-2 pl-8 pt-1">
-                {activos.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={otroId === t.id}
-                    onClick={() => setOtroId(t.id)}
-                    className={cn('w-full rounded-lg border-2 px-3 py-2 text-left', otroId === t.id ? 'border-brand-600 bg-brand-50' : 'border-slate-200')}
-                  >
-                    <span className="block text-sm font-medium text-slate-900">{t.nombre}</span>
-                    <span className="block text-xs text-slate-500">
-                      {textoHorario(t.horas, t.horaEntrada)} · {textoDias(t.dias).toLowerCase()}
-                    </span>
-                  </button>
-                ))}
-                <Button size="sm" variant="ghost" onClick={() => setNuevoHorario(true)}>
-                  Crear otro horario
-                </Button>
+            {modo === 'ciclo' && (
+              <div className="flex flex-wrap items-center gap-2 pl-8 pt-1 text-sm text-slate-700">
+                Trabaja
+                <span className="w-16">
+                  <Input type="number" min={1} max={30} value={trabaja} onChange={(e) => setTrabaja(e.target.value)} className="h-10 text-center" aria-label="Días que trabaja" />
+                </span>
+                día(s) y descansa
+                <span className="w-16">
+                  <Input type="number" min={1} max={30} value={descansa} onChange={(e) => setDescansa(e.target.value)} className="h-10 text-center" aria-label="Días que descansa" />
+                </span>
+                día(s)
               </div>
             )}
-            {modo !== 'otro' && unoYUno && (
-              <p className="pl-8 text-xs text-slate-500">Cada guardia cubre un lugar cada dos días: para este puesto hacen falta 2 guardias por lugar.</p>
+            {modo === 'semanal' && (
+              <div className="flex flex-wrap gap-1.5 pl-8 pt-1" role="group" aria-label="Días de la semana">
+                {SEMANA.map(([dia, letra, nombre]) => {
+                  const activo = semana.includes(dia);
+                  return (
+                    <button
+                      key={dia}
+                      type="button"
+                      aria-pressed={activo}
+                      aria-label={nombre}
+                      onClick={() => setSemana(activo ? semana.filter((x) => x !== dia) : [...semana, dia])}
+                      className={cn('size-10 rounded-full text-sm font-semibold', activo ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600')}
+                    >
+                      {letra}
+                    </button>
+                  );
+                })}
+              </div>
             )}
+            {efectivo && puesto.horas && (
+              <p className="pl-8 pt-1 text-xs text-slate-500">
+                {necesarias === puesto.presentes
+                  ? `Cada guardia cubre 1 lugar. Para ${puesto.presentes} a la vez necesitas ${necesarias} ${necesarias === 1 ? 'persona' : 'personas'}.`
+                  : `Cada guardia trabaja solo parte de los días. Para ${puesto.presentes} a la vez necesitas ${necesarias} personas.`}
+              </p>
+            )}
+            {!efectivo && <p className="pl-8 pt-1 text-xs text-red-600">Revisa los días: elige al menos uno.</p>}
           </div>
         )}
         {puesto && !turnoDado && efectivo && (
@@ -696,16 +733,6 @@ export function AsignarTurnoModal({
           />
         </FormField>
       </div>
-      {nuevoHorario && (
-        <TurnoModal
-          turno={null}
-          onClose={() => setNuevoHorario(false)}
-          onGuardado={(t) => {
-            setOtroId(t.id);
-            setNuevoHorario(false);
-          }}
-        />
-      )}
     </Modal>
   );
 }

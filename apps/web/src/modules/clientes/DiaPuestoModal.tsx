@@ -26,7 +26,7 @@ export function DiaPuestoModal({
   puesto: Puesto;
   fecha: string;
   /** Quiénes están asignados al puesto (nombre y turno). */
-  guardias: { nombre: string; turno: string }[];
+  guardias: { nombre: string; turno: string; trabaja?: boolean; personas?: number }[];
   puedeAsignar: boolean;
   onAsignar: () => void;
   /** Mandar a otro guardia a cubrir el hueco de ese día (suplencia). */
@@ -35,6 +35,8 @@ export function DiaPuestoModal({
 }) {
   const estado = estadoDelDia(puesto, fecha);
   const hueco = puesto.huecos.find((h) => h.fecha === fecha);
+  const trabajan = guardias.filter((g) => g.trabaja);
+  const presentes = trabajan.reduce((n, g) => n + (g.personas ?? 1), 0);
   return (
     <Modal
       open
@@ -64,6 +66,19 @@ export function DiaPuestoModal({
     >
       <div className="space-y-4 text-sm">
         <Badge tone={ESTADO[estado].tono}>{ESTADO[estado].texto}</Badge>
+
+        {estado !== 'no_aplica' && (
+          <p className="text-slate-700">
+            Ese día trabajan <strong>{presentes}</strong> de los <strong>{puesto.presentes}</strong> que pide el puesto
+            {trabajan.length > 0 && <> ({trabajan.map((g) => g.nombre).join(', ')})</>}
+            {presentes < puesto.presentes && (
+              <>
+                . <strong className="text-red-700">{puesto.presentes - presentes === 1 ? 'Falta 1 guardia' : `Faltan ${puesto.presentes - presentes} guardias`}</strong>
+              </>
+            )}
+            . <span className="text-xs text-slate-500">Según su turno; no cuenta ausencias.</span>
+          </p>
+        )}
 
         <div className="space-y-1">
           <p className="font-medium text-slate-700">Asignados a este puesto</p>

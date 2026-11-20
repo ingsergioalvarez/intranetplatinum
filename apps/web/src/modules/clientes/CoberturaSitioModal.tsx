@@ -7,8 +7,11 @@ import {
   esUnoYUno,
   horaLegible,
   letraDia,
+  patronDe,
+  sumarDiasFecha,
   textoDias,
   textoVentana,
+  trabajaEl,
   type Asignacion,
   type EstadoPuesto,
   type Puesto,
@@ -39,6 +42,7 @@ import { clientesService, sitiosService } from './clientes.service';
 import { CoberturasDelSitio } from './CoberturasDelSitio';
 import { DiaPuestoModal } from './DiaPuestoModal';
 import { EnviarCubrirModal } from './EnviarCubrirModal';
+import { ResumenPersonas } from './ResumenPersonas';
 import { colorPuesto } from './puestoTexto';
 import { datosDelHueco } from './semanaPuestos';
 import { SemanaCobertura } from './SemanaCobertura';
@@ -275,6 +279,7 @@ export function CoberturaSitioModal({
           </div>
         ) : (
           <div className="space-y-4">
+            <ResumenPersonas puestos={puestos.data ?? []} />
             <SemanaCobertura puestos={puestos.data ?? []} hoy={hoy} sitioId={sitio.id} onDia={(puesto, fecha) => setVerDia({ puesto, fecha })} />
             <CoberturasDelSitio sitio={sitio} editable={editable} />
             {puestos.data?.length === 0 && (
@@ -290,6 +295,19 @@ export function CoberturaSitioModal({
               // Cuántos guardias hacen falta: los que pide el turno elegido o, sin turno aún, los que pide a la vez.
               const meta = p.necesarios ?? p.presentes;
               const faltan = meta - p.asignados;
+              // "Un día sí y uno no": a quién le falta cada lado (A o B) para llegar a los que pide a la vez (A-115).
+              const uno = propias.filter((a) => esUnoYUno(a.dias) && (a.vigente || a.desde > hoy));
+              const refUno = uno.map((a) => a.desde).sort()[0];
+              const lados = refUno
+                ? (['A', 'B'] as const).map((l) => {
+                    const dentro = uno.filter((a) => letraDia(a.desde, refUno) === l);
+                    const personas = dentro.reduce((s, a) => s + (a.grupo?.integrantes ?? 1), 0);
+                    const dias = Array.from({ length: 7 }, (_, k) => sumarDiasFecha(hoy, k))
+                      .filter((f) => letraDia(f, refUno) === l)
+                      .map((f) => Number(f.slice(8, 10)));
+                    return { l, nombres: dentro.map(nombreDe), dias, falta: Math.max(0, p.presentes - personas) };
+                  })
+                : null;
               return (
                 <section key={p.id} className="rounded-xl border border-slate-200">
                   <header className="flex items-start justify-between gap-2 px-3 py-2.5">
@@ -328,6 +346,21 @@ export function CoberturaSitioModal({
                         <p className="text-sm font-medium text-red-700">
                           Faltan {faltan} {faltan === 1 ? 'guardia' : 'guardias'}
                         </p>
+                      )}
+                      {!sinHorario && (
+                        <p className="text-xs text-slate-500">
+                          Pide {p.presentes} a la vez{meta > p.presentes ? ` · con este horario necesitas ${meta} personas` : ''}.
+                        </p>
+                      )}
+                      {!sinHorario && lados && (
+                        <ul className="space-y-0.5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                          {lados.map((x) => (
+                            <li key={x.l}>
+                              <strong>Día {x.l}</strong> ({x.dias.join(', ')}): {x.nombres.length > 0 ? x.nombres.join(', ') : 'nadie'} ·{' '}
+                              {x.falta > 0 ? <span className="font-medium text-red-700">falta{x.falta === 1 ? '' : 'n'} {x.falta}</span> : 'completo'}
+                            </li>
+                          ))}
+                        </ul>
                       )}
                       {agrupar(propias).map((g) => bloqueTurno(g, p.id))}
                       {editable && (
@@ -385,7 +418,12 @@ export function CoberturaSitioModal({
           fecha={verDia.fecha}
           guardias={deTurno
             .filter((a) => a.puestoId === verDia.puesto.id && (a.vigente || a.desde > hoy))
-            .map((a) => ({ nombre: nombreDe(a), turno: a.turnoCatalogo?.nombre ?? 'Sin turno del catálogo' }))}
+            .map((a) => ({
+              nombre: nombreDe(a),
+              turno: a.turnoCatalogo?.nombre ?? 'Sin turno del catálogo',
+              trabaja: trabajaEl(verDia.fecha, patronDe(a)),
+              personas: a.grupo?.integrantes ?? 1,
+            }))}
           puedeAsignar={editable && verDia.puesto.estado !== 'sin_horario'}
           onAsignar={() => {
             const puesto = verDia.puesto;
