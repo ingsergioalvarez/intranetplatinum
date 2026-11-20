@@ -33,7 +33,8 @@ export function SemanaCobertura({
   const conHorario = puestos.map((p, i) => ({ p, i })).filter(({ p }) => p.horas && p.horaEntrada);
   if (conHorario.length === 0) return null;
   const dias = Array.from({ length: 7 }, (_, k) => sumarDiasFecha(hoy, k));
-  const columnas = { gridTemplateColumns: 'minmax(4.5rem, 1fr) repeat(7, 2.25rem)' };
+  // Nombre y guardias de ancho fijo; los 7 días se reparten todo el resto (sin hueco en medio).
+  const columnas = { gridTemplateColumns: 'minmax(3.75rem, 7rem) 2.75rem repeat(7, minmax(1.6rem, 1fr))' };
 
   return (
     <section className="space-y-2 rounded-xl bg-slate-50 p-3">
@@ -44,8 +45,9 @@ export function SemanaCobertura({
         </Link>
       </div>
       <div className="overflow-x-auto">
-        <div className="grid items-center gap-x-1 gap-y-1" style={columnas}>
+        <div className="grid items-center gap-x-0.5 gap-y-1 sm:gap-x-1" style={columnas}>
           <span />
+          <span className="text-center text-[11px] leading-tight text-slate-500">Guardias</span>
           {dias.map((f) => (
             <span key={f} className="text-center text-[11px] leading-tight text-slate-500">
               <span className="block uppercase">{diaSemana(f)}</span>
@@ -58,6 +60,7 @@ export function SemanaCobertura({
                 <span className={cn('size-2.5 shrink-0 rounded-full', colorPuesto(i))} aria-hidden />
                 <span className="truncate">{p.nombre}</span>
               </span>
+              <span className="text-center text-sm font-semibold text-slate-800">{p.presentes}</span>
               {dias.map((f) => {
                 const estado = estadoDelDia(p, f);
                 const { clase, icono: Icono, texto } = ESTILO[estado];
@@ -68,7 +71,7 @@ export function SemanaCobertura({
                     disabled={estado === 'no_aplica'}
                     aria-label={`${p.nombre}, ${diaLargo(f)}: ${texto}`}
                     onClick={() => onDia(p, f)}
-                    className={cn('flex h-9 w-9 items-center justify-center rounded-lg', clase, estado !== 'no_aplica' && 'hover:ring-2 hover:ring-brand-400')}
+                    className={cn('flex h-9 w-full items-center justify-center rounded-lg', clase, estado !== 'no_aplica' && 'hover:ring-2 hover:ring-brand-400')}
                   >
                     {Icono ? <Icono className="size-4" aria-hidden /> : <span aria-hidden>–</span>}
                   </button>

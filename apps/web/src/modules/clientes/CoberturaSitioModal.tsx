@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarX, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarX, Clock, Plus, Trash2 } from 'lucide-react';
 import {
   ESTADO_PUESTO_LABEL,
   ROLES,
@@ -39,7 +39,7 @@ import { AsignarTurnoModal, Avatar } from './AsignarTurnoModal';
 import { clientesService, sitiosService } from './clientes.service';
 import { CoberturasDelSitio } from './CoberturasDelSitio';
 import { DiaPuestoModal } from './DiaPuestoModal';
-import { PuestoModal } from './PuestoModal';
+import { colorPuesto } from './puestoTexto';
 import { SemanaCobertura } from './SemanaCobertura';
 
 function estadoAsignacion(a: Asignacion, hoy: string): { label: string; tone: BadgeTone } {
@@ -84,7 +84,6 @@ export function CoberturaSitioModal({
   const [historial, setHistorial] = useState(false);
   const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo; existentes: Asignacion[]; puestoId: number | null } | null>(null);
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
-  const [editandoPuesto, setEditandoPuesto] = useState<{ puesto: Puesto | null } | null>(null);
   const [verDia, setVerDia] = useState<{ puesto: Puesto; fecha: string } | null>(null);
   const [legado, setLegado] = useState<Asignacion | null>(null);
   const [quitar, setQuitar] = useState<Asignacion | null>(null);
@@ -312,68 +311,63 @@ export function CoberturaSitioModal({
                 description={editable ? 'Define lo que el sitio necesita en la pestaña Vigilancia del sitio y luego asígnale guardias aquí.' : undefined}
               />
             )}
-            {(puestos.data ?? []).map((p) => {
+            {(puestos.data ?? []).map((p, i) => {
               const propias = deTurno.filter((a) => a.puestoId === p.id);
               const sinHorario = p.estado === 'sin_horario';
+              // Cuántos guardias hacen falta: los que pide el turno elegido o, sin turno aún, los que pide a la vez.
+              const meta = p.necesarios ?? p.presentes;
+              const faltan = meta - p.asignados;
               return (
                 <section key={p.id} className="rounded-xl border border-slate-200">
-                  <header className="flex flex-wrap items-start justify-between gap-2 px-3 py-2.5">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-slate-900">{p.nombre}</h3>
-                      <p className="text-xs text-slate-500">
-                        {p.horas && p.horaEntrada
-                          ? `${textoVentana(p.horas, p.horaEntrada)} · ${textoDias(p.dias).toLowerCase()}`
-                          : 'Aún sin horario: no se exige cobertura.'}
-                      </p>
+                  <header className="flex items-start justify-between gap-2 px-3 py-2.5">
+                    <div className="flex min-w-0 gap-2.5">
+                      <span className={cn('w-1.5 shrink-0 self-stretch rounded-full', colorPuesto(i))} aria-hidden />
+                      <div className="min-w-0">
+                        <h3 className="truncate font-semibold text-slate-900">{p.nombre}</h3>
+                        <p className="text-xs text-slate-500">
+                          {p.horas && p.horaEntrada
+                            ? `${textoVentana(p.horas, p.horaEntrada)} · ${textoDias(p.dias).toLowerCase()}`
+                            : 'Aún sin horario: no se exige cobertura.'}
+                        </p>
+                      </div>
                     </div>
-                    <Badge tone={TONO_PUESTO[p.estado]}>{ESTADO_PUESTO_LABEL[p.estado]}</Badge>
+                    <span className="shrink-0">
+                      <Badge tone={TONO_PUESTO[p.estado]}>{ESTADO_PUESTO_LABEL[p.estado]}</Badge>
+                    </span>
                   </header>
 
-                  {!sinHorario && (
-                    <div className="space-y-1 border-t border-slate-100 px-3 py-2 text-sm">
-                      <p className="text-slate-700">
-                        Pide {p.presentes} {p.presentes === 1 ? 'guardia' : 'guardias'} a la vez · {p.asignados}{' '}
-                        {p.asignados === 1 ? 'asignado' : 'asignados'}
-                        {p.necesarios ? ` de ${p.necesarios} que se necesitan con ese turno` : ''}
-                      </p>
-                      {p.necesarios && p.asignados < p.necesarios && (
-                        <p className="font-medium text-red-700">
-                          Faltan {p.necesarios - p.asignados} {p.necesarios - p.asignados === 1 ? 'guardia' : 'guardias'}
+                  {(!sinHorario || propias.length > 0 || editable) && (
+                    <div className="space-y-2 border-t border-slate-100 px-3 py-2.5">
+                      {sinHorario ? (
+                        <p className="text-sm text-slate-500">Define lo que necesita este puesto en la pestaña Vigilancia del sitio para poder asignarle guardias.</p>
+                      ) : (
+                        <p className="text-sm text-slate-700">
+                          {p.asignados} de {meta} {meta === 1 ? 'guardia asignado' : 'guardias asignados'}
+                          {p.huecos.length > 0 && (
+                            <span className="text-amber-800">
+                              {' '}
+                              · Sin cubrir {p.huecos.length} {p.huecos.length === 1 ? 'día' : 'días'}
+                            </span>
+                          )}
                         </p>
                       )}
-                      {p.huecos.length > 0 && (
-                        <p className="text-xs text-amber-800">
-                          Sin cubrir {p.huecos.length} {p.huecos.length === 1 ? 'día' : 'días'} de los próximos 14. Toca un día en la semana de arriba para verlo.
+                      {!sinHorario && p.asignados > 0 && faltan > 0 && (
+                        <p className="text-sm font-medium text-red-700">
+                          Faltan {faltan} {faltan === 1 ? 'guardia' : 'guardias'}
                         </p>
                       )}
-                    </div>
-                  )}
-
-                  {(propias.length > 0 || editable) && (
-                    <div className="space-y-3 border-t border-slate-100 p-3">
                       {agrupar(propias).map((g) => bloqueTurno(g, p.id))}
                       {editable && (
-                        <div className="flex flex-wrap gap-2">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            icon={<Plus className="size-4" />}
-                            disabled={sinHorario}
-                            onClick={() => setEligiendo({ puesto: p })}
-                          >
-                            Asignar guardia
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<Pencil className="size-4" />}
-                            onClick={() => setEditandoPuesto({ puesto: p })}
-                          >
-                            {sinHorario ? 'Definir qué necesita' : 'Editar lo que necesita'}
-                          </Button>
-                        </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          icon={<Plus className="size-4" />}
+                          disabled={sinHorario}
+                          onClick={() => setEligiendo({ puesto: p })}
+                        >
+                          Asignar guardia
+                        </Button>
                       )}
-                      {sinHorario && editable && <p className="text-xs text-slate-500">Primero define qué necesita este puesto para poder asignarle guardias.</p>}
                     </div>
                   )}
                 </section>
@@ -427,7 +421,6 @@ export function CoberturaSitioModal({
           onClose={() => setVerDia(null)}
         />
       )}
-      {editandoPuesto && <PuestoModal sitioId={sitio.id} puesto={editandoPuesto.puesto} onClose={() => setEditandoPuesto(null)} />}
       {legado && (
         <ElegirTurnoModal
           titulo={`Turno de ${nombreDe(legado)}`}

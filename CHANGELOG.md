@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #79 — Cobertura del sitio, acomodo (A-109)
+
+- Cambiado: la semana de Cobertura ocupa **todo el ancho** (antes los días quedaban pegados a la derecha) y suma la columna **"Guardias"** con cuántos guardias pide cada puesto; las tarjetas de puesto son más cortas (color, nombre, horario y estado arriba; "N de M guardias asignados", "Sin cubrir N días" y "Faltan N" abajo).
+- Quitado: **"Editar lo que necesita"** en Cobertura; el requerimiento se cambia solo en la pestaña Vigilancia del sitio.
+- Pendiente aparte: que "Asignar guardia" no obligue a crear un turno en el catálogo.
+- Solo pantalla: sin migración ni seed.
+
 ### Sesión 2026-11-20 #78 — Cobertura del sitio reorganizada (A-108)
 
 - Cambiado: el modal **Cobertura** se usa para **asignar guardias a lo que el sitio necesita** (los puestos se definen en la pestaña Vigilancia). Arriba, **"Esta semana"**: una fila por puesto y un cuadro por día (cubierto / a medias / sin cubrir / no aplica); al tocar un día se abre su detalle (asignados, horas que faltan y causa) con **"Asignar guardia"**. Se conserva **"Ver calendario"**.
