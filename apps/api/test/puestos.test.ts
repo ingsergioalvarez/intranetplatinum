@@ -209,6 +209,15 @@ describe('calendario de cobertura con puestos (A-102)', () => {
     expect(r.dias.every((d) => d.turnos[0].estado === 'sin_cubrir' && d.turnos[0].motivo === 'sin_asignar')).toBe(true);
   });
 
+  it('la franja del calendario lleva el nombre de los puestos que la piden (A-108)', () => {
+    const r = calcular([
+      puesto({ id: 1, nombre: 'Día', horas: 12, horaEntrada: '08:00' }),
+      puesto({ id: 2, nombre: 'Refuerzo', horas: 12, horaEntrada: '08:00' }),
+      puesto({ id: 3, nombre: 'Noche', horas: 12, horaEntrada: '20:00' }),
+    ]);
+    expect(r.turnos.map((t) => t.etiqueta)).toEqual(['Día / Refuerzo · 8:00 a.m. · 12 h', 'Noche · 8:00 p.m. · 12 h']);
+  });
+
   it('un puesto de lunes a viernes no exige sábado ni domingo', () => {
     const r = calcular([puesto({ dias: { tipo: 'semanal', semana: [1, 2, 3, 4, 5] } })]);
     const estado = (f: string) => r.dias.find((d) => d.fecha === f)!.turnos[0].estado;

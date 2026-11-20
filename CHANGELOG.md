@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #78 — Cobertura del sitio reorganizada (A-108)
+
+- Cambiado: el modal **Cobertura** se usa para **asignar guardias a lo que el sitio necesita** (los puestos se definen en la pestaña Vigilancia). Arriba, **"Esta semana"**: una fila por puesto y un cuadro por día (cubierto / a medias / sin cubrir / no aplica); al tocar un día se abre su detalle (asignados, horas que faltan y causa) con **"Asignar guardia"**. Se conserva **"Ver calendario"**.
+- Cambiado: cada puesto dice cuántos guardias a la vez pide, cuántos tiene asignados y **cuántos faltan** (rojo); queda "A medias" hasta completarlos, sin cambiar las reglas de asignación. "Editar puesto" pasa a "Editar lo que necesita".
+- Quitado del modal: "Agregar puesto" (ahora en Vigilancia), "Administrar turnos", el aviso amarillo de huecos y la lista de "Próximos 7 días".
+- Cambiado: en el **calendario de cobertura** cada franja lleva el nombre de los puestos que la piden ("Día · 8:00 a.m. · 12 h"; si dos puestos coinciden, "Día / Refuerzo · …").
+- Pendiente de esta línea: filas individuales por lugar y "cubrir hueco" directo desde el día (hoy se cubre desde la pestaña Coberturas).
+- Sin migración ni seed. Prueba nueva (nombre de puestos en la franja). Manual del supervisor actualizado.
+
 ### Sesión 2026-11-20 #77 — Barra del día por puesto (A-107)
 
 - Cambiado: la barra de guardias del sitio (paso 2 del alta y pestaña Vigilancia) muestra **una fila por puesto**, con su número de guardias y **su propio color**, que es el mismo de la barrita en su tarjeta de la lista. Debajo queda el **total** por hora (los días con la misma suma se juntan), así se ve qué parte del día pone cada puesto y no solo la suma.

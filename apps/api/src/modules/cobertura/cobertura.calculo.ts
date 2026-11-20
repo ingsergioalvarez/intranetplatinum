@@ -92,16 +92,22 @@ function franjasDe(turnos: TurnoProgramado[], puestos: PuestoCobertura[] = []): 
       etiqueta: `${horaLegible(t.patron.horaInicio)} · ${horas} h`,
     });
   }
-  // Cada puesto con horario es una franja que el sitio exige (A-102).
+  // Cada puesto con horario es una franja que el sitio exige (A-102); la franja lleva el nombre de los puestos que la piden (A-108).
+  const nombresDe = new Map<string, string[]>();
   for (const p of puestos) {
     const durMin = p.horas * 60;
     const clave = claveDe(p.horaEntrada, durMin);
+    nombresDe.set(clave, [...(nombresDe.get(clave) ?? []), p.nombre]);
     const actual = mapa.get(clave);
     if (actual) {
       actual.base = true;
       continue;
     }
     mapa.set(clave, { clave, horaInicio: p.horaEntrada, horas: p.horas, durMin, base: true, etiqueta: `${horaLegible(p.horaEntrada)} · ${p.horas} h` });
+  }
+  for (const [clave, nombres] of nombresDe) {
+    const f = mapa.get(clave)!;
+    f.etiqueta = `${nombres.join(' / ')} · ${f.etiqueta}`;
   }
   return [...mapa.values()].sort((a, b) => minutosDe(a.horaInicio) - minutosDe(b.horaInicio) || a.durMin - b.durMin);
 }

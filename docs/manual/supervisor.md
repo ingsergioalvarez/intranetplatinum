@@ -522,13 +522,15 @@ Para quitar un sitio toca **"Dar de baja"**: se terminan hoy las asignaciones de
 
 ## 19. Puestos del sitio y asignar guardias
 
-En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"** con dos pestañas: **"Puestos"** y **"Coberturas"**. La casilla **"Ver terminadas"** muestra el historial.
+En la ficha del cliente, toca **"Cobertura"** en la tarjeta del sitio. Se abre **"Cobertura · SITIO"** con dos pestañas: **"Puestos"** y **"Coberturas"**. Aquí **asignas guardias a lo que el sitio necesita**; los puestos se definen en la pestaña **"Vigilancia"** del sitio. La casilla **"Ver terminadas"** muestra el historial.
+
+**"Esta semana"** (arriba de la pestaña Puestos) muestra una fila por puesto y un cuadro por cada uno de los próximos 7 días: **verde con palomita** = cubierto, **amarillo con triángulo** = a medias, **rojo con X** = sin cubrir y **gris** = ese día no se cubre. Toca un cuadro para ver el día de ese puesto: quiénes están asignados, qué horas faltan y **por qué**, con el botón **"Asignar guardia"**. El enlace **"Ver calendario"** abre el calendario mensual de cobertura, donde cada franja lleva el nombre del puesto que la pide.
 
 ### Puestos: lo que el sitio necesita cubrir
 
 Un **puesto** dice **qué necesita el sitio**: cuántas horas se cubren, a qué hora entra, qué días y cuántos guardias deben estar presentes a la vez. Es distinto del turno del guardia: el puesto es el **requerimiento** y el turno es **cómo organizas a cada guardia** (puede entrar a otra hora que el puesto, y la app te lo marca como hueco).
 
-Todo sitio nace con su primer puesto (se define al crear el sitio, paso 2). Para otros puestos (por ejemplo, un turno de día y uno de noche) toca **"Agregar puesto"**. Con **"Editar puesto"** abres **"Qué necesita este puesto"**. Mientras un puesto no tenga horario, **"Asignar guardia"** está bloqueado.
+Todo sitio nace con su primer puesto (se define al crear el sitio, paso 2). Para otros puestos (por ejemplo, un turno de día y uno de noche) usa **"Agregar puesto"** en la pestaña **"Vigilancia"** del sitio. Con **"Editar lo que necesita"** abres **"Qué necesita este puesto"**. Mientras un puesto no tenga horario, **"Asignar guardia"** está bloqueado.
 
 El formulario hace preguntas sobre el sitio (en el alta del sitio no pide nombre: ese primer puesto se llama "General"):
 
@@ -546,15 +548,15 @@ Cada puesto muestra su **estado**:
 - **"Sin asignar"**: nadie cubre el puesto.
 - **"Sin horario"**: aún no le defines horas (no se exige nada).
 
-Si hay huecos, la ventana dice **qué días y qué horas** quedan sin cubrir **y por qué**: *Nadie asignado*, *Los guardias asignados descansan*, *Ausencia o cobertura en otro sitio* o *Faltan horas del turno* (por ejemplo, un guardia entra una hora tarde). También dice cuántos guardias hacen falta con ese turno (por ejemplo, 2 guardias 24x24 para cubrir un puesto de 24 h).
+Si hay huecos, la ventana dice **qué días y qué horas** quedan sin cubrir **y por qué**: *Nadie asignado*, *Los guardias asignados descansan*, *Ausencia o cobertura en otro sitio* o *Faltan horas del turno* (por ejemplo, un guardia entra una hora tarde). Cada puesto dice cuántos guardias **pide a la vez**, cuántos tiene asignados y, si faltan, **"Faltan N guardias"** en rojo (por ejemplo, 2 guardias 24x24 para cubrir un puesto de 24 h). Puedes asignar de a uno: el puesto queda **"Cubierto a medias"** y la app avisa cada día hasta que se complete. Las reglas para asignar guardias (los que ya están en otro sitio, etc.) son las de siempre.
 
-Con **"Editar puesto"** cambias el horario o lo eliminas. **No se puede eliminar** el único puesto del sitio ni uno con guardias asignados (quítales la asignación primero).
+Con **"Editar lo que necesita"** cambias el horario o lo eliminas. **No se puede eliminar** el único puesto del sitio ni uno con guardias asignados (quítales la asignación primero).
 
 En la ficha del cliente, la tarjeta de cada sitio muestra ese estado: **Cubierto**, **Cubierto a medias** o **Sin asignar**.
 
 ### Asignar un turno a guardias o a un grupo
 
-1. Dentro del puesto toca **"Asignar guardia"** y elige un turno del catálogo (los que **coinciden con el puesto** salen primero). Si no existe el que necesitas, toca **"Nuevo turno"** o el enlace **"Administrar turnos"** (sección 21). Toca **"Continuar"**.
+1. Dentro del puesto toca **"Asignar guardia"** y elige un turno del catálogo (los que **coinciden con el puesto** salen primero). Si no existe el que necesitas, toca **"Nuevo turno"** (o créalo antes en el catálogo de turnos, sección 21). Toca **"Continuar"**.
 2. Se abre **"Asignar: (turno)"**. En la pestaña **"Guardias"** busca y marca con la casilla a los guardias. El filtro **"Todos"**, **"Sin asignar"**, **"Asignados"** te ayuda. Cada guardia dice su situación actual.
 3. Elige el **"Primer día de turno"** de cada uno. En los turnos de **"un día sí, uno no"** la app te sugiere el **Día A** o **Día B** con menos gente.
 4. Si marcas **2 o más** guardias, puedes marcar **"Crear un grupo con los seleccionados"** (entran juntos el mismo día como cuadrilla) y ponerle **"Nombre del grupo"**. El botón cambia a **"Crear grupo y asignar"**.
@@ -579,8 +581,6 @@ Eliminar una asignación del todo lo hace solo el administrador.
 ### Coberturas del sitio
 
 En la pestaña **"Coberturas"** ves quién cubre el sitio y puedes **"Enviar a cubrir"** (sección 4) o **"Cancelar"** una cobertura (se avisa al guardia).
-
-El bloque **"Próximos 7 días"** te muestra si cada día está **Cubierto** o **Sin cubrir**, con un enlace a **"Ver calendario"**.
 
 Al supervisor del sitio (y, si no tiene, al administrador) le llega un aviso en la campanita cuando un turno va a quedar **sin cubrir en los próximos 14 días**.
 

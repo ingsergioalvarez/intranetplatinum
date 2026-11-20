@@ -1,24 +1,12 @@
-import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarX, Clock, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  CalendarDays,
-  CalendarX,
-  Clock,
-  Pencil,
-  Plus,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
-import {
-  ESTADO_COBERTURA_LABEL,
   ESTADO_PUESTO_LABEL,
-  MOTIVO_HUECO_LABEL,
   ROLES,
   esUnoYUno,
   horaLegible,
   letraDia,
-  sumarDiasFecha,
   textoDias,
   textoVentana,
   type Asignacion,
@@ -47,11 +35,12 @@ import { textoHorario } from '../catalogos/turnos.texto';
 import { turnosService } from '../catalogos/turnos.service';
 import { gruposService } from '../grupos/grupos.service';
 import { coberturaService } from '../cobertura/cobertura.service';
-import { ESTILO_ESTADO } from '../cobertura/estados';
 import { AsignarTurnoModal, Avatar } from './AsignarTurnoModal';
 import { clientesService, sitiosService } from './clientes.service';
 import { CoberturasDelSitio } from './CoberturasDelSitio';
+import { DiaPuestoModal } from './DiaPuestoModal';
 import { PuestoModal } from './PuestoModal';
+import { SemanaCobertura } from './SemanaCobertura';
 
 function estadoAsignacion(a: Asignacion, hoy: string): { label: string; tone: BadgeTone } {
   if (a.vigente) return { label: 'Vigente', tone: 'success' };
@@ -60,8 +49,6 @@ function estadoAsignacion(a: Asignacion, hoy: string): { label: string; tone: Ba
 }
 
 const nombreDe = (a: Asignacion) => (a.grupo ? a.grupo.nombre : (a.guardia?.nombre ?? '—'));
-const diaCorto = (f: string) =>
-  new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric' }).format(new Date(`${f}T12:00:00`));
 
 const TONO_PUESTO: Record<EstadoPuesto, BadgeTone> = {
   sin_horario: 'neutral',
@@ -70,9 +57,6 @@ const TONO_PUESTO: Record<EstadoPuesto, BadgeTone> = {
   sin_asignar: 'danger',
 };
 
-/** Días con hueco que se detallan en cada puesto; el resto se resume. */
-const HUECOS_VISIBLES = 4;
-
 interface GrupoTurno {
   clave: string;
   turno: TurnoCatalogo | null;
@@ -80,9 +64,9 @@ interface GrupoTurno {
 }
 
 /**
- * Cobertura del sitio (DA-37, A-102): los puestos que el sitio necesita cubrir (horas, días y guardias a la vez) y
- * quién los cubre con turnos del catálogo (Día A / Día B en 24 h), con los días y horas que quedan sin cubrir;
- * además, eventos y calendario de los próximos días.
+ * Cobertura del sitio (DA-37, A-102, A-108): asignar guardias a lo que el sitio necesita. Arriba la semana de un vistazo
+ * (puestos × días); cada puesto dice cuántos guardias a la vez pide, cuántos tiene y cuántos faltan. Los puestos se
+ * definen en la pestaña Vigilancia del sitio; las coberturas de un día, en la pestaña Coberturas.
  */
 export function CoberturaSitioModal({
   sitio,
@@ -101,6 +85,7 @@ export function CoberturaSitioModal({
   const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo; existentes: Asignacion[]; puestoId: number | null } | null>(null);
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
   const [editandoPuesto, setEditandoPuesto] = useState<{ puesto: Puesto | null } | null>(null);
+  const [verDia, setVerDia] = useState<{ puesto: Puesto; fecha: string } | null>(null);
   const [legado, setLegado] = useState<Asignacion | null>(null);
   const [quitar, setQuitar] = useState<Asignacion | null>(null);
   const [eliminar, setEliminar] = useState<Asignacion | null>(null);
@@ -177,12 +162,6 @@ export function CoberturaSitioModal({
     }
     return [...mapa.values()].sort((x, y) => (x.clave === 'sin' ? 1 : y.clave === 'sin' ? -1 : 0));
   };
-  // Próximos 7 días: el mismo cálculo del calendario de cobertura (turnos del sitio, no las 24 h).
-  const cobertura = useQuery({
-    queryKey: coberturaService.keys.sitio({ sitioId: sitio.id, desde: hoy, hasta: sumarDiasFecha(hoy, 6) }),
-    queryFn: () => coberturaService.sitio({ sitioId: sitio.id, desde: hoy, hasta: sumarDiasFecha(hoy, 6) }),
-  });
-
   const renglon = (a: Asignacion, referencia: string | null) => {
     const estado = estadoAsignacion(a, hoy);
     const terminable = editable && ((a.vigente && a.hasta !== hoy) || a.desde > hoy);
@@ -273,12 +252,6 @@ export function CoberturaSitioModal({
     );
   };
 
-  const textoHueco = (p: Puesto, h: Puesto['huecos'][number]) => {
-    const todo = h.tramos.length === 1 && h.tramos[0].desde === p.horaEntrada && h.tramos[0].hasta === p.horaSalida;
-    const horas = todo ? 'todo el horario' : h.tramos.map((t) => `${horaLegible(t.desde)} a ${horaLegible(t.hasta)}`).join(', ');
-    return `${diaCorto(h.fecha)}: ${horas} · ${MOTIVO_HUECO_LABEL[h.motivo]}`;
-  };
-
   return (
     <>
       <Modal
@@ -289,7 +262,7 @@ export function CoberturaSitioModal({
         description={
           sitio.deletedAt
             ? 'Sitio dado de baja'
-            : 'Lo que el sitio necesita y quién lo cubre. Cada guardia sigue su propio horario. Solo quien lo tiene asignado lo ve en su celular.'
+            : 'Aquí asignas guardias a lo que el sitio necesita. Los puestos se definen en la pestaña Vigilancia del sitio. Cada guardia sigue su propio horario.'
         }
         footer={
           <Button variant="secondary" onClick={onClose}>
@@ -331,11 +304,12 @@ export function CoberturaSitioModal({
           </div>
         ) : pestana === 'puestos' ? (
           <div className="space-y-4">
+            <SemanaCobertura puestos={puestos.data ?? []} hoy={hoy} sitioId={sitio.id} onDia={(puesto, fecha) => setVerDia({ puesto, fecha })} />
             {puestos.data?.length === 0 && (
               <EmptyState
                 icon={<Clock className="size-9" />}
                 title="Sin puestos en este sitio"
-                description={editable ? 'Agrega un puesto con lo que el sitio necesita cubrir y asígnale guardias.' : undefined}
+                description={editable ? 'Define lo que el sitio necesita en la pestaña Vigilancia del sitio y luego asígnale guardias aquí.' : undefined}
               />
             )}
             {(puestos.data ?? []).map((p) => {
@@ -348,7 +322,7 @@ export function CoberturaSitioModal({
                       <h3 className="font-semibold text-slate-900">{p.nombre}</h3>
                       <p className="text-xs text-slate-500">
                         {p.horas && p.horaEntrada
-                          ? `${textoVentana(p.horas, p.horaEntrada)} · ${textoDias(p.dias).toLowerCase()} · ${p.presentes} ${p.presentes === 1 ? 'presente' : 'presentes'} a la vez`
+                          ? `${textoVentana(p.horas, p.horaEntrada)} · ${textoDias(p.dias).toLowerCase()}`
                           : 'Aún sin horario: no se exige cobertura.'}
                       </p>
                     </div>
@@ -358,21 +332,19 @@ export function CoberturaSitioModal({
                   {!sinHorario && (
                     <div className="space-y-1 border-t border-slate-100 px-3 py-2 text-sm">
                       <p className="text-slate-700">
-                        {p.asignados} {p.asignados === 1 ? 'guardia asignado' : 'guardias asignados'}
-                        {p.necesarios ? ` · se necesitan ${p.necesarios} con ese turno` : ''}
+                        Pide {p.presentes} {p.presentes === 1 ? 'guardia' : 'guardias'} a la vez · {p.asignados}{' '}
+                        {p.asignados === 1 ? 'asignado' : 'asignados'}
+                        {p.necesarios ? ` de ${p.necesarios} que se necesitan con ese turno` : ''}
                       </p>
+                      {p.necesarios && p.asignados < p.necesarios && (
+                        <p className="font-medium text-red-700">
+                          Faltan {p.necesarios - p.asignados} {p.necesarios - p.asignados === 1 ? 'guardia' : 'guardias'}
+                        </p>
+                      )}
                       {p.huecos.length > 0 && (
-                        <div className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900 ring-1 ring-amber-200 ring-inset">
-                          <p className="text-xs font-semibold">Sin cubrir en los próximos 14 días:</p>
-                          <ul className="mt-1 space-y-0.5 text-xs">
-                            {p.huecos.slice(0, HUECOS_VISIBLES).map((h) => (
-                              <li key={h.fecha} className="first-letter:uppercase">{textoHueco(p, h)}</li>
-                            ))}
-                          </ul>
-                          {p.huecos.length > HUECOS_VISIBLES && (
-                            <p className="mt-1 text-xs">y {p.huecos.length - HUECOS_VISIBLES} días más</p>
-                          )}
-                        </div>
+                        <p className="text-xs text-amber-800">
+                          Sin cubrir {p.huecos.length} {p.huecos.length === 1 ? 'día' : 'días'} de los próximos 14. Toca un día en la semana de arriba para verlo.
+                        </p>
                       )}
                     </div>
                   )}
@@ -397,7 +369,7 @@ export function CoberturaSitioModal({
                             icon={<Pencil className="size-4" />}
                             onClick={() => setEditandoPuesto({ puesto: p })}
                           >
-                            {sinHorario ? 'Definir qué necesita' : 'Editar puesto'}
+                            {sinHorario ? 'Definir qué necesita' : 'Editar lo que necesita'}
                           </Button>
                         </div>
                       )}
@@ -419,69 +391,6 @@ export function CoberturaSitioModal({
                 <div className="space-y-3 border-t border-slate-100 p-3">{agrupar(sinPuesto).map((g) => bloqueTurno(g, null))}</div>
               </section>
             )}
-
-            {editable && (
-              <Button variant="secondary" fullWidth icon={<Plus className="size-4" />} onClick={() => setEditandoPuesto({ puesto: null })}>
-                Agregar puesto
-              </Button>
-            )}
-            {editable && (
-              <p className="text-center text-sm text-slate-500">
-                ¿No está el horario que necesitas?{' '}
-                <Link to="/catalogos/turnos" className="font-medium text-brand-700 hover:underline">
-                  Administrar turnos
-                </Link>
-              </p>
-            )}
-
-            {cobertura.data && cobertura.data.turnos.length > 0 && (
-              <section className="rounded-xl bg-slate-50 p-3">
-                <h3 className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-slate-800">
-                  <span className="flex items-center gap-1.5">
-                    <CalendarDays className="size-4" /> Próximos 7 días
-                  </span>
-                  <Link
-                    to={`/asistencia/calendario?sitio=${sitio.id}`}
-                    className="text-xs font-medium text-brand-700 hover:underline"
-                  >
-                    Ver calendario
-                  </Link>
-                </h3>
-                <ul className="space-y-2">
-                  {cobertura.data.dias.map((d) => (
-                    <li key={d.fecha} className="grid grid-cols-[4.5rem_1fr] gap-2 text-sm">
-                      <span className="font-medium text-slate-700 capitalize">{diaCorto(d.fecha)}</span>
-                      <span className="min-w-0 space-y-1">
-                        {d.turnos.length === 0 && <span className="block text-slate-400">Sin turno</span>}
-                        {d.turnos.map((t) => {
-                          const turno = cobertura.data.turnos.find((x) => x.clave === t.clave);
-                          const est = ESTILO_ESTADO[t.estado];
-                          const Icono = est.icono;
-                          return (
-                            <span key={t.clave} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                              <span className={`flex items-center gap-1 text-xs font-medium ${est.texto}`}>
-                                <Icono className="size-3.5 shrink-0" />
-                                {ESTADO_COBERTURA_LABEL[t.estado]}
-                              </span>
-                              {t.guardias.map((g) => (
-                                <span
-                                  key={`${g.id}-${g.origen}`}
-                                  className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-0.5 text-xs text-slate-700 ring-1 ring-slate-200"
-                                >
-                                  <UserRound className="size-3" />
-                                  {g.nombre.split(' ')[0]}
-                                </span>
-                              ))}
-                              {turno && <span className="text-xs text-slate-400">{turno.etiqueta}</span>}
-                            </span>
-                          );
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
           </div>
         ) : null}
       </Modal>
@@ -500,6 +409,22 @@ export function CoberturaSitioModal({
               existentes: deTurno.filter((a) => a.turnoCatalogo?.id === t.id && (a.puestoId ?? null) === puestoId),
             });
           }}
+        />
+      )}
+      {verDia && (
+        <DiaPuestoModal
+          puesto={verDia.puesto}
+          fecha={verDia.fecha}
+          guardias={deTurno
+            .filter((a) => a.puestoId === verDia.puesto.id && (a.vigente || a.desde > hoy))
+            .map((a) => ({ nombre: nombreDe(a), turno: a.turnoCatalogo?.nombre ?? 'Sin turno del catálogo' }))}
+          puedeAsignar={editable && verDia.puesto.estado !== 'sin_horario'}
+          onAsignar={() => {
+            const puesto = verDia.puesto;
+            setVerDia(null);
+            setEligiendo({ puesto });
+          }}
+          onClose={() => setVerDia(null)}
         />
       )}
       {editandoPuesto && <PuestoModal sitioId={sitio.id} puesto={editandoPuesto.puesto} onClose={() => setEditandoPuesto(null)} />}
