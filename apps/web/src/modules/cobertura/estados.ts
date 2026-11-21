@@ -15,13 +15,14 @@ export const ESTILO_ESTADO: Record<EstadoCobertura, EstiloEstado> = {
   cubierto: { icono: Check, texto: 'text-emerald-700', fondo: 'bg-emerald-50', tono: 'success' },
   cobertura: { icono: ArrowLeftRight, texto: 'text-brand-700', fondo: 'bg-brand-50', tono: 'brand' },
   extra: { icono: Timer, texto: 'text-amber-700', fondo: 'bg-amber-50', tono: 'warning' },
+  a_medias: { icono: TriangleAlert, texto: 'text-amber-700', fondo: 'bg-amber-50', tono: 'warning' },
   sin_cubrir: { icono: TriangleAlert, texto: 'text-red-700', fondo: 'bg-red-50', tono: 'danger' },
   sin_registro: { icono: CircleHelp, texto: 'text-slate-500', fondo: 'bg-slate-100', tono: 'neutral' },
   sin_turno: { icono: Minus, texto: 'text-slate-300', fondo: 'bg-white', tono: 'neutral' },
 };
 
 /** Del más grave al menos: para pintar un día con varios turnos con un solo color. */
-const GRAVEDAD: EstadoCobertura[] = ['sin_cubrir', 'sin_registro', 'extra', 'cobertura', 'cubierto', 'sin_turno'];
+const GRAVEDAD: EstadoCobertura[] = ['sin_cubrir', 'a_medias', 'sin_registro', 'extra', 'cobertura', 'cubierto', 'sin_turno'];
 
 export const peorEstado = (estados: EstadoCobertura[]): EstadoCobertura =>
   GRAVEDAD.find((e) => estados.includes(e)) ?? 'sin_turno';

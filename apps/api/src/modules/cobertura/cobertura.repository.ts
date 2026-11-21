@@ -84,7 +84,7 @@ export class PrismaCoberturaRepository extends CoberturaRepository {
         ...(sitioIds ? { sitioId: { in: sitioIds } } : {}),
         sitio: { deletedAt: null, cliente: { deletedAt: null, estatus: 'activo' } },
       },
-      select: { id: true, nombre: true, horas: true, horaEntrada: true, diasTipo: true, diasSemana: true, sitio: { select: { id: true, nombre: true } } },
+      select: { id: true, nombre: true, horas: true, horaEntrada: true, presentes: true, diasTipo: true, diasSemana: true, sitio: { select: { id: true, nombre: true } } },
     });
     // El color de un puesto sale de su posición entre todos los del sitio (con o sin horario), igual que en Cobertura.
     const todos = await getPrisma().puesto.findMany({
@@ -106,6 +106,7 @@ export class PrismaCoberturaRepository extends CoberturaRepository {
       nombre: r.nombre,
       horas: r.horas!,
       horaEntrada: r.horaEntrada!,
+      presentes: r.presentes,
       dias: r.diasTipo === 'semanal' ? { tipo: 'semanal', semana: [0, 1, 2, 3, 4, 5, 6].filter((d) => ((r.diasSemana ?? 0) >> d) & 1) } : { tipo: 'diario' },
     }));
   }

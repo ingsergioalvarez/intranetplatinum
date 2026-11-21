@@ -42,6 +42,8 @@ export interface PuestoCobertura {
   dias: DiasPuesto;
   /** Posición entre todos los puestos del sitio (A-113): le da su color en pantalla. */
   orden?: number;
+  /** Guardias que deben estar a la vez (A-116); 1 si no se indica. */
+  presentes?: number;
 }
 
 export interface EntradaCobertura {
@@ -173,6 +175,9 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
       // El puesto exige su franja los días que se cubre, haya o no alguien asignado (A-102).
       const porPuesto = (e.puestos ?? []).some((p) => claveDe(p.horaEntrada, p.horas * 60) === f.clave && puestoRequiereDia(fecha, p.dias));
       const exigido = porAsignacion || porPuesto;
+      // Cuántos guardias a la vez pide la franja ese día: lo que piden los puestos que la exigen (A-116).
+      const delPuesto = (e.puestos ?? []).filter((p) => claveDe(p.horaEntrada, p.horas * 60) === f.clave && puestoRequiereDia(fecha, p.dias));
+      const pide = delPuesto.length > 0 ? delPuesto.reduce((n, p) => n + (p.presentes ?? 1), 0) : 1;
 
       const guardias = new Map<string, GuardiaCobertura>();
       for (const t of delTurno) {
@@ -190,7 +195,7 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
         });
       }
       const lista = [...guardias.values()];
-      const base = { clave: f.clave, guardias: lista };
+      const base = { clave: f.clave, pide, guardias: lista };
 
       if (lista.length === 0) {
         return exigido
@@ -203,6 +208,8 @@ export function calcularCobertura(e: EntradaCobertura): CoberturaSitio {
         if (lista.some((g) => g.situacion === 'ausente')) return { ...base, estado: 'sin_cubrir', motivo: 'ausente' };
         return { ...base, estado: 'sin_registro', motivo: null };
       }
+      // Hay alguien, pero menos de los que pide el puesto (A-116).
+      if (cubre.length < pide) return { ...base, estado: 'a_medias', motivo: null };
       if (cubre.some((g) => g.extra)) return { ...base, estado: 'extra', motivo: null };
       if (cubre.some((g) => g.origen === 'cobertura')) return { ...base, estado: 'cobertura', motivo: null };
       return { ...base, estado: 'cubierto', motivo: null };

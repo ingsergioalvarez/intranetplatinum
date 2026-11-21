@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #86 — El calendario cuenta los guardias a la vez (A-116)
+
+- Corregido: en el calendario de cobertura, un turno que pide 2 guardias a la vez y tiene solo 1 sale **"A medias"** (amarillo, "1 de 2") y no "Cubierto"; igual en el detalle del día (dice "hay 1 de los 2 que pide el puesto: falta 1"), en "Todos los sitios" y en el filtro "Solo huecos". El detalle de ese día también ofrece "Asignar quién cubre".
+- Interno: nuevo estado `a_medias` y el dato `pide` en cada turno del día; el puesto envía sus guardias a la vez (`presentes`). Los avisos y el globo rojo siguen contando solo los turnos **sin nadie**: no genera avisos nuevos.
+- Límite: la comparación es por franja (misma hora de entrada y duración); no mide traslapes parciales de horas entre guardias de horarios distintos.
+- Sin migración ni seed. 2 pruebas nuevas.
+
 ### Sesión 2026-11-20 #85 — Cuántos guardias hacen falta y por qué (A-115)
 
 - Añadido: **"Personas que necesita este sitio"** arriba de Cobertura: lo que pide el cliente (a la vez), las personas necesarias según cómo trabaja cada una, las asignadas y las que faltan.

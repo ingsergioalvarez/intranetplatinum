@@ -6,13 +6,14 @@ import { fechaSchema } from './comunes';
 /** Días máximos que se piden en una sola consulta (un mes completo con sus semanas). */
 export const DIAS_MAX_COBERTURA = 62;
 
-export const ESTADOS_COBERTURA = ['cubierto', 'cobertura', 'extra', 'sin_cubrir', 'sin_registro', 'sin_turno'] as const;
+export const ESTADOS_COBERTURA = ['cubierto', 'cobertura', 'extra', 'a_medias', 'sin_cubrir', 'sin_registro', 'sin_turno'] as const;
 export type EstadoCobertura = (typeof ESTADOS_COBERTURA)[number];
 
 export const ESTADO_COBERTURA_LABEL: Record<EstadoCobertura, string> = {
   cubierto: 'Cubierto',
   cobertura: 'Cobertura',
   extra: 'Con horas extra',
+  a_medias: 'A medias',
   sin_cubrir: 'Sin cubrir',
   sin_registro: 'Sin registro',
   sin_turno: 'Sin turno',
@@ -77,6 +78,8 @@ export interface TurnoDiaCobertura {
   estado: EstadoCobertura;
   /** Por qué está sin cubrir. */
   motivo: 'sin_asignar' | 'ausente' | 'falta' | null;
+  /** Guardias a la vez que pide el turno ese día (A-116): suma de lo que piden los puestos que lo exigen; 1 si no hay puesto. */
+  pide: number;
   guardias: GuardiaCobertura[];
 }
 

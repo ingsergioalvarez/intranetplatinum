@@ -9,6 +9,7 @@ const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 /** Lo que se lee en la celda (solo en pantallas anchas): quién cubre, o "Sin cubrir". */
 function textoTurno(t: TurnoDiaCobertura) {
   if (t.estado === 'sin_cubrir') return 'Sin cubrir';
+  if (t.estado === 'a_medias') return `${t.guardias.length} de ${t.pide}`;
   if (t.estado === 'sin_turno') return '';
   const [primero, ...resto] = t.guardias;
   if (!primero) return '';
@@ -50,7 +51,7 @@ export function CalendarioMes({
               if (!fecha) return <span key={j} role="gridcell" aria-hidden />;
               const turnos = porFecha.get(fecha) ?? [];
               const peor = peorEstado(turnos.map((t) => t.estado));
-              const conHueco = turnos.some((t) => t.estado === 'sin_cubrir');
+              const conHueco = turnos.some((t) => t.estado === 'sin_cubrir' || t.estado === 'a_medias');
               return (
                 <button
                   key={fecha}

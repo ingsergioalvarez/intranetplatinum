@@ -57,6 +57,11 @@ export function DiaCoberturaModal({
                   <Badge tone={ESTILO_ESTADO[t.estado].tono}>{ESTADO_COBERTURA_LABEL[t.estado]}</Badge>
                 </div>
                 {t.motivo && <p className="mt-1 text-sm text-red-700">{MOTIVO[t.motivo]}</p>}
+                {t.estado === 'a_medias' && (
+                  <p className="mt-1 text-sm text-amber-700">
+                    Hay {t.guardias.length} de los {t.pide} guardias que pide el puesto: falta{t.pide - t.guardias.length === 1 ? '' : 'n'} {t.pide - t.guardias.length}.
+                  </p>
+                )}
                 {t.guardias.length > 0 && (
                   <ul className="mt-2 space-y-1 text-sm">
                     {t.guardias.map((g) => (
@@ -69,7 +74,7 @@ export function DiaCoberturaModal({
                     ))}
                   </ul>
                 )}
-                {t.estado === 'sin_cubrir' && fecha >= hoy && (
+                {(t.estado === 'sin_cubrir' || t.estado === 'a_medias') && fecha >= hoy && (
                   <Button
                     className="mt-3"
                     size="sm"

@@ -243,6 +243,19 @@ describe('calendario de cobertura con puestos (A-102)', () => {
     expect(r.turnos.map((t) => t.puestos)).toEqual([[]]);
   });
 
+  it('un puesto que pide 2 con 1 guardia sale a medias en el calendario (A-116)', () => {
+    const uno = turno(10, 'Juan', patron('08:00', 24, diario, { desde: '2026-11-02' }));
+    const r = calcular([puesto({ presentes: 2 })], [uno]);
+    expect(r.dias.every((d) => d.turnos[0].estado === 'a_medias' && d.turnos[0].pide === 2)).toBe(true);
+  });
+
+  it('con los 2 guardias que pide el puesto el calendario lo da por cubierto (A-116)', () => {
+    const a = turno(10, 'Juan', patron('08:00', 24, diario, { desde: '2026-11-02' }));
+    const b = turno(11, 'Pedro', patron('08:00', 24, diario, { desde: '2026-11-02' }));
+    const r = calcular([puesto({ presentes: 2 })], [a, b]);
+    expect(r.dias.every((d) => d.turnos[0].estado === 'cubierto')).toBe(true);
+  });
+
   it('un puesto de lunes a viernes no exige sábado ni domingo', () => {
     const r = calcular([puesto({ dias: { tipo: 'semanal', semana: [1, 2, 3, 4, 5] } })]);
     const estado = (f: string) => r.dias.find((d) => d.fecha === f)!.turnos[0].estado;
