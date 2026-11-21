@@ -5,6 +5,10 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-20 #87 — Revisión final del manual del supervisor
+
+- Cambiado: manual del supervisor revisado de punta a punta contra las pantallas nuevas: palabras "a la vez" y "personas", aviso "Hoy está en este sitio con otro horario", "A medias" por guardias a la vez, nota sobre turnos creados solos y un ejemplo paso a paso de un puesto de 24 h con dos guardias (24x24). Los PDF y las capturas del manual no se regeneraron.
+
 ### Sesión 2026-11-20 #86 — El calendario cuenta los guardias a la vez (A-116)
 
 - Corregido: en el calendario de cobertura, un turno que pide 2 guardias a la vez y tiene solo 1 sale **"A medias"** (amarillo, "1 de 2") y no "Cubierto"; igual en el detalle del día (dice "hay 1 de los 2 que pide el puesto: falta 1"), en "Todos los sitios" y en el filtro "Solo huecos". El detalle de ese día también ofrece "Asignar quién cubre".

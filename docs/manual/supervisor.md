@@ -504,7 +504,7 @@ En la ficha del cliente toca **"Agregar sitio"**. Se abre una ventana ancha de *
 
 1. Toca un atajo para empezar: **"24 horas"**, **"Día"**, **"Noche"**, **"Día y noche"** o **"3 turnos"** (o **"En blanco"**). Se agregan a la lista y puedes tocar **"Editar"** para ajustarlos.
 2. Toca **"Agregar puesto"** para sumar más. Así puedes combinar, por ejemplo, **2 guardias las 24 horas** y **2 más de refuerzo de día de lunes a viernes**. Hasta **10 puestos**. Cada puesto se edita con **"Editar"** y se termina con **"Listo"**.
-3. Abajo, **"Cómo se cubre el día"** dibuja **una barra por puesto**, con el mismo color de su tarjeta y su número de guardias, y después **"Total de guardias presentes, según la hora"**, que suma todos los puestos (los días con la misma suma se juntan, por ejemplo "Lun a Vie" y "Sáb, Dom"). Úsalo para revisar que coincida con lo que pidió el cliente.
+3. Abajo, **"Cómo se cubre el día"** dibuja **una barra por puesto**, con el mismo color de su tarjeta y cuántos guardias pide **a la vez**, y después **"Guardias en el sitio a la vez, según la hora"**, que suma todos los puestos (los días con la misma suma se juntan, por ejemplo "Lun a Vie" y "Sáb, Dom"). Úsalo para revisar que coincida con lo que pidió el cliente.
 4. El **resumen** dice cuántos puestos se crean y qué hará el sistema.
 
 Toca **"Crear sitio"**. Con **"Atrás"** regresas al paso 1; si cancelas, no queda ningún sitio a medias. La rotación de los guardias (24x24, 12x12) no se pone aquí: se hace al asignar guardias, desde **"Cobertura"**.
@@ -547,11 +547,11 @@ Al final aparece un **resumen** de una línea con lo que quedó, por ejemplo: *V
 Cada puesto muestra su **estado**:
 
 - **"Cubierto"**: todos los días y horas de los próximos 14 días tienen quién los cubra.
-- **"Cubierto a medias"**: hay guardias, pero quedan días u horas sin nadie.
+- **"Cubierto a medias"**: hay guardias, pero quedan días u horas sin nadie, o hay menos guardias de los que pide el puesto a la vez.
 - **"Sin asignar"**: nadie cubre el puesto.
 - **"Sin horario"**: aún no le defines horas (no se exige nada).
 
-Si hay huecos, la ventana dice **qué días y qué horas** quedan sin cubrir **y por qué**: *Nadie asignado*, *Los guardias asignados descansan*, *Ausencia o cobertura en otro sitio* o *Faltan horas del turno* (por ejemplo, un guardia entra una hora tarde). Cada puesto dice cuántos guardias **pide a la vez**, cuántos tiene asignados y, si faltan, **"Faltan N guardias"** en rojo (por ejemplo, 2 guardias 24x24 para cubrir un puesto de 24 h). Puedes asignar de a uno: el puesto queda **"Cubierto a medias"** y la app avisa cada día hasta que se complete. Las reglas para asignar guardias (los que ya están en otro sitio, etc.) son las de siempre.
+Si hay huecos, la ventana dice **qué días y qué horas** quedan sin cubrir **y por qué**: *Nadie asignado*, *Los guardias asignados descansan*, *Ausencia o cobertura en otro sitio* o *Faltan horas del turno* (por ejemplo, un guardia entra una hora tarde). Cada puesto dice cuántos guardias **pide a la vez** (lo que contrató el cliente), cuántas **personas** tiene asignadas de las que necesita y, si faltan, **"Faltan N guardias"** en rojo. No son la misma cuenta: 1 guardia a la vez en un puesto de 24 h con *un día sí y uno no* son **2 personas**, porque cada una trabaja la mitad de los días. Puedes asignar de a uno: el puesto queda **"Cubierto a medias"** y la app avisa cada día hasta que se complete. Las reglas para asignar guardias (los que ya están en otro sitio, etc.) son las de siempre.
 
 En la pestaña **"Vigilancia"** del sitio cambias el horario de un puesto o lo eliminas (en Cobertura ya no se edita). **No se puede eliminar** el único puesto del sitio ni uno con guardias asignados (quítales la asignación primero).
 
@@ -571,8 +571,22 @@ En la ficha del cliente, la tarjeta de cada sitio muestra ese estado: **Cubierto
 
 **Avisos que puede darte la app al asignar:**
 
-- *"Tiene otro horario en este sitio"*: aparece **"Cambiarlo a este horario"** (su turno anterior termina un día antes y se le avisa) o **"Quitarlo de la selección"**. Mientras no decidas, no puedes asignar.
+- *"Hoy está en este sitio con otro horario (…): pasaría a este"*: aparece **"Cambiarlo a este horario"** (su turno anterior termina un día antes y se le avisa) o **"Quitarlo de la selección"**. Mientras no decidas, no puedes asignar.
 - *"Se cruza con su turno en (otro sitio)"*, *"Ya está en este turno"* o *"Ya cubre este sitio con el grupo X"*: ese guardia no se puede asignar así.
+
+### Ejemplo: un puesto de 24 h con dos guardias (24x24)
+
+El cliente pide **1 guardia las 24 horas**; uno viene un día y el otro al siguiente.
+
+1. **Crear el sitio:** en el paso 2 toca **"24 horas"** con **1 guardia a la vez**, todos los días, y **"Crear sitio"**.
+2. En **"Cobertura"** del sitio, dentro del puesto toca **"Asignar guardia"**.
+3. En **"Cómo trabaja"** deja marcado **"Un día sí y uno no"** (viene así en los puestos de 24 h).
+4. Marca al **primer guardia** y ponle como primer día **mañana** (Día A).
+5. Toca **"Asignar"**, vuelve a tocar **"Asignar guardia"**, marca al **segundo guardia** con primer día **pasado mañana** (Día B). La vista previa muestra la semana en verde y dice que el puesto queda completo.
+6. Revisa que **"Esta semana"** salga en verde y que **"Personas que necesita este sitio"** diga que no falta nadie.
+7. **Cada día**, el guardia que le toca usa el **Checador** (manual del guardia): checa entrada, sus comidas y su salida. El otro guardia entra al día siguiente y ve las novedades del turno saliente.
+
+Si un guardia no llega, ese día sale en rojo y desde **"Cubrir este hueco"** mandas a un suplente. Si el cliente pidiera **2 a la vez** con este horario, necesitarías **4 guardias**: con 2 el puesto saldría amarillo ("a medias") y la app te diría a quién falta en cada día.
 
 ### Quitar a un guardia
 
@@ -612,7 +626,7 @@ Los integrantes reciben **"Te agregaron a un grupo"**. Si quitas a alguien, reci
 
 ### Turnos
 
-Aquí **creas y editas los horarios**; en cada sitio solo eliges cuál usa.
+Aquí **creas y editas los horarios**. Al asignar un guardia a un puesto no hace falta elegir uno: la app busca el turno que coincide o lo crea sola, y por eso pueden aparecer aquí turnos que no creaste a mano.
 
 1. Entra a **Turnos** y toca **"Nuevo turno"**.
 2. En **"Horas de trabajo"** elige **"24 h"**, **"12 h"**, **"8 h"** u **"Otra"** (de 1 a 24).
