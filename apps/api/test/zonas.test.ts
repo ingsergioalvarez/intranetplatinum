@@ -4,7 +4,7 @@ import { PERMISOS, PERMISOS_POR_ROL, ROLES, centroDePuntos, puntoEnZona, textoRa
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createZonasModule } from '../src/modules/zonas';
-import { ZonasRepository, paraGuardar, type ZonaGuardar, type ZonaRow } from '../src/modules/zonas/zonas.repository';
+import { ZonasRepository, paraGuardar, type SupervisorBase, type ZonaGuardar, type ZonaRow } from '../src/modules/zonas/zonas.repository';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
 class Memoria extends ZonasRepository {
@@ -43,6 +43,26 @@ class Memoria extends ZonasRepository {
   async sitiosSinCoordenadas() {
     return this.sinCoord;
   }
+  /** Supervisores activos: 5 y 6 son del administrador 10; 7 es del administrador 11. */
+  sups: SupervisorBase[] = [
+    { id: 5, nombre: 'Luis Ríos', email: 'luis@x.mx', propietarioId: 10 },
+    { id: 6, nombre: 'Ana Pérez', email: 'ana@x.mx', propietarioId: 10 },
+    { id: 7, nombre: 'Pedro Soto', email: 'pedro@x.mx', propietarioId: 11 },
+  ];
+  asigs: { usuarioId: number; zonaId: number }[] = [];
+  async supervisores(cartera: number | undefined) {
+    return this.sups.filter((s) => cartera === undefined || s.propietarioId === cartera);
+  }
+  async supervisor(id: number) {
+    return this.sups.find((s) => s.id === id) ?? null;
+  }
+  async asignaciones() {
+    return this.asigs;
+  }
+  async reemplazar(usuarioId: number, agregar: number[], quitar: number[]) {
+    this.asigs = this.asigs.filter((a) => !(a.usuarioId === usuarioId && quitar.includes(a.zonaId)));
+    for (const zonaId of agregar) if (!this.asigs.some((a) => a.usuarioId === usuarioId && a.zonaId === zonaId)) this.asigs.push({ usuarioId, zonaId });
+  }
 }
 
 let repo: Memoria;
@@ -52,12 +72,15 @@ let app: ReturnType<typeof createApp>;
 const tokenDe = (id: number, rol: Rol, extra: { esSuperAdmin?: boolean } = {}) =>
   signAccessToken({ id, email: `u${id}@x.mx`, rol, permisos: PERMISOS_POR_ROL[rol], ...extra });
 const ADMIN = tokenDe(10, ROLES.ADMIN);
+const SUPER = tokenDe(1, ROLES.ADMIN, { esSuperAdmin: true });
 
 const como = (t: string) => ({
   get: (u = '') => request(app).get(`/api/zonas${u}`).set('Authorization', `Bearer ${t}`),
   post: (b?: object) => request(app).post('/api/zonas').set('Authorization', `Bearer ${t}`).send(b),
   put: (u: string, b?: object) => request(app).put(`/api/zonas${u}`).set('Authorization', `Bearer ${t}`).send(b),
+  postEn: (u: string, b?: object) => request(app).post(`/api/zonas${u}`).set('Authorization', `Bearer ${t}`).send(b),
   patch: (u: string) => request(app).patch(`/api/zonas${u}`).set('Authorization', `Bearer ${t}`),
+  delete: (u: string) => request(app).delete(`/api/zonas${u}`).set('Authorization', `Bearer ${t}`),
 });
 
 const circulo = (extra: object = {}) => ({ nombre: 'Zona A', forma: 'circulo', lat: 19.4326, lng: -99.1332, radioM: 5000, ...extra });
@@ -209,6 +232,125 @@ describe('zonas: el mapa y los sitios que caen dentro (A-117)', () => {
     app = createApp([createZonasModule({ repo, audit, alcance: async () => ({ sitioIds: new Set([1]), guardiaIds: new Set() }) })]);
     const r = (await como(ADMIN).get()).body.data;
     expect(r.sitios.map((s: { nombre: string }) => s.nombre)).toEqual(['Mío']);
+  });
+});
+
+describe('zonas de los supervisores (A-118)', () => {
+  const sup = (id: number) => tokenDe(id, ROLES.SUPERVISOR);
+  const admin11 = tokenDe(11, ROLES.ADMIN);
+  const zonas = async () => {
+    await como(ADMIN).post(circulo({ nombre: 'Norte' }));
+    await como(ADMIN).post(circulo({ nombre: 'Sur' }));
+  };
+  const zonasDe = async (id: number) => ((await como(ADMIN).get('/supervisores')).body.data as { id: number; zonas: { id: number; activa: boolean }[]; sinZona: boolean }[]).find((s) => s.id === id)!;
+
+  it('asigna una o varias zonas a un supervisor y las devuelve', async () => {
+    await zonas();
+    const r = await como(ADMIN).put('/supervisores/5', { zonaIds: [1, 2] });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ id: 5, sinZona: false });
+    expect(r.body.data.zonas.map((z: { nombre: string }) => z.nombre)).toEqual(['Norte', 'Sur']);
+    expect(audit.acciones()).toContain('zonas.asignar');
+  });
+
+  it('pide al menos una zona y solo zonas activas que existan', async () => {
+    await zonas();
+    expect((await como(ADMIN).put('/supervisores/5', { zonaIds: [] })).status).toBe(400);
+    expect((await como(ADMIN).put('/supervisores/5', { zonaIds: [99] })).status).toBe(400);
+    await como(ADMIN).patch('/2/baja');
+    const deBaja = await como(ADMIN).put('/supervisores/5', { zonaIds: [2] });
+    expect(deBaja.status).toBe(400);
+    expect(deBaja.body.error.details[0].path).toBe('zonaIds');
+  });
+
+  it('cambiar las zonas quita las que ya no se marcan y deja las demás', async () => {
+    await zonas();
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [1, 2] });
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [2] });
+    expect((await zonasDe(5)).zonas.map((z) => z.id)).toEqual([2]);
+  });
+
+  it('solo se asigna a supervisores activos de la cartera del administrador', async () => {
+    await zonas();
+    expect((await como(ADMIN).put('/supervisores/7', { zonaIds: [1] })).status).toBe(404);
+    expect((await como(admin11).put('/supervisores/7', { zonaIds: [1] })).status).toBe(200);
+    expect((await como(ADMIN).put('/supervisores/99', { zonaIds: [1] })).status).toBe(404);
+    expect(((await como(ADMIN).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([5, 6]);
+    expect(((await como(admin11).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([7]);
+    expect(((await como(SUPER).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([5, 6, 7]);
+  });
+
+  it('dar de baja una zona no borra la asignación: el supervisor queda sin zona activa y al reactivar la recupera', async () => {
+    await zonas();
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [1] });
+    await como(ADMIN).patch('/1/baja');
+    expect(await zonasDe(5)).toMatchObject({ sinZona: true, zonas: [{ id: 1, activa: false }] });
+    const v = (await como(ADMIN).get()).body.data;
+    expect(v.supervisoresSinZona.map((s: { id: number }) => s.id)).toEqual([5, 6]);
+    await como(ADMIN).patch('/1/reactivar');
+    expect(await zonasDe(5)).toMatchObject({ sinZona: false, zonas: [{ id: 1, activa: true }] });
+  });
+
+  it('cambiar las zonas conserva las asignaciones a zonas que están de baja', async () => {
+    await zonas();
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [1, 2] });
+    await como(ADMIN).patch('/1/baja');
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [2] });
+    expect((await zonasDe(5)).zonas).toEqual([expect.objectContaining({ id: 1, activa: false }), expect.objectContaining({ id: 2, activa: true })]);
+  });
+
+  it('la vista de zonas cuenta supervisores por zona y avisa quiénes están sin zona', async () => {
+    await zonas();
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [1, 2] });
+    await como(ADMIN).put('/supervisores/6', { zonaIds: [2] });
+    const v = (await como(ADMIN).get()).body.data;
+    expect(v.zonas.map((z: { nombre: string; supervisores: number }) => [z.nombre, z.supervisores])).toEqual([['Norte', 1], ['Sur', 2]]);
+    expect(v.supervisoresSinZona).toEqual([]);
+  });
+
+  it('desde la zona: lista asignados y disponibles, agrega y quita, y quita sin bloquear aunque sea su única zona', async () => {
+    await zonas();
+    await como(ADMIN).put('/supervisores/5', { zonaIds: [1, 2] });
+    await como(ADMIN).put('/supervisores/6', { zonaIds: [1] });
+    let r = (await como(ADMIN).get('/1/supervisores')).body.data;
+    expect(r.asignados.map((s: { id: number; otrasZonas: number }) => [s.id, s.otrasZonas])).toEqual([[5, 1], [6, 0]]);
+    expect(r.disponibles).toEqual([]);
+    expect((await como(ADMIN).delete('/1/supervisores/6')).status).toBe(204);
+    expect((await zonasDe(6)).sinZona).toBe(true);
+    r = (await como(ADMIN).get('/1/supervisores')).body.data;
+    expect(r.disponibles.map((s: { id: number }) => s.id)).toEqual([6]);
+    expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 6 })).status).toBe(204);
+    expect((await zonasDe(6)).sinZona).toBe(false);
+    expect(audit.acciones()).toEqual(expect.arrayContaining(['zonas.quitar_supervisor', 'zonas.agregar_supervisor']));
+  });
+
+  it('no se agregan supervisores a una zona de baja ni de otra cartera', async () => {
+    await zonas();
+    expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 7 })).status).toBe(404);
+    await como(ADMIN).patch('/1/baja');
+    expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 5 })).status).toBe(409);
+  });
+
+  it('el catálogo trae solo las zonas activas y se puede pedir desde Usuarios; la lista de zonas, no', async () => {
+    await zonas();
+    await como(ADMIN).patch('/1/baja');
+    const cat = await como(ADMIN).get('/catalogo');
+    expect(cat.body.data.map((z: { nombre: string }) => z.nombre)).toEqual(['Sur']);
+    // Con permisos de usuarios pero sin el de zonas: puede ver el catálogo y fijar zonas, no gestionar zonas.
+    const soloUsuarios = signAccessToken({ id: 40, email: 'u@x.mx', rol: ROLES.ADMIN, permisos: [PERMISOS.USUARIOS_CREAR, PERMISOS.USUARIOS_EDITAR, PERMISOS.USUARIOS_VER] });
+    expect((await como(soloUsuarios).get('/catalogo')).status).toBe(200);
+    expect((await como(soloUsuarios).get('/supervisores')).status).toBe(200);
+    expect((await como(soloUsuarios).get()).status).toBe(403);
+    expect((await como(soloUsuarios).post(circulo({ nombre: 'X' }))).status).toBe(403);
+  });
+
+  it('un supervisor no puede asignarse zonas ni gestionarlas; solo consulta, como en Usuarios, a los de su administrador', async () => {
+    await zonas();
+    expect((await como(sup(5)).put('/supervisores/5', { zonaIds: [1] })).status).toBe(403);
+    expect((await como(sup(5)).get('/catalogo')).status).toBe(403);
+    expect((await como(sup(5)).get('/1/supervisores')).status).toBe(403);
+    expect((await como(sup(5)).delete('/1/supervisores/5')).status).toBe(403);
+    expect((await como(sup(5)).get()).status).toBe(403);
   });
 });
 

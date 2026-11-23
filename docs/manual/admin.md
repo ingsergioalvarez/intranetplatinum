@@ -54,6 +54,7 @@ Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
    - **"Teléfono de contacto"**: es **obligatorio para guardias y supervisores**. Puede ser el de la empresa.
    - **"Rol"**: *Supervisor, Guardia, Cliente* u *Operador C2*. (*Administrador* solo lo ofrece el super administrador.)
    - **"Teléfono personal (opcional)"**: si lo tiene, es el que se marca primero en una emergencia.
+   - **"Zonas donde checa"** (solo si el rol es *Supervisor*, **obligatoria**): marca **al menos una**. Es para saber dónde checa; **no le da acceso a clientes**. Si todavía no hay zonas, la ventana lo dice y trae **"Crear una zona"** (abre Zonas en otra pestaña, así no pierdes lo que llevas) y **"Ya la creé, actualizar la lista"**.
 3. Toca **"Crear usuario"**.
 4. Se abre **"Usuario creado"** con la **"Contraseña temporal"**. Toca **"Copiar mensaje para enviar"**: te deja el texto listo para pegarlo en WhatsApp, con la página, el correo y la contraseña temporal.
 
@@ -418,7 +419,14 @@ Una **zona** es un lugar donde pueden checar los **supervisores y administradore
 4. En **"Notas"** puedes anotar qué clientes o colonias abarca (opcional).
 5. Toca **"Guardar"**. Verás **"Zona creada"**.
 
-**Editar, dar de baja y reactivar.** Toca **"Editar"** en la zona. Al guardar verás **"Zona actualizada"**. **"Dar de baja"** pide confirmar: la zona **no se borra**, solo deja de usarse, y se reactiva con **"Reactivar"** (se ve con la casilla de las zonas de baja). Una zona de baja no se edita hasta reactivarla. Todo queda en la auditoría.
+**Editar, dar de baja y reactivar.** Toca **"Editar"** en la zona. Al guardar verás **"Zona actualizada"**. **"Dar de baja"** pide confirmar y **te dice las consecuencias**: qué supervisores se quedarían **sin zona activa**, que mientras no tengan otra sus checadas saldrán como *fuera de zona*, que los registros anteriores no cambian y que, si reactivas la zona, recuperan su asignación. La zona **no se borra**, solo deja de usarse, y se reactiva con **"Reactivar"** (se ve con la casilla de las zonas de baja). Una zona de baja no se edita hasta reactivarla. Todo queda en la auditoría.
+
+**Supervisores y zonas.** A cada **supervisor** se le asignan **una o varias zonas**: es solo para saber dónde checó; **no le da acceso a clientes** (su cartera sigue igual). Los **administradores no necesitan zona**: el sistema solo registrará si checaron dentro de una zona o fuera de ellas. Se asigna desde dos lugares, que editan lo mismo:
+
+- **Desde la persona:** en **Usuarios**, al crear o editar a un supervisor, la sección **"Zonas donde checa"** (obligatoria al asignar: no se guarda sin al menos una). En la lista de Usuarios, la columna **"Zonas"** dice dónde checa cada supervisor, o **"Sin zona"** si no tiene ninguna activa (así salen los supervisores que ya existían, hasta que les asignes una).
+- **Desde la zona:** en la lista de zonas, cada una dice **cuántos supervisores** tiene y trae el botón **"Supervisores"**, que abre la lista de quiénes checan ahí, con **"Quitar"** y **"Agregar"**. Si quitas a alguien cuya única zona es esa, la app lo avisa antes (queda **"Sin zona"**, no se bloquea).
+
+Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**, con sus nombres y el enlace **"Ver en Usuarios"**. Un administrador de cartera solo ve y asigna a los supervisores de su cartera.
 
 > **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.
 

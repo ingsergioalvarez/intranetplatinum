@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { KeyRound, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
@@ -20,6 +20,8 @@ import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, toast } 
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
 import { TransferirCarteraModal } from '../carteras/TransferirCarteraModal';
+import { ZonasDelSupervisor } from '../zonas/ZonasDelSupervisor';
+import { zonasService } from '../zonas/zonas.service';
 import { usuariosService } from './usuarios.service';
 
 interface Campos {
@@ -87,16 +89,45 @@ export function UsuarioModal({
   const deCliente = !!usuario?.cliente && usuario.rol === ROLES.CLIENTE;
   const cambiado = (Object.keys(inicial) as (keyof Campos)[]).some((k) => form[k] !== inicial[k]);
 
+  // Zonas donde checa un supervisor (A-118): al menos una al darlo de alta o al cambiar sus zonas.
+  const esSupervisor = form.rol === ROLES.SUPERVISOR;
+  const [zonasElegidas, setZonasElegidas] = useState<number[] | null>(null);
+  const [errorZonas, setErrorZonas] = useState('');
+  const sups = useQuery({
+    queryKey: zonasService.keys.supervisores,
+    queryFn: zonasService.supervisores,
+    enabled: !esNuevo && usuario?.rol === ROLES.SUPERVISOR,
+  });
+  const deEste = sups.data?.find((s) => s.id === usuario?.id);
+  const zonasActuales = (deEste?.zonas ?? []).filter((z) => z.activa).map((z) => z.id);
+  const zonaIds = zonasElegidas ?? zonasActuales;
+  const zonasCambiadas = esSupervisor && zonasElegidas !== null && (zonasElegidas.length !== zonasActuales.length || zonasElegidas.some((id) => !zonasActuales.includes(id)));
+  const pasaASupervisor = esSupervisor && !esNuevo && usuario?.rol !== ROLES.SUPERVISOR;
+
   const refrescar = () => qc.invalidateQueries({ queryKey: usuariosService.keys.all });
 
   const guardar = useMutation({
-    mutationFn: (data: UsuarioCreate): Promise<UsuarioConPassword | Usuario> =>
-      esNuevo ? usuariosService.crear(data) : usuariosService.update(usuario.id, data),
-    onSuccess: (res) => {
+    mutationFn: async (data: UsuarioCreate) => {
+      const res: UsuarioConPassword | Usuario = esNuevo ? await usuariosService.crear(data) : cambiado ? await usuariosService.update(usuario.id, data) : usuario;
+      const id = esNuevo ? (res as UsuarioConPassword).usuario.id : usuario.id;
+      // Las zonas del supervisor se fijan justo después de guardar a la persona.
+      let zonasFallo = false;
+      if (data.rol === ROLES.SUPERVISOR && (esNuevo || zonasElegidas !== null)) {
+        try {
+          await zonasService.asignar(id, zonaIds);
+        } catch {
+          zonasFallo = true;
+        }
+      }
+      return { res, zonasFallo };
+    },
+    onSuccess: ({ res, zonasFallo }) => {
       void refrescar();
+      void qc.invalidateQueries({ queryKey: zonasService.keys.all });
       onClose();
       if (esNuevo) onPasswordTemporal(res as UsuarioConPassword, 'Usuario creado');
       else toast.success('Cambios guardados');
+      if (zonasFallo) toast.error('Se guardó a la persona, pero no se pudieron asignar sus zonas. Asígnalas desde Usuarios (editar) o desde Zonas.');
     },
     onError: (e) => {
       const campos = e instanceof ApiError ? e.fieldErrors : {};
@@ -147,6 +178,10 @@ export function UsuarioModal({
     e.preventDefault();
     const parsed = usuarioCreateSchema.safeParse(form);
     if (!parsed.success) return setFieldErrors(erroresDeCampos(parsed.error));
+    // Un supervisor nuevo, o al que se le cambian las zonas, debe quedar con al menos una.
+    if (esSupervisor && (esNuevo || pasaASupervisor || zonasElegidas !== null) && zonaIds.length === 0) {
+      return setErrorZonas('Elige al menos una zona');
+    }
     guardar.mutate(parsed.data);
   };
 
@@ -158,7 +193,7 @@ export function UsuarioModal({
       <Modal
         open
         onClose={onClose}
-        dismissible={!cambiado}
+        dismissible={!cambiado && !zonasCambiadas}
         title={esNuevo ? 'Nuevo usuario' : usuario.nombre}
         description={
           esNuevo
@@ -177,7 +212,7 @@ export function UsuarioModal({
                 type="submit"
                 form={formId}
                 loading={guardar.isPending}
-                disabled={!esNuevo && !cambiado}
+                disabled={!esNuevo && !cambiado && !zonasCambiadas}
               >
                 {esNuevo ? 'Crear usuario' : 'Guardar cambios'}
               </Button>
@@ -260,6 +295,18 @@ export function UsuarioModal({
               disabled={!puedeEditar}
             />
           </FormField>
+          {esSupervisor && !deCliente && (
+            <ZonasDelSupervisor
+              value={zonaIds}
+              onChange={(ids) => {
+                setZonasElegidas(ids);
+                setErrorZonas('');
+              }}
+              error={errorZonas}
+              disabled={!puedeEditar}
+              deBaja={(deEste?.zonas ?? []).filter((z) => !z.activa)}
+            />
+          )}
         </form>
 
         {usuario && (

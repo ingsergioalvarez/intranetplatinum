@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-23 #91 — Zonas de los supervisores (A-118)
+
+- Añadido: a cada **supervisor** se le asignan **una o varias zonas** (solo para saber dónde checó; no da acceso a clientes, la cartera no cambia). Se asignan **desde la persona** (en Usuarios, al crear o editar un supervisor: sección "Zonas donde checa", **obligatoria al asignar**, con "Crear una zona" y "Ya la creé, actualizar la lista" si todavía no hay zonas) y **desde la zona** (botón "Supervisores": lista, "Agregar" y "Quitar"); las dos editan lo mismo. Los administradores no necesitan zona.
+- Añadido: en la lista de Usuarios, la columna **"Zonas"** (o "Sin zona" en ámbar); en Zonas, cada zona dice cuántos supervisores tiene y arriba sale el aviso "N supervisores sin zona activa" con enlace a Usuarios.
+- Añadido: **dar de baja una zona avisa las consecuencias** (qué supervisores se quedarían sin zona activa, que sus checadas saldrán "fuera de zona" mientras no tengan otra, que lo anterior no cambia y que al reactivar recuperan la asignación). Quitar a alguien de su única zona también avisa y **no bloquea**.
+- Interno: tabla `usuario_zona` (migración `20261123010000_usuario_zona`, escrita a mano igual que el esquema y **sin probar contra una base de datos**); la baja de una zona **no borra** las asignaciones (la zona de baja solo se ignora al decidir si alguien está sin zona); rutas nuevas en `zonas` (`/catalogo`, `/supervisores`, `PUT /supervisores/:id`, `/:id/supervisores`) que también sirven desde Usuarios con permiso de crear o editar usuarios, y respetan la cartera del administrador; auditoría `zonas.asignar`, `zonas.agregar_supervisor`, `zonas.quitar_supervisor`. Sin seed. 11 pruebas nuevas.
+- Si guardar a la persona funciona pero asignar sus zonas falla, se avisa y se pueden asignar después desde Usuarios o desde Zonas.
+- Aún no: el Checador no usa las zonas (A-119).
+
 ### Sesión 2026-11-23 #90 — Rediseño de la pantalla Zonas (A-117c)
 
 - Cambiado: la pantalla Zonas ya no crece hacia abajo. A la izquierda, un **panel con pestañas "Zonas" y "Clientes"** (con su propio scroll) y a la derecha el **mapa**, a la misma altura; en celular, el mapa arriba (40 % de la pantalla) y el panel debajo. Las casillas Zonas/Sitios y el aviso de sitios sin coordenadas **flotan sobre el mapa**.

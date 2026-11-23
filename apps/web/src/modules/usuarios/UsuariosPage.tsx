@@ -27,6 +27,7 @@ import {
 } from '../../components/ui';
 import { RegistrarRostroModal } from '../asistencia/RegistrarRostroModal';
 import { carterasService } from '../carteras/carteras.service';
+import { zonasService } from '../zonas/zonas.service';
 import { DispositivosModal } from './DispositivosModal';
 import { estadoUsuario } from './estadoUsuario';
 import { PasswordTemporalModal } from './PasswordTemporalModal';
@@ -88,6 +89,9 @@ export function UsuariosPage() {
     placeholderData: keepPreviousData,
   });
 
+  const supervisoresZonas = useQuery({ queryKey: zonasService.keys.supervisores, queryFn: zonasService.supervisores });
+  const zonasPorId = new Map((supervisoresZonas.data ?? []).map((s) => [s.id, s]));
+
   const columns: Column<Usuario>[] = [
     {
       key: 'nombre',
@@ -125,6 +129,17 @@ export function UsuariosPage() {
       key: 'rol',
       header: 'Rol',
       render: (u) => <Badge tone="brand">{ROL_DESCRIPCIONES[u.rol]}</Badge>,
+    },
+    {
+      // Zonas donde checa un supervisor (A-118); "Sin zona" cuando no tiene ninguna activa.
+      key: 'zonas',
+      header: 'Zonas',
+      render: (u) => {
+        if (u.rol !== ROLES.SUPERVISOR || u.deletedAt) return '—';
+        const s = zonasPorId.get(u.id);
+        if (!s) return '—';
+        return s.sinZona ? <Badge tone="warning">Sin zona</Badge> : <span className="text-sm text-slate-700">{s.zonas.filter((z) => z.activa).map((z) => z.nombre).join(', ')}</span>;
+      },
     },
     {
       key: 'estado',

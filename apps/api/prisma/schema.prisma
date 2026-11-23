@@ -99,6 +99,8 @@ model Usuario {
   incidenciasRostroDe    IncidenciaRostro[]          @relation("IncidenciaRostroDe")
   incidenciasRevisadas   IncidenciaRostro[]          @relation("IncidenciaRevisadaPor")
   sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
+  /// Zonas donde checa un supervisor (A-118).
+  zonas                  UsuarioZona[]
   turnosDia              TurnoDia[]
   bitacoraDecidio        EventoBitacora[]            @relation("BitacoraDecidio")
   coberturas             Cobertura[]                 @relation("CoberturaDe")
@@ -413,9 +415,24 @@ model Zona {
   createdAt DateTime  @default(now()) @map("created_at")
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
+  usuarios  UsuarioZona[]
 
   @@index([deletedAt])
   @@map("zonas")
+}
+
+/// Zonas donde checa un supervisor (A-118). Dar de baja una zona no borra estas filas: al reactivarla, la gente la recupera.
+/// Es solo para saber dónde checó cada quien; no da acceso a clientes.
+model UsuarioZona {
+  usuarioId Int      @map("usuario_id")
+  zonaId    Int      @map("zona_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  zona      Zona     @relation(fields: [zonaId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, zonaId])
+  @@index([zonaId])
+  @@map("usuario_zona")
 }
 
 /// Grupo de guardias (cuadrilla, turno, eventos…). Un guardia puede estar en varios.

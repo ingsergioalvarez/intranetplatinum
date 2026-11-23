@@ -88,6 +88,8 @@ export interface Zona {
   sitios: number;
   /** Clientes distintos de esos sitios (A-117b). */
   clientes: number;
+  /** Supervisores activos que checan en esta zona (A-118). */
+  supervisores: number;
   deletedAt: string | null;
 }
 
@@ -114,6 +116,8 @@ export interface ZonasVista {
   sinCoordenadas: number;
   /** false = quien consulta no puede ver clientes: no se le mandan sitios ni clientes, solo las zonas. */
   clientes: boolean;
+  /** Supervisores activos que no tienen ninguna zona activa (A-118). */
+  supervisoresSinZona: { id: number; nombre: string }[];
 }
 
 /** Centro de unas esquinas (promedio simple: basta para centrar el mapa y poner la etiqueta). */
@@ -151,4 +155,67 @@ export function textoRadio(m: number): string {
   if (m < 1000) return `${m} m`;
   const km = m / 1000;
   return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+}
+
+// ---------- Zonas de los supervisores (A-118) ----------
+
+/** Una zona activa, para elegirla al crear o editar a un supervisor. */
+export interface ZonaCatalogo {
+  id: number;
+  nombre: string;
+  esBase: boolean;
+  forma: FormaZona;
+  radioM: number | null;
+  /** Posición entre todas las zonas: da su color. */
+  orden: number;
+}
+
+/** Una zona de un supervisor; `activa: false` = la zona está de baja (se conserva la asignación). */
+export interface ZonaDeSupervisor {
+  id: number;
+  nombre: string;
+  orden: number;
+  activa: boolean;
+}
+
+/** Un supervisor activo con sus zonas. `sinZona` = no tiene ninguna zona activa. */
+export interface SupervisorConZonas {
+  id: number;
+  nombre: string;
+  email: string;
+  zonas: ZonaDeSupervisor[];
+  sinZona: boolean;
+}
+
+/** Zonas de un supervisor: al menos una (se reemplaza el conjunto de zonas activas). */
+export const asignarZonasSchema = z.object({
+  zonaIds: z
+    .array(z.coerce.number().int().positive())
+    .min(1, 'Elige al menos una zona')
+    .max(200)
+    .transform((ids) => [...new Set(ids)]),
+});
+export type AsignarZonasInput = z.input<typeof asignarZonasSchema>;
+export type AsignarZonasData = z.output<typeof asignarZonasSchema>;
+
+export const agregarSupervisorSchema = z.object({ usuarioId: z.coerce.number().int().positive('Elige un supervisor') });
+export type AgregarSupervisorInput = z.input<typeof agregarSupervisorSchema>;
+
+export const supervisorDeZonaParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+  usuarioId: z.coerce.number().int().positive(),
+});
+
+/** Un supervisor de una zona; `otrasZonas` = cuántas OTRAS zonas activas tiene (0 = esta es la única). */
+export interface SupervisorDeZona {
+  id: number;
+  nombre: string;
+  email: string;
+  otrasZonas: number;
+}
+
+export interface SupervisoresDeZona {
+  asignados: SupervisorDeZona[];
+  /** Supervisores activos que todavía no tienen esta zona. */
+  disponibles: { id: number; nombre: string; email: string }[];
 }

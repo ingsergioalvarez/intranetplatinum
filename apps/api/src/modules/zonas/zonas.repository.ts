@@ -52,6 +52,23 @@ export abstract class ZonasRepository {
   abstract sitiosConCoordenadas(sitioIds: Set<number> | null): Promise<SitioEnMapa[]>;
   /** Sitios activos sin coordenadas. */
   abstract sitiosSinCoordenadas(sitioIds: Set<number> | null): Promise<SitioDeZona[]>;
+  /** Supervisores activos; `cartera` = solo los de ese administrador (undefined = todos). */
+  abstract supervisores(cartera: number | undefined): Promise<SupervisorBase[]>;
+  /** Un supervisor activo (null si no existe, está de baja o no es supervisor). */
+  abstract supervisor(usuarioId: number): Promise<SupervisorBase | null>;
+  /** Quién tiene qué zona (incluye las zonas de baja: la asignación se conserva). */
+  abstract asignaciones(): Promise<{ usuarioId: number; zonaId: number }[]>;
+  /** Agrega y quita zonas de un supervisor en un solo paso. */
+  abstract reemplazar(usuarioId: number, agregar: number[], quitar: number[]): Promise<void>;
+}
+
+/** Un supervisor activo (A-118). */
+export interface SupervisorBase {
+  id: number;
+  nombre: string;
+  email: string;
+  /** Administrador dueño: define a qué cartera pertenece. */
+  propietarioId: number | null;
 }
 
 const num = (d: Prisma.Decimal | number) => Number(d);
@@ -166,6 +183,33 @@ export class PrismaZonasRepository extends ZonasRepository {
       orderBy: { id: 'asc' },
     });
     return rows.map((r) => ({ ...aSitio(r), lat: num(r.lat!), lng: num(r.lng!) }));
+  }
+
+  async supervisores(cartera: number | undefined) {
+    return getPrisma().usuario.findMany({
+      where: { deletedAt: null, activo: true, rol: { clave: 'supervisor' }, ...(cartera !== undefined ? { propietarioId: cartera } : {}) },
+      select: { id: true, nombre: true, email: true, propietarioId: true },
+      orderBy: { nombre: 'asc' },
+    });
+  }
+
+  supervisor(usuarioId: number) {
+    return getPrisma().usuario.findFirst({
+      where: { id: usuarioId, deletedAt: null, activo: true, rol: { clave: 'supervisor' } },
+      select: { id: true, nombre: true, email: true, propietarioId: true },
+    });
+  }
+
+  asignaciones() {
+    return getPrisma().usuarioZona.findMany({ select: { usuarioId: true, zonaId: true } });
+  }
+
+  async reemplazar(usuarioId: number, agregar: number[], quitar: number[]) {
+    const db = getPrisma();
+    await db.$transaction([
+      db.usuarioZona.deleteMany({ where: { usuarioId, zonaId: { in: quitar } } }),
+      db.usuarioZona.createMany({ data: agregar.map((zonaId) => ({ usuarioId, zonaId })), skipDuplicates: true }),
+    ]);
   }
 
   async sitiosSinCoordenadas(sitioIds: Set<number> | null) {

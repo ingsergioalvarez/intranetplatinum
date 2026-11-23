@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MapPinned, Pencil, Plus, TriangleAlert } from 'lucide-react';
 import { FORMA_ZONA_LABEL, textoRadio, type Zona } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
@@ -7,6 +8,7 @@ import { Badge, Button, Card, Checkbox, EmptyState, Spinner, cn } from '../../co
 import { ErrorDelMapa } from './ErrorDelMapa';
 import { ListaClientesSitios } from './ListaClientesSitios';
 import { MapaZonas } from './MapaZonas';
+import { SupervisoresZonaModal } from './SupervisoresZonaModal';
 import { ZonaModal } from './ZonaModal';
 import { colorZona } from './colores';
 import { conZonas } from './sitiosConZona';
@@ -26,6 +28,15 @@ export function ZonasPage() {
   const [mostrarSitios, setMostrarSitios] = useState(true);
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
   const [editando, setEditando] = useState<Zona | 'nueva' | null>(null);
+  const [supervisoresDe, setSupervisoresDe] = useState<Zona | null>(null);
+  // "?nueva=1" abre directo el alta de zona (el enlace de Usuarios cuando todavía no hay zonas).
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('nueva')) {
+      setEditando('nueva');
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams]);
   const [sitioElegido, setSitioElegido] = useState<number | null>(null);
   const [enfoque, setEnfoque] = useState<{ id: number; n: number } | null>(null);
   const [zonaFiltro, setZonaFiltro] = useState('');
@@ -76,7 +87,20 @@ export function ZonasPage() {
       ) : zonas.isError || !data ? (
         <EmptyState title="No se pudieron cargar las zonas" description="Revisa tu conexión." />
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:h-[calc(100vh-11rem)] lg:min-h-[34rem] lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <>
+        {data.supervisoresSinZona.length > 0 && (
+          <div role="alert" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900 ring-1 ring-amber-200 ring-inset">
+            <TriangleAlert className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">
+              {data.supervisoresSinZona.length === 1 ? '1 supervisor sin zona activa' : `${data.supervisoresSinZona.length} supervisores sin zona activa`}:{' '}
+              {data.supervisoresSinZona.map((s) => s.nombre).join(', ')}. Sus checadas saldrán como "fuera de zona" hasta que les asignes una.
+            </span>
+            <Link to="/usuarios" className="font-semibold underline">
+              Ver en Usuarios
+            </Link>
+          </div>
+        )}
+        <div className={cn('grid grid-cols-1 gap-4 lg:min-h-[34rem] lg:grid-cols-[24rem_minmax(0,1fr)]', data.supervisoresSinZona.length > 0 ? 'lg:h-[calc(100vh-15rem)]' : 'lg:h-[calc(100vh-11rem)]')}>
           <Card className="order-2 flex min-h-0 flex-col overflow-hidden lg:order-1">
             <div role="tablist" className="grid shrink-0 border-b border-slate-100 text-sm font-medium" style={{ gridTemplateColumns: `repeat(${pestanas.length}, minmax(0, 1fr))` }}>
               {pestanas.map((p) => (
@@ -123,6 +147,11 @@ export function ZonasPage() {
                                   {z.sitios} {z.sitios === 1 ? 'sitio' : 'sitios'} · {z.clientes} {z.clientes === 1 ? 'cliente' : 'clientes'}
                                 </span>
                               )}
+                              {!z.deletedAt && (
+                                <span className="block text-sm text-slate-600">
+                                  {z.supervisores} {z.supervisores === 1 ? 'supervisor' : 'supervisores'}
+                                </span>
+                              )}
                               {z.notas && <span className="block truncate text-xs text-slate-500">{z.notas}</span>}
                             </span>
                           </button>
@@ -130,6 +159,11 @@ export function ZonasPage() {
                             <Button variant="ghost" size="sm" aria-label={`${z.deletedAt ? 'Ver' : 'Editar'} ${z.nombre}`} icon={<Pencil className="size-4" />} onClick={() => setEditando(z)}>
                               {z.deletedAt ? 'Ver' : 'Editar'}
                             </Button>
+                            {!z.deletedAt && (
+                              <button type="button" onClick={() => setSupervisoresDe(z)} className="text-xs font-medium text-brand-700 hover:underline">
+                                Supervisores
+                              </button>
+                            )}
                             {data.clientes && !z.deletedAt && z.sitios > 0 && (
                               <button
                                 type="button"
@@ -217,7 +251,10 @@ export function ZonasPage() {
             </div>
           </div>
         </div>
+        </>
       )}
+
+      {supervisoresDe && <SupervisoresZonaModal zona={supervisoresDe} onClose={() => setSupervisoresDe(null)} />}
 
       {editando && data && (
         <ZonaModal

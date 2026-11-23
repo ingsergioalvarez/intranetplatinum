@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Crosshair, Eraser, Undo2 } from 'lucide-react';
 import {
   FORMA_ZONA_LABEL,
@@ -100,6 +100,14 @@ export function ZonaModal({
   };
 
   const refrescar = () => void qc.invalidateQueries({ queryKey: zonasService.keys.all });
+
+  // Al dar de baja: qué supervisores se quedarían sin ninguna zona activa (A-118).
+  const supervisoresDeLaZona = useQuery({
+    queryKey: zonasService.keys.deZona(zona?.id ?? 0),
+    queryFn: () => zonasService.deZona(zona!.id),
+    enabled: confirmarBaja && !!zona,
+  });
+  const sinZona = (supervisoresDeLaZona.data?.asignados ?? []).filter((s) => s.otrasZonas === 0);
 
   const guardar = useMutation({
     mutationFn: (data: ZonaInput) => (zona ? zonasService.actualizar(zona.id, data) : zonasService.crear(data)),
@@ -338,7 +346,25 @@ export function ZonaModal({
       <ConfirmDialog
         open={confirmarBaja}
         title="Dar de baja la zona"
-        description={`«${zona?.nombre ?? ''}» deja de usarse. No se borra: puedes reactivarla cuando quieras.`}
+        description={
+          <div className="space-y-2">
+            <p>«{zona?.nombre}» deja de usarse. No se borra: puedes reactivarla cuando quieras.</p>
+            {supervisoresDeLaZona.isPending ? (
+              <p className="text-slate-500">Revisando a quién afecta…</p>
+            ) : sinZona.length > 0 ? (
+              <>
+                <p className="font-medium text-amber-800">
+                  {sinZona.length === 1 ? 'Un supervisor se quedaría sin zona activa' : `${sinZona.length} supervisores se quedarían sin zona activa`}:{' '}
+                  {sinZona.map((s) => s.nombre).join(', ')}.
+                </p>
+                <p>Mientras no tengan otra, cuando chequen el sistema registrará "fuera de zona". Tú puedes asignarles otra desde Usuarios.</p>
+                <p>Los registros anteriores no cambian. Si reactivas la zona, recuperan su asignación.</p>
+              </>
+            ) : (
+              <p>Ningún supervisor se queda sin zona por esto.</p>
+            )}
+          </div>
+        }
         confirmLabel="Dar de baja"
         variant="danger"
         loading={baja.isPending}
