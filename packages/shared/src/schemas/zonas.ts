@@ -86,23 +86,34 @@ export interface Zona {
   orden: number;
   /** Sitios con coordenadas que caen dentro (dato calculado, no una asignación). */
   sitios: number;
+  /** Clientes distintos de esos sitios (A-117b). */
+  clientes: number;
   deletedAt: string | null;
 }
 
-/** Un sitio con coordenadas, para dibujarlo en el mapa. */
-export interface SitioEnMapa {
+/** Un sitio de la lista de clientes y sitios de las zonas (A-117b); sin coordenadas aún puede estar en la lista. */
+export interface SitioDeZona {
   id: number;
   nombre: string;
-  cliente: { id: number; nombre: string };
-  lat: number;
-  lng: number;
+  /** Nombre comercial y razón social del cliente. */
+  cliente: { id: number; nombre: string; razonSocial: string };
+  supervisor: { id: number; nombre: string } | null;
+  lat: number | null;
+  lng: number | null;
 }
+
+/** Un sitio con coordenadas: se dibuja en el mapa. */
+export type SitioEnMapa = SitioDeZona & { lat: number; lng: number };
 
 export interface ZonasVista {
   zonas: Zona[];
   sitios: SitioEnMapa[];
-  /** Sitios activos que no tienen coordenadas y por eso no salen en el mapa. */
+  /** Sitios activos que no tienen coordenadas y por eso no salen en el mapa (salen en la lista). */
+  sitiosSinCoordenadas: SitioDeZona[];
+  /** Cuántos son (igual a `sitiosSinCoordenadas.length`). */
   sinCoordenadas: number;
+  /** false = quien consulta no puede ver clientes: no se le mandan sitios ni clientes, solo las zonas. */
+  clientes: boolean;
 }
 
 /** Centro de unas esquinas (promedio simple: basta para centrar el mapa y poner la etiqueta). */

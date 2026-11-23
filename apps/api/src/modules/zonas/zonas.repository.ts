@@ -1,4 +1,4 @@
-import { centroDePuntos, type FormaZona, type PuntoZona, type SitioEnMapa, type ZonaData } from '@platinum/shared';
+import { centroDePuntos, type FormaZona, type PuntoZona, type SitioDeZona, type SitioEnMapa, type ZonaData } from '@platinum/shared';
 import { Prisma } from '../../generated/prisma/client';
 import { getPrisma } from '../../core/data/prisma';
 
@@ -51,7 +51,7 @@ export abstract class ZonasRepository {
   /** Sitios activos con coordenadas (de clientes activos). `sitioIds` null = todos. */
   abstract sitiosConCoordenadas(sitioIds: Set<number> | null): Promise<SitioEnMapa[]>;
   /** Sitios activos sin coordenadas. */
-  abstract contarSinCoordenadas(sitioIds: Set<number> | null): Promise<number>;
+  abstract sitiosSinCoordenadas(sitioIds: Set<number> | null): Promise<SitioDeZona[]>;
 }
 
 const num = (d: Prisma.Decimal | number) => Number(d);
@@ -88,6 +88,27 @@ const datos = (d: ZonaGuardar) => ({
   lng: d.lng,
   radioM: d.radioM,
   notas: d.notas,
+});
+
+const SELECT_SITIO = {
+  id: true,
+  nombre: true,
+  lat: true,
+  lng: true,
+  cliente: { select: { id: true, nombreComercial: true, razonSocial: true } },
+  supervisor: { select: { id: true, nombre: true } },
+} as const;
+
+const aSitio = (r: {
+  id: number;
+  nombre: string;
+  cliente: { id: number; nombreComercial: string; razonSocial: string };
+  supervisor: { id: number; nombre: string } | null;
+}) => ({
+  id: r.id,
+  nombre: r.nombre,
+  cliente: { id: r.cliente.id, nombre: r.cliente.nombreComercial, razonSocial: r.cliente.razonSocial },
+  supervisor: r.supervisor,
 });
 
 export class PrismaZonasRepository extends ZonasRepository {
@@ -141,20 +162,23 @@ export class PrismaZonasRepository extends ZonasRepository {
         cliente: { deletedAt: null, estatus: 'activo' },
         ...(sitioIds ? { id: { in: [...sitioIds] } } : {}),
       },
-      select: { id: true, nombre: true, lat: true, lng: true, cliente: { select: { id: true, nombreComercial: true } } },
+      select: { ...SELECT_SITIO },
       orderBy: { id: 'asc' },
     });
-    return rows.map((r) => ({ id: r.id, nombre: r.nombre, cliente: { id: r.cliente.id, nombre: r.cliente.nombreComercial }, lat: num(r.lat!), lng: num(r.lng!) }));
+    return rows.map((r) => ({ ...aSitio(r), lat: num(r.lat!), lng: num(r.lng!) }));
   }
 
-  contarSinCoordenadas(sitioIds: Set<number> | null) {
-    return getPrisma().sitio.count({
+  async sitiosSinCoordenadas(sitioIds: Set<number> | null) {
+    const rows = await getPrisma().sitio.findMany({
       where: {
         deletedAt: null,
         OR: [{ lat: null }, { lng: null }],
         cliente: { deletedAt: null, estatus: 'activo' },
         ...(sitioIds ? { id: { in: [...sitioIds] } } : {}),
       },
+      select: { ...SELECT_SITIO },
+      orderBy: { id: 'asc' },
     });
+    return rows.map((r) => ({ ...aSitio(r), lat: null, lng: null }));
   }
 }

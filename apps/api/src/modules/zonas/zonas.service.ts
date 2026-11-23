@@ -18,18 +18,23 @@ export class ZonasService extends BaseService {
     super();
   }
 
-  /** Zonas (las de baja solo si se piden) y los sitios con coordenadas, para el mapa. `sitioIds`: lo que ve quien consulta. */
-  async vista(incluirBajas: boolean, sitioIds: Set<number> | null): Promise<ZonasVista> {
-    const [todas, sitios, sinCoordenadas] = await Promise.all([
-      this.repo.listar(),
-      this.repo.sitiosConCoordenadas(sitioIds),
-      this.repo.contarSinCoordenadas(sitioIds),
-    ]);
+  /**
+   * Zonas (las de baja solo si se piden), los sitios con coordenadas para el mapa y los que no tienen, con su cliente y
+   * su supervisor (A-117b). `sitioIds`: lo que ve quien consulta. Sin permiso de ver clientes solo se mandan las zonas.
+   */
+  async vista(incluirBajas: boolean, sitioIds: Set<number> | null, verClientes = true): Promise<ZonasVista> {
+    const [todas, sitios, sitiosSinCoordenadas] = verClientes
+      ? await Promise.all([this.repo.listar(), this.repo.sitiosConCoordenadas(sitioIds), this.repo.sitiosSinCoordenadas(sitioIds)])
+      : [await this.repo.listar(), [], []];
     const zonas = todas
       // El color sale de la posición entre todas, también las de baja, para que no cambie al darlas de baja.
-      .map((z, orden) => aZona(z, orden, sitios.filter((s) => puntoEnZona(aZona(z, orden, 0), s)).length))
+      .map((z, orden) => {
+        const base = aZona(z, orden, 0, 0);
+        const dentro = sitios.filter((s) => puntoEnZona(base, s));
+        return aZona(z, orden, dentro.length, new Set(dentro.map((s) => s.cliente.id)).size);
+      })
       .filter((z) => incluirBajas || !z.deletedAt);
-    return { zonas, sitios, sinCoordenadas };
+    return { zonas, sitios, sitiosSinCoordenadas, sinCoordenadas: sitiosSinCoordenadas.length, clientes: verClientes };
   }
 
   private async existente(id: number): Promise<ZonaRow> {
@@ -41,7 +46,7 @@ export class ZonasService extends BaseService {
   private async vistaDe(id: number): Promise<Zona> {
     const todas = await this.repo.listar();
     const i = todas.findIndex((z) => z.id === id);
-    return aZona(todas[i], i, 0);
+    return aZona(todas[i], i, 0, 0);
   }
 
   async crear(data: ZonaData, ctx: AccionCtx): Promise<Zona> {
@@ -80,7 +85,7 @@ export class ZonasService extends BaseService {
   }
 }
 
-const aZona = (z: ZonaRow, orden: number, sitios: number): Zona => ({
+const aZona = (z: ZonaRow, orden: number, sitios: number, clientes: number): Zona => ({
   id: z.id,
   nombre: z.nombre,
   esBase: z.esBase,
@@ -92,5 +97,6 @@ const aZona = (z: ZonaRow, orden: number, sitios: number): Zona => ({
   notas: z.notas,
   orden,
   sitios,
+  clientes,
   deletedAt: z.deletedAt ? z.deletedAt.toISOString() : null,
 });

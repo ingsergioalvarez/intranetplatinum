@@ -4,14 +4,16 @@ import { MapPinned, Pencil, Plus, TriangleAlert } from 'lucide-react';
 import { FORMA_ZONA_LABEL, textoRadio, type Zona } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Badge, Button, Card, Checkbox, EmptyState, Spinner, cn } from '../../components/ui';
+import { ListaClientesSitios } from './ListaClientesSitios';
 import { MapaZonas } from './MapaZonas';
 import { ZonaModal } from './ZonaModal';
 import { colorZona } from './colores';
 import { zonasService } from './zonas.service';
 
 /**
- * Zonas (A-117): dónde pueden checar supervisores y administradores. A la izquierda la lista y a la derecha el mapa con las
- * zonas y los sitios que tienen coordenadas; en celular, el mapa arriba y la lista abajo. Solo el administrador.
+ * Zonas (A-117, A-117b): dónde pueden checar supervisores y administradores. A la izquierda la lista y a la derecha el mapa
+ * con las zonas y los sitios que tienen coordenadas; en celular, el mapa arriba y la lista abajo. Debajo, los clientes y
+ * sus sitios (con su zona y sus coordenadas) para saber qué abarca cada zona. Solo el administrador.
  */
 export function ZonasPage() {
   const [bajas, setBajas] = useState(false);
@@ -19,12 +21,16 @@ export function ZonasPage() {
   const [mostrarSitios, setMostrarSitios] = useState(true);
   const [seleccionada, setSeleccionada] = useState<number | null>(null);
   const [editando, setEditando] = useState<Zona | 'nueva' | null>(null);
+  const [sitioElegido, setSitioElegido] = useState<number | null>(null);
+  const [enfoque, setEnfoque] = useState<{ id: number; n: number } | null>(null);
+  const [zonaFiltro, setZonaFiltro] = useState('');
   // Siempre llegan también las de baja: el color se cuenta entre todas, así una zona nueva toma el siguiente de la lista.
   const zonas = useQuery({ queryKey: zonasService.keys.lista(true), queryFn: () => zonasService.list(true) });
 
   const data = zonas.data;
   const siguienteOrden = data ? Math.max(-1, ...data.zonas.map((z) => z.orden)) + 1 : 0;
   const visibles = data ? data.zonas.filter((z) => bajas || !z.deletedAt) : [];
+  const activas = data ? data.zonas.filter((z) => !z.deletedAt) : [];
 
   return (
     <>
@@ -45,6 +51,7 @@ export function ZonasPage() {
       ) : zonas.isError || !data ? (
         <EmptyState title="No se pudieron cargar las zonas" description="Revisa tu conexión." />
       ) : (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <div className="order-2 space-y-3 lg:order-1">
             {visibles.length === 0 ? (
@@ -62,7 +69,11 @@ export function ZonasPage() {
                     key={z.id}
                     className={cn('flex items-start gap-3 px-4 py-3', z.id === seleccionada && 'bg-brand-50', z.deletedAt && 'opacity-60')}
                   >
-                    <button type="button" onClick={() => setSeleccionada(z.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                    <button type="button" onClick={() => {
+                        setSeleccionada(z.id);
+                        setZonaFiltro(String(z.id));
+                      }}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left">
                       <span
                         className="mt-1 size-3 shrink-0 rounded-full"
                         style={{ background: z.deletedAt ? '#94a3b8' : colorZona(z.orden) }}
@@ -75,7 +86,13 @@ export function ZonasPage() {
                           {z.deletedAt && <Badge>De baja</Badge>}
                         </span>
                         <span className="block text-sm text-slate-600">
-                          {z.radioM ? textoRadio(z.radioM) : FORMA_ZONA_LABEL[z.forma]} · {z.sitios} {z.sitios === 1 ? 'sitio' : 'sitios'}
+                          {z.radioM ? textoRadio(z.radioM) : FORMA_ZONA_LABEL[z.forma]}
+                          {data.clientes && (
+                            <>
+                              {' '}
+                              · {z.sitios} {z.sitios === 1 ? 'sitio' : 'sitios'} · {z.clientes} {z.clientes === 1 ? 'cliente' : 'clientes'}
+                            </>
+                          )}
                         </span>
                         {z.notas && <span className="block truncate text-xs text-slate-500">{z.notas}</span>}
                       </span>
@@ -98,7 +115,13 @@ export function ZonasPage() {
               mostrarZonas={mostrarZonas}
               mostrarSitios={mostrarSitios}
               seleccionada={seleccionada}
-              onSeleccionar={setSeleccionada}
+              onSeleccionar={(id) => {
+                setSeleccionada(id);
+                setZonaFiltro(String(id));
+              }}
+              sitioElegido={sitioElegido}
+              onSitio={setSitioElegido}
+              enfoque={enfoque}
             />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
               <Checkbox label="Zonas" checked={mostrarZonas} onChange={(e) => setMostrarZonas(e.target.checked)} />
@@ -111,6 +134,26 @@ export function ZonasPage() {
               </p>
             )}
           </div>
+        </div>
+
+        {data.clientes && (
+          <ListaClientesSitios
+            zonas={activas}
+            sitios={data.sitios}
+            sinCoordenadas={data.sitiosSinCoordenadas}
+            zonaFiltro={zonaFiltro}
+            onZonaFiltro={(id) => {
+              setZonaFiltro(id);
+              setSeleccionada(id ? Number(id) : null);
+            }}
+            elegido={sitioElegido}
+            onElegir={setSitioElegido}
+            onVerEnMapa={(id) => {
+              setSitioElegido(id);
+              setEnfoque((e) => ({ id, n: (e?.n ?? 0) + 1 }));
+            }}
+          />
+        )}
         </div>
       )}
 

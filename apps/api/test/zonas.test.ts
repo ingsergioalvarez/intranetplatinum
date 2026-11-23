@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, centroDePuntos, puntoEnZona, textoRadio, type Rol, type SitioEnMapa } from '@platinum/shared';
+import { PERMISOS, PERMISOS_POR_ROL, ROLES, centroDePuntos, puntoEnZona, textoRadio, type Rol, type SitioDeZona, type SitioEnMapa } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createZonasModule } from '../src/modules/zonas';
@@ -10,7 +10,7 @@ import { MemoryAuditLogger } from './helpers/memoryAudit';
 class Memoria extends ZonasRepository {
   zonas: ZonaRow[] = [];
   sitios: SitioEnMapa[] = [];
-  sinCoordenadas = 0;
+  sinCoord: SitioDeZona[] = [];
   /** Lo que recibió el último pedido de sitios (null = todos). */
   alcanceVisto: Set<number> | null | undefined;
   async listar() {
@@ -40,8 +40,8 @@ class Memoria extends ZonasRepository {
     this.alcanceVisto = ids;
     return this.sitios.filter((s) => !ids || ids.has(s.id));
   }
-  async contarSinCoordenadas() {
-    return this.sinCoordenadas;
+  async sitiosSinCoordenadas() {
+    return this.sinCoord;
   }
 }
 
@@ -156,10 +156,11 @@ describe('zonas: baja y reactivar (A-117)', () => {
 describe('zonas: el mapa y los sitios que caen dentro (A-117)', () => {
   it('cuenta los sitios con coordenadas que caen dentro de cada zona y avisa cuántos no tienen', async () => {
     repo.sitios = [
-      { id: 1, nombre: 'Centro', cliente: { id: 1, nombre: 'Cliente 1' }, lat: 19.4326, lng: -99.1332 },
-      { id: 2, nombre: 'Lejos', cliente: { id: 2, nombre: 'Cliente 2' }, lat: 25.0, lng: -100.0 },
+      { id: 1, nombre: 'Centro', cliente: { id: 1, nombre: 'Cliente 1', razonSocial: 'Cliente 1 SA' }, supervisor: { id: 5, nombre: 'Luis' }, lat: 19.4326, lng: -99.1332 },
+      { id: 2, nombre: 'Lejos', cliente: { id: 2, nombre: 'Cliente 2', razonSocial: 'Cliente 2 SA' }, supervisor: null, lat: 25.0, lng: -100.0 },
+      { id: 3, nombre: 'Centro 2', cliente: { id: 1, nombre: 'Cliente 1', razonSocial: 'Cliente 1 SA' }, supervisor: null, lat: 19.44, lng: -99.13 },
     ];
-    repo.sinCoordenadas = 3;
+    repo.sinCoord = [1, 2, 3].map((n) => ({ id: 10 + n, nombre: `Sin ${n}`, cliente: { id: 9, nombre: 'Cliente 9', razonSocial: 'Cliente 9 SA' }, supervisor: null, lat: null, lng: null }));
     await como(ADMIN).post(circulo());
     await como(ADMIN).post(
       dibujada({
@@ -172,18 +173,38 @@ describe('zonas: el mapa y los sitios que caen dentro (A-117)', () => {
       }),
     );
     const r = (await como(ADMIN).get()).body.data;
-    expect(r.zonas.map((z: { nombre: string; sitios: number }) => [z.nombre, z.sitios])).toEqual([
-      ['Zona A', 1],
-      ['Zona B', 1],
+    expect(r.zonas.map((z: { nombre: string; sitios: number; clientes: number }) => [z.nombre, z.sitios, z.clientes])).toEqual([
+      ['Zona A', 2, 1],
+      ['Zona B', 2, 1],
     ]);
-    expect(r.sitios).toHaveLength(2);
+    expect(r.sitios).toHaveLength(3);
     expect(r.sinCoordenadas).toBe(3);
+  });
+
+  it('la lista trae el nombre comercial y la razón social del cliente, el supervisor y los sitios sin coordenadas (A-117b)', async () => {
+    repo.sitios = [{ id: 1, nombre: 'Centro', cliente: { id: 1, nombre: 'Cliente 1', razonSocial: 'Cliente 1 SA' }, supervisor: { id: 5, nombre: 'Luis' }, lat: 19.4, lng: -99.1 }];
+    repo.sinCoord = [{ id: 11, nombre: 'Sin coordenadas', cliente: { id: 9, nombre: 'Cliente 9', razonSocial: 'Cliente 9 SA' }, supervisor: null, lat: null, lng: null }];
+    const r = (await como(ADMIN).get()).body.data;
+    expect(r.clientes).toBe(true);
+    expect(r.sitios[0]).toMatchObject({ cliente: { nombre: 'Cliente 1', razonSocial: 'Cliente 1 SA' }, supervisor: { nombre: 'Luis' } });
+    expect(r.sitiosSinCoordenadas).toEqual([expect.objectContaining({ nombre: 'Sin coordenadas', lat: null, lng: null })]);
+    expect(r.sinCoordenadas).toBe(1);
+  });
+
+  it('sin permiso de ver clientes solo se mandan las zonas, sin sitios ni clientes (A-117b)', async () => {
+    repo.sitios = [{ id: 1, nombre: 'Centro', cliente: { id: 1, nombre: 'Cliente 1', razonSocial: 'Cliente 1 SA' }, supervisor: null, lat: 19.4, lng: -99.1 }];
+    repo.sinCoord = [{ id: 11, nombre: 'Sin', cliente: { id: 9, nombre: 'Cliente 9', razonSocial: 'Cliente 9 SA' }, supervisor: null, lat: null, lng: null }];
+    await como(ADMIN).post(circulo());
+    const soloZonas = signAccessToken({ id: 30, email: 'z@x.mx', rol: ROLES.ADMIN, permisos: [PERMISOS.ZONAS_GESTIONAR] });
+    const r = (await como(soloZonas).get()).body.data;
+    expect(r).toMatchObject({ clientes: false, sitios: [], sitiosSinCoordenadas: [], sinCoordenadas: 0 });
+    expect(r.zonas).toHaveLength(1);
   });
 
   it('un admin de cartera solo ve en el mapa los sitios de lo suyo', async () => {
     repo.sitios = [
-      { id: 1, nombre: 'Mío', cliente: { id: 1, nombre: 'C1' }, lat: 19.4, lng: -99.1 },
-      { id: 2, nombre: 'Ajeno', cliente: { id: 2, nombre: 'C2' }, lat: 19.5, lng: -99.2 },
+      { id: 1, nombre: 'Mío', cliente: { id: 1, nombre: 'C1', razonSocial: 'C1 SA' }, supervisor: null, lat: 19.4, lng: -99.1 },
+      { id: 2, nombre: 'Ajeno', cliente: { id: 2, nombre: 'C2', razonSocial: 'C2 SA' }, supervisor: null, lat: 19.5, lng: -99.2 },
     ];
     app = createApp([createZonasModule({ repo, audit, alcance: async () => ({ sitioIds: new Set([1]), guardiaIds: new Set() }) })]);
     const r = (await como(ADMIN).get()).body.data;

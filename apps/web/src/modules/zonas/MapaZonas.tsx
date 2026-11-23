@@ -4,8 +4,9 @@ import { COLOR_SIN_ZONA, colorZona } from './colores';
 import { L, crearMapa } from './leafletBase';
 
 /**
- * Mapa de las zonas y de los sitios con coordenadas (A-117): cada zona es un círculo o una forma dibujada con su color;
- * cada sitio, un punto del color de la zona donde cae (gris si no cae en ninguna). Tocar una zona la selecciona.
+ * Mapa de las zonas y de los sitios con coordenadas (A-117, A-117b): cada zona es un círculo o una forma dibujada con su
+ * color; cada sitio, un punto del color de la zona donde cae (gris si no cae en ninguna). Tocar una zona la selecciona y
+ * tocar un punto elige ese sitio (se resalta también en la lista). `enfoque` centra el mapa en un sitio.
  */
 export function MapaZonas({
   zonas,
@@ -14,6 +15,9 @@ export function MapaZonas({
   mostrarSitios,
   seleccionada,
   onSeleccionar,
+  sitioElegido,
+  onSitio,
+  enfoque,
   className,
 }: {
   zonas: Zona[];
@@ -22,24 +26,33 @@ export function MapaZonas({
   mostrarSitios: boolean;
   seleccionada: number | null;
   onSeleccionar: (id: number) => void;
+  sitioElegido: number | null;
+  onSitio: (id: number) => void;
+  /** Cada vez que cambia, el mapa se acerca a ese sitio (`n` distingue dos pedidos seguidos del mismo). */
+  enfoque: { id: number; n: number } | null;
   className?: string;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capa = useRef<L.LayerGroup | null>(null);
+  const marcadores = useRef(new Map<number, L.CircleMarker>());
   const encuadrado = useRef(false);
   const alSeleccionar = useRef(onSeleccionar);
   alSeleccionar.current = onSeleccionar;
+  const alElegirSitio = useRef(onSitio);
+  alElegirSitio.current = onSitio;
 
   useEffect(() => {
     if (!contenedor.current) return;
     const m = crearMapa(contenedor.current);
     mapa.current = m;
     capa.current = L.layerGroup().addTo(m);
+    const guardados = marcadores.current;
     return () => {
       m.remove();
       mapa.current = null;
       capa.current = null;
+      guardados.clear();
       encuadrado.current = false;
     };
   }, []);
@@ -49,6 +62,7 @@ export function MapaZonas({
     const g = capa.current;
     if (!m || !g) return;
     g.clearLayers();
+    marcadores.current.clear();
     const limites = L.latLngBounds([]);
     const activas = zonas.filter((z) => !z.deletedAt);
 
@@ -82,9 +96,19 @@ export function MapaZonas({
       for (const s of sitios) {
         const zona = activas.find((z) => puntoEnZona(z, s));
         const color = zona ? colorZona(zona.orden) : COLOR_SIN_ZONA;
-        L.circleMarker([s.lat, s.lng], { radius: 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+        const elegido = s.id === sitioElegido;
+        const pin = L.circleMarker([s.lat, s.lng], {
+          radius: elegido ? 10 : 6,
+          color: elegido ? '#0f172a' : '#fff',
+          weight: elegido ? 3 : 2,
+          fillColor: color,
+          fillOpacity: 1,
+        })
           .bindTooltip(`${s.nombre} · ${s.cliente.nombre}${zona ? ` · ${zona.nombre}` : ' · fuera de las zonas'}`)
+          .on('click', () => alElegirSitio.current(s.id))
           .addTo(g);
+        marcadores.current.set(s.id, pin);
+        if (elegido) pin.bringToFront();
         if (!mostrarZonas) limites.extend([s.lat, s.lng]);
       }
     }
@@ -94,7 +118,7 @@ export function MapaZonas({
       m.fitBounds(limites, { padding: [30, 30], maxZoom: 14 });
       encuadrado.current = true;
     }
-  }, [zonas, sitios, mostrarZonas, mostrarSitios, seleccionada]);
+  }, [zonas, sitios, mostrarZonas, mostrarSitios, seleccionada, sitioElegido]);
 
   // Al elegir una zona de la lista, el mapa se acerca a ella.
   useEffect(() => {
@@ -109,6 +133,16 @@ export function MapaZonas({
     // Solo al cambiar la selección, no cada vez que se recarga la lista.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seleccionada]);
+
+  // "Ver en el mapa" de la lista: se acerca al sitio y muestra su nombre.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !enfoque) return;
+    const pin = marcadores.current.get(enfoque.id);
+    if (!pin) return;
+    m.setView(pin.getLatLng(), Math.max(m.getZoom(), 15));
+    pin.openTooltip();
+  }, [enfoque]);
 
   return <div ref={contenedor} className={className} role="application" aria-label="Mapa de zonas y sitios" />;
 }

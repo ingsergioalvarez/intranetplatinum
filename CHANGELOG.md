@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-23 #89 — Clientes y sitios dentro de las zonas (A-117b)
+
+- Añadido: en Zonas, debajo del mapa, la lista **"Clientes y sitios"**: cada cliente (nombre comercial en grande y razón social debajo) se abre para ver sus sitios con coordenadas, la zona donde cae cada uno (o "Fuera de las zonas") y su supervisor. Los sitios **sin coordenadas** también se listan. Filtros por zona, cliente y texto, "Solo fuera de las zonas" y "Solo sin coordenadas", y "Quitar filtros". Botones por sitio: Copiar coordenadas, Google Maps y Ver en el mapa. Tocar un punto del mapa resalta su sitio en la lista y abre su cliente; tocar una zona filtra la lista a esa zona.
+- Añadido: cada zona dice cuántos sitios **y cuántos clientes** caen dentro.
+- Interno: `GET /zonas` ahora manda el cliente (comercial y razón social) y el supervisor de cada sitio, la lista de sitios sin coordenadas (`sitiosSinCoordenadas`; `sinCoordenadas` sigue como número) y `clientes: boolean`; sin el permiso de ver clientes solo se mandan las zonas, sin sitios ni clientes. Respeta la cartera del administrador. La zona de un sitio se calcula con `puntoEnZona`, no se guarda. Sin migración ni seed. 2 pruebas nuevas.
+- Aún no: descargar la lista en Excel (A-121, en espera).
+
 ### Sesión 2026-11-23 #88 — Zonas con mapa (A-117)
 
 - Añadido: pantalla **Zonas** (solo quien tiene el permiso nuevo `zonas.gestionar`; de partida, el administrador): lista con color automático, radio y **cuántos sitios caen dentro** (dato calculado), y **mapa** (Leaflet con OpenStreetMap) con las zonas y los sitios con coordenadas como puntos del color de su zona. Casillas para prender o apagar zonas y sitios, y aviso de los sitios sin coordenadas. Un administrador de cartera ve en el mapa solo los sitios de sus clientes.

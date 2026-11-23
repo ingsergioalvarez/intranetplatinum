@@ -7,6 +7,7 @@ import {
   PrismaAuditLogger,
   authenticate,
   requirePermission,
+  tienePermiso,
   validate,
   type AppModule,
 } from '../../core';
@@ -27,7 +28,11 @@ class ZonasController extends BaseController {
 
   list = async (req: Request, res: Response) => {
     const alcance = await this.alcanceDe(this.currentUser(req));
-    return this.ok(res, await this.service.vista(!!this.query<{ bajas?: string }>(req).bajas, alcance?.sitioIds ?? null));
+    const usuario = this.currentUser(req);
+    return this.ok(
+      res,
+      await this.service.vista(!!this.query<{ bajas?: string }>(req).bajas, alcance?.sitioIds ?? null, tienePermiso(usuario, PERMISOS.CLIENTES_VER)),
+    );
   };
 
   create = async (req: Request, res: Response) => this.created(res, await this.service.crear(this.body<ZonaData>(req), this.accionCtx(req)));
