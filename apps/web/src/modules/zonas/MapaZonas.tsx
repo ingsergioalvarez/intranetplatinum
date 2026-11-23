@@ -27,7 +27,8 @@ export function MapaZonas({
   seleccionada: number | null;
   onSeleccionar: (id: number) => void;
   sitioElegido: number | null;
-  onSitio: (id: number) => void;
+  /** `null` = se tocó el mapa vacío: quitar la selección. */
+  onSitio: (id: number | null) => void;
   /** Cada vez que cambia, el mapa se acerca a ese sitio (`n` distingue dos pedidos seguidos del mismo). */
   enfoque: { id: number; n: number } | null;
   className?: string;
@@ -50,6 +51,8 @@ export function MapaZonas({
     // Con el mapa muy acercado los nombres de las zonas estorban: se ocultan.
     const etiquetas = () => m.getContainer().classList.toggle('sin-etiquetas', m.getZoom() >= 14);
     m.on('zoomend', etiquetas);
+    // Tocar el mapa vacío quita la selección del sitio (los puntos y las zonas no dejan pasar el toque).
+    m.on('click', () => alElegirSitio.current(null));
     etiquetas();
     const guardados = marcadores.current;
     return () => {
@@ -80,6 +83,7 @@ export function MapaZonas({
           fillColor: color,
           fillOpacity: elegida ? 0.28 : 0.14,
           dashArray: z.deletedAt ? '6 6' : undefined,
+          bubblingMouseEvents: false,
         };
         const capaZona =
           z.forma === 'circulo' && z.radioM
@@ -103,7 +107,7 @@ export function MapaZonas({
         const elegido = s.id === sitioElegido;
         // El sitio elegido lleva un anillo del color de su zona alrededor (sin borde negro).
         if (elegido) L.circleMarker([s.lat, s.lng], { radius: 15, color, weight: 3, opacity: 0.85, fillOpacity: 0, interactive: false }).addTo(g);
-        const pin = L.circleMarker([s.lat, s.lng], { radius: elegido ? 8 : 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+        const pin = L.circleMarker([s.lat, s.lng], { radius: elegido ? 8 : 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, bubblingMouseEvents: false })
           // El nombre sale solo al pasar el mouse (o al tocar el punto).
           .bindTooltip(`${s.nombre} · ${s.cliente.nombre}${zona ? ` · ${zona.nombre}` : ' · fuera de las zonas'}`)
           .on('click', () => alElegirSitio.current(s.id))

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Copy, ExternalLink, LocateFixed, Search } from 'lucide-react';
 import type { SitioDeZona, Zona } from '@platinum/shared';
 import { Button, Checkbox, EmptyState, Input, Select, cn, toast } from '../../components/ui';
@@ -39,7 +39,8 @@ export function ListaClientesSitios({
   zonaFiltro: string;
   onZonaFiltro: (id: string) => void;
   elegido: number | null;
-  onElegir: (id: number) => void;
+  /** `null` = quitar la selección. */
+  onElegir: (id: number | null) => void;
   onVerEnMapa: (id: number) => void;
 }) {
   const [texto, setTexto] = useState('');
@@ -77,11 +78,22 @@ export function ListaClientesSitios({
   }, [todos]);
 
   const clienteDelElegido = todos.find((s) => s.id === elegido)?.cliente.id;
-  // Al tocar un pin, la lista abre a ese cliente y deja el sitio a la vista.
+  // Al elegir un sitio (por ejemplo, al tocar su punto en el mapa) se abre su cliente y el sitio queda a la vista. Abrir es
+  // solo eso: el cliente se puede volver a cerrar en cualquier momento.
   useEffect(() => {
-    if (elegido === null) return;
+    if (elegido === null || clienteDelElegido === undefined) return;
+    setAbiertos((a) => (a.has(clienteDelElegido) ? a : new Set(a).add(clienteDelElegido)));
     document.getElementById(`sitio-${elegido}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [elegido, clienteDelElegido]);
+
+  // Al poner un filtro o una búsqueda se abren los clientes que salen; después se pueden cerrar.
+  const visibles = useRef<number[]>([]);
+  visibles.current = clientes.map((c) => c.id);
+  const claveFiltro = `${q}|${clienteFiltro}|${zonaFiltro}|${soloFuera}|${soloSin}`;
+  useEffect(() => {
+    if (claveFiltro === '|||false|false') return;
+    setAbiertos((a) => new Set([...a, ...visibles.current]));
+  }, [claveFiltro]);
 
   const alternar = (id: number) =>
     setAbiertos((a) => {
@@ -144,7 +156,7 @@ export function ListaClientesSitios({
       ) : (
         <ul className="divide-y divide-slate-100 border-y border-slate-100">
           {clientes.map((c) => {
-            const abierto = hayFiltro || abiertos.has(c.id) || clienteDelElegido === c.id;
+            const abierto = abiertos.has(c.id);
             return (
               <li key={c.id}>
                 <button type="button" aria-expanded={abierto} onClick={() => alternar(c.id)} className="flex w-full items-start gap-2 py-2.5 text-left">
@@ -163,7 +175,7 @@ export function ListaClientesSitios({
                         id={`sitio-${s.id}`}
                         className={cn('space-y-1.5 rounded-lg border px-3 py-2', s.id === elegido ? 'border-brand-300 bg-brand-50' : 'border-slate-200 bg-white')}
                       >
-                        <button type="button" onClick={() => onElegir(s.id)} className="block w-full min-w-0 text-left">
+                        <button type="button" onClick={() => onElegir(s.id === elegido ? null : s.id)} aria-pressed={s.id === elegido} className="block w-full min-w-0 text-left">
                           <span className="block truncate text-sm font-medium text-slate-900">{s.nombre}</span>
                           <span className="block truncate text-xs text-slate-500">{s.supervisor ? `Supervisor: ${s.supervisor.nombre}` : 'Sin supervisor'}</span>
                         </button>

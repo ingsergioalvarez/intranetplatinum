@@ -4,6 +4,7 @@ import { MapPinned, Pencil, Plus, TriangleAlert } from 'lucide-react';
 import { FORMA_ZONA_LABEL, textoRadio, type Zona } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Badge, Button, Card, Checkbox, EmptyState, Spinner, cn } from '../../components/ui';
+import { ErrorDelMapa } from './ErrorDelMapa';
 import { ListaClientesSitios } from './ListaClientesSitios';
 import { MapaZonas } from './MapaZonas';
 import { ZonaModal } from './ZonaModal';
@@ -42,6 +43,13 @@ export function ZonasPage() {
   const elegirZona = (id: number) => {
     setSeleccionada(id);
     setZonaFiltro(String(id));
+  };
+  // Tocar la zona que ya está elegida la quita (y quita su filtro).
+  const alternarZona = (id: number) => {
+    if (seleccionada === id) {
+      setSeleccionada(null);
+      setZonaFiltro('');
+    } else elegirZona(id);
   };
 
   const pestanas: { clave: Pestana; texto: string }[] = [
@@ -101,7 +109,7 @@ export function ZonasPage() {
                     <ul className="divide-y divide-slate-100">
                       {visibles.map((z) => (
                         <li key={z.id} className={cn('-mx-3 flex items-start gap-2 px-3 py-3', z.id === seleccionada && 'bg-brand-50', z.deletedAt && 'opacity-60')}>
-                          <button type="button" onClick={() => elegirZona(z.id)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                          <button type="button" onClick={() => alternarZona(z.id)} aria-pressed={z.id === seleccionada} className="flex min-w-0 flex-1 items-start gap-3 text-left">
                             <span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: z.deletedAt ? '#94a3b8' : colorZona(z.orden) }} aria-hidden />
                             <span className="min-w-0 flex-1">
                               <span className="flex flex-wrap items-center gap-1.5">
@@ -166,6 +174,7 @@ export function ZonasPage() {
           </Card>
 
           <div ref={zonaMapa} className="relative order-1 h-[40vh] min-h-72 scroll-mt-20 lg:order-2 lg:h-full">
+            <ErrorDelMapa className="h-full w-full">
             <MapaZonas
               className="h-full w-full overflow-hidden rounded-xl border border-slate-200"
               zonas={visibles}
@@ -174,16 +183,17 @@ export function ZonasPage() {
               mostrarSitios={mostrarSitios}
               seleccionada={seleccionada}
               onSeleccionar={(id) => {
-                elegirZona(id);
+                alternarZona(id);
                 setPestana('zonas');
               }}
               sitioElegido={sitioElegido}
               onSitio={(id) => {
                 setSitioElegido(id);
-                setPestana('clientes');
+                if (id !== null) setPestana('clientes');
               }}
               enfoque={enfoque}
             />
+            </ErrorDelMapa>
             {/* Sobre el mapa (esquina de abajo a la izquierda): qué capas ver y cuántos sitios faltan de coordenadas. */}
             <div className="absolute bottom-6 left-3 z-10 space-y-1 rounded-lg bg-white/95 px-3 py-2 text-sm shadow-md ring-1 ring-slate-200">
               <div className="flex items-center gap-4">
