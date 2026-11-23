@@ -427,7 +427,6 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 | **Envío de correos** | **No sale ningún correo** (avisos al cliente, contraseñas, etc.). Los avisos llegan por la **campanita** y las **notificaciones del celular**. Es una tarea pendiente. |
 | **Recuperar contraseña por correo** | No existe: la contraseña temporal la genera el administrador (sección 5). |
 | **Respaldos automáticos** | No hay una pantalla de respaldos. Los respaldos del servidor los gestiona quien lo administra, y **hoy no hay un respaldo automático configurado**. Confírmalo con quien administra el servidor. |
-| **Roles y permisos editables** | Los permisos de cada rol son fijos. |
 
 ## 23. Si algo sale mal
 

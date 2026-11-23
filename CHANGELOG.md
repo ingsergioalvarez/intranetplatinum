@@ -13,6 +13,8 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Aún no: asignar zonas a personas (A-118) ni cambiar el Checador (A-119). Manual del administrador: sección 21 (las siguientes se recorrieron).
 - Límite: el mapa necesita internet para bajar las calles.
 
+- Corregido (misma sesión, al probarlo): el mapa de la página se pintaba encima del modal "Nueva zona"; ahora las capas de Leaflet quedan contenidas en su mapa. Manual del administrador: se quitó de "Lo que la app todavía no tiene" la fila vieja que decía que los permisos de los roles son fijos (ya se editan en Roles y permisos).
+
 ### Sesión 2026-11-20 #87 — Revisión final del manual del supervisor
 
 - Cambiado: manual del supervisor revisado de punta a punta contra las pantallas nuevas: palabras "a la vez" y "personas", aviso "Hoy está en este sitio con otro horario", "A medias" por guardias a la vez, nota sobre turnos creados solos y un ejemplo paso a paso de un puesto de 24 h con dos guardias (24x24). Los PDF y las capturas del manual no se regeneraron.
