@@ -31,6 +31,7 @@ import { rolesModule } from './roles';
 import { sitiosModule } from './sitios';
 import { turnosModule } from './turnos';
 import { usuariosModule } from './usuarios';
+import { zonasModule } from './zonas';
 
 /** Registro de módulos. Para agregar uno: crear `modules/<nombre>/index.ts` y listarlo aquí. */
 export const modules: AppModule[] = [
@@ -44,6 +45,7 @@ export const modules: AppModule[] = [
   casosCoberturaModule,
   cambiosModule,
   turnosModule,
+  zonasModule,
   gruposModule,
   categoriasModule,
   reportesModule,

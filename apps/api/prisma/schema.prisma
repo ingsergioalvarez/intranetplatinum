@@ -394,6 +394,30 @@ model Puesto {
   @@map("puestos")
 }
 
+/// Zona (A-117): dónde pueden checar supervisores y administradores. Un círculo (centro y radio) o una forma dibujada
+/// con sus esquinas; `lat` y `lng` son el centro (del círculo o de las esquinas). Una sola zona es la base principal.
+/// Baja lógica: se da de baja y se reactiva, no se borra.
+model Zona {
+  id        Int       @id @default(autoincrement())
+  nombre    String    @db.VarChar(100)
+  esBase    Boolean   @default(false) @map("es_base")
+  /// 'circulo' o 'poligono'.
+  forma     String    @db.VarChar(10)
+  lat       Decimal   @db.Decimal(10, 7)
+  lng       Decimal   @db.Decimal(10, 7)
+  /// Solo en círculos.
+  radioM    Int?      @map("radio_m")
+  /// Solo en zonas dibujadas: [{ lat, lng }, …].
+  puntos    Json?
+  notas     String?   @db.VarChar(300)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  @@index([deletedAt])
+  @@map("zonas")
+}
+
 /// Grupo de guardias (cuadrilla, turno, eventos…). Un guardia puede estar en varios.
 model GrupoGuardias {
   id            Int               @id @default(autoincrement())

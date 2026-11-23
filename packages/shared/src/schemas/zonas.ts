@@ -1,0 +1,143 @@
+import { z } from 'zod';
+import { distanciaMetros } from './asistencia';
+
+// ---------- Zonas (A-117): dónde pueden checar supervisores y administradores ----------
+
+/** Radio de una zona en forma de círculo: de 100 m a 50 km. */
+export const ZONA_RADIO_MIN_M = 100;
+export const ZONA_RADIO_MAX_M = 50_000;
+/** Puntos que se pueden poner al dibujar una zona. */
+export const ZONA_PUNTOS_MIN = 3;
+export const ZONA_PUNTOS_MAX = 100;
+
+export const FORMAS_ZONA = ['circulo', 'poligono'] as const;
+export type FormaZona = (typeof FORMAS_ZONA)[number];
+
+export const FORMA_ZONA_LABEL: Record<FormaZona, string> = {
+  circulo: 'Círculo',
+  poligono: 'Dibujada',
+};
+
+const coordenada = (min: number, max: number, nombre: string) =>
+  z.coerce
+    .number(`Escribe la ${nombre}`)
+    .refine((n) => n >= min && n <= max, `La ${nombre} va de ${min} a ${max}`);
+
+const lat = coordenada(-90, 90, 'latitud');
+const lng = coordenada(-180, 180, 'longitud');
+
+export const puntoZonaSchema = z.object({ lat, lng });
+export type PuntoZona = z.output<typeof puntoZonaSchema>;
+
+const base = {
+  nombre: z.string().trim().min(2, 'Escribe el nombre de la zona').max(100, 'Máximo 100 caracteres'),
+  /** Base principal: solo una zona lo es (la que se marca quita la marca a la anterior). */
+  esBase: z.boolean().default(false),
+  notas: z
+    .string()
+    .trim()
+    .max(300, 'Máximo 300 caracteres')
+    .optional()
+    .transform((v) => v || null),
+};
+
+/** Círculo: un centro y un radio. */
+const circuloSchema = z.object({
+  ...base,
+  forma: z.literal('circulo'),
+  lat,
+  lng,
+  radioM: z.coerce
+    .number('Escribe el radio')
+    .int('Solo metros enteros')
+    .min(ZONA_RADIO_MIN_M, `Mínimo ${ZONA_RADIO_MIN_M} m`)
+    .max(ZONA_RADIO_MAX_M, 'Máximo 50 km'),
+});
+
+/** Dibujada: las esquinas de la zona. */
+const poligonoSchema = z.object({
+  ...base,
+  forma: z.literal('poligono'),
+  puntos: z
+    .array(puntoZonaSchema)
+    .min(ZONA_PUNTOS_MIN, `Pon al menos ${ZONA_PUNTOS_MIN} puntos`)
+    .max(ZONA_PUNTOS_MAX, `Máximo ${ZONA_PUNTOS_MAX} puntos`),
+});
+
+export const zonaSchema = z.discriminatedUnion('forma', [circuloSchema, poligonoSchema], 'Elige la forma de la zona');
+export type ZonaInput = z.input<typeof zonaSchema>;
+export type ZonaData = z.output<typeof zonaSchema>;
+
+/** Una zona tal como la ve la pantalla. */
+export interface Zona {
+  id: number;
+  nombre: string;
+  esBase: boolean;
+  forma: FormaZona;
+  /** Centro del círculo, o el centro de las esquinas si es dibujada (para centrar el mapa). */
+  lat: number;
+  lng: number;
+  /** Solo en círculos. */
+  radioM: number | null;
+  /** Solo en zonas dibujadas. */
+  puntos: PuntoZona[] | null;
+  notas: string | null;
+  /** Posición entre todas las zonas: da su color en el mapa. */
+  orden: number;
+  /** Sitios con coordenadas que caen dentro (dato calculado, no una asignación). */
+  sitios: number;
+  deletedAt: string | null;
+}
+
+/** Un sitio con coordenadas, para dibujarlo en el mapa. */
+export interface SitioEnMapa {
+  id: number;
+  nombre: string;
+  cliente: { id: number; nombre: string };
+  lat: number;
+  lng: number;
+}
+
+export interface ZonasVista {
+  zonas: Zona[];
+  sitios: SitioEnMapa[];
+  /** Sitios activos que no tienen coordenadas y por eso no salen en el mapa. */
+  sinCoordenadas: number;
+}
+
+/** Centro de unas esquinas (promedio simple: basta para centrar el mapa y poner la etiqueta). */
+export function centroDePuntos(puntos: PuntoZona[]): { lat: number; lng: number } {
+  const n = puntos.length || 1;
+  return {
+    lat: puntos.reduce((s, p) => s + p.lat, 0) / n,
+    lng: puntos.reduce((s, p) => s + p.lng, 0) / n,
+  };
+}
+
+/** ¿El punto cae dentro de las esquinas? (rayo hacia un lado; en zonas chicas la tierra se toma plana). */
+function dentroDelPoligono(punto: { lat: number; lng: number }, puntos: PuntoZona[]): boolean {
+  let dentro = false;
+  for (let i = 0, j = puntos.length - 1; i < puntos.length; j = i++) {
+    const a = puntos[i];
+    const b = puntos[j];
+    const cruza = a.lat > punto.lat !== b.lat > punto.lat && punto.lng < ((b.lng - a.lng) * (punto.lat - a.lat)) / (b.lat - a.lat) + a.lng;
+    if (cruza) dentro = !dentro;
+  }
+  return dentro;
+}
+
+/** ¿El punto está dentro de la zona (círculo o dibujada)? */
+export function puntoEnZona(
+  zona: Pick<Zona, 'forma' | 'lat' | 'lng' | 'radioM' | 'puntos'>,
+  punto: { lat: number; lng: number },
+): boolean {
+  if (zona.forma === 'circulo') return zona.radioM !== null && distanciaMetros(punto, zona) <= zona.radioM;
+  return !!zona.puntos && zona.puntos.length >= ZONA_PUNTOS_MIN && dentroDelPoligono(punto, zona.puntos);
+}
+
+/** "150 m", "5 km", "2.5 km" */
+export function textoRadio(m: number): string {
+  if (m < 1000) return `${m} m`;
+  const km = m / 1000;
+  return `${Number.isInteger(km) ? km : km.toFixed(1)} km`;
+}

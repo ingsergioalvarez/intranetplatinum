@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-23 #88 — Zonas con mapa (A-117)
+
+- Añadido: pantalla **Zonas** (solo quien tiene el permiso nuevo `zonas.gestionar`; de partida, el administrador): lista con color automático, radio y **cuántos sitios caen dentro** (dato calculado), y **mapa** (Leaflet con OpenStreetMap) con las zonas y los sitios con coordenadas como puntos del color de su zona. Casillas para prender o apagar zonas y sitios, y aviso de los sitios sin coordenadas. Un administrador de cartera ve en el mapa solo los sitios de sus clientes.
+- Añadido: alta y edición de una zona como **círculo** (centro y radio de 100 m a 50 km: se pone tocando el mapa, pegando coordenadas, con "Usar mi ubicación" o con los campos; se mueve arrastrando el centro y se agranda o achica arrastrando el borde) o **dibujada** (de 3 a 100 esquinas: se tocan en el mapa, se arrastran y con clic derecho se quitan). Una sola **base principal** (la nueva reemplaza a la anterior). Las zonas **no se borran**: baja y reactivar, con auditoría (`zonas.crear`, `zonas.editar`, `zonas.baja`, `zonas.reactivar`).
+- Interno: tabla `zonas` (migración `20261123000000_zonas`, escrita a mano igual que el esquema de Prisma y **sin probar contra una base de datos**); permiso nuevo con **seed** (se reparte solo al administrador); módulo `zonas` en la API; `puntoEnZona`, `centroDePuntos` y `textoRadio` en el paquete compartido (sirven después para saber en qué zona checó alguien); dependencia nueva `leaflet`. 19 pruebas nuevas.
+- Aún no: asignar zonas a personas (A-118) ni cambiar el Checador (A-119). Manual del administrador: sección 21 (las siguientes se recorrieron).
+- Límite: el mapa necesita internet para bajar las calles.
+
 ### Sesión 2026-11-20 #87 — Revisión final del manual del supervisor
 
 - Cambiado: manual del supervisor revisado de punta a punta contra las pantallas nuevas: palabras "a la vez" y "personas", aviso "Hoy está en este sitio con otro horario", "A medias" por guardias a la vez, nota sobre turnos creados solos y un ejemplo paso a paso de un puesto de 24 h con dos guardias (24x24). Los PDF y las capturas del manual no se regeneraron.

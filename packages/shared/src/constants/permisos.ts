@@ -52,6 +52,7 @@ export const PERMISOS = {
   DATOS_ELIMINAR_DEFINITIVO: 'datos.eliminar_definitivo',
   DOCUMENTOS_ELIMINAR: 'documentos.eliminar',
   INICIO_VER: 'inicio.ver',
+  ZONAS_GESTIONAR: 'zonas.gestionar',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -106,6 +107,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'datos.eliminar_definitivo': 'Eliminar definitivamente usuarios, sitios y clientes (no se puede deshacer)',
   'documentos.eliminar': 'Eliminar documentos membretados',
   'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
+  'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
 };
 
 const P = PERMISOS;
@@ -133,6 +135,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.CATALOGOS_ADMINISTRAR,
   P.GRUPOS_ADMINISTRAR,
   P.AUDITORIA_VER,
+  P.ZONAS_GESTIONAR,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
   P.C2_VER,
@@ -245,6 +248,7 @@ export const MODULOS_PERMISOS = [
   'C2',
   'Documentos',
   'Catálogos y grupos',
+  'Zonas',
   'Sistema',
 ] as const;
 export type ModuloPermiso = (typeof MODULOS_PERMISOS)[number];
@@ -298,6 +302,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'grupos.administrar': { modulo: 'Catálogos y grupos' },
   'auditoria.ver': { modulo: 'Sistema' },
   'inicio.ver': { modulo: 'Sistema' },
+  'zonas.gestionar': { modulo: 'Zonas' },
   'portal.cliente': { modulo: 'Sistema' },
   'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
 };

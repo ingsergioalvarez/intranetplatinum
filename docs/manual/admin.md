@@ -397,7 +397,27 @@ Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renuev
 
 **Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado.
 
-## 21. Lo que la app todavía no tiene
+## 21. Zonas
+
+Una **zona** es un lugar donde pueden checar los **supervisores y administradores**, que se mueven todo el día y no tienen un sitio fijo. Todavía no se asignan a nadie ni cambian el Checador: por ahora solo las **defines y las ves en el mapa**. Entra a **Zonas** en el menú (**"Más"** en el celular). Solo la ve quien tiene el permiso **"Zonas"** (el administrador de partida).
+
+**La pantalla.** A la izquierda, la lista de zonas, cada una con su color, su radio y **cuántos sitios caen dentro**. A la derecha, el **mapa** (en el celular, el mapa va arriba y la lista abajo). Las zonas salen como círculos o formas de su color, con su nombre, y los **sitios con coordenadas** como puntos del color de la zona donde caen (gris si no caen en ninguna). Toca una zona de la lista para acercar el mapa a ella. Las casillas **"Zonas"** y **"Sitios"** los prenden o apagan; **"Ver también las zonas de baja"** muestra las que se dieron de baja. Si hay sitios sin coordenadas, la pantalla dice cuántos y que no salen en el mapa.
+
+**Crear una zona.** Toca **"Nueva zona"**:
+
+1. Escribe el **"Nombre"** (por ejemplo, *Zona A* u *Oficinas Platinum*).
+2. Marca **"Base principal"** si es la base (normalmente las oficinas de Platinum). **Solo una zona es la base**: si ya hay otra, la nueva la reemplaza y la app te lo dice.
+3. Elige la **forma**:
+   - **Círculo:** un centro y un radio. Toca el mapa para poner el centro, o pega las coordenadas de Google Maps, o toca **"Usar mi ubicación"**, o escribe la **"Latitud"** y la **"Longitud"**. El **"Radio (metros)"** va de **100 m a 50 km** (50000). En el mapa, **arrastra el punto del centro** para mover la zona y **el cuadrito del borde** para agrandarla o achicarla; el radio se actualiza solo.
+   - **Dibujar la zona:** toca el mapa para poner **cada esquina** (mínimo 3, máximo 100). **Arrastra una esquina** para moverla; con **clic derecho** se quita. **"Quitar la última"** y **"Borrar todas"** ayudan a corregir.
+4. En **"Notas"** puedes anotar qué clientes o colonias abarca (opcional).
+5. Toca **"Guardar"**. Verás **"Zona creada"**.
+
+**Editar, dar de baja y reactivar.** Toca **"Editar"** en la zona. Al guardar verás **"Zona actualizada"**. **"Dar de baja"** pide confirmar: la zona **no se borra**, solo deja de usarse, y se reactiva con **"Reactivar"** (se ve con la casilla de las zonas de baja). Una zona de baja no se edita hasta reactivarla. Todo queda en la auditoría.
+
+> **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.
+
+## 22. Lo que la app todavía no tiene
 
 Para que no lo busques en vano, hoy **no existen en la app**:
 
@@ -409,7 +429,7 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 | **Respaldos automáticos** | No hay una pantalla de respaldos. Los respaldos del servidor los gestiona quien lo administra, y **hoy no hay un respaldo automático configurado**. Confírmalo con quien administra el servidor. |
 | **Roles y permisos editables** | Los permisos de cada rol son fijos. |
 
-## 22. Si algo sale mal
+## 23. Si algo sale mal
 
 > **SI ALGO SALE MAL:** estas son las situaciones más comunes y qué hacer.
 

@@ -13,6 +13,7 @@ import { ClienteDetallePage } from '../modules/clientes/ClienteDetallePage';
 import { ClientesPage } from '../modules/clientes/ClientesPage';
 import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
+import { ZonasPage } from '../modules/zonas/ZonasPage';
 import { GruposPage } from '../modules/grupos/GruposPage';
 import { RutaNuevoReporte } from '../modules/reportes/RutaNuevoReporte';
 import { ReporteDetallePage } from '../modules/reportes/ReporteDetallePage';
@@ -284,6 +285,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.CATALOGOS_ADMINISTRAR}>
             <CategoriasPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'zonas',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.ZONAS_GESTIONAR}>
+            <ZonasPage />
           </ProtectedRoute>
         ),
       },
