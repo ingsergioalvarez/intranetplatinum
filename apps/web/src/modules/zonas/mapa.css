@@ -11,6 +11,10 @@
 .zona-etiqueta::before {
   display: none;
 }
+/* Con el mapa muy acercado los nombres de las zonas estorban: se ocultan (A-117c). */
+.sin-etiquetas .zona-etiqueta {
+  display: none;
+}
 .leaflet-container {
   font-family: inherit;
   /* Las capas y botones de Leaflet usan z-index de hasta 1000: se contienen dentro del mapa para que no tapen modales ni menús. */

@@ -47,6 +47,10 @@ export function MapaZonas({
     const m = crearMapa(contenedor.current);
     mapa.current = m;
     capa.current = L.layerGroup().addTo(m);
+    // Con el mapa muy acercado los nombres de las zonas estorban: se ocultan.
+    const etiquetas = () => m.getContainer().classList.toggle('sin-etiquetas', m.getZoom() >= 14);
+    m.on('zoomend', etiquetas);
+    etiquetas();
     const guardados = marcadores.current;
     return () => {
       m.remove();
@@ -97,18 +101,14 @@ export function MapaZonas({
         const zona = activas.find((z) => puntoEnZona(z, s));
         const color = zona ? colorZona(zona.orden) : COLOR_SIN_ZONA;
         const elegido = s.id === sitioElegido;
-        const pin = L.circleMarker([s.lat, s.lng], {
-          radius: elegido ? 10 : 6,
-          color: elegido ? '#0f172a' : '#fff',
-          weight: elegido ? 3 : 2,
-          fillColor: color,
-          fillOpacity: 1,
-        })
+        // El sitio elegido lleva un anillo del color de su zona alrededor (sin borde negro).
+        if (elegido) L.circleMarker([s.lat, s.lng], { radius: 15, color, weight: 3, opacity: 0.85, fillOpacity: 0, interactive: false }).addTo(g);
+        const pin = L.circleMarker([s.lat, s.lng], { radius: elegido ? 8 : 6, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 })
+          // El nombre sale solo al pasar el mouse (o al tocar el punto).
           .bindTooltip(`${s.nombre} · ${s.cliente.nombre}${zona ? ` · ${zona.nombre}` : ' · fuera de las zonas'}`)
           .on('click', () => alElegirSitio.current(s.id))
           .addTo(g);
         marcadores.current.set(s.id, pin);
-        if (elegido) pin.bringToFront();
         if (!mostrarZonas) limites.extend([s.lat, s.lng]);
       }
     }
@@ -134,14 +134,13 @@ export function MapaZonas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seleccionada]);
 
-  // "Ver en el mapa" de la lista: se acerca al sitio y muestra su nombre.
+  // "Ver" de la lista: el mapa se acerca al sitio (queda resaltado con su anillo).
   useEffect(() => {
     const m = mapa.current;
     if (!m || !enfoque) return;
     const pin = marcadores.current.get(enfoque.id);
     if (!pin) return;
     m.setView(pin.getLatLng(), Math.max(m.getZoom(), 15));
-    pin.openTooltip();
   }, [enfoque]);
 
   return <div ref={contenedor} className={className} role="application" aria-label="Mapa de zonas y sitios" />;

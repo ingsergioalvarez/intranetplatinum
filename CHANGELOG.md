@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-23 #90 — Rediseño de la pantalla Zonas (A-117c)
+
+- Cambiado: la pantalla Zonas ya no crece hacia abajo. A la izquierda, un **panel con pestañas "Zonas" y "Clientes"** (con su propio scroll) y a la derecha el **mapa**, a la misma altura; en celular, el mapa arriba (40 % de la pantalla) y el panel debajo. Las casillas Zonas/Sitios y el aviso de sitios sin coordenadas **flotan sobre el mapa**.
+- Cambiado: la lista de clientes es plana (sin caja dentro de caja), con el resumen del cliente debajo de su nombre y cada sitio como una tarjeta chica con supervisor, coordenadas, zona y botones Copiar, Maps y Ver. Cada zona tiene "Ver clientes", que abre la otra pestaña ya filtrada.
+- Cambiado: en el mapa, el nombre del sitio sale solo al pasar el mouse (antes se quedaba abierto), el sitio elegido lleva un anillo del color de su zona (antes, un borde negro grueso) y los nombres de las zonas se ocultan al acercar mucho. Tocar un punto del mapa abre la pestaña Clientes en ese sitio.
+- Sin cambios de datos, API, migración ni seed. Manual del administrador actualizado.
+
 ### Sesión 2026-11-23 #89 — Clientes y sitios dentro de las zonas (A-117b)
 
 - Añadido: en Zonas, debajo del mapa, la lista **"Clientes y sitios"**: cada cliente (nombre comercial en grande y razón social debajo) se abre para ver sus sitios con coordenadas, la zona donde cae cada uno (o "Fuera de las zonas") y su supervisor. Los sitios **sin coordenadas** también se listan. Filtros por zona, cliente y texto, "Solo fuera de las zonas" y "Solo sin coordenadas", y "Quitar filtros". Botones por sitio: Copiar coordenadas, Google Maps y Ver en el mapa. Tocar un punto del mapa resalta su sitio en la lista y abre su cliente; tocar una zona filtra la lista a esa zona.
