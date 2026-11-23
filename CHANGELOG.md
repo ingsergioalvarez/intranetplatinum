@@ -10,6 +10,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Cambiado: la pantalla Zonas ya no crece hacia abajo. A la izquierda, un **panel con pestañas "Zonas" y "Clientes"** (con su propio scroll) y a la derecha el **mapa**, a la misma altura; en celular, el mapa arriba (40 % de la pantalla) y el panel debajo. Las casillas Zonas/Sitios y el aviso de sitios sin coordenadas **flotan sobre el mapa**.
 - Cambiado: la lista de clientes es plana (sin caja dentro de caja), con el resumen del cliente debajo de su nombre y cada sitio como una tarjeta chica con supervisor, coordenadas, zona y botones Copiar, Maps y Ver. Cada zona tiene "Ver clientes", que abre la otra pestaña ya filtrada.
 - Cambiado: en el mapa, el nombre del sitio sale solo al pasar el mouse (antes se quedaba abierto), el sitio elegido lleva un anillo del color de su zona (antes, un borde negro grueso) y los nombres de las zonas se ocultan al acercar mucho. Tocar un punto del mapa abre la pestaña Clientes en ese sitio.
+- Corregido (al probarlo en producción): tocar una zona (o "Ver clientes") rompía la pantalla con `layerPointToLatLng`, porque el área de un círculo se pedía a un círculo que no estaba dibujado en el mapa; ahora se calcula desde su centro y su diámetro.
 - Sin cambios de datos, API, migración ni seed. Manual del administrador actualizado.
 
 ### Sesión 2026-11-23 #89 — Clientes y sitios dentro de las zonas (A-117b)

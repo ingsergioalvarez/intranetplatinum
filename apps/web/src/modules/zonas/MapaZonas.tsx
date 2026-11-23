@@ -127,7 +127,8 @@ export function MapaZonas({
     if (!m || !z) return;
     const b =
       z.forma === 'circulo' && z.radioM
-        ? L.circle([z.lat, z.lng], { radius: z.radioM }).getBounds()
+        ? // Un círculo que no está en el mapa no sabe calcular su área: se calcula desde el centro y el diámetro.
+          L.latLng(z.lat, z.lng).toBounds(z.radioM * 2)
         : L.latLngBounds((z.puntos ?? []).map((p) => [p.lat, p.lng] as L.LatLngTuple));
     if (b.isValid()) m.fitBounds(b, { padding: [40, 40], maxZoom: 15 });
     // Solo al cambiar la selección, no cada vez que se recarga la lista.
