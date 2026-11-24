@@ -478,13 +478,6 @@ export function MarcarPage() {
           </span>
           <ChevronRight className="size-4" />
         </Link>
-
-        <Link
-          to="/marcar/historial"
-          className="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-medium text-brand-700 ring-1 ring-inset ring-slate-200 active:bg-slate-50"
-        >
-          Ver mis checadas <ChevronRight className="size-4" />
-        </Link>
       </div>
 
       <ConfirmDialog
