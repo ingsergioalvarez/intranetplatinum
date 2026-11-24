@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-24 #92 — Checar sin bloqueo en zonas (A-119a)
+
+- Añadido: **Checador de supervisores y administradores en zonas**, sin sitio ni turno y sin bloquear nunca por la ubicación (menú "Mi jornada" → Checador, ruta `/checar`). Dice dónde estás: **"Estás en: Zona X"**, **"Fuera de las zonas"** o **"Sin ubicación"**. Entrada y salida llevan foto con la misma cámara y el mismo reconocimiento facial de los guardias; la comida es opcional.
+- Regla del motivo: **solo se pide si hay señal y está fuera de TODAS las zonas** (lista: Visita a un cliente, En ruta, Reunión externa, Otro con texto), y aun así deja checar. En cualquier zona, aunque no sea la suya, no se pide: solo queda anotado ("otra zona"). Sin zonas registradas no hay de qué estar fuera.
+- **Sin GPS o sin internet nunca se bloquea**: sin GPS checa sin motivo, con la alerta "sin ubicación" y una nota opcional; sin internet la checada se guarda en el celular (cola propia, aparte de la de los guardias) y se envía sola al volver la señal, con la alerta "enviada sin conexión". El celular guarda las zonas para saber en cuál está sin conexión.
+- Cada checada guarda la zona **con el nombre que tenía en ese momento**, si estaba fuera de zona y el motivo.
+- Cambiado: el aviso de privacidad (estado y aceptar) y la verificación y el reporte de incidencias de la cámara también los pueden usar quienes checan en zonas (permiso nuevo `asistencia.checar_zona`, que se reparte solo a supervisor y administrador con el seed).
+- Interno: tabla `checadas_zona` (migración `20261123020000_checadas_zona`, escrita a mano y **sin probar contra una base de datos**), módulo `checadas` en la API (`GET /checadas/estado`, `POST /checadas`), `requireAnyPermission` en el núcleo, `clasificarPunto` y `permitidasEnZona` en el paquete compartido. El Checador de los guardias no cambió (sus marcas siguen en `marcaciones`). 26 pruebas nuevas; se ajustaron 4 pruebas (verificación e incidencias de rostro y menú) por el permiso y el grupo "Mi jornada".
+- **Aún no (A-119d):** registrar el propio rostro y su aprobación por el administrador dueño; mientras tanto la checada sale con la alerta "sin rostro registrado". Tampoco calcula retardos, faltas ni horas (A-119c y A-120) ni incluye el sitio de las oficinas de Platinum (A-119b).
+
 ### Sesión 2026-11-23 #91 — Zonas de los supervisores (A-118)
 
 - Añadido: a cada **supervisor** se le asignan **una o varias zonas** (solo para saber dónde checó; no da acceso a clientes, la cartera no cambia). Se asignan **desde la persona** (en Usuarios, al crear o editar un supervisor: sección "Zonas donde checa", **obligatoria al asignar**, con "Crear una zona" y "Ya la creé, actualizar la lista" si todavía no hay zonas) y **desde la zona** (botón "Supervisores": lista, "Agregar" y "Quitar"); las dos editan lo mismo. Los administradores no necesitan zona.

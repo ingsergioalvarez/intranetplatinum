@@ -10,6 +10,7 @@ import {
   BaseController,
   PrismaAuditLogger,
   authenticate,
+  requireAnyPermission,
   requirePermission,
   validate,
   type AppModule,
@@ -55,8 +56,8 @@ export function createPrivacidadModule({
   const c = new PrivacidadController(new PrivacidadService(repo, audit, avisar, atencion));
   const router = Router();
   router.use(authenticate);
-  router.get('/estado', requirePermission(PERMISOS.ASISTENCIA_MARCAR), c.estado);
-  router.post('/aceptar', requirePermission(PERMISOS.ASISTENCIA_MARCAR), validate({ body: aceptarAvisoSchema }), c.aceptar);
+  router.get('/estado', requireAnyPermission(PERMISOS.ASISTENCIA_MARCAR, PERMISOS.ASISTENCIA_CHECAR_ZONA), c.estado);
+  router.post('/aceptar', requireAnyPermission(PERMISOS.ASISTENCIA_MARCAR, PERMISOS.ASISTENCIA_CHECAR_ZONA), validate({ body: aceptarAvisoSchema }), c.aceptar);
   router.get('/guardias', requirePermission(PERMISOS.PRIVACIDAD_VER), c.guardias);
   return { name: 'privacidad', basePath: 'privacidad', router };
 }

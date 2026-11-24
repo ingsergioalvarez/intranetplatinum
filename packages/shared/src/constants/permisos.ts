@@ -53,6 +53,7 @@ export const PERMISOS = {
   DOCUMENTOS_ELIMINAR: 'documentos.eliminar',
   INICIO_VER: 'inicio.ver',
   ZONAS_GESTIONAR: 'zonas.gestionar',
+  ASISTENCIA_CHECAR_ZONA: 'asistencia.checar_zona',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -108,6 +109,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'documentos.eliminar': 'Eliminar documentos membretados',
   'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
   'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
+  'asistencia.checar_zona': 'Checar entrada, comida y salida en zonas (supervisores y administradores), sin sitio ni turno',
 };
 
 const P = PERMISOS;
@@ -136,6 +138,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.GRUPOS_ADMINISTRAR,
   P.AUDITORIA_VER,
   P.ZONAS_GESTIONAR,
+  P.ASISTENCIA_CHECAR_ZONA,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
   P.C2_VER,
@@ -183,6 +186,7 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.GRUPOS_ADMINISTRAR,
     P.ASISTENCIA_VER,
     P.ASISTENCIA_ROSTROS,
+    P.ASISTENCIA_CHECAR_ZONA,
     // Ve lo que hace el C2 sobre sus sitios, solo lectura (A-82).
     P.C2_BITACORA,
     P.DOCUMENTOS_VER,
@@ -303,6 +307,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'auditoria.ver': { modulo: 'Sistema' },
   'inicio.ver': { modulo: 'Sistema' },
   'zonas.gestionar': { modulo: 'Zonas' },
+  'asistencia.checar_zona': { modulo: 'Asistencia' },
   'portal.cliente': { modulo: 'Sistema' },
   'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
 };

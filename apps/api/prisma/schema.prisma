@@ -101,6 +101,8 @@ model Usuario {
   sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
   /// Zonas donde checa un supervisor (A-118).
   zonas                  UsuarioZona[]
+  /// Sus checadas en zonas, si es supervisor o administrador (A-119a).
+  checadasZona           ChecadaZona[]
   turnosDia              TurnoDia[]
   bitacoraDecidio        EventoBitacora[]            @relation("BitacoraDecidio")
   coberturas             Cobertura[]                 @relation("CoberturaDe")
@@ -416,9 +418,53 @@ model Zona {
   updatedAt DateTime  @updatedAt @map("updated_at")
   deletedAt DateTime? @map("deleted_at")
   usuarios  UsuarioZona[]
+  checadas  ChecadaZona[]
 
   @@index([deletedAt])
   @@map("zonas")
+}
+
+/// Checada de un supervisor o administrador (A-119a): entrada, comida y salida en la zona donde estaba (o fuera de todas, o sin
+/// ubicación). Va aparte de `marcaciones` (las de los guardias) porque no tiene sitio ni turno. La zona se guarda también por
+/// nombre: si después la dan de baja o la renombran, el historial no cambia.
+model ChecadaZona {
+  id              Int            @id @default(autoincrement())
+  /// Generado en el dispositivo; evita duplicados si la checada se reenvía.
+  idCliente       String         @unique @map("id_cliente") @db.Char(36)
+  usuarioId       Int            @map("usuario_id")
+  /// Id de la entrada de esta jornada (null en la propia entrada).
+  entradaId       Int?           @map("entrada_id")
+  tipo            TipoMarcacion
+  /// Hora del servidor (D-007), o la estimada si se checó sin conexión.
+  registradaEn    DateTime       @default(now()) @map("registrada_en")
+  /// Sin GPS o sin señal no hay ubicación: se checa igual, con la alerta `sin_ubicacion`.
+  lat             Decimal?       @db.Decimal(10, 7)
+  lng             Decimal?       @db.Decimal(10, 7)
+  precisionM      Int?           @map("precision_m")
+  zonaId          Int?           @map("zona_id")
+  zonaNombre      String?        @map("zona_nombre") @db.VarChar(100)
+  fueraDeZona     Boolean        @default(false) @map("fuera_de_zona")
+  /// Por qué estaba fuera de todas las zonas (solo se pide con señal).
+  motivoFuera     String?        @map("motivo_fuera") @db.VarChar(200)
+  nota            String?        @db.VarChar(200)
+  alertas         Json
+  fotoClave       String?        @map("foto_clave") @db.VarChar(255)
+  rostroDistancia Float?         @map("rostro_distancia")
+  rostroId        Int?           @map("rostro_id")
+  rostroIntentos  Int?           @map("rostro_intentos")
+  recibidaEn      DateTime?      @map("recibida_en")
+  horaCelular     DateTime?      @map("hora_celular")
+  desfaseSeg      Int?           @map("desfase_seg")
+  ip              String?        @db.VarChar(45)
+  userAgent       String?        @map("user_agent") @db.VarChar(255)
+  usuario         Usuario        @relation(fields: [usuarioId], references: [id])
+  zona            Zona?          @relation(fields: [zonaId], references: [id], onDelete: SetNull)
+  rostro          RostroGuardia? @relation(fields: [rostroId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, registradaEn])
+  @@index([entradaId])
+  @@index([zonaId])
+  @@map("checadas_zona")
 }
 
 /// Zonas donde checa un supervisor (A-118). Dar de baja una zona no borra estas filas: al reactivarla, la gente la recupera.
@@ -890,6 +936,7 @@ model RostroGuardia {
   registradoPor   Usuario?     @relation("RostroRegistradoPor", fields: [registradoPorId], references: [id], onDelete: SetNull)
   revisadoPor     Usuario?     @relation("RostroRevisadoPor", fields: [revisadoPorId], references: [id], onDelete: SetNull)
   marcaciones     Marcacion[]
+  checadasZona    ChecadaZona[]
 
   @@index([usuarioId, reemplazadoEn])
   @@index([estado, reemplazadoEn])

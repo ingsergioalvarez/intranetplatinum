@@ -51,6 +51,15 @@ export function requirePermission(permiso: string): RequestHandler {
   };
 }
 
+/** Deja pasar a quien tenga cualquiera de esos permisos (para lo que se usa desde dos pantallas con permisos distintos). */
+export function requireAnyPermission(...permisos: string[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) return next(HttpError.unauthorized());
+    if (!permisos.some((p) => tienePermiso(req.user!, p))) return next(HttpError.forbidden());
+    next();
+  };
+}
+
 /**
  * Misma regla que `requirePermission`, para decisiones dentro de servicios. Solo el super administrador pasa por encima
  * de los permisos (A-88), menos los de los puestos de guardia y cliente; el resto, incluido el administrador, tiene los

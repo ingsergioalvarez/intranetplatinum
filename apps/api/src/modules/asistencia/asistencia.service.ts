@@ -470,6 +470,30 @@ export class AsistenciaService extends BaseService {
     };
   }
 
+  /** Rostro actual de quien consulta, tal como lo ve su pantalla (lo usan también las checadas en zonas, A-119a). */
+  async miRostro(usuarioId: number): Promise<MiRostro> {
+    const rostro = await this.repo.rostroActual(usuarioId);
+    return {
+      estado: rostro?.estado ?? 'sin_registro',
+      motivoRechazo: rostro?.estado === 'rechazado' ? rostro.motivoRechazo : null,
+    };
+  }
+
+  /** Reconocimiento facial de la checada (el mismo de los guardias); lo usan las checadas en zonas (A-119a). */
+  identificarRostro(usuarioId: number, descriptor: number[] | undefined, conLentes = false) {
+    return this.identificar(usuarioId, descriptor, conLentes);
+  }
+
+  /** Incidencia de rostro con su foto y su aviso a los revisores; la usan las checadas en zonas (A-119a). */
+  incidenciaRostro(
+    usuarioId: number,
+    datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null },
+    foto: { buffer: Buffer; mime: string },
+    ctx: RequestContext,
+  ) {
+    return this.registrarIncidencia(usuarioId, datos, foto, ctx);
+  }
+
   /**
    * Registra una marca. Entrada y salida llevan foto con reconocimiento facial (AS1-08). La cámara
    * ya verificó al titular en vivo (DA-28); aquí se vuelve a comprobar:

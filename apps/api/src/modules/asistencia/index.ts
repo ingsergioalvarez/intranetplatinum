@@ -21,6 +21,7 @@ import {
   PrismaAuditLogger,
   StorageService,
   authenticate,
+  requireAnyPermission,
   requirePermission,
   uploadImages,
   validate,
@@ -105,6 +106,8 @@ export function createAsistenciaModule({
     alcance,
   );
   const marcar = requirePermission(PERMISOS.ASISTENCIA_MARCAR);
+  // La cámara de las checadas en zonas (A-119a) usa la misma verificación del titular y el mismo aviso de incidencias.
+  const marcarOChecar = requireAnyPermission(PERMISOS.ASISTENCIA_MARCAR, PERMISOS.ASISTENCIA_CHECAR_ZONA);
   // Además de poder marcar, debe haber aceptado el aviso de privacidad por el uso del rostro (A-68).
   const conAviso = requireAvisoAceptado(avisoAceptado);
   const ver = requirePermission(PERMISOS.ASISTENCIA_VER);
@@ -121,8 +124,8 @@ export function createAsistenciaModule({
   router.get('/estado', marcar, c.estado);
   router.post('/marcas', marcar, conAviso, foto, validate({ body: marcacionCreateSchema }), c.marcar);
   // Verificación en vivo del titular con la cámara abierta (DA-28) e intentos rechazados (DA-31).
-  router.post('/verificar-rostro', marcar, conAviso, validate({ body: verificacionRostroSchema }), c.verificarRostro);
-  router.post('/incidencias', marcar, foto, validate({ body: incidenciaCreateSchema }), c.reportarIncidencia);
+  router.post('/verificar-rostro', marcarOChecar, conAviso, validate({ body: verificacionRostroSchema }), c.verificarRostro);
+  router.post('/incidencias', marcarOChecar, foto, validate({ body: incidenciaCreateSchema }), c.reportarIncidencia);
   router.get('/mias', marcar, validate({ query: misMarcasQuerySchema }), c.mias);
   // Primer registro de su rostro, una sola vez (queda pendiente de revisión).
   router.post(

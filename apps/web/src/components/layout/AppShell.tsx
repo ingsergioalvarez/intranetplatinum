@@ -7,6 +7,7 @@ import { authService } from '../../core/auth/AuthService';
 import { Modal, cn } from '../ui';
 import { useEnLinea } from '../../core/offline/enLinea';
 import { useSincronizacion } from '../../core/offline/sincronizar';
+import { useSincronizacionZona } from '../../core/offline/colaZona';
 import { AvisoPin } from '../../modules/auth/AvisoPin';
 import { OfertaPerfil } from '../../modules/auth/OfertaPerfil';
 import { BienvenidaRostro } from '../../modules/asistencia/BienvenidaRostro';
@@ -622,6 +623,8 @@ export function AppShell() {
   // Envía las checadas guardadas sin conexión al abrir la app y al volver la señal (AS2-02).
   const user = useAuthStore((s) => s.user);
   useSincronizacion(user?.rol === 'guardia' ? user.id : undefined);
+  // Supervisores y administradores envían sus checadas en zonas guardadas sin conexión (A-119a).
+  useSincronizacionZona(user && hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA) ? user.id : undefined);
   const reducida = useBarraLateral((s) => s.reducida);
   // Para decir, en cada sección, qué avisos explican su burbuja roja (A-85).
   const rutasMenu = useMenu().todos.map((i) => i.to);

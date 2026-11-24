@@ -10,7 +10,8 @@ import { privacidadService } from './privacidad.service';
  */
 export function useAvisoPrivacidad() {
   const user = useAuthStore((s) => s.user);
-  const aplica = hasRole(user, [ROLES.GUARDIA]) && hasPermission(user, PERMISOS.ASISTENCIA_MARCAR);
+  // El guardia que checa, y quien checa en zonas (supervisores y administradores, A-119a): todos usan su rostro.
+  const aplica = (hasRole(user, [ROLES.GUARDIA]) && hasPermission(user, PERMISOS.ASISTENCIA_MARCAR)) || hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA);
   const estado = useQuery({
     queryKey: privacidadService.keys.estado,
     queryFn: privacidadService.estado,

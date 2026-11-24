@@ -1079,12 +1079,18 @@ describe('asistencia: verificación en vivo del titular (DA-28)', () => {
     expect(con.body.data.alertas).not.toContain('sin_lentes_declarado');
   });
 
-  it('solo el guardia (permiso de marcar) y con un vector válido', async () => {
+  it('solo quien checa (marcar o checar en zonas) y con un vector válido', async () => {
+    const cliente = await request(app)
+      .post('/api/asistencia/verificar-rostro')
+      .set('Authorization', token(5, 'cliente'))
+      .send({ descriptor: CARA_JUAN });
+    expect(cliente.status).toBe(403);
+    // El supervisor checa en zonas (A-119a): su cámara usa la misma verificación del titular.
     const sup = await request(app)
       .post('/api/asistencia/verificar-rostro')
       .set('Authorization', token(5, 'supervisor'))
       .send({ descriptor: CARA_JUAN });
-    expect(sup.status).toBe(403);
+    expect(sup.status).not.toBe(403);
     expect((await verificar(10, [0.1, 0.2])).status).toBe(400);
   });
 });
@@ -1204,12 +1210,12 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     expect(audit.acciones()).toContain('asistencia.revisar_incidencia');
   });
 
-  it('el guardia no ve ni revisa incidencias; el supervisor no las reporta', async () => {
+  it('el guardia no ve ni revisa incidencias; quien no checa no las reporta', async () => {
     const guardia = await request(app).get('/api/asistencia/incidencias').set('Authorization', token(10));
     expect(guardia.status).toBe(403);
     const reporte = await request(app)
       .post('/api/asistencia/incidencias')
-      .set('Authorization', token(5, 'supervisor'))
+      .set('Authorization', token(5, 'cliente'))
       .field('tipo', 'entrada')
       .field('motivo', 'pantalla');
     expect(reporte.status).toBe(403);

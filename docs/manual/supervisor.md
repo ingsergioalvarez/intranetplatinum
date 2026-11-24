@@ -9,6 +9,7 @@ Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo
 | Opción | Para qué sirve |
 |---|---|
 | **Inicio** | Tu tablero: quién no ha llegado, quién no sale y qué requiere tu atención. |
+| **Checador** | Tu propia entrada, comida y salida, desde donde estés (en "Más", grupo **Mi jornada**). Mira la sección 23. |
 | **Reportes** | Los reportes que levantan los guardias (y tú) sobre problemas en los sitios. |
 | **Quejas** | Lo que reportan los clientes del servicio o de un guardia. |
 | **Privacidad** | Quién ya aceptó el aviso de privacidad del rostro. |
@@ -672,7 +673,30 @@ En **Privacidad** ves **quién ya aceptó el aviso de privacidad del uso del ros
 
 Es solo consulta: **no puedes aceptar por el guardia**. Si alguien no puede checar por esto, pídele que abra la app: le saldrá el aviso para aceptar. Abajo hay un enlace **"Ver el texto del aviso vigente"**.
 
-## 23. Qué no puedes hacer y a quién pedirlo
+## 23. Tu Checador en zonas
+
+Tú también checas tu entrada, tu comida y tu salida, como un guardia, pero **sin sitio ni turno**: te mueves todo el día, así que la app **nunca te bloquea por la ubicación**; solo guarda dónde estabas. Está en **"Más"**, en el grupo **"Mi jornada"** (en escritorio, en el menú).
+
+1. Entra a **Checador**. Arriba dice dónde estás: **"Estás en: Zona Norte"**, **"Fuera de las zonas"** o **"Sin ubicación"**.
+2. Toca **"Checar entrada"**. Se abre la cámara, igual que a los guardias: tu rostro en vivo, el gesto al azar y la foto. Toca **"Registrar"**.
+3. La **comida es opcional**: **"Salir a comer"** y **"Regresar de comer"**. Puedes checar tu salida sin haber comido.
+4. Al terminar, **"Checar salida"**, también con foto.
+
+**Qué pasa según dónde estés:**
+
+| Situación | Qué pasa |
+|---|---|
+| **Dentro de una zona** | Checas normal. Queda "Zona Norte". |
+| **En otra zona que no es la tuya** | Checas normal; no se te pide nada, solo queda anotado. |
+| **Fuera de todas las zonas** (con señal) | Te pide el **motivo**: *Visita a un cliente*, *En ruta*, *Reunión externa* u *Otro* (lo escribes). Con el motivo, checas. |
+| **Sin GPS** | Checas igual, sin motivo. Queda con la alerta **"sin ubicación"** y puedes escribir una **nota** (opcional). |
+| **Sin internet** | Checas igual: se guarda en el celular, dice **"Pendiente de enviar"** y se manda sola cuando vuelva la señal. |
+
+> **IMPORTANTE:** para checar tienes que haber aceptado el **aviso de privacidad** (si falta, la pantalla te lo pide). Todavía **no se puede registrar el rostro desde aquí**: mientras tanto, tus checadas salen con la alerta **"sin rostro registrado"**.
+
+**Lo que esta pantalla todavía no hace:** no calcula retardos, faltas ni horas; solo registra **dónde y a qué hora** checaste.
+
+## 24. Qué no puedes hacer y a quién pedirlo
 
 | Si necesitas… | Pídeselo a… |
 |---|---|
@@ -685,13 +709,13 @@ Es solo consulta: **no puedes aceptar por el guardia**. Si alguien no puede chec
 | **Un guardia de otro supervisor** | Pide una solicitud de cobertura (sección 11) o habla con el administrador. |
 | **Borrar un turno que usa un sitio de otro supervisor** | El administrador. |
 
-## 24. Si algo sale mal
+## 25. Si algo sale mal
 
 > **SI ALGO SALE MAL:** estas son las situaciones más comunes y qué hacer.
 
 | Qué pasa | Qué hacer |
 |---|---|
-| **No veo un botón (por ejemplo "Aprobar")** | Ese botón es del administrador. Mira la tabla de la sección 23. |
+| **No veo un botón (por ejemplo "Aprobar")** | Ese botón es del administrador. Mira la tabla de la sección 24. |
 | **"No tienes permiso para ver esta sección"** | Tu cuenta no tiene ese permiso. Pídele al administrador que lo revise. |
 | **Me equivoqué al justificar o confirmar** | Tu cuenta no puede deshacerlo. Pídele al administrador que revierta la decisión. |
 | **No veo a un guardia o un sitio** | En **Asistencia** solo ves tus sitios y sus guardias. Si debería ser tuyo, el administrador debe asignarte como supervisor del sitio. |

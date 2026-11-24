@@ -37,16 +37,20 @@ describe('menú por rol (A-83)', () => {
   it('supervisor: lo de uso diario abajo y Bitácora C2 en "Más"', () => {
     const m = ordenarMenu(ROLES.SUPERVISOR, visibles(ROLES.SUPERVISOR));
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Quejas']);
-    expect(m.grupos.map((g) => g.titulo)).toEqual(['Operación', 'Administración', 'Consulta']);
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Clientes', 'Grupos', 'Turnos']);
-    expect(m.grupos[2].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2', 'Privacidad']);
+    // "Mi jornada": el Checador en zonas de quien se mueve (A-119a).
+    expect(m.grupos.map((g) => g.titulo)).toEqual(['Mi jornada', 'Operación', 'Administración', 'Consulta']);
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador']);
+    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Clientes', 'Grupos', 'Turnos']);
+    expect(m.grupos[3].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2', 'Privacidad']);
   });
 
-  it('admin: Inicio, Asistencia, Reportes y Clientes abajo; C2 y Quejas en "Seguimiento"', () => {
+  it('admin: Inicio, Asistencia, Reportes y Clientes abajo; Checador en "Mi jornada"; C2 y Quejas en "Seguimiento"', () => {
     const m = ordenarMenu(ROLES.ADMIN, visibles(ROLES.ADMIN));
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Clientes']);
-    expect(m.grupos[0]).toMatchObject({ titulo: 'Seguimiento' });
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['C2', 'Quejas', 'Documentos']);
+    expect(m.grupos[0]).toMatchObject({ titulo: 'Mi jornada' });
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador']);
+    expect(m.grupos[1]).toMatchObject({ titulo: 'Seguimiento' });
+    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['C2', 'Quejas', 'Documentos']);
     // El admin no ve la "Bitácora C2" del supervisor: la lee dentro de C2.
     expect(rutas(m.todos)).not.toContain('/bitacora-c2');
   });

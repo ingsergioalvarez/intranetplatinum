@@ -426,6 +426,8 @@ Una **zona** es un lugar donde pueden checar los **supervisores y administradore
 - **Desde la persona:** en **Usuarios**, al crear o editar a un supervisor, la sección **"Zonas donde checa"** (obligatoria al asignar: no se guarda sin al menos una). En la lista de Usuarios, la columna **"Zonas"** dice dónde checa cada supervisor, o **"Sin zona"** si no tiene ninguna activa (así salen los supervisores que ya existían, hasta que les asignes una).
 - **Desde la zona:** en la lista de zonas, cada una dice **cuántos supervisores** tiene y trae el botón **"Supervisores"**, que abre la lista de quiénes checan ahí, con **"Quitar"** y **"Agregar"**. Si quitas a alguien cuya única zona es esa, la app lo avisa antes (queda **"Sin zona"**, no se bloquea).
 
+**Tu propio Checador.** Los administradores también checan en zonas (**"Más" → "Mi jornada" → Checador**). Funciona igual que el de los supervisores: sin sitio ni turno, sin bloquear por la ubicación y con el motivo solo si estás fuera de todas las zonas. Mira el manual del Supervisor, sección 23.
+
 Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**, con sus nombres y el enlace **"Ver en Usuarios"**. Un administrador de cartera solo ve y asigna a los supervisores de su cartera.
 
 > **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.

@@ -1,4 +1,4 @@
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
@@ -15,10 +15,10 @@ import {
 import {
   AuditLogger,
   BaseController,
-  HttpError,
   PrismaAuditLogger,
   authenticate,
   carteraDe,
+  requireAnyPermission,
   requirePermission,
   tienePermiso,
   validate,
@@ -91,15 +91,6 @@ interface ZonasModuleDeps {
   alcance?: AlcanceFn;
 }
 
-/** Deja pasar a quien tenga cualquiera de esos permisos (para lo que también se usa desde Usuarios). */
-function algunPermiso(...permisos: string[]): RequestHandler {
-  return (req, _res, next) => {
-    if (!req.user) return next(HttpError.unauthorized());
-    if (!permisos.some((p) => tienePermiso(req.user!, p))) return next(HttpError.forbidden());
-    next();
-  };
-}
-
 /**
  * Zonas donde checan supervisores y administradores (A-117): solo quien tiene `zonas.gestionar`. Las zonas de cada
  * supervisor (A-118) también se piden y se fijan desde Usuarios, al crear o editar a la persona.
@@ -114,8 +105,8 @@ export function createZonasModule({
   const id = validate({ params: idParamSchema });
 
   // Lo que usa Usuarios al crear o editar a un supervisor: basta con poder crear o editar usuarios.
-  const desdeUsuarios = algunPermiso(PERMISOS.ZONAS_GESTIONAR, PERMISOS.USUARIOS_CREAR, PERMISOS.USUARIOS_EDITAR);
-  const verDesdeUsuarios = algunPermiso(PERMISOS.ZONAS_GESTIONAR, PERMISOS.USUARIOS_VER);
+  const desdeUsuarios = requireAnyPermission(PERMISOS.ZONAS_GESTIONAR, PERMISOS.USUARIOS_CREAR, PERMISOS.USUARIOS_EDITAR);
+  const verDesdeUsuarios = requireAnyPermission(PERMISOS.ZONAS_GESTIONAR, PERMISOS.USUARIOS_VER);
 
   const router = Router();
   router.use(authenticate);

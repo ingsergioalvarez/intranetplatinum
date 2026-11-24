@@ -70,6 +70,10 @@ export const ALERTAS_MARCACION = [
   'enviada_sin_conexion',
   'hora_desfasada',
   'viene_de_horas_extra',
+  // Checadas de supervisores y administradores en zonas (A-119a).
+  'fuera_de_zona',
+  'otra_zona',
+  'sin_ubicacion',
 ] as const;
 export type AlertaMarcacion = (typeof ALERTAS_MARCACION)[number];
 
@@ -89,6 +93,9 @@ export const ALERTA_MARCACION_LABEL: Record<AlertaMarcacion, string> = {
   hora_desfasada: 'La hora del celular no coincide con la del servidor',
   viene_de_horas_extra: 'Venía de horas extra: su entrada no cuenta como retardo',
   sin_lentes_declarado: 'Dijo que no traía lentes (el sistema detectó lentes)',
+  fuera_de_zona: 'Checó fuera de todas las zonas',
+  otra_zona: 'Checó en una zona que no es la suya',
+  sin_ubicacion: 'Checó sin ubicación (no se pudo saber dónde estaba)',
 };
 
 /** Diferencia entre el reloj del celular y el del servidor a partir de la cual se alerta (AS2-04). */
@@ -141,7 +148,7 @@ export function distanciaRostro(a: readonly number[], b: readonly number[]): num
 export const parecidoRostro = (distancia: number) => Math.max(0, Math.round((1 - distancia) * 100));
 
 /** Acepta el valor ya parseado o como texto JSON (campos de un formulario multipart). */
-const desdeJson = <T extends z.ZodType>(schema: T) =>
+export const desdeJson = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => {
     if (typeof v !== 'string') return v;
     try {

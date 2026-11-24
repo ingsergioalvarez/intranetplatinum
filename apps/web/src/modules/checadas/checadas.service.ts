@@ -1,0 +1,44 @@
+import type { ChecadaZona, ChecadaZonaCreate, EstadoChecadaZona } from '@platinum/shared';
+import { ApiError, api } from '../../core/api';
+import { useAuthStore } from '../../core/auth/authStore';
+
+const claveEstado = () => `offline.estadoZona.${useAuthStore.getState().user?.id ?? 0}`;
+
+/**
+ * Estado del Checador de zonas. Se guarda la última respuesta (con las zonas) para que, sin señal, la pantalla siga sabiendo
+ * en qué zona está la persona y qué le toca checar.
+ */
+async function estadoConRespaldo() {
+  try {
+    const estado = await api.get<EstadoChecadaZona>('/checadas/estado');
+    try {
+      localStorage.setItem(claveEstado(), JSON.stringify(estado));
+    } catch {
+      // Sin almacenamiento: solo funciona con señal.
+    }
+    return estado;
+  } catch (err) {
+    if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
+      try {
+        const guardado = localStorage.getItem(claveEstado());
+        if (guardado) return JSON.parse(guardado) as EstadoChecadaZona;
+      } catch {
+        // Respaldo ilegible: se informa el error de red.
+      }
+    }
+    throw err;
+  }
+}
+
+/** Checadas de supervisores y administradores en zonas (A-119a). */
+export const checadasService = {
+  keys: {
+    all: ['checadas'] as const,
+    estado: ['checadas', 'estado'] as const,
+  },
+  estado: estadoConRespaldo,
+  /** Comida (sin foto). */
+  checar: (data: ChecadaZonaCreate) => api.post<ChecadaZona>('/checadas', data),
+  /** Entrada y salida: multipart con `foto` y `descriptor`. */
+  checarConFoto: (form: FormData) => api.upload<ChecadaZona>('/checadas', form),
+};

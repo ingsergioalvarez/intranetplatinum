@@ -78,6 +78,8 @@ export const navItems: NavItem[] = [
   // Quién aceptó el aviso de privacidad por el uso del rostro (A-68).
   { label: 'Privacidad', to: '/privacidad', icon: ScrollText, permiso: PERMISOS.PRIVACIDAD_VER },
   { label: 'Asistencia', to: '/asistencia', icon: ClipboardCheck, permiso: PERMISOS.ASISTENCIA_VER },
+  // Supervisores y administradores checan en zonas, sin sitio ni turno (A-119a).
+  { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Dónde pueden checar supervisores y administradores (A-117).
   { label: 'Zonas', to: '/zonas', icon: MapPinned, permiso: PERMISOS.ZONAS_GESTIONAR },
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
