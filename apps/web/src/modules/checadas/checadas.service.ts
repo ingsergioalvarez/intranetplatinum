@@ -1,4 +1,4 @@
-import type { ChecadaZona, ChecadaZonaCreate, EstadoChecadaZona } from '@platinum/shared';
+import type { ChecadaZona, ChecadaZonaCreate, EstadoChecadaZona, RostroRegistro } from '@platinum/shared';
 import { ApiError, api } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 
@@ -37,6 +37,8 @@ export const checadasService = {
     estado: ['checadas', 'estado'] as const,
   },
   estado: estadoConRespaldo,
+  /** Primer registro del propio rostro (5 fotos); queda pendiente de revisión. */
+  registrarRostro: (form: FormData) => api.upload<RostroRegistro>('/checadas/mi-rostro', form),
   /** Comida (sin foto). */
   checar: (data: ChecadaZonaCreate) => api.post<ChecadaZona>('/checadas', data),
   /** Entrada y salida: multipart con `foto` y `descriptor`. */

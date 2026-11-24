@@ -28,7 +28,7 @@ class Memoria extends ChecadasRepository {
       usuarioId: d.usuarioId,
       entradaId: d.entradaId,
       tipo: d.tipo,
-      registradaEn: d.registradaEn ?? new Date(),
+      registradaEn: d.registradaEn ?? new Date(ahora),
       lat: d.lat,
       lng: d.lng,
       precisionM: d.precisionM,
@@ -72,8 +72,16 @@ class RostrosDeMentira implements RostrosPuerto {
   distancia: number | null = 0.1;
   otro: { usuario: { id: number; nombre: string }; distancia: number } | null = null;
   incidencias: unknown[] = [];
+  rechazado = false;
+  registros: number[] = [];
   async miRostro() {
+    if (this.rechazado) return { estado: 'rechazado' as const, motivoRechazo: 'Foto borrosa' };
     return { estado: (this.propio?.estado ?? 'sin_registro') as 'aprobado' | 'pendiente' | 'sin_registro', motivoRechazo: null };
+  }
+  async registrar(usuarioId: number) {
+    this.registros.push(usuarioId);
+    this.propio = { id: 7, estado: 'pendiente' };
+    return {} as never;
   }
   async identificar() {
     return { propio: this.propio, distancia: this.distancia, otro: this.otro };
@@ -248,13 +256,49 @@ describe('checadas en zonas: la jornada y el rostro (A-119a)', () => {
     expect(storage.archivos.size).toBe(1);
   });
 
-  it('sin rostro registrado checa con alerta; con rostro pendiente, también', async () => {
+  it('sin rostro registrado no se puede checar nada (ni la comida) hasta registrarlo; con rostro pendiente sí', async () => {
     rostros.propio = null;
     const a = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
-    expect(a.body.data.alertas).toContain('sin_rostro_registrado');
+    expect(a.status).toBe(409);
+    expect(a.body.error.code).toBe('ROSTRO_REQUERIDO');
+    const c = await checar(SUP, { tipo: 'inicio_comida', ...ENZONA_NORTE });
+    expect(c.body.error.code).toBe('ROSTRO_REQUERIDO');
+    expect(repo.filas).toHaveLength(0);
     rostros.propio = { id: 1, estado: 'pendiente' };
     const b = await checar(ADMIN, { tipo: 'entrada', ...ENZONA_NORTE });
+    expect(b.status).toBe(201);
     expect(b.body.data.alertas).toContain('rostro_pendiente');
+  });
+
+  it('un rostro rechazado también obliga a registrarlo de nuevo', async () => {
+    rostros.rechazado = true;
+    const r = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
+    expect(r.body.error.code).toBe('ROSTRO_REQUERIDO');
+  });
+
+  it('registra su propio rostro (supervisor y administrador) y luego ya puede checar', async () => {
+    rostros.propio = null;
+    const antes = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
+    expect(antes.status).toBe(409);
+    for (const t of [SUP, ADMIN]) {
+      const r = await request(app)
+        .post('/api/checadas/mi-rostro')
+        .set('Authorization', `Bearer ${t}`)
+        .field('descriptores', JSON.stringify([0, 1, 2].map(() => Array(128).fill(0.1))))
+        .attach('fotos', JPEG, { filename: '1.jpg', contentType: 'image/jpeg' });
+      expect(r.status).toBe(201);
+    }
+    expect(rostros.registros).toHaveLength(2);
+    const despues = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
+    expect(despues.status).toBe(201);
+  });
+
+  it('una checada guardada sin conexión no se rechaza al llegar aunque el rostro ya no esté', async () => {
+    rostros.propio = null;
+    const antes = new Date(ahora.getTime() - 3_600_000).toISOString();
+    const r = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE, capturadaEn: antes });
+    expect(r.status).toBe(201);
+    expect(r.body.data.alertas).toContain('sin_rostro_registrado');
   });
 
   it('si el rostro no es el del titular no checa (con señal) y no se guarda la foto', async () => {

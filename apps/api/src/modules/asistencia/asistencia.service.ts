@@ -479,6 +479,11 @@ export class AsistenciaService extends BaseService {
     };
   }
 
+  /** Primer registro del propio rostro de un supervisor o administrador (checadas en zonas, A-119a): pendiente de revisión. */
+  registrarMiRostro(usuarioId: number, input: RostroRegistroInput, archivos: ArchivoSubido[] | undefined, ctx: RequestContext) {
+    return this.autoregistrarRostro(usuarioId, input, archivos, ctx, true);
+  }
+
   /** Reconocimiento facial de la checada (el mismo de los guardias); lo usan las checadas en zonas (A-119a). */
   identificarRostro(usuarioId: number, descriptor: number[] | undefined, conLentes = false) {
     return this.identificar(usuarioId, descriptor, conLentes);
@@ -1047,8 +1052,10 @@ export class AsistenciaService extends BaseService {
     { descriptores, sinLentes, conLentes }: RostroRegistroInput,
     archivos: ArchivoSubido[] | undefined,
     ctx: RequestContext,
+    /** Supervisores y administradores también registran el suyo antes de checar en zonas (A-119a). */
+    cualquierRol = false,
   ): Promise<RostroRegistro> {
-    const usuario = await this.guardiaActivo(usuarioId);
+    const usuario = await this.guardiaActivo(usuarioId, cualquierRol);
     const actual = vigente(await this.repo.rostroActual(usuarioId));
     if (actual) {
       throw HttpError.conflict(
@@ -1342,10 +1349,10 @@ export class AsistenciaService extends BaseService {
     }
   }
 
-  private async guardiaActivo(usuarioId: number) {
+  private async guardiaActivo(usuarioId: number, cualquierRol = false) {
     const usuario = await this.repo.findUsuarioRostro(usuarioId);
     if (!usuario || usuario.deletedAt || !usuario.activo) throw HttpError.notFound('Guardia no encontrado');
-    if (usuario.rol !== ROLES.GUARDIA) throw HttpError.badRequest('Solo se registra el rostro de guardias');
+    if (!cualquierRol && usuario.rol !== ROLES.GUARDIA) throw HttpError.badRequest('Solo se registra el rostro de guardias');
     return usuario;
   }
 

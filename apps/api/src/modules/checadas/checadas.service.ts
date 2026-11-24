@@ -15,9 +15,12 @@ import {
   type JornadaZona,
   type MiRostro,
   type MotivoIncidencia,
+  type RostroRegistro,
+  type RostroRegistroInput,
   type TipoMarcacion,
 } from '@platinum/shared';
 import { BaseService, HttpError, detectarImagen, firmarArchivo, type RequestContext, type StorageService } from '../../core';
+import type { ArchivoSubido as FotoDeRostro } from '../asistencia/asistencia.service';
 import type { ChecadaRow, ChecadasRepository } from './checadas.repository';
 
 /** Foto subida con la checada. */
@@ -39,6 +42,7 @@ export interface RostrosPuerto {
     distancia: number | null;
     otro: { usuario: { id: number; nombre: string }; distancia: number } | null;
   }>;
+  registrar(usuarioId: number, input: RostroRegistroInput, archivos: FotoDeRostro[] | undefined, ctx: RequestContext): Promise<RostroRegistro>;
   incidencia(
     usuarioId: number,
     datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null },
@@ -129,12 +133,26 @@ export class ChecadasService extends BaseService {
     };
   }
 
+  /** Primer registro del propio rostro (pendiente de revisión): todos lo hacen antes de su primera checada. */
+  registrarRostro(usuarioId: number, input: RostroRegistroInput, archivos: FotoDeRostro[] | undefined, ctx: RequestContext) {
+    return this.rostros.registrar(usuarioId, input, archivos, ctx);
+  }
+
   async checar(usuarioId: number, data: ChecadaZonaCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<ChecadaZona> {
     // Reenvío de la misma checada (doble toque o reintento): se devuelve la ya registrada.
     const previa = await this.repo.findByIdCliente(data.idCliente);
     if (previa) {
       if (previa.usuarioId !== usuarioId) throw HttpError.conflict('Identificador de checada repetido');
       return toChecada(previa);
+    }
+
+    // Todos registran su rostro antes de cualquier checada (sin excepción). Una checada hecha sin conexión ya pasó por esta
+    // pantalla en el celular, así que al llegar no se rechaza.
+    if (!data.capturadaEn) {
+      const { estado } = await this.rostros.miRostro(usuarioId);
+      if (estado === 'sin_registro' || estado === 'rechazado') {
+        throw new HttpError(409, 'ROSTRO_REQUERIDO', 'Antes de checar tienes que registrar tu rostro');
+      }
     }
 
     const jornada = await this.repo.ultimaJornada(usuarioId);

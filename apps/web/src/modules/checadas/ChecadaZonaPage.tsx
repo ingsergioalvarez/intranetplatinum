@@ -18,10 +18,12 @@ import { useEnLinea } from '../../core/offline/enLinea';
 import { encolarChecada, useColaZona, type ChecadaPendiente } from '../../core/offline/colaZona';
 import { horaEstimada } from '../../core/offline/reloj';
 import { formatDiaLargo, formatHora } from '../asistencia/formato';
+import { CapturaRegistro } from '../asistencia/rostro/CapturaRegistro';
 import { ConsejosCamara } from '../asistencia/rostro/ConsejosCamara';
 import { debeMostrarConsejos } from '../asistencia/rostro/consejos';
 import { pedirSensorInclinacion } from '../asistencia/rostro/inclinacion';
 import { precargarMotor } from '../asistencia/rostro/motor';
+import { formularioRostro } from '../asistencia/rostro/registro';
 import { MENSAJES_SIN_UBICACION, SinUbicacionError, nuevoIdMarca, obtenerUbicacion, type Ubicacion } from '../asistencia/ubicacion';
 import { pedirAvisoPrivacidad } from '../privacidad/avisoPrivacidadEvento';
 import { useAvisoPrivacidad } from '../privacidad/useAvisoPrivacidad';
@@ -97,7 +99,9 @@ export function ChecadaZonaPage() {
     return ultima ? permitidasEnZona(ultima.tipo) : data.permitidas;
   }, [data, cola]);
 
-  const conCamara = permitidas.some((t) => t === 'entrada' || t === 'salida');
+  // Sin rostro registrado (o rechazado) no se puede checar nada: todos lo registran primero.
+  const faltaRostro = data?.rostro.estado === 'sin_registro' || data?.rostro.estado === 'rechazado';
+  const conCamara = faltaRostro || permitidas.some((t) => t === 'entrada' || t === 'salida');
   useEffect(() => {
     if (!conCamara) return;
     const t = setTimeout(precargarMotor, 800);
@@ -133,6 +137,7 @@ export function ChecadaZonaPage() {
   const [consejos, setConsejos] = useState<'entrada' | 'salida' | null>(null);
   const [camara, setCamara] = useState<'entrada' | 'salida' | null>(null);
   const [resultado, setResultado] = useState<ChecadaZona | null>(null);
+  const [registrando, setRegistrando] = useState(false);
   /** Motivo elegido para la acción en curso (se manda con la checada). */
   const motivo = useRef<MotivoElegido | null>(null);
 
@@ -211,6 +216,16 @@ export function ChecadaZonaPage() {
     },
   });
 
+  const registrarRostro = useMutation({
+    mutationFn: (form: FormData) => checadasService.registrarRostro(form),
+    onSuccess: () => {
+      setRegistrando(false);
+      toast.success('¡Listo! Tu rostro quedó registrado; ya puedes checar');
+      void qc.invalidateQueries({ queryKey: checadasService.keys.all });
+    },
+    onError: (err) => toast.error((err instanceof Error ? err.message : 'No se pudo registrar tu rostro') + (err instanceof ApiError && err.status === 409 ? '. Se avisó a quien te revisa.' : '')),
+  });
+
   const abrirCamara = (tipo: 'entrada' | 'salida') => {
     if (debeMostrarConsejos()) {
       setConsejos(tipo);
@@ -250,7 +265,7 @@ export function ChecadaZonaPage() {
     );
   }
 
-  const bloqueado = sinAviso;
+  const bloqueado = sinAviso || faltaRostro;
 
   return (
     <>
@@ -311,10 +326,26 @@ export function ChecadaZonaPage() {
             </button>
           </Aviso>
         )}
-        {(data.rostro.estado === 'sin_registro' || data.rostro.estado === 'rechazado') && (
+        {faltaRostro && !sinAviso && (
           <Aviso tono="warning" icon={ScanFace}>
-            <p className="font-medium">Todavía no tienes tu rostro registrado</p>
-            <p>Puedes checar con tu foto, pero la checada queda con una alerta hasta que se registre.</p>
+            <p className="font-medium">Antes de checar, registra tu rostro</p>
+            <p>
+              {data.rostro.estado === 'rechazado'
+                ? `Tu registro anterior fue rechazado${data.rostro.motivoRechazo ? `: ${data.rostro.motivoRechazo}` : ''}. Regístralo de nuevo.`
+                : 'Todos lo hacen una sola vez: son 5 fotos para que el sistema te reconozca.'}
+            </p>
+            {!enLinea && <p className="font-medium">Necesitas conexión para registrarlo.</p>}
+            <button
+              type="button"
+              disabled={!enLinea}
+              onClick={() => {
+                pedirSensorInclinacion();
+                setRegistrando(true);
+              }}
+              className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-amber-700 px-4 font-medium text-white active:bg-amber-800 disabled:opacity-50"
+            >
+              <ScanFace className="size-4" /> Registrar mi rostro
+            </button>
           </Aviso>
         )}
         {data.rostro.estado === 'pendiente' && (
@@ -326,6 +357,16 @@ export function ChecadaZonaPage() {
 
         <HoyCard data={data} cola={cola} />
       </div>
+
+      {registrando && (
+        <CapturaRegistro
+          titulo="Registra tu rostro"
+          onCerrar={() => setRegistrando(false)}
+          guardando={registrarRostro.isPending}
+          textoGuardar="Enviar"
+          onGuardar={(capturas) => registrarRostro.mutate(formularioRostro(capturas))}
+        />
+      )}
 
       {motivoPara && (
         <MotivoFueraZonaModal
@@ -557,7 +598,6 @@ function ResultadoModal({ checada, onClose }: { checada: ChecadaZona | null; onC
           {checada.id === 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900">Se guardó en tu celular y se enviará cuando haya señal.</p>}
           {checada.alertas.includes('otra_zona') && <p>Estabas en una zona que no es la tuya: solo queda anotado.</p>}
           {checada.alertas.includes('sin_ubicacion') && <p>Quedó con la alerta «sin ubicación».</p>}
-          {checada.alertas.includes('sin_rostro_registrado') && <p>Quedó con la alerta «sin rostro registrado».</p>}
         </div>
       )}
     </Modal>

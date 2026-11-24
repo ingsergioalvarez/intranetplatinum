@@ -692,7 +692,7 @@ Tú también checas tu entrada, tu comida y tu salida, como un guardia, pero **s
 | **Sin GPS** | Checas igual, sin motivo. Queda con la alerta **"sin ubicación"** y puedes escribir una **nota** (opcional). |
 | **Sin internet** | Checas igual: se guarda en el celular, dice **"Pendiente de enviar"** y se manda sola cuando vuelva la señal. |
 
-> **IMPORTANTE:** para checar tienes que haber aceptado el **aviso de privacidad** (si falta, la pantalla te lo pide). Todavía **no se puede registrar el rostro desde aquí**: mientras tanto, tus checadas salen con la alerta **"sin rostro registrado"**.
+> **IMPORTANTE:** para checar tienes que haber aceptado el **aviso de privacidad** (si falta, la pantalla te lo pide). **Sin excepción, antes de tu primera checada registras tu rostro** (una sola vez, 5 fotos): mientras no lo hagas, el Checador muestra **"Registrar mi rostro"** y todos los botones de checar (también la comida) quedan apagados. Con el rostro "en revisión" ya puedes checar. Necesitas conexión para registrarlo.
 
 **Lo que esta pantalla todavía no hace:** no calcula retardos, faltas ni horas; solo registra **dónde y a qué hora** checaste.
 

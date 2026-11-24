@@ -1,5 +1,5 @@
 import { Router, type Request, type Response } from 'express';
-import { PERMISOS, checadaZonaCreateSchema, type ChecadaZonaCreateData } from '@platinum/shared';
+import { MUESTRAS_ROSTRO_MAX, PERMISOS, checadaZonaCreateSchema, rostroRegistroSchema, type ChecadaZonaCreateData, type RostroRegistroInput } from '@platinum/shared';
 import {
   AuditLogger,
   BaseController,
@@ -32,6 +32,10 @@ class ChecadasController extends BaseController {
 
   estado = async (req: Request, res: Response) => this.ok(res, await this.service.estado(this.currentUser(req).id));
 
+  /** Primer registro del propio rostro (pendiente de revisión). */
+  miRostro = async (req: Request, res: Response) =>
+    this.created(res, await this.service.registrarRostro(this.currentUser(req).id, this.body<RostroRegistroInput>(req), req.files as Parameters<ChecadasService['registrarRostro']>[2], requestContext(req)));
+
   /** Comida: JSON. Entrada y salida: multipart con `foto`. */
   checar = async (req: Request, res: Response) =>
     this.created(res, await this.service.checar(this.currentUser(req).id, this.body<ChecadaZonaCreateData>(req), req.file, requestContext(req)));
@@ -55,6 +59,7 @@ function rostrosDeAsistencia(storage: StorageService, audit: AuditLogger): Rostr
   );
   return {
     miRostro: (usuarioId) => asistencia.miRostro(usuarioId),
+    registrar: (usuarioId, input, archivos, ctx) => asistencia.registrarMiRostro(usuarioId, input, archivos, ctx),
     identificar: (usuarioId, descriptor, conLentes) => asistencia.identificarRostro(usuarioId, descriptor, conLentes),
     incidencia: (usuarioId, datos, foto, ctx) => asistencia.incidenciaRostro(usuarioId, datos, foto, ctx),
   };
@@ -87,6 +92,7 @@ export function createChecadasModule({
   const router = Router();
   router.use(authenticate);
   router.get('/estado', checar, c.estado);
+  router.post('/mi-rostro', checar, conAviso, uploadImages.array('fotos', MUESTRAS_ROSTRO_MAX), validate({ body: rostroRegistroSchema }), c.miRostro);
   router.post('/', checar, conAviso, foto, validate({ body: checadaZonaCreateSchema }), c.checar);
 
   return { name: 'checadas', basePath: 'checadas', router };
