@@ -39,6 +39,10 @@ export const checadasService = {
   estado: estadoConRespaldo,
   /** Primer registro del propio rostro (5 fotos); queda pendiente de revisión. */
   registrarRostro: (form: FormData) => api.upload<RostroRegistro>('/checadas/mi-rostro', form),
+  /** Un guardia en las oficinas (A-119b): su estado y la zona base. */
+  estadoOficina: () => api.get<EstadoChecadaZona>('/checadas/oficina/estado'),
+  /** Un guardia checa en las oficinas: multipart con `foto`, ubicación y motivo. */
+  checarOficinaConFoto: (form: FormData) => api.upload<ChecadaZona>('/checadas/oficina', form),
   /** Comida (sin foto). */
   checar: (data: ChecadaZonaCreate) => api.post<ChecadaZona>('/checadas', data),
   /** Entrada y salida: multipart con `foto` y `descriptor`. */

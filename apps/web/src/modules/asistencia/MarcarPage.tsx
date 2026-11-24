@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Building2,
   ChevronRight,
   CircleCheck,
   CloudOff,
@@ -472,6 +473,16 @@ export function MarcarPage() {
         )}
 
         <HoyCard data={data} />
+
+        <Link
+          to="/oficinas"
+          className="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-medium text-brand-700 ring-1 ring-inset ring-slate-200 active:bg-slate-50"
+        >
+          <span className="flex items-center gap-2">
+            <Building2 className="size-4" /> ¿Estás en las oficinas de Platinum? Checa aquí
+          </span>
+          <ChevronRight className="size-4" />
+        </Link>
 
         <Link
           to="/marcar/historial"

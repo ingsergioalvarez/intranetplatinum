@@ -59,6 +59,10 @@ export abstract class ChecadasRepository {
   abstract zonasActivas(): Promise<ZonaParaChecar[]>;
   /** Ids de las zonas que tiene asignadas (también las de baja: solo se usa de referencia). */
   abstract misZonas(usuarioId: number): Promise<number[]>;
+  /** La zona base (las oficinas de Platinum), si hay una activa. */
+  async zonaBase(): Promise<ZonaParaChecar | null> {
+    return (await this.zonasActivas()).find((z) => z.esBase) ?? null;
+  }
 }
 
 const select = {

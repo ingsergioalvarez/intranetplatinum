@@ -13,10 +13,15 @@ import { checadasService } from './checadas.service';
 import type { MotivoElegido } from './MotivoFueraZonaModal';
 
 /** Lo que acompaña a la checada y se resuelve al enviarla: la ubicación (si la hay), el motivo y la nota. */
-export interface ContextoChecada {
+export interface ContextoBase {
   ubicacion: Ubicacion | null;
-  motivo: MotivoElegido | null;
+  motivo: { motivoFuera: string; motivoTexto?: string } | null;
   nota: string;
+}
+
+/** El contexto de las checadas en zonas (supervisores y administradores). */
+export interface ContextoChecada extends ContextoBase {
+  motivo: MotivoElegido | null;
 }
 
 type Paso =
@@ -31,7 +36,7 @@ type Paso =
  * (rostro en vivo, anti pantallas, gesto al azar), sin pedir sitio. Si no hay GPS o no hay señal no se bloquea: la checada se
  * envía sin ubicación o se guarda en el celular.
  */
-export function CamaraChecada({
+export function CamaraChecada<C extends ContextoBase = ContextoChecada>({
   tipo,
   lugar,
   contexto,
@@ -39,17 +44,20 @@ export function CamaraChecada({
   onRegistrada,
   onFaltaMotivo,
   guardarSinConexion,
+  enviar = checadasService.checarConFoto,
 }: {
   tipo: 'entrada' | 'salida';
   /** Dónde está, para mostrarlo al confirmar: "Zona Norte", "Fuera de las zonas"… */
   lugar: string;
-  contexto: () => Promise<ContextoChecada>;
+  contexto: () => Promise<C>;
   onCerrar: () => void;
   onRegistrada: (c: ChecadaZona) => void;
   /** El servidor dice que hace falta el motivo (por ejemplo, la ubicación cambió): se cierra la cámara y se pide. */
   onFaltaMotivo: () => void;
   /** Guarda la checada en el celular si no hay conexión; devuelve la checada local. */
-  guardarSinConexion: (c: Captura, ctx: ContextoChecada, intento: number, idCliente: string) => Promise<ChecadaZona>;
+  guardarSinConexion: (c: Captura, ctx: C, intento: number, idCliente: string) => Promise<ChecadaZona>;
+  /** A dónde se manda la checada con foto; por omisión, el Checador de zonas. */
+  enviar?: (form: FormData) => Promise<ChecadaZona>;
 }) {
   const [paso, setPaso] = useState<Paso>({ tipo: 'camara' });
   const [intento, setIntento] = useState(1);
@@ -109,7 +117,7 @@ export function CamaraChecada({
       if (c.descriptor) form.append('descriptor', JSON.stringify(c.descriptor));
       if (c.conLentes) form.append('conLentes', 'true');
       form.append('foto', c.foto, 'checada.jpg');
-      onRegistrada(await checadasService.checarConFoto(form));
+      onRegistrada(await enviar(form));
     } catch (err) {
       if (err instanceof ApiError && err.code === 'NETWORK_ERROR') {
         // La red se cayó al enviar: se guarda con el mismo id (si la checada sí llegó, el servidor no la duplica).

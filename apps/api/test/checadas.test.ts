@@ -104,11 +104,13 @@ let rostros: RostrosDeMentira;
 let storage: MemoryStorage;
 let ahora: Date;
 let app: ReturnType<typeof createApp>;
+let avisosOficina: { usuarioId: number; tipo: string; motivo: string }[];
 let n = 0;
 
 const token = (id: number, rol: Rol) => signAccessToken({ id, email: `u${id}@x.mx`, rol, permisos: PERMISOS_POR_ROL[rol] });
 const SUP = token(5, ROLES.SUPERVISOR);
 const ADMIN = token(10, ROLES.ADMIN);
+const GUARDIA = token(20, ROLES.GUARDIA);
 
 const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 
@@ -127,7 +129,8 @@ beforeEach(() => {
   rostros = new RostrosDeMentira();
   storage = new MemoryStorage();
   ahora = new Date('2026-11-24T15:00:00Z');
-  app = createApp([createChecadasModule({ repo, rostros, storage, ahora: () => ahora, avisoAceptado: avisoSiempreAceptado })]);
+  avisosOficina = [];
+  app = createApp([createChecadasModule({ repo, rostros, avisos: { checadaOficina: async (usuarioId, tipo, motivo) => void avisosOficina.push({ usuarioId, tipo, motivo }) }, storage, ahora: () => ahora, avisoAceptado: avisoSiempreAceptado })]);
 });
 
 describe('checadas en zonas: dónde estaba (A-119a)', () => {
@@ -390,5 +393,90 @@ describe('checadas en zonas: reglas de zona (A-119a)', () => {
   it('permitidasEnZona sin marcas deja solo la entrada', () => {
     expect(permitidasEnZona(null)).toEqual(['entrada']);
     expect(permitidasEnZona('salida')).toEqual(['entrada']);
+  });
+});
+
+describe('guardias que checan en las oficinas (A-119b)', () => {
+  // La oficina es la zona base: un círculo chico, dentro del territorio de Zona Norte.
+  const oficina: ZonaParaChecar = { id: 9, nombre: 'Oficinas Platinum', esBase: true, forma: 'circulo', lat: 19.4326, lng: -99.1332, radioM: 150, puntos: null, orden: 2 };
+  const territorio: ZonaParaChecar = { ...norte, esBase: false };
+  const EN_OFICINA = { lat: 19.4327, lng: -99.1333 };
+  const A_1KM = { lat: 19.4326 + 0.009, lng: -99.1332 };
+
+  beforeEach(() => {
+    repo.zonas = [territorio, oficina];
+  });
+
+  const oficinaPost = (t: string, body: Record<string, unknown>, { foto = true }: { foto?: boolean } = {}) => {
+    const req = request(app).post('/api/checadas/oficina').set('Authorization', `Bearer ${t}`);
+    for (const [k, v] of Object.entries({ idCliente: uuid(), ...body })) if (v !== undefined) req.field(k, String(v));
+    return foto ? req.attach('foto', JPEG, { filename: 'foto.jpg', contentType: 'image/jpeg' }) : req;
+  };
+  const estadoOficina = (t: string) => request(app).get('/api/checadas/oficina/estado').set('Authorization', `Bearer ${t}`);
+
+  it('dentro del círculo de la base y con motivo checa: queda aparte, con su motivo y avisa', async () => {
+    const r = await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, precisionM: 20, motivoFuera: 'capacitacion' });
+    expect(r.status).toBe(201);
+    expect(r.body.data).toMatchObject({ tipo: 'entrada', zona: { id: 9, nombre: 'Oficinas Platinum' }, motivoFuera: 'Capacitación', fueraDeZona: false });
+    expect(r.body.data.alertas).toContain('checada_oficina');
+    expect(avisosOficina).toEqual([{ usuarioId: 20, tipo: 'entrada', motivo: 'Capacitación' }]);
+    expect(storage.archivos.size).toBe(1);
+  });
+
+  it('fuera del círculo se bloquea y dice a cuántos metros está; aunque esté en Zona Norte', async () => {
+    const lejos = await oficinaPost(GUARDIA, { tipo: 'entrada', ...A_1KM, motivoFuera: 'tramite' });
+    expect(lejos.status).toBe(403);
+    expect(lejos.body.error.code).toBe('FUERA_DE_OFICINA');
+    expect(lejos.body.error.message).toMatch(/Estás a \d+ m de las oficinas/);
+    expect(repo.filas).toHaveLength(0);
+    expect(avisosOficina).toHaveLength(0);
+    expect(storage.archivos.size).toBe(0);
+  });
+
+  it('el motivo y la ubicación son obligatorios, y "Otro" pide el texto', async () => {
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA })).status).toBe(400);
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', motivoFuera: 'tramite' })).status).toBe(400);
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'otro' })).status).toBe(400);
+    const otro = await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'otro', motivoTexto: 'Firmar un contrato' });
+    expect(otro.body.data.motivoFuera).toBe('Firmar un contrato');
+  });
+
+  it('solo entrada y salida, en orden, sin comida', async () => {
+    expect((await estadoOficina(GUARDIA)).body.data).toMatchObject({ permitidas: ['entrada'], zonas: [{ id: 9, esBase: true }] });
+    expect((await oficinaPost(GUARDIA, { tipo: 'salida', ...EN_OFICINA, motivoFuera: 'tramite' })).body.error.code).toBe('MARCA_FUERA_DE_ORDEN');
+    expect((await oficinaPost(GUARDIA, { tipo: 'inicio_comida', ...EN_OFICINA, motivoFuera: 'tramite' })).status).toBe(400);
+    await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' });
+    expect((await estadoOficina(GUARDIA)).body.data.permitidas).toEqual(['salida']);
+    const salida = await oficinaPost(GUARDIA, { tipo: 'salida', ...EN_OFICINA, motivoFuera: 'tramite' });
+    expect(salida.status).toBe(201);
+    expect((await estadoOficina(GUARDIA)).body.data.permitidas).toEqual(['entrada']);
+  });
+
+  it('sin zona base no hay oficinas; sin rostro registrado no se checa; la cara de otro se rechaza', async () => {
+    repo.zonas = [territorio];
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' })).body.error.code).toBe('SIN_OFICINA');
+    repo.zonas = [oficina];
+    rostros.propio = null;
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' })).body.error.code).toBe('ROSTRO_REQUERIDO');
+    rostros.propio = { id: 1, estado: 'aprobado' };
+    rostros.otro = { usuario: { id: 99, nombre: 'Otra Persona' }, distancia: 0.1 };
+    expect((await oficinaPost(GUARDIA, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' })).body.error.code).toBe('ROSTRO_DE_OTRO');
+    expect(repo.filas).toHaveLength(0);
+  });
+
+  it('reenviar la misma checada no la duplica ni vuelve a avisar', async () => {
+    const id = uuid();
+    const a = await oficinaPost(GUARDIA, { idCliente: id, tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' });
+    const b = await oficinaPost(GUARDIA, { idCliente: id, tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' });
+    expect(b.body.data.id).toBe(a.body.data.id);
+    expect(repo.filas).toHaveLength(1);
+    expect(avisosOficina).toHaveLength(1);
+  });
+
+  it('es solo de guardias: el supervisor no entra aquí y el guardia no usa el Checador de zonas', async () => {
+    expect((await oficinaPost(SUP, { tipo: 'entrada', ...EN_OFICINA, motivoFuera: 'tramite' })).status).toBe(403);
+    expect((await estadoOficina(SUP)).status).toBe(403);
+    expect((await estado(GUARDIA)).status).toBe(403);
+    expect((await checar(GUARDIA, { tipo: 'entrada', ...EN_OFICINA })).status).toBe(403);
   });
 });

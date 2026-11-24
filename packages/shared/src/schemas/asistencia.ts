@@ -74,6 +74,8 @@ export const ALERTAS_MARCACION = [
   'fuera_de_zona',
   'otra_zona',
   'sin_ubicacion',
+  // Un guardia que checó en las oficinas de Platinum, aparte de su turno (A-119b).
+  'checada_oficina',
 ] as const;
 export type AlertaMarcacion = (typeof ALERTAS_MARCACION)[number];
 
@@ -96,6 +98,7 @@ export const ALERTA_MARCACION_LABEL: Record<AlertaMarcacion, string> = {
   fuera_de_zona: 'Checó fuera de todas las zonas',
   otra_zona: 'Checó en una zona que no es la suya',
   sin_ubicacion: 'Checó sin ubicación (no se pudo saber dónde estaba)',
+  checada_oficina: 'Checó en las oficinas (aparte de su turno)',
 };
 
 /** Diferencia entre el reloj del celular y el del servidor a partir de la cual se alerta (AS2-04). */

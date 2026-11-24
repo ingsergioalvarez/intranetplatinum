@@ -484,6 +484,26 @@ export class AsistenciaService extends BaseService {
     };
   }
 
+  /** Avisa en la campanita al guardia y a quien lo revisa (su supervisor; sin supervisor, su administrador) que checó en las oficinas (A-119b). */
+  async avisarChecadaOficina(usuarioId: number, tipo: 'entrada' | 'salida', motivo: string) {
+    const nombre = (await this.repo.findUsuarioRostro(usuarioId))?.nombre ?? 'Un guardia';
+    await this.avisarGuardia(usuarioId, {
+      tipo: 'marca_alerta',
+      titulo: 'Checaste en las oficinas',
+      mensaje: `Registraste tu ${tipo} en las oficinas: ${motivo}`,
+      ruta: '/oficinas',
+    });
+    await this.avisarRevisores(
+      { sitioId: null, guardiaId: usuarioId },
+      {
+        tipo: 'marca_alerta',
+        titulo: 'Un guardia checó en las oficinas',
+        mensaje: `${nombre} registró su ${tipo} en las oficinas: ${motivo}`,
+        ruta: '/asistencia',
+      },
+    );
+  }
+
   /** Primer registro del propio rostro de un supervisor o administrador (checadas en zonas, A-119a): pendiente de revisión. */
   registrarMiRostro(usuarioId: number, input: RostroRegistroInput, archivos: ArchivoSubido[] | undefined, ctx: RequestContext) {
     return this.autoregistrarRostro(usuarioId, input, archivos, ctx, true);

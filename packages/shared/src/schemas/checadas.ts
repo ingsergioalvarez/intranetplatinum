@@ -63,6 +63,60 @@ export type ChecadaZonaCreateData = z.output<typeof checadaZonaCreateSchema>;
 export const textoMotivoFuera = (motivo: MotivoFueraZona, texto?: string | null) =>
   motivo === 'otro' ? (texto?.trim() ?? '') : MOTIVO_FUERA_ZONA_LABEL[motivo];
 
+// ---------- Guardias que checan en las oficinas de Platinum (A-119b) ----------
+
+/** Por qué un guardia checa en las oficinas: obligatorio, una sola lista para todos los guardias. */
+export const MOTIVOS_OFICINA = ['capacitacion', 'uniforme_equipo', 'tramite', 'reunion', 'otro'] as const;
+export type MotivoOficina = (typeof MOTIVOS_OFICINA)[number];
+
+export const MOTIVO_OFICINA_LABEL: Record<MotivoOficina, string> = {
+  capacitacion: 'Capacitación',
+  uniforme_equipo: 'Entrega o recepción de uniforme o equipo',
+  tramite: 'Trámite administrativo (documentos, nómina)',
+  reunion: 'Reunión con mi supervisor o administrador',
+  otro: 'Otro',
+};
+
+/** Checada de un guardia en las oficinas (multipart con `foto`): solo entrada y salida, con ubicación y motivo obligatorios. */
+export const checadaOficinaCreateSchema = z
+  .object({
+    idCliente: z.uuid('Identificador inválido'),
+    tipo: z.enum(['entrada', 'salida'], 'Tipo de checada inválido'),
+    lat: z.coerce.number('Falta la ubicación').min(-90).max(90),
+    lng: z.coerce.number('Falta la ubicación').min(-180).max(180),
+    precisionM: z.coerce.number().min(0).max(1_000_000).optional(),
+    intento: z.coerce.number().int().min(1).max(99).default(1),
+    descriptor: desdeJson(descriptorSchema).optional(),
+    sinLentes: z.stringbool().optional(),
+    conLentes: z.stringbool().optional(),
+    horaCelular: z.iso.datetime({ offset: true }).optional(),
+    /** El motivo viaja en el mismo campo que el de las zonas para compartir la cámara. */
+    motivoFuera: z.enum(MOTIVOS_OFICINA, 'Elige el motivo'),
+    motivoTexto: z
+      .string()
+      .trim()
+      .max(150, 'Máximo 150 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+    nota: z
+      .string()
+      .trim()
+      .max(200, 'Máximo 200 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+  })
+  .superRefine((v, ctx) => {
+    if (v.motivoFuera === 'otro' && (v.motivoTexto?.length ?? 0) < 3) {
+      ctx.addIssue({ code: 'custom', path: ['motivoTexto'], message: 'Escribe el motivo' });
+    }
+  });
+export type ChecadaOficinaCreate = z.input<typeof checadaOficinaCreateSchema>;
+export type ChecadaOficinaCreateData = z.output<typeof checadaOficinaCreateSchema>;
+
+/** "Capacitación", o el texto escrito si eligió "Otro". */
+export const textoMotivoOficina = (motivo: MotivoOficina, texto?: string | null) =>
+  motivo === 'otro' ? (texto?.trim() ?? '') : MOTIVO_OFICINA_LABEL[motivo];
+
 /** Una checada ya registrada. */
 export interface ChecadaZona {
   id: number;

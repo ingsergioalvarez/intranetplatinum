@@ -15,6 +15,7 @@ import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { ZonasPage } from '../modules/zonas/ZonasPage';
 import { ChecadaZonaPage } from '../modules/checadas/ChecadaZonaPage';
+import { ChecadaOficinaPage } from '../modules/checadas/ChecadaOficinaPage';
 import { GruposPage } from '../modules/grupos/GruposPage';
 import { RutaNuevoReporte } from '../modules/reportes/RutaNuevoReporte';
 import { ReporteDetallePage } from '../modules/reportes/ReporteDetallePage';
@@ -90,6 +91,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR}>
             <MisSitiosPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'oficinas',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_MARCAR} roles={[ROLES.GUARDIA]}>
+            <ChecadaOficinaPage />
           </ProtectedRoute>
         ),
       },

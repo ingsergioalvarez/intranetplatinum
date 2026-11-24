@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-24 #94 — Guardias que checan en las oficinas (A-119b)
+
+- Añadido: botón **"¿Estás en las oficinas de Platinum? Checa aquí"** en el Checador del guardia (ruta `/oficinas`): entrada y salida con foto y rostro, **solo dentro del círculo de la zona base** (fuera se bloquea y dice a cuántos metros está), con **motivo obligatorio** y una sola lista para guardias (Capacitación; Entrega o recepción de uniforme o equipo; Trámite administrativo; Reunión con mi supervisor o administrador; Otro con texto). Sin comida.
+- Va **aparte de su turno**: se guarda en la tabla de checadas de zonas con la alerta `checada_oficina`, sin retardo, falta ni cambios en su jornada. Necesita conexión y ubicación (no se guarda sin conexión). Avisa en la campanita al guardia y a quien lo revisa (su supervisor; sin supervisor, su administrador).
+- La oficina **es la zona base** de Zonas (círculo de 150 m, "Oficinas Platinum"): **no hace falta crear cliente ni sitio**. Antes de usarlo hay que crear esa zona y marcarla como base (Zona Norte pasa a zona normal). Sin zona base, el guardia ve "Todavía no hay zona de oficinas".
+- Interno: `GET /checadas/oficina/estado` y `POST /checadas/oficina` (permiso `asistencia.marcar`), `ChecadasService.checarOficina`, refactor de la verificación de foto y rostro (la comparten zonas y oficinas), cámara de checada con envío configurable. 7 pruebas nuevas. Sin migración ni seed.
+- Pendiente: **personal de oficina** (sin definir cómo se maneja).
+
 ### Sesión 2026-11-24 #93 — Rostros: los aprueba el administrador dueño (A-119d)
 
 - Cambiado: **solo el administrador dueño de la cartera de la persona (o la jefa, super administrador) puede ver los rostros pendientes, aprobarlos, rechazarlos o registrarlos en persona**; los supervisores ya no, ni los de sus guardias. Para ellos la persona "no existe" (404) y la lista sale vacía. Se hace cumplir en el servidor, así que no hace falta quitar el permiso `asistencia.rostros` a mano en cada rol ya editado (el supervisor lo conserva para ver la foto de referencia y atender las **incidencias** de rostro).

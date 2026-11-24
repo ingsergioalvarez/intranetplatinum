@@ -525,7 +525,7 @@ function UbicacionZonaCard({
   );
 }
 
-function Aviso({ tono, icon: Icon, children }: { tono: 'ok' | 'warning' | 'neutral'; icon: LucideIcon; children: ReactNode }) {
+export function Aviso({ tono, icon: Icon, children }: { tono: 'ok' | 'warning' | 'neutral'; icon: LucideIcon; children: ReactNode }) {
   return (
     <div
       className={cn(
@@ -560,7 +560,7 @@ function SinConexionAviso({ enLinea, pendientes }: { enLinea: boolean; pendiente
   );
 }
 
-function HoyCard({ data, cola }: { data: EstadoChecadaZona; cola: ChecadaPendiente[] }) {
+export function HoyCard({ data, cola }: { data: EstadoChecadaZona; cola: ChecadaPendiente[] }) {
   const j = data.jornada;
   const filas = [
     ...(j ? [j.entrada, j.inicioComida, j.finComida, j.salida].filter((c): c is ChecadaZona => !!c).map((c) => ({ ...c, pendiente: false })) : []),

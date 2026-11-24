@@ -2,6 +2,9 @@ import {
   DESFASE_RELOJ_MAX_SEG,
   HORAS_MAX_SIN_CONEXION,
   JORNADA_MAX_HORAS,
+  distanciaMetros,
+  puntoEnZona,
+  textoMotivoOficina,
   TIPO_MARCACION_LABEL,
   UMBRAL_ROSTRO,
   UMBRAL_ROSTRO_LENTES,
@@ -10,6 +13,7 @@ import {
   textoMotivoFuera,
   type AlertaMarcacion,
   type ChecadaZona,
+  type ChecadaOficinaCreateData,
   type ChecadaZonaCreateData,
   type EstadoChecadaZona,
   type JornadaZona,
@@ -49,6 +53,11 @@ export interface RostrosPuerto {
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
   ): Promise<unknown>;
+}
+
+/** Lo que se le avisa a la gente cuando un guardia checa en las oficinas (campanita al guardia y a su supervisor, A-119b). */
+export interface AvisosPuerto {
+  checadaOficina(usuarioId: number, tipo: 'entrada' | 'salida', motivo: string): Promise<void>;
 }
 
 /** Entrada y salida llevan foto con reconocimiento facial; la comida no. */
@@ -98,6 +107,7 @@ export class ChecadasService extends BaseService {
     private readonly rostros: RostrosPuerto,
     private readonly storage: StorageService,
     private readonly ahora: () => Date = () => new Date(),
+    private readonly avisos: AvisosPuerto = { checadaOficina: async () => undefined },
   ) {
     super();
   }
@@ -138,6 +148,154 @@ export class ChecadasService extends BaseService {
     return this.rostros.registrar(usuarioId, input, archivos, ctx);
   }
 
+  /** Sin rostro registrado (o rechazado) no se checa nada. */
+  private async exigirRostro(usuarioId: number) {
+    const { estado } = await this.rostros.miRostro(usuarioId);
+    if (estado === 'sin_registro' || estado === 'rechazado') {
+      throw new HttpError(409, 'ROSTRO_REQUERIDO', 'Antes de checar tienes que registrar tu rostro');
+    }
+  }
+
+  /**
+   * Foto de la checada con el reconocimiento facial de los guardias: el rostro debe ser el del titular (con conexión) y la foto
+   * queda como evidencia. Agrega a `alertas` lo que corresponda.
+   */
+  private async verificarFoto(
+    usuarioId: number,
+    data: { tipo: TipoMarcacion; descriptor?: number[]; conLentes?: boolean; intento: number },
+    foto: ArchivoSubido | undefined,
+    ctx: RequestContext,
+    alertas: AlertaMarcacion[],
+    sinConexion: boolean,
+  ) {
+    const mime = foto && detectarImagen(foto.buffer);
+    if (!foto || !mime) throw errorFoto('Toma tu foto para registrar la checada');
+
+    const { propio, distancia, otro } = await this.rostros.identificar(usuarioId, data.descriptor, data.conLentes);
+    if (otro) {
+      await this.rostros.incidencia(
+        usuarioId,
+        { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: null },
+        { buffer: foto.buffer, mime },
+        ctx,
+      );
+      if (!sinConexion) {
+        throw new HttpError(409, 'ROSTRO_DE_OTRO', 'El rostro frente a la cámara no corresponde al titular de esta cuenta');
+      }
+      alertas.push('rostro_no_coincide');
+    }
+    if (!propio) {
+      alertas.push('sin_rostro_registrado');
+    } else {
+      if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
+        if (!sinConexion) throw new HttpError(422, 'ROSTRO_NO_COINCIDE', 'No pudimos confirmar que seas el titular');
+        if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
+      }
+      if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
+    }
+    return {
+      fotoClave: await this.storage.guardar(foto.buffer, mime, 'asistencia'),
+      rostroId: propio?.id ?? null,
+      rostroDistancia: distancia === null ? null : Math.round(distancia * 10_000) / 10_000,
+      rostroIntentos: data.intento,
+    };
+  }
+
+  /** En las oficinas solo se checa entrada y salida (sin comida). */
+  private permitidasOficina(rows: ChecadaRow[]) {
+    return this.permitidas(rows).filter((t) => CON_FOTO.includes(t));
+  }
+
+  /** Estado del guardia en las oficinas: su jornada de oficina y la zona base (única "zona" que se muestra). */
+  async estadoOficina(usuarioId: number): Promise<EstadoChecadaZona> {
+    const [rows, base, rostro] = await Promise.all([this.repo.ultimaJornada(usuarioId), this.repo.zonaBase(), this.rostros.miRostro(usuarioId)]);
+    const entrada = rows.find((r) => r.tipo === 'entrada');
+    return {
+      jornada: entrada && this.reciente(entrada) ? armarJornada(rows) : null,
+      permitidas: this.permitidasOficina(rows),
+      rostro,
+      zonas: base ? [base] : [],
+      misZonas: [],
+    };
+  }
+
+  /**
+   * Un guardia checa en las oficinas de Platinum (A-119b): solo dentro del círculo de la zona base, con motivo obligatorio y foto
+   * con rostro. Va aparte de su turno: no cuenta como retardo, falta ni asistencia al sitio. Necesita conexión y ubicación.
+   */
+  async checarOficina(usuarioId: number, data: ChecadaOficinaCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<ChecadaZona> {
+    const previa = await this.repo.findByIdCliente(data.idCliente);
+    if (previa) {
+      if (previa.usuarioId !== usuarioId) throw HttpError.conflict('Identificador de checada repetido');
+      return toChecada(previa);
+    }
+    await this.exigirRostro(usuarioId);
+
+    const base = await this.repo.zonaBase();
+    if (!base) throw new HttpError(409, 'SIN_OFICINA', 'Todavía no hay una zona base para las oficinas: avisa a tu administrador');
+    const punto = { lat: data.lat, lng: data.lng };
+    if (!puntoEnZona(base, punto)) {
+      const fuera = base.forma === 'circulo' && base.lat !== null && base.lng !== null && base.radioM
+        ? Math.max(0, Math.round(distanciaMetros(punto, { lat: base.lat, lng: base.lng }) - base.radioM))
+        : null;
+      throw new HttpError(
+        403,
+        'FUERA_DE_OFICINA',
+        fuera !== null ? `Estás a ${fuera} m de las oficinas: acércate para checar` : 'Estás fuera de las oficinas: acércate para checar',
+      );
+    }
+
+    const jornada = await this.repo.ultimaJornada(usuarioId);
+    const permitidas = this.permitidasOficina(jornada);
+    if (!permitidas.includes(data.tipo)) {
+      throw new HttpError(409, 'MARCA_FUERA_DE_ORDEN', `Ahora toca registrar: ${textoPermitidas(permitidas)}.`);
+    }
+
+    const recibida = this.ahora();
+    const alertas: AlertaMarcacion[] = ['checada_oficina'];
+    let desfaseSeg: number | null = null;
+    if (data.horaCelular) {
+      desfaseSeg = Math.round((Date.parse(data.horaCelular) - recibida.getTime()) / 1000);
+      if (Math.abs(desfaseSeg) > DESFASE_RELOJ_MAX_SEG) alertas.push('hora_desfasada');
+    }
+    if (data.precisionM !== undefined && data.precisionM > PRECISION_AVISO_M) alertas.push('gps_impreciso');
+    if (data.sinLentes) alertas.push('sin_lentes_declarado');
+
+    const evidencia = await this.verificarFoto(usuarioId, data, foto, ctx, alertas, false);
+    const motivo = textoMotivoOficina(data.motivoFuera, data.motivoTexto);
+
+    let checada: ChecadaRow;
+    try {
+      checada = await this.repo.crear({
+        idCliente: data.idCliente,
+        usuarioId,
+        entradaId: data.tipo === 'entrada' ? null : (jornada.find((r) => r.tipo === 'entrada')?.id ?? null),
+        tipo: data.tipo,
+        lat: data.lat,
+        lng: data.lng,
+        precisionM: data.precisionM === undefined ? null : Math.round(data.precisionM),
+        zonaId: base.id,
+        zonaNombre: base.nombre,
+        fueraDeZona: false,
+        motivoFuera: motivo,
+        nota: data.nota ?? null,
+        alertas,
+        ...evidencia,
+        recibidaEn: recibida,
+        horaCelular: data.horaCelular ? new Date(data.horaCelular) : null,
+        desfaseSeg,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      });
+    } catch (err) {
+      await this.storage.eliminar(evidencia.fotoClave).catch(() => undefined);
+      throw err;
+    }
+    // La campanita nunca rompe la checada.
+    await this.avisos.checadaOficina(usuarioId, data.tipo as 'entrada' | 'salida', motivo).catch(() => undefined);
+    return toChecada(checada);
+  }
+
   async checar(usuarioId: number, data: ChecadaZonaCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<ChecadaZona> {
     // Reenvío de la misma checada (doble toque o reintento): se devuelve la ya registrada.
     const previa = await this.repo.findByIdCliente(data.idCliente);
@@ -148,12 +306,7 @@ export class ChecadasService extends BaseService {
 
     // Todos registran su rostro antes de cualquier checada (sin excepción). Una checada hecha sin conexión ya pasó por esta
     // pantalla en el celular, así que al llegar no se rechaza.
-    if (!data.capturadaEn) {
-      const { estado } = await this.rostros.miRostro(usuarioId);
-      if (estado === 'sin_registro' || estado === 'rechazado') {
-        throw new HttpError(409, 'ROSTRO_REQUERIDO', 'Antes de checar tienes que registrar tu rostro');
-      }
-    }
+    if (!data.capturadaEn) await this.exigirRostro(usuarioId);
 
     const jornada = await this.repo.ultimaJornada(usuarioId);
     const permitidas = this.permitidas(jornada);
@@ -208,40 +361,7 @@ export class ChecadasService extends BaseService {
     }
     if (data.sinLentes) alertas.push('sin_lentes_declarado');
 
-    let evidencia: { fotoClave: string; rostroId: number | null; rostroDistancia: number | null; rostroIntentos: number } | null = null;
-    if (CON_FOTO.includes(data.tipo)) {
-      const mime = foto && detectarImagen(foto.buffer);
-      if (!foto || !mime) throw errorFoto('Toma tu foto para registrar la checada');
-
-      const { propio, distancia, otro } = await this.rostros.identificar(usuarioId, data.descriptor, data.conLentes);
-      if (otro) {
-        await this.rostros.incidencia(
-          usuarioId,
-          { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: null },
-          { buffer: foto.buffer, mime },
-          ctx,
-        );
-        if (!sinConexion) {
-          throw new HttpError(409, 'ROSTRO_DE_OTRO', 'El rostro frente a la cámara no corresponde al titular de esta cuenta');
-        }
-        alertas.push('rostro_no_coincide');
-      }
-      if (!propio) {
-        alertas.push('sin_rostro_registrado');
-      } else {
-        if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
-          if (!sinConexion) throw new HttpError(422, 'ROSTRO_NO_COINCIDE', 'No pudimos confirmar que seas el titular');
-          if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
-        }
-        if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
-      }
-      evidencia = {
-        fotoClave: await this.storage.guardar(foto.buffer, mime, 'asistencia'),
-        rostroId: propio?.id ?? null,
-        rostroDistancia: distancia === null ? null : Math.round(distancia * 10_000) / 10_000,
-        rostroIntentos: data.intento,
-      };
-    }
+    const evidencia = CON_FOTO.includes(data.tipo) ? await this.verificarFoto(usuarioId, data, foto, ctx, alertas, sinConexion) : null;
 
     let checada: ChecadaRow;
     try {

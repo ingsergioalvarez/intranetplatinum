@@ -207,6 +207,17 @@ Para revisar tus checadas pasadas, toca **"Ver mis checadas"**, al final del Che
 
 {{captura:G12-mis-checadas|Pantalla "Mis checadas"}}
 
+### Checar en las oficinas de Platinum
+
+Si vas a las oficinas de Platinum (capacitación, uniforme, un trámite…), no uses tu turno: al final del Checador toca **"¿Estás en las oficinas de Platinum? Checa aquí"**.
+
+1. La pantalla te dice **"Estás en: Oficinas Platinum"**. Si estás lejos dice a cuántos metros; **acércate**, porque fuera del círculo de la oficina no te deja checar.
+2. Toca **"Checar entrada en oficinas"** y elige **el motivo** (es obligatorio): *Capacitación, Entrega o recepción de uniforme o equipo, Trámite administrativo, Reunión con mi supervisor o administrador* u *Otro* (lo escribes).
+3. Se abre la cámara, igual que siempre: rostro en vivo, gesto al azar y foto. Toca **"Registrar"**.
+4. Al terminar, **"Checar salida de oficinas"**, con foto también. Aquí no hay comida.
+
+Esto va **aparte de tu turno**: no cuenta como retardo ni falta, y tu turno normal no cambia. A ti y a tu supervisor les llega un aviso. **Necesitas internet y ubicación** (no se guarda para después) y haber registrado tu rostro.
+
 ## 11. Mis sitios
 
 En la pestaña **Mis sitios** ves **dónde estás asignado hoy**. Cada sitio muestra el cliente, la dirección, las referencias, tu turno y horario y, si aplica, el nombre del grupo.
