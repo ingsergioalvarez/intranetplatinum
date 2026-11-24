@@ -57,7 +57,6 @@ import { pedirSensorInclinacion } from './rostro/inclinacion';
 import { TurnoGuardiaCard } from './TurnoGuardia';
 import { useAuthStore } from '../../core/auth/authStore';
 import { formatDiaLargo, formatHora } from './formato';
-import { precargarMotor } from './rostro/motor';
 import { HorasExtraGuardia } from './HorasExtraGuardia';
 import { PlanDelDia } from './PlanDelDia';
 import { RelevoTurnoModal } from './RelevoTurnoModal';
@@ -182,13 +181,9 @@ export function MarcarPage() {
     () => (estado.data ? aplicarPendientes(estado.data, cola) : undefined),
     [estado.data, cola],
   );
-  // Si le toca entrada o salida (con cámara), el reconocimiento se carga y calienta desde ya.
+  // El reconocimiento ya no se precarga al abrir la pantalla: congelaba el celular (C-60). Se carga al abrir
+  // la cámara, detrás de una barra de avance.
   const conCamara = estadoData?.permitidas.some((t) => TIPOS_CON_FOTO.includes(t)) ?? false;
-  useEffect(() => {
-    if (!conCamara) return;
-    const t = setTimeout(precargarMotor, 800);
-    return () => clearTimeout(t);
-  }, [conCamara]);
   const [ubic, setUbic] = useState<EstadoUbicacion>({ estado: 'buscando' });
   const [pendiente, setPendiente] = useState<TipoMarcacion | null>(null);
   const [resultado, setResultado] = useState<Marcacion | null>(null);

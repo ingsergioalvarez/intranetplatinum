@@ -10,7 +10,6 @@ import { formatDiaLargo, formatHora } from '../asistencia/formato';
 import { ConsejosCamara } from '../asistencia/rostro/ConsejosCamara';
 import { debeMostrarConsejos } from '../asistencia/rostro/consejos';
 import { pedirSensorInclinacion } from '../asistencia/rostro/inclinacion';
-import { precargarMotor } from '../asistencia/rostro/motor';
 import { MENSAJES_SIN_UBICACION, SinUbicacionError, obtenerUbicacion, type Ubicacion } from '../asistencia/ubicacion';
 import { pedirAvisoPrivacidad } from '../privacidad/avisoPrivacidadEvento';
 import { useAvisoPrivacidad } from '../privacidad/useAvisoPrivacidad';
@@ -42,11 +41,6 @@ export function ChecadaOficinaPage() {
   const data = estado.data;
   const base = data?.zonas[0] ?? null;
   const faltaRostro = data?.rostro.estado === 'sin_registro' || data?.rostro.estado === 'rechazado';
-
-  useEffect(() => {
-    const t = setTimeout(precargarMotor, 800);
-    return () => clearTimeout(t);
-  }, []);
 
   const [ubic, setUbic] = useState<EstadoUbicacion>({ estado: 'buscando' });
   const [ahora, setAhora] = useState(() => new Date());

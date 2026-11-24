@@ -11,7 +11,6 @@ import { alPedirBienvenidaRostro } from './bienvenidaRostroEvento';
 import { CapturaRegistro } from './rostro/CapturaRegistro';
 import { GuiaTelefono } from './rostro/GuiaTelefono';
 import { pedirSensorInclinacion } from './rostro/inclinacion';
-import { precargarMotor } from './rostro/motor';
 import { formularioRostro } from './rostro/registro';
 
 /** Tras "Ahora no" vuelve a salir pasado este tiempo (o al refrescar la página). */
@@ -56,11 +55,6 @@ export function BienvenidaRostro() {
     const t = setTimeout(() => setCerrada(false), VUELVE_A_SALIR_MS);
     return () => clearTimeout(t);
   }, [cerrada]);
-
-  // La cámara abre más rápido si el motor ya se está descargando.
-  useEffect(() => {
-    if (visible) precargarMotor();
-  }, [visible]);
 
   if (!visible) return null;
 

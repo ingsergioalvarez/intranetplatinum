@@ -1129,14 +1129,14 @@ export function EscanerRostro({
           {fase.tipo === 'cargando' && (
             <Aviso>
               <Camera className="size-10 text-platinum-300" />
-              <p className="font-medium">Preparando la cámara…</p>
+              <p className="font-medium">Preparando la cámara… {fase.progreso}%</p>
               <div className="h-2 w-48 overflow-hidden rounded-full bg-white/20">
                 <div
                   className="h-full bg-emerald-400 transition-all"
                   style={{ width: `${fase.progreso}%` }}
                 />
               </div>
-              <p className="text-xs text-white/70">Solo la primera vez; después abre al momento</p>
+              <p className="text-xs text-white/70">Puede tardar unos segundos; no cierres esta pantalla</p>
             </Aviso>
           )}
           {activo && !analizando && (

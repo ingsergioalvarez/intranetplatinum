@@ -77,14 +77,24 @@ export interface Motor {
 let motor: Promise<Motor> | null = null;
 
 type Progreso = (hechos: number, total: number) => void;
-const TOTAL_PASOS = 8;
+/** 2 librerías + 4 modelos + antispoof + 5 calentamientos. */
+const TOTAL_PASOS = 12;
 /** Avance compartido: la carga puede haber empezado antes (precarga) y la barra la retoma. */
 let avance = 0;
 const oyentes = new Set<Progreso>();
 
+function avanzar() {
+  avance = Math.min(avance + 1, TOTAL_PASOS);
+  oyentes.forEach((f) => f(avance, TOTAL_PASOS));
+}
+
+/** Cede el hilo un momento entre pasos pesados para que la pantalla pueda pintar la barra (C-60). */
+const cede = () => new Promise<void>((r) => setTimeout(r, 30));
+
 /**
  * Corre cada motor una vez en vacío: la primera ejecución prepara memoria y tarjeta gráfica y en
  * un celular tarda 1-3 s. Así sucede durante la barra de carga y no con la cámara ya abierta.
+ * Cada red avanza la barra y cede el hilo, para que la pantalla no se congele.
  */
 async function calentar(faceapi: FaceApi, faceMesh: FaceMeshInstance) {
   const lienzo = document.createElement('canvas');
@@ -94,13 +104,22 @@ async function calentar(faceapi: FaceApi, faceMesh: FaceMeshInstance) {
   ctx.fillStyle = '#8a8a8a';
   ctx.fillRect(0, 0, lienzo.width, lienzo.height);
   await faceMesh.send({ image: lienzo });
+  avanzar();
+  await cede();
   await faceapi.detectSingleFace(
     lienzo,
     new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.3 }),
   );
+  avanzar();
+  await cede();
   await faceapi.detectSingleFace(lienzo, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }));
+  avanzar();
+  await cede();
   await faceapi.nets.faceLandmark68Net.detectLandmarks?.(lienzo);
+  avanzar();
+  await cede();
   await faceapi.nets.faceRecognitionNet.computeFaceDescriptor?.(lienzo);
+  avanzar();
 }
 
 /**
@@ -113,11 +132,9 @@ export function cargarMotor(onProgreso?: Progreso): Promise<Motor> {
     onProgreso(avance, TOTAL_PASOS);
   }
   motor ??= (async () => {
-    const total = TOTAL_PASOS;
     const paso = <T>(p: Promise<T>) =>
       p.then((v) => {
-        avance++;
-        oyentes.forEach((f) => f(avance, total));
+        avanzar();
         return v;
       });
 
@@ -136,7 +153,9 @@ export function cargarMotor(onProgreso?: Progreso): Promise<Motor> {
       paso(faceapi.nets.faceLandmark68Net.loadFromUri(url)),
       paso(faceapi.nets.faceRecognitionNet.loadFromUri(url)),
     ]);
+    await cede();
     const antispoof = await paso(cargarAntispoof(faceapi.tf));
+    await cede();
 
     // Una sola instancia de FaceMesh para toda la sesión (recrearla rompe el WASM).
     const faceMesh = new window.FaceMesh({ locateFile: (f) => `${BASE}/mediapipe/${f}` });
@@ -151,7 +170,9 @@ export function cargarMotor(onProgreso?: Progreso): Promise<Motor> {
       ultimo = r.multiFaceLandmarks?.[0] ?? null;
     });
     // Si el calentamiento falla no pasa nada: solo tardará más el primer cuadro.
-    await paso(calentar(faceapi, faceMesh).catch(() => undefined));
+    await calentar(faceapi, faceMesh).catch(() => undefined);
+    // Si algún calentamiento falló, la barra igual termina al 100 %.
+    while (avance < TOTAL_PASOS) avanzar();
 
     return {
       async analizar(imagen) {

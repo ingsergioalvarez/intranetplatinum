@@ -22,7 +22,6 @@ import { CapturaRegistro } from '../asistencia/rostro/CapturaRegistro';
 import { ConsejosCamara } from '../asistencia/rostro/ConsejosCamara';
 import { debeMostrarConsejos } from '../asistencia/rostro/consejos';
 import { pedirSensorInclinacion } from '../asistencia/rostro/inclinacion';
-import { precargarMotor } from '../asistencia/rostro/motor';
 import { formularioRostro } from '../asistencia/rostro/registro';
 import { MENSAJES_SIN_UBICACION, SinUbicacionError, nuevoIdMarca, obtenerUbicacion, type Ubicacion } from '../asistencia/ubicacion';
 import { pedirAvisoPrivacidad } from '../privacidad/avisoPrivacidadEvento';
@@ -101,12 +100,6 @@ export function ChecadaZonaPage() {
 
   // Sin rostro registrado (o rechazado) no se puede checar nada: todos lo registran primero.
   const faltaRostro = data?.rostro.estado === 'sin_registro' || data?.rostro.estado === 'rechazado';
-  const conCamara = faltaRostro || permitidas.some((t) => t === 'entrada' || t === 'salida');
-  useEffect(() => {
-    if (!conCamara) return;
-    const t = setTimeout(precargarMotor, 800);
-    return () => clearTimeout(t);
-  }, [conCamara]);
 
   const [ubic, setUbic] = useState<EstadoUbicacion>({ estado: 'buscando' });
   const [ahora, setAhora] = useState(() => new Date());
