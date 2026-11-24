@@ -18,6 +18,7 @@ export * from './schemas/puestos';
 export * from './schemas/bitacoraSitio';
 export * from './schemas/zonas';
 export * from './schemas/checadas';
+export * from './schemas/tableroChecadas';
 export * from './schemas/bitacora';
 export * from './schemas/medidas';
 export * from './schemas/coberturas';

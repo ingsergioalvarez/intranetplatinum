@@ -1,4 +1,15 @@
-import type { ChecadaZona, ChecadaZonaCreate, EstadoChecadaZona, RostroRegistro } from '@platinum/shared';
+import type {
+  AjustesChecadas,
+  ChecadaZona,
+  ChecadaZonaCreate,
+  ConfigChecadas,
+  ConfigChecadasInput,
+  DiaSinTrabajo,
+  DiaSinTrabajoInput,
+  EstadoChecadaZona,
+  RostroRegistro,
+  TableroChecadas,
+} from '@platinum/shared';
 import { ApiError, api } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 
@@ -35,6 +46,8 @@ export const checadasService = {
   keys: {
     all: ['checadas'] as const,
     estado: ['checadas', 'estado'] as const,
+    tablero: (fecha: string, zonaId: string, q: string) => ['checadas', 'tablero', { fecha, zonaId, q }] as const,
+    ajustes: ['checadas', 'ajustes'] as const,
   },
   estado: estadoConRespaldo,
   /** Primer registro del propio rostro (5 fotos); queda pendiente de revisión. */
@@ -47,4 +60,16 @@ export const checadasService = {
   checar: (data: ChecadaZonaCreate) => api.post<ChecadaZona>('/checadas', data),
   /** Entrada y salida: multipart con `foto` y `descriptor`. */
   checarConFoto: (form: FormData) => api.upload<ChecadaZona>('/checadas', form),
+  /** Quién checó dónde en un día (A-119c): la jefa y los administradores. */
+  tablero: (fecha: string, zonaId: string, q: string) => {
+    const params = new URLSearchParams({ fecha });
+    if (zonaId) params.set('zonaId', zonaId);
+    if (q.trim()) params.set('q', q.trim());
+    return api.get<TableroChecadas>(`/checadas/tablero?${params.toString()}`);
+  },
+  ajustes: () => api.get<AjustesChecadas>('/checadas/ajustes'),
+  guardarConfig: (data: ConfigChecadasInput) => api.put<ConfigChecadas>('/checadas/ajustes/config', data),
+  agregarDia: (data: DiaSinTrabajoInput) => api.post<DiaSinTrabajo>('/checadas/ajustes/dias-sin-trabajo', data),
+  quitarDia: (id: number) => api.delete(`/checadas/ajustes/dias-sin-trabajo/${id}`),
+  noChecaZona: (id: number, noChecaZona: boolean) => api.patch<unknown>(`/checadas/ajustes/personas/${id}/no-checa`, { noChecaZona }),
 };

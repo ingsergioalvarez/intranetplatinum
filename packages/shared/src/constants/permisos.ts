@@ -54,6 +54,7 @@ export const PERMISOS = {
   INICIO_VER: 'inicio.ver',
   ZONAS_GESTIONAR: 'zonas.gestionar',
   ASISTENCIA_CHECAR_ZONA: 'asistencia.checar_zona',
+  ASISTENCIA_VER_CHECADAS_ZONA: 'asistencia.ver_checadas_zona',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -110,6 +111,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
   'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
   'asistencia.checar_zona': 'Checar entrada, comida y salida en zonas (supervisores y administradores), sin sitio ni turno',
+  'asistencia.ver_checadas_zona': 'Ver quién checó dónde (supervisores, administradores y guardias en las oficinas) y ajustar el horario base',
 };
 
 const P = PERMISOS;
@@ -139,6 +141,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.AUDITORIA_VER,
   P.ZONAS_GESTIONAR,
   P.ASISTENCIA_CHECAR_ZONA,
+  P.ASISTENCIA_VER_CHECADAS_ZONA,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
   P.C2_VER,
@@ -308,6 +311,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'inicio.ver': { modulo: 'Sistema' },
   'zonas.gestionar': { modulo: 'Zonas' },
   'asistencia.checar_zona': { modulo: 'Asistencia' },
+  'asistencia.ver_checadas_zona': { modulo: 'Asistencia' },
   'portal.cliente': { modulo: 'Sistema' },
   'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
 };

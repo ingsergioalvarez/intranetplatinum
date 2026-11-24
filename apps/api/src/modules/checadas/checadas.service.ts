@@ -67,7 +67,7 @@ const PRECISION_AVISO_M = 500;
 
 const errorFoto = (message: string) => HttpError.badRequest('Datos inválidos', [{ path: 'foto', message }]);
 
-const toChecada = (r: ChecadaRow): ChecadaZona => ({
+export const toChecada = (r: ChecadaRow): ChecadaZona => ({
   id: r.id,
   tipo: r.tipo,
   registradaEn: r.registradaEn.toISOString(),

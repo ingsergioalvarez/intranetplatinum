@@ -5,6 +5,16 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-24 #95 — Quién checó dónde (A-119c) y otros ajustes (A-122, A-123, A-124)
+
+- Añadido (A-119c): pantalla **Checadas de zonas** (menú "Operación"; solo administrador y la jefa, permiso nuevo `asistencia.ver_checadas_zona`). Un día a la vez (con flechas), filtros por zona y por nombre y un resumen (a tiempo, tarde, faltas, con alertas). Cada supervisor y administrador sale con su entrada, comida y salida (hora, zona o "Fuera de zona" con su motivo o "Sin ubicación", y foto chica), las horas trabajadas y su estado: **A tiempo**, **Tarde** (minutos desde la hora de entrada), **Falta**, **Sin checar aún**, **No checa** o **Día sin trabajo**. Al tocar una fila se abre el detalle con las fotos grandes y las alertas. Los guardias que checaron en las oficinas salen en una sección aparte con su motivo.
+- Reglas: se calcula al momento (no guarda retardos ni faltas ni manda avisos). Sin entrada hay falta solo cuando ya pasó la hora de salida (o el día ya pasó). El administrador ve a su gente y a sí mismo; la jefa, a todos.
+- **Ajustes** (botón arriba): horario base igual para todos (partida 9:00 a 18:00, lunes a viernes, tolerancia 10 min y comida 60 min; más de la comida marca "comida larga"), **días sin trabajo** (festivos: nadie sale con falta) y **"Esta persona no checa"**. Todo queda en auditoría.
+- Interno: migración `20261124000000_tablero_checadas_zona` (escrita a mano; tablas `configuracion_checadas` y `dias_sin_trabajo` y la columna `usuarios.no_checa_zona`), módulo `checadas` con `tablero.*`, permiso nuevo (**requiere seed**). 24 pruebas nuevas.
+- Añadido (A-122): teléfonos de **10 dígitos** (el campo solo deja escribir números; acepta pegar con espacios, guiones o +52) y correos válidos en Usuarios, Clientes y Contactos; la misma regla en el servidor.
+- Corregido (A-123): el Checador ya no se congela al abrir: se quitó la precarga del reconocimiento facial y se carga al abrir la cámara, detrás de una barra de avance por pasos con porcentaje.
+- Cambiado (A-124): se quitó el botón "Ver mis checadas" del Checador del guardia.
+
 ### Sesión 2026-11-24 #94 — Guardias que checan en las oficinas (A-119b)
 
 - Añadido: botón **"¿Estás en las oficinas de Platinum? Checa aquí"** en el Checador del guardia (ruta `/oficinas`): entrada y salida con foto y rostro, **solo dentro del círculo de la zona base** (fuera se bloquea y dice a cuántos metros está), con **motivo obligatorio** y una sola lista para guardias (Capacitación; Entrega o recepción de uniforme o equipo; Trámite administrativo; Reunión con mi supervisor o administrador; Otro con texto). Sin comida.

@@ -14,6 +14,7 @@ import {
   ScrollText,
   ShieldCheck,
   MapPin,
+  ListChecks,
   MapPinned,
   MonitorDot,
   Tags,
@@ -82,6 +83,8 @@ export const navItems: NavItem[] = [
   { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Dónde pueden checar supervisores y administradores (A-117).
   { label: 'Zonas', to: '/zonas', icon: MapPinned, permiso: PERMISOS.ZONAS_GESTIONAR },
+  // Quién checó dónde: supervisores, administradores y guardias en las oficinas (A-119c).
+  { label: 'Checadas de zonas', to: '/checadas-zona', icon: ListChecks, permiso: PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA },
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },

@@ -436,7 +436,35 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 
 > **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.
 
-## 22. Lo que la app todavía no tiene
+## 22. Checadas de zonas: quién checó dónde
+
+Entra a **Checadas de zonas** (menú **"Operación"**; en el celular, **"Más"**). La ven **tú y la jefa** (super administrador). Tú ves a tu gente y a ti mismo; la jefa ve a todos.
+
+**La pantalla.** Muestra **un día a la vez**: cambia de día con las flechas o con la fecha, y filtra por **zona** o por **nombre**. Arriba dice el horario base del día y un resumen: **a tiempo, tarde, faltas y con alertas**.
+
+- **Supervisores y administradores.** Cada persona sale con su **entrada, comida y salida** (hora, **dónde estaba**: la zona, *Fuera de zona* con su motivo o *Sin ubicación*, y una foto chica), las **horas trabajadas** (entrada a salida menos la comida) y su **estado**. Toca una fila para ver el detalle con las **fotos grandes** y las alertas.
+- **Oficinas de Platinum (guardias).** Aparte salen los guardias que checaron en las oficinas, con su motivo y la hora de entrada y salida.
+
+| Estado | Cuándo sale |
+|---|---|
+| **A tiempo** | Llegó dentro de la tolerancia (de partida, hasta 9:10). |
+| **Tarde** | Llegó después; dice **cuántos minutos** desde la hora de entrada (9:22 = "22 min"). |
+| **Falta** | Es día de trabajo, no checó entrada y **ya pasó la hora de salida** (o el día ya pasó). |
+| **Sin checar aún** | Todavía no llega la hora de salida y no ha checado. |
+| **No checa** | Tiene marcado que no checa. |
+| **Día sin trabajo** | Fin de semana o festivo: nadie sale con falta. |
+
+También puede salir **"En curso"** (ya entró y no sale todavía), **"Sin salida"** (entró y no checó salida en un día que ya pasó) o **"Comida larga"**.
+
+**Ajustes** (botón arriba a la derecha):
+
+- **Horario base**, el mismo para todos: hora de entrada y de salida, días de trabajo (de partida, lunes a viernes), **tolerancia** de llegada (10 min) y **comida** (60 min; si dura más, sale "comida larga").
+- **Días sin trabajo (festivos).** Agrega la fecha y el nombre; ese día nadie sale con falta. Se quitan con el bote de basura.
+- **Quién no checa.** Marca a quien no deba checar para que no salga con falta (también está en el detalle de cada persona).
+
+> **IMPORTANTE:** esta pantalla **calcula al momento**: no guarda retardos ni faltas ni manda avisos. Si cambias el horario o agregas un festivo, los días ya pasados se vuelven a calcular. Las vacaciones y los permisos por persona todavía no existen: quien esté de vacaciones saldrá con falta, y puedes apagarlo con **"Esta persona no checa"** mientras tanto.
+
+## 23. Lo que la app todavía no tiene
 
 Para que no lo busques en vano, hoy **no existen en la app**:
 
@@ -447,7 +475,7 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 | **Recuperar contraseña por correo** | No existe: la contraseña temporal la genera el administrador (sección 5). |
 | **Respaldos automáticos** | No hay una pantalla de respaldos. Los respaldos del servidor los gestiona quien lo administra, y **hoy no hay un respaldo automático configurado**. Confírmalo con quien administra el servidor. |
 
-## 23. Si algo sale mal
+## 24. Si algo sale mal
 
 > **SI ALGO SALE MAL:** estas son las situaciones más comunes y qué hacer.
 

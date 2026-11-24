@@ -14,6 +14,7 @@ import { ClientesPage } from '../modules/clientes/ClientesPage';
 import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { ZonasPage } from '../modules/zonas/ZonasPage';
+import { TableroChecadasPage } from '../modules/checadas/TableroChecadasPage';
 import { ChecadaZonaPage } from '../modules/checadas/ChecadaZonaPage';
 import { ChecadaOficinaPage } from '../modules/checadas/ChecadaOficinaPage';
 import { GruposPage } from '../modules/grupos/GruposPage';
@@ -303,6 +304,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.ASISTENCIA_CHECAR_ZONA}>
             <ChecadaZonaPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'checadas-zona',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA}>
+            <TableroChecadasPage />
           </ProtectedRoute>
         ),
       },

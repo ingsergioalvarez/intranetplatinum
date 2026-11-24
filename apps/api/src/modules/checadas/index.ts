@@ -1,5 +1,23 @@
 import { Router, type Request, type Response } from 'express';
-import { MUESTRAS_ROSTRO_MAX, PERMISOS, checadaOficinaCreateSchema, checadaZonaCreateSchema, type ChecadaOficinaCreateData, rostroRegistroSchema, type ChecadaZonaCreateData, type RostroRegistroInput } from '@platinum/shared';
+import {
+  MUESTRAS_ROSTRO_MAX,
+  PERMISOS,
+  checadaOficinaCreateSchema,
+  checadaZonaCreateSchema,
+  configChecadasSchema,
+  diaSinTrabajoSchema,
+  idParamSchema,
+  noChecaZonaSchema,
+  rostroRegistroSchema,
+  tableroChecadasFiltroSchema,
+  type ChecadaOficinaCreateData,
+  type ChecadaZonaCreateData,
+  type ConfigChecadas,
+  type DiaSinTrabajoInput,
+  type IdParam,
+  type RostroRegistroInput,
+  type TableroChecadasFiltro,
+} from '@platinum/shared';
 import {
   AuditLogger,
   BaseController,
@@ -7,6 +25,7 @@ import {
   PrismaAuditLogger,
   StorageService,
   authenticate,
+  carteraDe,
   requestContext,
   requirePermission,
   uploadImages,
@@ -24,6 +43,8 @@ import { crearServicioSolicitudes } from '../solicitudes-cobertura';
 import { PrismaSitiosRepository } from '../sitios/sitios.repository';
 import { ChecadasRepository, PrismaChecadasRepository } from './checadas.repository';
 import { ChecadasService, type AvisosPuerto, type RostrosPuerto } from './checadas.service';
+import { PrismaTableroRepository, TableroRepository } from './tablero.repository';
+import { TableroChecadasService } from './tablero.service';
 
 class ChecadasController extends BaseController {
   constructor(private readonly service: ChecadasService) {
@@ -45,6 +66,30 @@ class ChecadasController extends BaseController {
   /** Comida: JSON. Entrada y salida: multipart con `foto`. */
   checar = async (req: Request, res: Response) =>
     this.created(res, await this.service.checar(this.currentUser(req).id, this.body<ChecadaZonaCreateData>(req), req.file, requestContext(req)));
+}
+
+/** Quién checó dónde y sus ajustes (A-119c): para la jefa y los administradores. */
+class TableroController extends BaseController {
+  constructor(private readonly service: TableroChecadasService) {
+    super();
+  }
+
+  tablero = async (req: Request, res: Response) =>
+    this.ok(res, await this.service.tablero(this.query<TableroChecadasFiltro>(req), carteraDe(this.currentUser(req))));
+
+  ajustes = async (req: Request, res: Response) => this.ok(res, await this.service.ajustes(carteraDe(this.currentUser(req))));
+
+  guardarConfig = async (req: Request, res: Response) => this.ok(res, await this.service.guardarConfig(this.body<ConfigChecadas>(req), this.accionCtx(req)));
+
+  agregarDia = async (req: Request, res: Response) => this.created(res, await this.service.agregarDia(this.body<DiaSinTrabajoInput>(req), this.accionCtx(req)));
+
+  quitarDia = async (req: Request, res: Response) => {
+    await this.service.quitarDia(this.params<IdParam>(req).id, this.accionCtx(req));
+    this.noContent(res);
+  };
+
+  noChecaZona = async (req: Request, res: Response) =>
+    this.ok(res, await this.service.fijarNoChecaZona(this.params<IdParam>(req).id, this.body<{ noChecaZona: boolean }>(req).noChecaZona, this.accionCtx(req), carteraDe(this.currentUser(req))));
 }
 
 /** El servicio de asistencia de los guardias: de él salen el reconocimiento facial y los avisos de las checadas en zonas (A-119a). */
@@ -78,6 +123,7 @@ interface ChecadasModuleDeps {
   repo?: ChecadasRepository;
   rostros?: RostrosPuerto;
   avisos?: AvisosPuerto;
+  tablero?: TableroRepository;
   storage?: StorageService;
   audit?: AuditLogger;
   ahora?: () => Date;
@@ -91,6 +137,7 @@ export function createChecadasModule({
   storage = new LocalStorageService(),
   audit = new PrismaAuditLogger(),
   avisos,
+  tablero = new PrismaTableroRepository(),
   rostros,
   ahora,
   avisoAceptado = avisoAceptadoConPrisma,
@@ -99,7 +146,9 @@ export function createChecadasModule({
   const puertoRostros = rostros ?? rostrosDeAsistencia(asistencia!);
   const puertoAvisos = avisos ?? { checadaOficina: (usuarioId, tipo, motivo) => asistencia!.avisarChecadaOficina(usuarioId, tipo, motivo) };
   const c = new ChecadasController(new ChecadasService(repo, puertoRostros, storage, ahora, puertoAvisos));
+  const t = new TableroController(new TableroChecadasService(tablero, audit, ahora));
   const checar = requirePermission(PERMISOS.ASISTENCIA_CHECAR_ZONA);
+  const ver = requirePermission(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA);
   // Los guardias checan en las oficinas con su permiso de marcar (A-119b).
   const marcar = requirePermission(PERMISOS.ASISTENCIA_MARCAR);
   const conAviso = requireAvisoAceptado(avisoAceptado);
@@ -108,6 +157,13 @@ export function createChecadasModule({
   const router = Router();
   router.use(authenticate);
   router.get('/estado', checar, c.estado);
+  // Quién checó dónde (A-119c): la jefa y los administradores.
+  router.get('/tablero', ver, validate({ query: tableroChecadasFiltroSchema }), t.tablero);
+  router.get('/ajustes', ver, t.ajustes);
+  router.put('/ajustes/config', ver, validate({ body: configChecadasSchema }), t.guardarConfig);
+  router.post('/ajustes/dias-sin-trabajo', ver, validate({ body: diaSinTrabajoSchema }), t.agregarDia);
+  router.delete('/ajustes/dias-sin-trabajo/:id', ver, validate({ params: idParamSchema }), t.quitarDia);
+  router.patch('/ajustes/personas/:id/no-checa', ver, validate({ params: idParamSchema, body: noChecaZonaSchema }), t.noChecaZona);
   router.get('/oficina/estado', marcar, c.estadoOficina);
   router.post('/oficina', marcar, conAviso, foto, validate({ body: checadaOficinaCreateSchema }), c.checarOficina);
   router.post('/mi-rostro', checar, conAviso, uploadImages.array('fotos', MUESTRAS_ROSTRO_MAX), validate({ body: rostroRegistroSchema }), c.miRostro);

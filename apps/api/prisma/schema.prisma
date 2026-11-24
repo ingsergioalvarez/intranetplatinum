@@ -57,6 +57,8 @@ model Usuario {
   telefonoPersonal       String?                     @map("telefono_personal") @db.VarChar(30)
   /// Super admin (A-65): controla todo y a todos. Solo se asigna por comando en el servidor, nunca desde la app.
   esSuperAdmin           Boolean                     @default(false) @map("es_super_admin")
+  /// Supervisor o admin que no checa en zonas (A-119c): en "quién checó dónde" no sale con falta.
+  noChecaZona            Boolean                     @default(false) @map("no_checa_zona")
   /// Admin dueño de este usuario (A-65): lo ve y lo administra. null = sin asignar (solo lo ve el super admin).
   propietarioId          Int?                        @map("propietario_id")
   propietario            Usuario?                    @relation("Cartera", fields: [propietarioId], references: [id], onDelete: SetNull)
@@ -465,6 +467,34 @@ model ChecadaZona {
   @@index([entradaId])
   @@index([zonaId])
   @@map("checadas_zona")
+}
+
+/// Horario base de las checadas en zonas (A-119c): una sola fila (id = 1), igual para todos. Sin fila valen los valores de partida
+/// (9:00 a 18:00, lunes a viernes, tolerancia de 10 min y comida de 60 min).
+model ConfiguracionChecadas {
+  id             Int      @id
+  /// "HH:MM"
+  horaEntrada    String   @map("hora_entrada") @db.VarChar(5)
+  horaSalida     String   @map("hora_salida") @db.VarChar(5)
+  /// Días laborales, 1 = lunes … 7 = domingo: [1,2,3,4,5].
+  dias           Json
+  toleranciaMin  Int      @map("tolerancia_min")
+  comidaMin      Int      @map("comida_min")
+  actualizadoPor Int?     @map("actualizado_por")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("configuracion_checadas")
+}
+
+/// Días sin trabajo (festivos) de las checadas en zonas (A-119c): ese día nadie sale con falta.
+model DiaSinTrabajo {
+  id        Int      @id @default(autoincrement())
+  fecha     DateTime @unique @db.Date
+  nombre    String   @db.VarChar(100)
+  creadoPor Int?     @map("creado_por")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("dias_sin_trabajo")
 }
 
 /// Zonas donde checa un supervisor (A-118). Dar de baja una zona no borra estas filas: al reactivarla, la gente la recupera.
