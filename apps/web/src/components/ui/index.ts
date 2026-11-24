@@ -13,6 +13,7 @@ export { Toaster } from './Toast';
 export { toast } from './toastStore';
 export { PhotoUploader, type PhotoUploaderProps } from './PhotoUploader';
 export { PasswordInput } from './PasswordInput';
+export { TelefonoInput } from './TelefonoInput';
 export { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 export { Checkbox } from './Checkbox';
 export { FormModal } from './FormModal';

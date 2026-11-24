@@ -1,6 +1,6 @@
 import type { DiasTurno } from './turnos';
 import { z } from 'zod';
-import { fechaSchema, textoOpcional } from './comunes';
+import { fechaSchema, telefonoOpcional, telefonoRequerido, textoOpcional } from './comunes';
 import type { ReglasAviso } from './avisos';
 import { paginationQuerySchema } from './pagination';
 
@@ -42,7 +42,7 @@ const clienteBase = z.object({
   rfc: rfcOpcional,
   giro: textoOpcional(100),
   direccionFiscal: textoOpcional(300),
-  telefono: textoOpcional(30),
+  telefono: telefonoOpcional(),
   email: emailOpcional,
   estatus: z.enum(ESTATUS_CLIENTE),
   notas: textoOpcional(2000),
@@ -100,8 +100,8 @@ export interface ClienteResumen extends Cliente {
 export const contactoSchema = z.object({
   nombre: z.string().trim().min(2, 'Escribe el nombre').max(120),
   puesto: z.string().trim().min(2, 'Escribe el puesto').max(100),
-  telefono: z.string().trim().min(8, 'Escribe el teléfono de la empresa').max(30),
-  celular: textoOpcional(30),
+  telefono: telefonoRequerido('Escribe el teléfono de la empresa (10 dígitos)'),
+  celular: telefonoOpcional(),
   email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido').max(160)),
   recibeNotificaciones: z.boolean().default(true),
 });

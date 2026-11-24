@@ -14,7 +14,7 @@ import { ApiError, mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
 import { useForm } from '../../core/forms/useForm';
-import { FormField, FormModal, Input, Select, Textarea, toast } from '../../components/ui';
+import { FormField, FormModal, Input, Select, TelefonoInput, Textarea, toast } from '../../components/ui';
 import { PasswordTemporalModal } from '../usuarios/PasswordTemporalModal';
 import { clientesService } from './clientes.service';
 
@@ -134,7 +134,7 @@ export function ClienteModal({
               <Input {...bind('giro')} />
             </FormField>
             <FormField label="Teléfono" error={errors.telefono}>
-              <Input {...bind('telefono')} type="tel" inputMode="tel" />
+              <TelefonoInput {...bind('telefono')} />
             </FormField>
             <FormField label="Correo" error={errors.email}>
               <Input {...bind('email')} type="email" inputMode="email" autoCapitalize="none" />
@@ -178,10 +178,10 @@ export function ClienteModal({
                   <Input {...bind('pPuesto')} placeholder="Ej. Gerente de operaciones" />
                 </FormField>
                 <FormField label="Teléfono de la empresa" required error={errors.pTelefono}>
-                  <Input {...bind('pTelefono')} type="tel" inputMode="tel" />
+                  <TelefonoInput {...bind('pTelefono')} />
                 </FormField>
                 <FormField label="Teléfono personal" error={errors.pCelular} hint="Opcional.">
-                  <Input {...bind('pCelular')} type="tel" inputMode="tel" />
+                  <TelefonoInput {...bind('pCelular')} />
                 </FormField>
                 <FormField label="Correo" required error={errors.pEmail} className="md:col-span-2">
                   <Input {...bind('pEmail')} type="email" inputMode="email" autoCapitalize="none" />

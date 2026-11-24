@@ -12,7 +12,7 @@ import {
 import { mensajeDeError } from '../../core/api';
 import { useForm } from '../../core/forms/useForm';
 import { formatFechaHora } from '../../core/format/fechas';
-import { Badge, Button, Checkbox, ConfirmDialog, FormField, FormModal, Input, toast } from '../../components/ui';
+import { Badge, Button, Checkbox, ConfirmDialog, FormField, FormModal, Input, TelefonoInput, toast } from '../../components/ui';
 import { clientesService } from './clientes.service';
 
 /** Contraseña temporal que se entrega una sola vez, para mostrarla al cerrar este formulario. */
@@ -161,10 +161,10 @@ export function ContactoModal({
             <Input {...bind('puesto')} placeholder="Ej. Gerente de operaciones" />
           </FormField>
           <FormField label="Teléfono de la empresa" required error={errors.telefono}>
-            <Input {...bind('telefono')} type="tel" inputMode="tel" />
+            <TelefonoInput {...bind('telefono')} />
           </FormField>
           <FormField label="Teléfono personal" error={errors.celular} hint="Opcional.">
-            <Input {...bind('celular')} type="tel" inputMode="tel" />
+            <TelefonoInput {...bind('celular')} />
           </FormField>
           <FormField
             label="Correo"

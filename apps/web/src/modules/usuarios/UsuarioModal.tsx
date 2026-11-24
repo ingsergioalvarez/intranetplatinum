@@ -16,7 +16,7 @@ import { ApiError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
 import { formatFechaHora } from '../../core/format/fechas';
-import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, toast } from '../../components/ui';
+import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, TelefonoInput, toast } from '../../components/ui';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
 import { TransferirCarteraModal } from '../carteras/TransferirCarteraModal';
@@ -257,10 +257,7 @@ export function UsuarioModal({
               error={fieldErrors.telefono}
               hint="Puede ser el de la empresa."
             >
-              <Input
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
+              <TelefonoInput
                 value={form.telefono}
                 onChange={onChange('telefono')}
                 disabled={!puedeEditar}
@@ -286,10 +283,7 @@ export function UsuarioModal({
             error={fieldErrors.telefonoPersonal}
             hint="Si lo tiene, es el que se marca primero en una emergencia."
           >
-            <Input
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
+            <TelefonoInput
               value={form.telefonoPersonal}
               onChange={onChange('telefonoPersonal')}
               disabled={!puedeEditar}

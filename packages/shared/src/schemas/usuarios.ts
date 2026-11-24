@@ -1,17 +1,9 @@
 import { z } from 'zod';
 import { ROLES, type Rol } from '../constants/roles';
 import { paginationQuerySchema } from './pagination';
+import { telefonoOpcional } from './comunes';
 
 const roles = Object.values(ROLES) as [Rol, ...Rol[]];
-
-/** Texto opcional: vacío o solo espacios se guarda como null. */
-const textoOpcional = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .transform((v) => v || null)
-    .nullish();
 
 /** Guardias y supervisores deben tener un teléfono de contacto: es el que se marca en una emergencia (A-60). */
 export const ROLES_CON_TELEFONO: readonly Rol[] = [ROLES.GUARDIA, ROLES.SUPERVISOR];
@@ -21,9 +13,9 @@ const usuarioBaseSchema = z.object({
   nombre: z.string().trim().min(3, 'Escribe el nombre completo').max(120),
   email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido').max(160)),
   /** Teléfono de contacto: puede ser el compartido de la empresa. Obligatorio en guardias y supervisores. */
-  telefono: textoOpcional(30),
+  telefono: telefonoOpcional(),
   /** Número personal, opcional: si lo tiene, es el que se marca primero. */
-  telefonoPersonal: textoOpcional(30),
+  telefonoPersonal: telefonoOpcional(),
   rol: z.enum(roles, 'Selecciona un rol'),
 });
 
