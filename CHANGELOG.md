@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-24 #93 — Rostros: los aprueba el administrador dueño (A-119d)
+
+- Cambiado: **solo el administrador dueño de la cartera de la persona (o la jefa, super administrador) puede ver los rostros pendientes, aprobarlos, rechazarlos o registrarlos en persona**; los supervisores ya no, ni los de sus guardias. Para ellos la persona "no existe" (404) y la lista sale vacía. Se hace cumplir en el servidor, así que no hace falta quitar el permiso `asistencia.rostros` a mano en cada rol ya editado (el supervisor lo conserva para ver la foto de referencia y atender las **incidencias** de rostro).
+- Cambiado: el aviso **"Rostro por revisar"** de un guardia o supervisor va a su **administrador dueño** (sin dueño, a la jefa), ya no al supervisor del sitio. Al aprobar o rechazar, el aviso lleva al guardia a `/marcar` y a supervisores y administradores a `/checar`.
+- Añadido: **el administrador registra su propio rostro desde el Checador y queda aprobado solo**; a la jefa le llega el aviso "Un administrador registró su rostro" con su foto y queda en auditoría (`aprobadoAutomaticamente`). El supervisor lo registra igual, pero queda pendiente para su administrador.
+- Cambiado (web): sin "Rostros por revisar" en Asistencia ni botón "Rostro" en Usuarios ni botones de aprobar en la ficha del guardia para el supervisor; la ruta `/asistencia/rostros` es solo de administradores.
+- Pruebas: 3 nuevas y 4 ajustadas (la revisión ahora la hace el administrador 1, dueño de los guardias de prueba).
+- Sin migración ni seed.
+
 ### Sesión 2026-11-24 #92 — Checar sin bloqueo en zonas (A-119a)
 
 - Añadido: **Checador de supervisores y administradores en zonas**, sin sitio ni turno y sin bloquear nunca por la ubicación (menú "Mi jornada" → Checador, ruta `/checar`). Dice dónde estás: **"Estás en: Zona X"**, **"Fuera de las zonas"** o **"Sin ubicación"**. Entrada y salida llevan foto con la misma cámara y el mismo reconocimiento facial de los guardias; la comida es opcional.

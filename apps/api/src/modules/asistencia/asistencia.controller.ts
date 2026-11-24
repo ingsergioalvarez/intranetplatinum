@@ -154,7 +154,6 @@ export class AsistenciaController extends BaseController {
       this.body<RostroRegistroInput>(req),
       req.files as ArchivoSubido[] | undefined,
       this.accionCtx(req),
-      await this.alcance(req),
     );
     return this.created(res, rostro);
   };
@@ -171,17 +170,13 @@ export class AsistenciaController extends BaseController {
   };
 
   rostrosPendientes = async (req: Request, res: Response) => {
-    return this.ok(res, await this.service.rostrosPendientes(await this.alcance(req)));
+    return this.ok(res, await this.service.rostrosPendientes(this.currentUser(req)));
   };
 
   aprobarRostro = async (req: Request, res: Response) => {
     return this.ok(
       res,
-      await this.service.aprobarRostro(
-        this.params<IdParam>(req).id,
-        this.accionCtx(req),
-        await this.alcance(req),
-      ),
+      await this.service.aprobarRostro(this.params<IdParam>(req).id, this.accionCtx(req)),
     );
   };
 
@@ -189,12 +184,7 @@ export class AsistenciaController extends BaseController {
     const { motivo } = this.body<{ motivo: string }>(req);
     return this.ok(
       res,
-      await this.service.rechazarRostro(
-        this.params<IdParam>(req).id,
-        motivo,
-        this.accionCtx(req),
-        await this.alcance(req),
-      ),
+      await this.service.rechazarRostro(this.params<IdParam>(req).id, motivo, this.accionCtx(req)),
     );
   };
 }

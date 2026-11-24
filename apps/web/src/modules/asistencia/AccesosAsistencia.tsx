@@ -27,7 +27,9 @@ import { rangoProximos } from '../cobertura/estados';
 import { emergenciasService } from '../emergencias/emergencias.service';
 import { horasExtraService } from '../horas-extra/horasExtra.service';
 import { solicitudesService } from '../solicitudes/solicitudes.service';
+import { useAuthStore } from '../../core/auth/authStore';
 import { asistenciaService } from './asistencia.service';
+import { puedeRevisarRostros } from './puedeRevisarRostros';
 
 type Tono = 'rojo' | 'ambar';
 
@@ -56,10 +58,13 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
     queryFn: () => asistenciaService.incidenciasPorGuardia(mes),
     refetchInterval: 60_000,
   });
+  // Los rostros por revisar son del administrador dueño; el supervisor ya no los ve (A-119d).
+  const revisaRostros = puedeRevisarRostros(useAuthStore((s) => s.user));
   const rostros = useQuery({
     queryKey: asistenciaService.keys.pendientes,
     queryFn: asistenciaService.rostrosPendientes,
     refetchInterval: 60_000,
+    enabled: revisaRostros,
   });
   const cambios = useQuery({
     queryKey: cambiosService.keys.list({ estado: 'pendiente', page: 1, limit: 1 }),
@@ -100,7 +105,9 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
       tono: 'rojo',
       grupo: 'atender',
     },
-    { clave: 'rostros', etiqueta: 'Rostros por revisar', icono: ScanFace, to: '/asistencia/rostros', n: rostros.data?.length ?? 0, tono: 'ambar', grupo: 'atender' },
+    revisaRostros
+      ? { clave: 'rostros', etiqueta: 'Rostros por revisar', icono: ScanFace, to: '/asistencia/rostros', n: rostros.data?.length ?? 0, tono: 'ambar', grupo: 'atender' }
+      : null,
     { clave: 'cambios', etiqueta: 'Cambios de turno', icono: ArrowRightLeft, to: '/asistencia/cambios', n: cambios.data?.pendientes ?? 0, tono: 'ambar', grupo: 'atender' },
     { clave: 'horas', etiqueta: 'Horas extra', icono: Timer, to: '/asistencia/horas-extra', n: horasExtra.data?.pendientes ?? 0, tono: 'ambar', grupo: 'atender' },
     // Aparecen cuando hay un guardia esperando a su relevo o una solicitud abierta.

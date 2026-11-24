@@ -26,6 +26,7 @@ import {
   type Column,
 } from '../../components/ui';
 import { RegistrarRostroModal } from '../asistencia/RegistrarRostroModal';
+import { puedeRevisarRostros } from '../asistencia/puedeRevisarRostros';
 import { carterasService } from '../carteras/carteras.service';
 import { zonasService } from '../zonas/zonas.service';
 import { DispositivosModal } from './DispositivosModal';
@@ -60,7 +61,8 @@ export function UsuariosPage() {
   const [temporal, setTemporal] = useState<{ resultado: UsuarioConPassword; titulo: string } | null>(null);
   /** Guardia cuyo rostro se registra (asistencia, AS1-02). */
   const [rostroDe, setRostroDe] = useState<Usuario | null>(null);
-  const puedeRostros = hasPermission(yo, PERMISOS.ASISTENCIA_ROSTROS);
+  // Registrar un rostro en persona lo deja aprobado: solo el administrador (A-119d).
+  const puedeRostros = puedeRevisarRostros(yo);
   /** Guardia cuyos celulares con acceso rápido se administran: solo el admin (A-40). */
   const [dispositivosDe, setDispositivosDe] = useState<Usuario | null>(null);
   const esAdmin = yo?.rol === ROLES.ADMIN;

@@ -9,7 +9,7 @@ import type {
   TipoAviso,
   TipoMarcacion,
 } from '@platinum/shared';
-import { tituloDeAviso, trabajaEl } from '@platinum/shared';
+import { ROLES, tituloDeAviso, trabajaEl } from '@platinum/shared';
 import type { EntidadAviso } from '../avisos/atencion';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
@@ -184,6 +184,8 @@ export interface UsuarioRostro {
   rol: Rol;
   activo: boolean;
   deletedAt: Date | null;
+  /** Administrador dueño de su cartera: el único que aprueba su rostro (A-119d). */
+  propietarioId: number | null;
 }
 
 /** Marcas de asistencia. Solo inserta y consulta: no hay edición ni borrado (DA-08). */
@@ -230,7 +232,11 @@ export abstract class AsistenciaRepository {
     data: { estado: 'aprobado' | 'rechazado'; revisadoPorId: number; motivoRechazo: string | null },
   ): Promise<RostroRow>;
   /** Rostros pendientes de revisión (los más antiguos primero), con su guardia. */
-  abstract rostrosPendientes(): Promise<{ guardia: GuardiaResumen; rostro: RostroRow }[]>;
+  abstract rostrosPendientes(): Promise<{ guardia: GuardiaResumen; rostro: RostroRow; propietarioId: number | null }[]>;
+  /** A quién le toca revisar el rostro de esta persona: su administrador dueño; sin dueño, los super administradores (A-119d). */
+  abstract revisoresDeRostro(usuarioId: number): Promise<number[]>;
+  /** Super administradores activos (la jefa): reciben el aviso cuando un administrador registra su rostro (A-119d). */
+  abstract superAdmins(): Promise<number[]>;
   // ---- Avisos en la campanita ----
   /** Usuarios activos que revisan rostros: admin y roles con el permiso `asistencia.rostros`. */
   /**
@@ -538,7 +544,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
   async findUsuarioRostro(usuarioId: number) {
     const u = await getPrisma().usuario.findUnique({
       where: { id: usuarioId },
-      select: { id: true, nombre: true, activo: true, deletedAt: true, rol: { select: { clave: true } } },
+      select: { id: true, nombre: true, activo: true, deletedAt: true, propietarioId: true, rol: { select: { clave: true } } },
     });
     return u && { ...u, rol: u.rol.clave as Rol };
   }
@@ -579,9 +585,27 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
     const rows = await getPrisma().rostroGuardia.findMany({
       where: { estado: 'pendiente', reemplazadoEn: null, usuario: { deletedAt: null } },
       orderBy: { createdAt: 'asc' },
-      select: { ...rostroSelect, usuario: { select: { id: true, nombre: true, email: true } } },
+      select: { ...rostroSelect, usuario: { select: { id: true, nombre: true, email: true, propietarioId: true } } },
     });
-    return rows.map(({ usuario, ...r }) => ({ guardia: usuario, rostro: toRostro(r) }));
+    return rows.map(({ usuario: { propietarioId, ...guardia }, ...r }) => ({ guardia, rostro: toRostro(r), propietarioId }));
+  }
+
+  async superAdmins() {
+    const rows = await getPrisma().usuario.findMany({ where: { esSuperAdmin: true, activo: true, deletedAt: null }, select: { id: true } });
+    return rows.map((u) => u.id);
+  }
+
+  async revisoresDeRostro(usuarioId: number) {
+    const db = getPrisma();
+    const u = await db.usuario.findUnique({ where: { id: usuarioId }, select: { propietarioId: true } });
+    if (u?.propietarioId) {
+      const dueno = await db.usuario.findFirst({
+        where: { id: u.propietarioId, activo: true, deletedAt: null, rol: { clave: ROLES.ADMIN } },
+        select: { id: true },
+      });
+      if (dueno) return [dueno.id];
+    }
+    return this.superAdmins();
   }
 
   async revisoresDe({ sitioId, guardiaId }: DestinoRevision) {

@@ -165,9 +165,11 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 ## 10. Rostros: eliminar y registrar en persona
 
-En **Usuarios**, el botón **"Rostro"** de un guardia abre su ventana. Ahí revisas el rostro (aprobar o rechazar, como en el manual del Supervisor) y además puedes:
+**Los rostros los aprueba solo el administrador dueño de la cartera de cada persona** (guardias y supervisores), y la jefa puede aprobar cualquiera; los supervisores ya no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros por revisar"** apruebas o rechazas (con motivo). **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
 
-- **"Registrar en persona"** (tú y el supervisor): para casos raros. Te muestra primero los consejos y luego abre la cámara. El rostro **queda aprobado y reemplaza al actual**.
+En **Usuarios**, el botón **"Rostro"** de un guardia abre su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
+
+- **"Registrar en persona"** (solo tú o la jefa; ya no el supervisor): para casos raros. Te muestra primero los consejos y luego abre la cámara. El rostro **queda aprobado y reemplaza al actual**.
 - **"Eliminar rostro"** (solo tú, si ya hay rostro): confirma con **"Eliminar rostro"**. Se borran el rostro y sus fotos de registro. **Sus marcas pasadas conservan su foto.** Al guardia se le pedirá registrarse de nuevo la próxima vez que cheque.
 
 ## 11. Contactos de un cliente y su acceso a la app

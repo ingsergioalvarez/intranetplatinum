@@ -15,6 +15,7 @@ import {
 import { createApp } from '../src/app';
 import { StorageService, signAccessToken } from '../src/core';
 import { createAsistenciaModule } from '../src/modules/asistencia';
+import { AsistenciaService } from '../src/modules/asistencia/asistencia.service';
 import { avisoSiempreAceptado } from '../src/modules/privacidad/aceptado';
 import { sinHorasExtra } from '../src/modules/horas-extra/puerto';
 import { sinMedidas, type MedidaNueva } from '../src/modules/medidas/medidas';
@@ -134,10 +135,12 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
       }));
   }
   async findUsuarioRostro(id: number) {
+    // El administrador 1 es el dueño de la cartera del supervisor y de los guardias (A-119d).
+    if (id === 1) return { id, nombre: 'Administrador', rol: 'admin' as Rol, activo: true, deletedAt: null, propietarioId: null };
     if (id === 5)
-      return { id, nombre: 'Supervisora', rol: 'supervisor' as Rol, activo: true, deletedAt: null };
+      return { id, nombre: 'Supervisora', rol: 'supervisor' as Rol, activo: true, deletedAt: null, propietarioId: 1 };
     return NOMBRES[id]
-      ? { id, nombre: NOMBRES[id], rol: 'guardia' as Rol, activo: true, deletedAt: null }
+      ? { id, nombre: NOMBRES[id], rol: 'guardia' as Rol, activo: true, deletedAt: null, propietarioId: 1 }
       : null;
   }
   async eliminarRostros(usuarioId: number) {
@@ -152,7 +155,7 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
       ...data,
       id: this.rostros.length + 100,
       createdAt: this.reloj(),
-      registradoPor: registradoPorId === 5 ? 'Supervisora' : NOMBRES[registradoPorId],
+      registradoPor: registradoPorId === 5 || registradoPorId === 1 ? 'Supervisora' : NOMBRES[registradoPorId],
       revisadoPor: revisadoPorId ? 'Supervisora' : null,
       revisadoEn: revisadoEn ?? null,
       motivoRechazo: null,
@@ -175,10 +178,16 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
   async rostrosPendientes() {
     return this.rostros
       .filter((r) => r.estado === 'pendiente' && !r.reemplazadoEn)
-      .map((rostro) => ({ guardia: guardia(rostro.usuarioId), rostro }));
+      .map((rostro) => ({ guardia: guardia(rostro.usuarioId), rostro, propietarioId: 1 }));
   }
   async revisoresDe() {
     return [1, 5];
+  }
+  async revisoresDeRostro() {
+    return [1];
+  }
+  async superAdmins() {
+    return [2];
   }
   async avisar(usuarioIds: number[], aviso: AvisoAsistencia) {
     this.avisos.push({ ...aviso, usuarioIds });
@@ -395,10 +404,10 @@ function conFotos(req: request.Test, descriptores: number[][], fotos = descripto
 const registrar = (
   usuarioId: number,
   descriptores: number[][],
-  { rol = 'supervisor' as Rol, fotos = descriptores.length } = {},
+  { rol = 'admin' as Rol, fotos = descriptores.length } = {},
 ) =>
   conFotos(
-    request(app).post(`/api/asistencia/rostros/${usuarioId}`).set('Authorization', token(5, rol)),
+    request(app).post(`/api/asistencia/rostros/${usuarioId}`).set('Authorization', token(1, rol)),
     descriptores,
     fotos,
   );
@@ -410,7 +419,7 @@ const autoregistrar = (usuarioId: number, descriptores: number[][]) =>
 const revisar = (usuarioId: number, accion: 'aprobar' | 'rechazar', motivo?: string) =>
   request(app)
     .post(`/api/asistencia/rostros/${usuarioId}/${accion}`)
-    .set('Authorization', token(5, 'supervisor'))
+    .set('Authorization', token(1, 'admin'))
     .send(motivo ? { motivo } : {});
 
 /** "Hoy" del servicio (en las pruebas no avanza solo con el reloj). */
@@ -917,7 +926,7 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
       registradoPor: 'Rosa Gil',
     });
     expect(repo.avisos).toContainEqual(
-      expect.objectContaining({ tipo: 'rostro_pendiente', ruta: '/asistencia/rostros', usuarioIds: [1, 5] }),
+      expect.objectContaining({ tipo: 'rostro_pendiente', ruta: '/asistencia/rostros', usuarioIds: [1] }),
     );
     expect((await estado(11)).body.data.rostro.estado).toBe('pendiente');
 
@@ -930,11 +939,11 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
     expect((await autoregistrar(11, ROSA)).body.error.message).toBe('Tu rostro ya está en revisión');
   });
 
-  it('supervisor ve los pendientes y aprueba: ya no hay alerta', async () => {
+  it('el administrador dueño ve los pendientes y aprueba: ya no hay alerta', async () => {
     await autoregistrar(11, ROSA);
     const pendientes = await request(app)
       .get('/api/asistencia/rostros/pendientes')
-      .set('Authorization', token(5, 'supervisor'));
+      .set('Authorization', token(1, 'admin'));
     expect(pendientes.body.data).toMatchObject([{ guardia: { id: 11 }, rostro: { estado: 'pendiente' } }]);
     expect(pendientes.body.data[0].rostro.fotos).toHaveLength(3);
 
@@ -962,6 +971,56 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
     const entrada = await marcar(11, marca('entrada'), { descriptor: ROSA_HOY });
     expect(entrada.body.data.alertas).toContain('sin_rostro_registrado');
     expect((await autoregistrar(11, ROSA)).status).toBe(201);
+  });
+
+  it('el supervisor y un administrador ajeno no ven ni aprueban rostros; la jefa sí (A-119d)', async () => {
+    await autoregistrar(11, ROSA);
+    const lista = (t: string) => request(app).get('/api/asistencia/rostros/pendientes').set('Authorization', t);
+    const aprobar = (t: string) => request(app).post('/api/asistencia/rostros/11/aprobar').set('Authorization', t);
+    const jefa = `Bearer ${signAccessToken({ id: 2, email: 'jefa@x.mx', rol: 'admin', permisos: PERMISOS_POR_ROL.admin, esSuperAdmin: true })}`;
+
+    expect((await lista(token(5, 'supervisor'))).body.data).toEqual([]);
+    expect((await aprobar(token(5, 'supervisor'))).status).toBe(404);
+    expect((await lista(token(3, 'admin'))).body.data).toEqual([]);
+    expect((await aprobar(token(3, 'admin'))).status).toBe(404);
+    expect((await request(app).post('/api/asistencia/rostros/11/rechazar').set('Authorization', token(5, 'supervisor')).send({ motivo: 'La foto está borrosa' })).status).toBe(404);
+    expect((await registrar(11, ROSA, { rol: 'supervisor' })).status).toBe(404);
+    expect((await repo.rostroActual(11))!.estado).toBe('pendiente');
+
+    expect((await lista(jefa)).body.data).toHaveLength(1);
+    const ok = await aprobar(jefa);
+    expect(ok.body.data.estado).toBe('aprobado');
+    // Al guardia le llega a su Checador.
+    expect(repo.avisos.find((a) => a.tipo === 'rostro_aprobado')).toMatchObject({ ruta: '/marcar', usuarioIds: [11] });
+  });
+
+  it('el administrador registra su rostro y queda aprobado solo; la jefa recibe el aviso con su foto (A-119d)', async () => {
+    const servicio = new AsistenciaService(
+      repo, async () => [], storage, audit, () => ahora, () => HOY, async () => undefined, async () => undefined,
+      sinHorasExtra, sinMedidas, sinAtencion, sinSolicitudes,
+    );
+    const archivos = [0, 1, 2].map(() => ({ buffer: JPEG })) as never;
+    const r = await servicio.registrarMiRostro(1, { descriptores: [vector(0.8), vector(0.81), vector(0.79)] }, archivos, { ip: undefined, userAgent: undefined });
+    expect(r).toMatchObject({ estado: 'aprobado', autoregistro: true });
+    expect(repo.avisos).toHaveLength(1);
+    expect(repo.avisos[0]).toMatchObject({ tipo: 'rostro_aprobado', usuarioIds: [2], fotoClave: expect.any(String) });
+    expect(repo.avisos.some((a) => a.tipo === 'rostro_pendiente')).toBe(false);
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.autoregistro_rostro')!.datos).toMatchObject({ aprobadoAutomaticamente: true });
+  });
+
+  it('el rostro de un supervisor queda pendiente y se avisa a su administrador dueño, no a un supervisor (A-119d)', async () => {
+    const servicio = new AsistenciaService(
+      repo, async () => [], storage, audit, () => ahora, () => HOY, async () => undefined, async () => undefined,
+      sinHorasExtra, sinMedidas, sinAtencion, sinSolicitudes,
+    );
+    const archivos = [0, 1, 2].map(() => ({ buffer: JPEG })) as never;
+    const r = await servicio.registrarMiRostro(5, { descriptores: [vector(0.8), vector(0.81), vector(0.79)] }, archivos, { ip: undefined, userAgent: undefined });
+    expect(r.estado).toBe('pendiente');
+    expect(repo.avisos[0]).toMatchObject({ tipo: 'rostro_pendiente', usuarioIds: [1] });
+    // Lo aprueba su dueño y a la persona le llega a su Checador de zonas.
+    const ok = await request(app).post('/api/asistencia/rostros/5/aprobar').set('Authorization', token(1, 'admin'));
+    expect(ok.status).toBe(200);
+    expect(repo.avisos.find((a) => a.tipo === 'rostro_aprobado')).toMatchObject({ ruta: '/checar', usuarioIds: [5] });
   });
 
   it('el guardia no puede revisar rostros', async () => {

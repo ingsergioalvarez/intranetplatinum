@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom';
-import { PERMISOS } from '@platinum/shared';
+import { PERMISOS, ROLES } from '@platinum/shared';
 import { AppShell } from '../components/layout/AppShell';
 import { ProtectedRoute } from '../core/auth/ProtectedRoute';
 import { AccesoRapidoPage } from '../modules/auth/AccesoRapidoPage';
@@ -112,7 +112,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/rostros',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_ROSTROS}>
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_ROSTROS} roles={[ROLES.ADMIN]}>
             <RostrosPendientesPage />
           </ProtectedRoute>
         ),

@@ -69,6 +69,7 @@ import {
   hoyISO,
   inicioDelDia,
   type AccionCtx,
+  type AuthUser,
   type RequestContext,
 } from '../../core';
 import { sinBitacora, type RegistrarBitacora } from '../bitacora/registrar';
@@ -135,6 +136,10 @@ type OtroRostro = { usuario: { id: number; nombre: string }; distancia: number }
 
 /** Ruta de la pantalla donde se revisan los rostros pendientes. */
 const RUTA_REVISION = '/asistencia/rostros';
+
+/** Solo el administrador dueño de la persona o la jefa (super administrador) revisan su rostro; el supervisor no (A-119d). */
+export const puedeRevisarRostro = (actor: AuthUser | undefined, propietarioId: number | null) =>
+  !!actor && (actor.esSuperAdmin === true || (actor.rol === ROLES.ADMIN && propietarioId !== null && propietarioId === actor.id));
 
 /** Menor distancia entre un vector y cualquiera de los registrados. */
 const menorDistancia = (descriptor: number[], registrados: number[][]) =>
@@ -1037,9 +1042,9 @@ export class AsistenciaService extends BaseService {
     return r && toRostroRegistro(r);
   }
 
-  /** Rostros que esperan revisión de supervisor/admin. */
-  async rostrosPendientes(alcance: Alcance | null = null): Promise<RostroPendiente[]> {
-    const rows = (await this.repo.rostrosPendientes()).filter((r) => guardiaEnAlcance(alcance, r.guardia.id));
+  /** Rostros que esperan revisión: solo los de la cartera del administrador (la jefa ve todos). Los supervisores no revisan (A-119d). */
+  async rostrosPendientes(actor?: AuthUser): Promise<RostroPendiente[]> {
+    const rows = (await this.repo.rostrosPendientes()).filter((r) => puedeRevisarRostro(actor, r.propietarioId));
     return rows.map(({ guardia, rostro }) => ({ guardia, rostro: toRostroRegistro(rostro) }));
   }
 
@@ -1066,15 +1071,18 @@ export class AsistenciaService extends BaseService {
     validarMismaPersona(descriptores);
     await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, true);
 
+    // El administrador no tiene a quién pedirle que lo apruebe: su rostro queda aprobado y se avisa a la jefa (A-119d).
+    const esAdmin = usuario.rol === ROLES.ADMIN;
     const rostro = await this.guardarConFotos(fotos, (claves) =>
       this.repo.guardarRostro({
         usuarioId,
-        estado: 'pendiente',
+        estado: esAdmin ? 'aprobado' : 'pendiente',
         autoregistro: true,
         descriptores,
         fotoClave: claves[0],
         fotos: claves,
         registradoPorId: usuarioId,
+        ...(esAdmin && { revisadoPorId: usuarioId, revisadoEn: new Date() }),
       }),
     );
     await this.audit.registrar({
@@ -1082,46 +1090,58 @@ export class AsistenciaService extends BaseService {
       accion: 'asistencia.autoregistro_rostro',
       entidad: 'usuarios',
       entidadId: usuarioId,
-      datos: { rostroId: rostro.id, muestras: descriptores.length, ...(sinLentes && { sinLentes }), ...(conLentes && { conLentes }) },
+      datos: { rostroId: rostro.id, muestras: descriptores.length, ...(esAdmin && { aprobadoAutomaticamente: true }), ...(sinLentes && { sinLentes }), ...(conLentes && { conLentes }) },
       ...ctx,
     });
     await this.bitacora({
       usuarioIds: [usuarioId],
       tipo: 'rostro_registrado',
-      detalle: 'Registró su rostro (pendiente de revisión)',
+      detalle: esAdmin ? 'Registró su rostro (aprobado automáticamente)' : 'Registró su rostro (pendiente de revisión)',
     });
-    await this.avisarRevisores(
-      { sitioId: null, guardiaId: usuarioId },
-      {
-        tipo: 'rostro_pendiente',
-        titulo: 'Rostro por revisar',
-        mensaje: `${usuario.nombre} registró su rostro: pendiente de revisión`,
-        ruta: RUTA_REVISION,
-        fotoClave: rostro.fotoClave,
-        entidad: { tipo: 'rostro', id: rostro.id },
-      },
-    );
+    try {
+      if (esAdmin) {
+        // A la jefa le llega con la foto; si quien lo registra es ella misma, no se avisa a sí misma.
+        const jefas = (await this.repo.superAdmins()).filter((id) => id !== usuarioId);
+        await this.repo.avisar(jefas, {
+          tipo: 'rostro_aprobado',
+          titulo: 'Un administrador registró su rostro',
+          mensaje: `${usuario.nombre} registró su rostro y quedó aprobado automáticamente`,
+          ruta: '/usuarios',
+          fotoClave: rostro.fotoClave,
+        });
+      } else {
+        // Lo revisa su administrador dueño (no el supervisor); sin dueño, la jefa.
+        await this.repo.avisar(await this.repo.revisoresDeRostro(usuarioId), {
+          tipo: 'rostro_pendiente',
+          titulo: 'Rostro por revisar',
+          mensaje: `${usuario.nombre} registró su rostro: pendiente de revisión`,
+          ruta: RUTA_REVISION,
+          fotoClave: rostro.fotoClave,
+          entidad: { tipo: 'rostro', id: rostro.id },
+        });
+      }
+    } catch (err) {
+      // Un aviso que no se pudo crear no debe impedir el registro.
+      console.error('[asistencia] No se pudo crear el aviso', err);
+    }
     return toRostroRegistro(rostro);
   }
 
-  /** Aprueba el rostro pendiente de un guardia (supervisor/admin). */
-  async aprobarRostro(
-    usuarioId: number,
-    ctx: AccionCtx,
-    alcance: Alcance | null = null,
-  ): Promise<RostroRegistro> {
-    exigirGuardia(alcance, usuarioId);
+  /** Quien revisa el rostro de esta persona: su administrador dueño o la jefa; para los demás, la persona no existe (A-119d). */
+  private async exigirRevisor(usuarioId: number, ctx: AccionCtx) {
+    const usuario = await this.repo.findUsuarioRostro(usuarioId);
+    if (!usuario || !puedeRevisarRostro(ctx.actor, usuario.propietarioId)) throw HttpError.notFound('Guardia no encontrado');
+  }
+
+  /** Aprueba el rostro pendiente: solo el administrador dueño de la persona o la jefa (A-119d). */
+  async aprobarRostro(usuarioId: number, ctx: AccionCtx): Promise<RostroRegistro> {
+    await this.exigirRevisor(usuarioId, ctx);
     return this.revisar(usuarioId, 'aprobado', null, ctx);
   }
 
   /** Rechaza el rostro pendiente; al guardia le vuelve a salir el registro con el motivo. */
-  async rechazarRostro(
-    usuarioId: number,
-    motivo: string,
-    ctx: AccionCtx,
-    alcance: Alcance | null = null,
-  ): Promise<RostroRegistro> {
-    exigirGuardia(alcance, usuarioId);
+  async rechazarRostro(usuarioId: number, motivo: string, ctx: AccionCtx): Promise<RostroRegistro> {
+    await this.exigirRevisor(usuarioId, ctx);
     return this.revisar(usuarioId, 'rechazado', motivo, ctx);
   }
 
@@ -1156,9 +1176,9 @@ export class AsistenciaService extends BaseService {
     { descriptores, sinLentes }: RostroRegistroInput,
     archivos: ArchivoSubido[] | undefined,
     ctx: AccionCtx,
-    alcance: Alcance | null = null,
   ): Promise<RostroRegistro> {
-    exigirGuardia(alcance, usuarioId);
+    // Queda aprobado de inmediato: es una aprobación, así que solo la hace el administrador dueño o la jefa (A-119d).
+    await this.exigirRevisor(usuarioId, ctx);
     const usuario = await this.guardiaActivo(usuarioId);
     const fotos = this.validarFotos(archivos, descriptores.length);
     validarMismaPersona(descriptores);
@@ -1202,6 +1222,8 @@ export class AsistenciaService extends BaseService {
     if (!actual || actual.estado !== 'pendiente') {
       throw HttpError.conflict('Este guardia no tiene un rostro pendiente de revisión');
     }
+    // El guardia checa en /marcar; supervisores y administradores, en /checar.
+    const rutaChecar = (await this.repo.findUsuarioRostro(usuarioId))?.rol === ROLES.GUARDIA ? '/marcar' : '/checar';
     const rostro = await this.repo.revisarRostro(actual.id, {
       estado,
       revisadoPorId: ctx.actorId,
@@ -1231,13 +1253,13 @@ export class AsistenciaService extends BaseService {
             tipo: 'rostro_aprobado',
             titulo: 'Tu rostro fue aprobado',
             mensaje: 'Tu rostro fue aprobado: ya puedes checar normalmente',
-            ruta: '/marcar',
+            ruta: rutaChecar,
           }
         : {
             tipo: 'rostro_rechazado',
             titulo: 'Tu rostro fue rechazado',
             mensaje: `Tu rostro fue rechazado: ${motivo}. Vuelve a registrarlo la próxima vez que cheques`,
-            ruta: '/marcar',
+            ruta: rutaChecar,
           },
     );
     return toRostroRegistro(rostro);

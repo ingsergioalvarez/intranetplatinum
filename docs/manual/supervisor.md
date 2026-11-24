@@ -85,7 +85,7 @@ Toca una fila para abrir la **ficha del guardia** (sección 7).
 
 {{captura:S02-asistencia|Pantalla Asistencia con los filtros, la botonera y la lista de guardias}}
 
-Arriba de la lista están las demás pantallas: **Incidencias**, **Rostros por revisar**, **Cambios de turno**, **Horas extra**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
+Arriba de la lista están las demás pantallas: **Incidencias**, **Cambios de turno**, **Horas extra**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
 
 ## 4. Un guardia no llegó
 
@@ -210,18 +210,14 @@ Abajo de la ficha ves **"Reportes emitidos"** (los reportes de asistencia de est
 
 {{captura:S05-ficha-guardia|Ficha del guardia con el resumen del mes y la bitácora}}
 
-## 8. Rostros por revisar
+## 8. Rostros (los aprueba el administrador)
 
-Cuando un guardia registra su rostro, queda **"Pendiente de revisión"** y tú lo revisas. Mientras tanto el guardia puede checar con normalidad, pero sus checadas llevan una alerta.
+**Tú ya no apruebas ni rechazas rostros**, ni los de tus guardias: lo hace **el administrador dueño de tu cartera** (y la jefa de la empresa, como respaldo). Cuando un guardia registra su rostro queda **"Pendiente de revisión"** y el aviso le llega a tu administrador, no a ti. Mientras tanto el guardia puede checar con normalidad, pero sus checadas llevan una alerta.
 
-1. Entra a **Asistencia** y toca **"Rostros por revisar"** (o toca el aviso **"Rostro por revisar"**). Verás una tarjeta por guardia con sus 5 fotos.
-2. Toca una foto para verla grande. Revisa que **sea la persona** y que se **vea bien** (sin lentes, buena luz).
-3. Toca **"Aprobar"** (inmediato; el guardia recibe **"Tu rostro fue aprobado"**) o **"Rechazar"**.
-4. Si rechazas, escribe el **"Motivo"** (obligatorio, mínimo 3 letras; por ejemplo *No es la persona, foto borrosa, con lentes oscuros*). El guardia lo verá y deberá **registrar su rostro de nuevo** antes de poder checar.
-
-También puedes hacerlo desde la tarjeta **"Rostro de referencia"** de la ficha del guardia.
-
-**Registrar en persona.** En **Usuarios**, el botón **"Rostro"** de un guardia te deja **"Registrar en persona"** para casos raros (queda aprobado y reemplaza el actual). Lo normal es que el guardia lo registre él mismo.
+- En **Asistencia** ya no aparece **"Rostros por revisar"**, y en la ficha del guardia ves el estado de su rostro (**Pendiente, Aprobado, Rechazado**) sin botones.
+- En **Usuarios**, el botón **"Rostro"** ya no está: registrar en persona también deja el rostro aprobado, así que lo hace el administrador.
+- **Tu propio rostro** lo registras tú la primera vez que quieras checar (sección 23); lo aprueba tu administrador y, cuando lo hace, te llega **"Tu rostro fue aprobado"**. Mientras está en revisión ya puedes checar.
+- Lo que sí sigues atendiendo son las **incidencias de rostro** (alguien intentó checar con otra cara), aquí abajo.
 
 ### Incidencias de rostro
 
@@ -659,7 +655,7 @@ En **Usuarios** ves la lista de personas de tu cartera (y tu propia cuenta), con
 
 **Estados:** **"Activo"**, **"Contraseña temporal"** (aún no la cambia), **"Bloqueado"** y **"De baja"**. Si un **guardia** de tus sitios se bloquea por escribir mal su contraseña, te llega el aviso **"Cuenta bloqueada"** y su cuenta **no se desbloquea sola**: pídele al administrador que **restablezca su contraseña**. Un guardia o supervisor **sin teléfono** lleva la insignia **"Sin teléfono"**.
 
-Al tocar una persona ves sus datos **en solo lectura**. En los guardias tienes el botón **"Rostro"**: ves el estado de su rostro y puedes **"Registrar en persona"** (sección 8).
+Al tocar una persona ves sus datos **en solo lectura**. El rostro de un guardia lo registra él mismo y lo aprueba el administrador (sección 8).
 
 > **IMPORTANTE:** **tú no das de alta usuarios, ni los das de baja, ni los reactivas, ni restableces contraseñas.** Todo eso lo hace el administrador. Si un guardia olvidó su contraseña o necesitas un guardia nuevo, pídeselo a tu administrador.
 
@@ -692,7 +688,7 @@ Tú también checas tu entrada, tu comida y tu salida, como un guardia, pero **s
 | **Sin GPS** | Checas igual, sin motivo. Queda con la alerta **"sin ubicación"** y puedes escribir una **nota** (opcional). |
 | **Sin internet** | Checas igual: se guarda en el celular, dice **"Pendiente de enviar"** y se manda sola cuando vuelva la señal. |
 
-> **IMPORTANTE:** para checar tienes que haber aceptado el **aviso de privacidad** (si falta, la pantalla te lo pide). **Sin excepción, antes de tu primera checada registras tu rostro** (una sola vez, 5 fotos): mientras no lo hagas, el Checador muestra **"Registrar mi rostro"** y todos los botones de checar (también la comida) quedan apagados. Con el rostro "en revisión" ya puedes checar. Necesitas conexión para registrarlo.
+> **IMPORTANTE:** para checar tienes que haber aceptado el **aviso de privacidad** (si falta, la pantalla te lo pide). **Sin excepción, antes de tu primera checada registras tu rostro** (una sola vez, 5 fotos): mientras no lo hagas, el Checador muestra **"Registrar mi rostro"** y todos los botones de checar (también la comida) quedan apagados. Con el rostro "en revisión" ya puedes checar; lo aprueba tu administrador. Necesitas conexión para registrarlo.
 
 **Lo que esta pantalla todavía no hace:** no calcula retardos, faltas ni horas; solo registra **dónde y a qué hora** checaste.
 
@@ -722,5 +718,5 @@ Tú también checas tu entrada, tu comida y tu salida, como un guardia, pero **s
 | **No me llegan avisos** | Revisa que las notificaciones estén activadas (parte común, sección 3). |
 | **Una pantalla dice "No se pudo cargar"** | Revisa tu conexión y toca **"Reintentar"**. |
 | **Un sitio muestra "Sin ubicación"** | Agrega su latitud y longitud (sección 18). Mientras tanto, las checadas de ese sitio llevarán alerta. |
-| **Un guardia dice que no puede checar** | Revisa **Privacidad** (¿aceptó el aviso?) y **Rostros por revisar** (¿su rostro fue rechazado?). |
+| **Un guardia dice que no puede checar** | Revisa **Privacidad** (¿aceptó el aviso?) y **su ficha** (¿su rostro fue rechazado?; si es así, el administrador debe revisarlo). |
 | **No oigo la alerta de SOS** | En **Emergencias**, toca **"Probar sonido"**; sube el volumen y quita el modo silencio. |

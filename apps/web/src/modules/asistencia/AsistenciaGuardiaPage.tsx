@@ -21,7 +21,6 @@ import {
   claseIncidencia,
   incidenciaCuenta,
   incidenciaPendiente,
-  PERMISOS,
   ROLES,
   TIPOS_EVENTO_BITACORA,
   type EventoBitacora,
@@ -45,7 +44,7 @@ import {
   cn,
   type Column,
 } from '../../components/ui';
-import { hasPermission, useAuthStore } from '../../core/auth/authStore';
+import { useAuthStore } from '../../core/auth/authStore';
 import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import { describirAsignacion } from '../clientes/asignaciones';
 import { asistenciaService } from './asistencia.service';
@@ -60,6 +59,7 @@ import { formatDia, formatDuracion, formatHora, formatMes, horasEsperadas, mover
 import { HoraMarca } from './HoraMarca';
 import { JornadaCard } from './JornadaCard';
 import { EstadoRostroBadge, RevisionRostro } from './RevisionRostro';
+import { puedeRevisarRostros } from './puedeRevisarRostros';
 
 type Vista = 'asistencia' | 'bitacora';
 
@@ -778,7 +778,7 @@ function Referencia({ guardia, rostro }: { guardia: GuardiaResumen; rostro: Rost
   const [viendo, setViendo] = useState(false);
   const user = useAuthStore((s) => s.user);
   const esCliente = user?.rol === ROLES.CLIENTE;
-  const puedeRevisar = hasPermission(user, PERMISOS.ASISTENCIA_ROSTROS);
+  const puedeRevisar = puedeRevisarRostros(user);
   const foto = rostro?.fotoUrl || guardia.foto;
 
   return (
