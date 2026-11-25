@@ -25,16 +25,13 @@ const FONDO_FILA: Record<EstadoFilaCarga, string> = {
 
 const ANCHO_FILA = 84;
 const ANCHO_QUITAR = 40;
-const ANCHO_NOTA = 300;
+const ANCHO_NOTA = 460;
 
-/** Lo que dice la última columna de una fila: su primer problema, o por qué se omite. */
+/** Lo que dice la última columna de una fila: todo lo que hay que corregir (completo, en varias líneas si hace falta), o por qué se omite. */
 function resumenDe(r: ResultadoFilaCarga | undefined): { texto: string; color: string } {
   if (!r) return { texto: '', color: '' };
-  if (r.errores.length > 0) {
-    const mas = r.errores.length > 1 ? ` (+${r.errores.length - 1})` : '';
-    return { texto: `${r.errores[0].mensaje}${mas}`, color: 'text-red-700' };
-  }
-  if (r.avisos.length > 0) return { texto: r.avisos[0], color: 'text-amber-800' };
+  if (r.errores.length > 0) return { texto: r.errores.map((e) => e.mensaje).join(' · '), color: 'text-red-700' };
+  if (r.avisos.length > 0) return { texto: r.avisos.join(' · '), color: 'text-amber-800' };
   if (r.liga) return { texto: `→ ${r.liga}`, color: 'text-slate-500' };
   return { texto: '', color: '' };
 }
@@ -169,7 +166,7 @@ export function TablaCarga({
                     </td>
                   );
                 })}
-                <td className={cn('sticky right-0 z-20 truncate px-2 text-xs', borde, 'border-l', fondo, resumen.color)} title={resumen.texto}>
+                <td className={cn('sticky right-0 z-20 px-2 py-1 align-middle text-xs leading-snug break-words whitespace-normal', borde, 'border-l', fondo, resumen.color)}>
                   {resumen.texto}
                 </td>
               </tr>
