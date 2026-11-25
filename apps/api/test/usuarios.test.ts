@@ -12,6 +12,7 @@ import {
 } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { createUsuariosModule } from '../src/modules/usuarios';
+import type { AsignacionDelGuardia, GuardiaSitioPuerto } from '../src/modules/usuarios/guardia-sitio';
 import {
   UsuariosRepository,
   type UsuarioCreateData,
@@ -62,8 +63,10 @@ class MemoryUsuariosRepository extends UsuariosRepository {
     };
     return page_;
   }
-  async create({ propietarioId, ...data }: UsuarioCreateData) {
+  async create({ propietarioId, sitioId, supervisorId, ...data }: UsuarioCreateData) {
     const f: Fila = {
+      sitio: sitioId ? { id: sitioId, nombre: SITIOS[sitioId]?.nombre ?? `Sitio ${sitioId}`, cliente: 'MG' } : null,
+      supervisor: supervisorId ? { id: supervisorId, nombre: `Usuario ${supervisorId}` } : null,
       id: this.filas.length + 1,
       esSuperAdmin: false,
       propietario: NOMBRE_DE(this.filas, propietarioId),
@@ -80,8 +83,10 @@ class MemoryUsuariosRepository extends UsuariosRepository {
     this.filas.push(f);
     return this.pub(f);
   }
-  async update(id: number, data: UsuarioUpdateData) {
+  async update(id: number, { sitioId, supervisorId, ...data }: UsuarioUpdateData) {
     Object.assign(this.fila(id), data);
+    if (sitioId !== undefined) this.fila(id).sitio = sitioId ? { id: sitioId, nombre: SITIOS[sitioId]?.nombre ?? `Sitio ${sitioId}`, cliente: 'MG' } : null;
+    if (supervisorId !== undefined) this.fila(id).supervisor = supervisorId ? { id: supervisorId, nombre: `Usuario ${supervisorId}` } : null;
     return this.pub(this.fila(id));
   }
   async softDelete(id: number) {
@@ -115,7 +120,46 @@ class MemoryUsuariosRepository extends UsuariosRepository {
   }
 }
 
+/** Sitios de la prueba: el 50 es del super admin (1), el 51 y el 52 del admin A (10) y el 53 del admin B (11). */
+const SITIOS: Record<number, { nombre: string; propietarioId: number; supervisorId: number | null; baja?: boolean }> = {
+  50: { nombre: 'MG Atizapán', propietarioId: 1, supervisorId: null },
+  51: { nombre: 'MG Satélite', propietarioId: 10, supervisorId: 20 },
+  52: { nombre: 'MG La Villa', propietarioId: 10, supervisorId: null },
+  53: { nombre: 'Hyundai Pedregal', propietarioId: 11, supervisorId: 30 },
+  54: { nombre: 'Sitio cerrado', propietarioId: 10, supervisorId: null, baja: true },
+};
+
+/** Lo que el servicio hizo con los sitios: qué turnos cerró y a quién avisó. */
+class SitiosDeMentira implements GuardiaSitioPuerto {
+  /** Turnos (asignaciones directas) de cada guardia: `${guardia}:${sitio}`. */
+  turnos = new Map<string, AsignacionDelGuardia[]>();
+  cerradas: AsignacionDelGuardia[] = [];
+  avisos: { ids: number[]; titulo?: string; mensaje: string }[] = [];
+  async sitio(id: number) {
+    const s = SITIOS[id];
+    return s
+      ? { id, nombre: s.nombre, cliente: 'MG', deletedAt: s.baja ? new Date() : null, clienteDeBaja: false, propietarioId: s.propietarioId, supervisorId: s.supervisorId }
+      : null;
+  }
+  async supervisor(id: number) {
+    const f = repo.filas.find((x) => x.id === id && x.rol === 'supervisor' && x.activo && !x.deletedAt);
+    return f ? { id: f.id, nombre: f.nombre, propietarioId: f.propietario?.id ?? null } : null;
+  }
+  async asignacionesEnSitio(usuarioId: number, sitioId: number) {
+    return this.turnos.get(`${usuarioId}:${sitioId}`) ?? [];
+  }
+  async terminar(a: AsignacionDelGuardia) {
+    this.cerradas.push(a);
+  }
+  async supervisorDelSitio(sitioId: number) {
+    return SITIOS[sitioId]?.supervisorId ?? null;
+  }
+  avisar = async (ids: number[], aviso: { titulo?: string; mensaje: string }) => void this.avisos.push({ ids, ...aviso });
+  hoy = () => '2026-11-25';
+}
+
 // ---------- Utilidades ----------
+let sitios: SitiosDeMentira;
 let repo: MemoryUsuariosRepository;
 let audit: MemoryAuditLogger;
 let app: ReturnType<typeof createApp>;
@@ -167,7 +211,8 @@ beforeEach(() => {
     semilla(3, ROLES.GUARDIA, { nombre: 'Gabriel Guardia' }),
     semilla(4, ROLES.GUARDIA, { nombre: 'Baja Antigua', deletedAt: new Date().toISOString(), activo: false }),
   );
-  app = createApp([createUsuariosModule({ repo, audit })]);
+  sitios = new SitiosDeMentira();
+  app = createApp([createUsuariosModule({ repo, audit, sitios })]);
 });
 
 // ---------- Pruebas ----------
@@ -226,6 +271,7 @@ describe('POST /api/usuarios (F1-08)', () => {
       email: 'NORA@Platinum.local',
       telefono: '5559998888',
       rol: 'guardia',
+      sitioId: 50,
     });
     expect(res.status).toBe(201);
     expect(res.body.data.usuario).toMatchObject({
@@ -252,6 +298,7 @@ describe('POST /api/usuarios (F1-08)', () => {
       email: 'u4@platinum.local',
       telefono: '5550001111',
       rol: 'guardia',
+      sitioId: 50,
     });
     expect(res.status).toBe(409);
     expect(res.body.error.details).toEqual([
@@ -261,7 +308,7 @@ describe('POST /api/usuarios (F1-08)', () => {
 
   it('guardia y supervisor deben tener teléfono de contacto; el admin no; el personal es opcional (A-60)', async () => {
     for (const rol of ['guardia', 'supervisor']) {
-      const res = await como(ADMIN).post('/', { nombre: 'Sin Teléfono', email: `${rol}@x.mx`, rol });
+      const res = await como(ADMIN).post('/', { nombre: 'Sin Teléfono', email: `${rol}@x.mx`, rol, ...(rol === 'guardia' && { sitioId: 50 }) });
       expect(res.status).toBe(400);
       expect(res.body.error.details[0]).toMatchObject({ path: 'telefono' });
     }
@@ -270,6 +317,7 @@ describe('POST /api/usuarios (F1-08)', () => {
       nombre: 'Con Personal',
       email: 'cp@x.mx',
       rol: 'guardia',
+      sitioId: 50,
       telefono: '5550001111',
       telefonoPersonal: '5552223333',
     });
@@ -442,7 +490,7 @@ describe('carteras de admin (A-65)', () => {
   });
 
   it('lo que crea un admin queda a su nombre; el otro admin no lo ve', async () => {
-    const res = await como(A).post('/', { nombre: 'Nuevo Guardia A', email: 'nga@x.mx', telefono: '5551112222', rol: 'guardia' });
+    const res = await como(A).post('/', { nombre: 'Nuevo Guardia A', email: 'nga@x.mx', telefono: '5551112222', rol: 'guardia', sitioId: 51 });
     expect(res.status).toBe(201);
     expect(res.body.data.usuario.propietario).toEqual({ id: 10, nombre: 'Admin A' });
     expect(nombres(await como(A).get('/'))).toContain('Nuevo Guardia A');
@@ -563,5 +611,150 @@ describe('usuarios de un cliente: se administran desde sus contactos (A-101)', (
   it('no se reactiva un acceso si el cliente ya tiene el máximo', async () => {
     repo.filas.push(semilla(32, ROLES.CLIENTE, { email: 'tres@plaza.mx', cliente }), semilla(33, ROLES.CLIENTE, { email: 'cuatro@plaza.mx', cliente }));
     expect((await como(ADMIN).patch('/31/reactivar')).status).toBe(409);
+  });
+});
+
+// ---------- Guardia con sitio y comodín (A-127) ----------
+describe('guardia con sitio y comodín (A-127)', () => {
+  const A = tokenDe(10, ROLES.ADMIN);
+  const B = tokenDe(11, ROLES.ADMIN);
+  const SUP_A = tokenDe(20, ROLES.SUPERVISOR, { propietarioId: 10 });
+  const dueno = (id: number) => ({ id, nombre: `Usuario ${id}` });
+  const guardia = (extra: object = {}) => ({ nombre: 'Juan Pérez', email: 'juan@x.mx', telefono: '5511111111', rol: 'guardia', ...extra });
+
+  beforeEach(() => {
+    repo.filas.push(
+      semilla(10, ROLES.ADMIN, { nombre: 'Admin A', propietario: dueno(1) }),
+      semilla(11, ROLES.ADMIN, { nombre: 'Admin B', propietario: dueno(1) }),
+      semilla(20, ROLES.SUPERVISOR, { nombre: 'Sup de A', propietario: dueno(10) }),
+      semilla(30, ROLES.SUPERVISOR, { nombre: 'Sup de B', propietario: dueno(11) }),
+    );
+  });
+
+  it('un guardia fijo nuevo lleva sitio (obligatorio)', async () => {
+    const sin = await como(A).post('/', guardia());
+    expect(sin.status).toBe(400);
+    expect(sin.body.error.details).toEqual([{ path: 'sitioId', message: 'Elige el sitio del guardia' }]);
+    const ok = await como(A).post('/', guardia({ sitioId: 51 }));
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.usuario).toMatchObject({ sitio: { id: 51, nombre: 'MG Satélite' }, esComodin: false });
+    expect(audit.eventos.at(-1)).toMatchObject({ accion: 'usuarios.crear', datos: { sitio: 'MG Satélite' } });
+  });
+
+  it('el sitio debe ser de la cartera de quien lo pone y no estar dado de baja', async () => {
+    for (const sitioId of [53, 50, 999, 54]) {
+      const r = await como(A).post('/', guardia({ sitioId }));
+      expect(r.status).toBe(400);
+      expect(r.body.error.details[0].path).toBe('sitioId');
+    }
+    expect((await como(B).post('/', guardia({ sitioId: 53 }))).status).toBe(201);
+  });
+
+  it('el super admin lo deja a nombre del dueño del sitio', async () => {
+    const r = await como(ADMIN).post('/', guardia({ sitioId: 53 }));
+    expect(r.status).toBe(201);
+    expect(r.body.data.usuario.propietario).toEqual({ id: 11, nombre: 'Admin B' });
+  });
+
+  it('avisa al guardia y al supervisor del sitio (no a quien lo hizo)', async () => {
+    await como(A).post('/', guardia({ sitioId: 51 }));
+    const titulos = sitios.avisos.map((a) => a.titulo);
+    expect(titulos).toEqual(['Te asignaron a un sitio', 'Guardia pendiente de turno']);
+    expect(sitios.avisos[1].ids).toEqual([20]);
+  });
+
+  it('un comodín lleva su supervisor y no un sitio', async () => {
+    const sin = await como(A).post('/', guardia({ esComodin: true }));
+    expect(sin.status).toBe(400);
+    expect(sin.body.error.details[0]).toMatchObject({ path: 'supervisorId' });
+    const conSitio = await como(A).post('/', guardia({ esComodin: true, supervisorId: 20, sitioId: 51 }));
+    expect(conSitio.status).toBe(400);
+    expect(conSitio.body.error.details[0]).toMatchObject({ path: 'sitioId' });
+    const ajeno = await como(A).post('/', guardia({ esComodin: true, supervisorId: 30 }));
+    expect(ajeno.status).toBe(400);
+    const ok = await como(A).post('/', guardia({ esComodin: true, supervisorId: 20 }));
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.usuario).toMatchObject({ esComodin: true, supervisor: { id: 20 }, sitio: null });
+    expect(sitios.avisos.map((a) => a.titulo)).toEqual(['Eres guardia comodín', 'Tienes un guardia comodín']);
+  });
+
+  it('solo los guardias llevan sitio o supervisor', async () => {
+    const r = await como(A).post('/', { nombre: 'Otra Sup', email: 'os@x.mx', telefono: '5522222222', rol: 'supervisor', sitioId: 51 });
+    expect(r.status).toBe(400);
+    expect(r.body.error.details[0].path).toBe('rol');
+  });
+
+  describe('cambiar de sitio', () => {
+    let id: number;
+    beforeEach(async () => {
+      const r = await como(A).post('/', guardia({ sitioId: 51 }));
+      id = r.body.data.usuario.id;
+      sitios.avisos = [];
+    });
+
+    it('sin turno cambia de sitio sin pedir motivo', async () => {
+      const r = await como(A).patch(`/${id}`, { sitioId: 52 });
+      expect(r.status).toBe(200);
+      expect(r.body.data.sitio).toMatchObject({ id: 52 });
+      expect(sitios.cerradas).toHaveLength(0);
+      expect(audit.eventos.at(-1)).toMatchObject({ accion: 'usuarios.cambiar_sitio', datos: { antes: { sitio: 'MG Satélite' }, despues: { sitio: 'MG La Villa' }, turnosCerrados: 0 } });
+      expect(sitios.avisos.map((a) => a.titulo)).toContain('Te cambiaron de sitio');
+    });
+
+    it('con turno vigente pide el motivo, cierra el turno y lo deja en el sitio nuevo', async () => {
+      sitios.turnos.set(`${id}:51`, [{ id: 700, sitioId: 51, programada: false }]);
+      const sin = await como(A).patch(`/${id}`, { sitioId: 52 });
+      expect(sin.status).toBe(400);
+      expect(sin.body.error.details).toEqual([{ path: 'motivoSitio', message: 'Indica el motivo del cambio de sitio' }]);
+      expect(sitios.cerradas).toHaveLength(0);
+      expect(repo.filas.find((f) => f.id === id)!.sitio?.id).toBe(51);
+
+      const otro = await como(A).patch(`/${id}`, { sitioId: 52, motivoSitio: 'otro' });
+      expect(otro.status).toBe(400);
+      expect(otro.body.error.details[0].path).toBe('motivoSitioTexto');
+
+      const ok = await como(A).patch(`/${id}`, { sitioId: 52, motivoSitio: 'solicitud_cliente' });
+      expect(ok.status).toBe(200);
+      expect(sitios.cerradas).toEqual([{ id: 700, sitioId: 51, programada: false }]);
+      expect(ok.body.data.sitio).toMatchObject({ id: 52 });
+      expect(audit.eventos.at(-1)).toMatchObject({ accion: 'usuarios.cambiar_sitio', datos: { turnosCerrados: 1, motivo: 'Solicitud del cliente' } });
+    });
+
+    it('el motivo "otro" lleva su texto', async () => {
+      sitios.turnos.set(`${id}:51`, [{ id: 701, sitioId: 51, programada: true }]);
+      const ok = await como(A).patch(`/${id}`, { sitioId: 52, motivoSitio: 'otro', motivoSitioTexto: 'Pidió cambio por traslado' });
+      expect(ok.status).toBe(200);
+      expect(audit.eventos.at(-1)).toMatchObject({ datos: { motivo: 'Pidió cambio por traslado' } });
+    });
+
+    it('no se puede cambiar a un sitio fuera de la cartera ni quitar el sitio a un fijo', async () => {
+      expect((await como(A).patch(`/${id}`, { sitioId: 53 })).status).toBe(400);
+      expect((await como(A).patch(`/${id}`, { sitioId: null })).status).toBe(400);
+    });
+
+    it('pasa a comodín con su supervisor y cierra su turno con motivo', async () => {
+      sitios.turnos.set(`${id}:51`, [{ id: 702, sitioId: 51, programada: false }]);
+      const r = await como(A).patch(`/${id}`, { esComodin: true, supervisorId: 20, sitioId: null, motivoSitio: 'reasignacion' });
+      expect(r.status).toBe(200);
+      expect(r.body.data).toMatchObject({ esComodin: true, supervisor: { id: 20 }, sitio: null });
+      expect(sitios.cerradas).toHaveLength(1);
+    });
+
+    it('editar otros datos no toca su sitio ni pide motivo', async () => {
+      sitios.turnos.set(`${id}:51`, [{ id: 703, sitioId: 51, programada: false }]);
+      const r = await como(A).patch(`/${id}`, { nombre: 'Juan P. Pérez', sitioId: 51 });
+      expect(r.status).toBe(200);
+      expect(sitios.cerradas).toHaveLength(0);
+      expect(r.body.data.sitio).toMatchObject({ id: 51 });
+    });
+  });
+
+  it('un guardia que ya existía sin sitio se puede editar sin obligarlo a tenerlo', async () => {
+    const r = await como(ADMIN).patch('/3', { nombre: 'Gabriel G.', sitioId: null });
+    expect(r.status).toBe(200);
+  });
+
+  it('un supervisor sin permiso de crear usuarios no puede registrar guardias', async () => {
+    expect((await como(SUP_A).post('/', guardia({ sitioId: 51 }))).status).toBe(403);
   });
 });

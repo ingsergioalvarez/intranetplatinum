@@ -1,5 +1,5 @@
 import type { Paginated, PaginationQuery, Rol, Usuario, UsuarioFiltro } from '@platinum/shared';
-import { BaseRepository } from '../../core';
+import { BaseRepository, fechaADate, hoyISO } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
 
@@ -11,6 +11,10 @@ export interface UsuarioCreateData {
   rol: Rol;
   /** Admin dueño (A-65). */
   propietarioId?: number | null;
+  /** Guardia fijo (A-127). */
+  sitioId?: number | null;
+  esComodin?: boolean;
+  supervisorId?: number | null;
   passwordHash: string;
   debeCambiarPassword: boolean;
 }
@@ -21,6 +25,10 @@ export interface UsuarioUpdateData {
   telefono?: string | null;
   telefonoPersonal?: string | null;
   rol?: Rol;
+  /** `null` = lo quita (A-127). */
+  sitioId?: number | null;
+  esComodin?: boolean;
+  supervisorId?: number | null;
 }
 
 export type UsuarioFiltroData = Omit<UsuarioFiltro, 'page' | 'limit'> & {
@@ -61,6 +69,9 @@ const select = {
   esSuperAdmin: true,
   propietario: { select: { id: true, nombre: true } },
   cliente: { select: { id: true, nombreComercial: true } },
+  sitio: { select: { id: true, nombre: true, cliente: { select: { nombreComercial: true } } } },
+  esComodin: true,
+  supervisor: { select: { id: true, nombre: true } },
   debeCambiarPassword: true,
   bloqueadoHasta: true,
   ultimoAcceso: true,
@@ -82,6 +93,9 @@ function toUsuario(u: UsuarioRow): Usuario {
     esSuperAdmin: u.esSuperAdmin,
     propietario: u.propietario,
     cliente: u.cliente ? { id: u.cliente.id, nombre: u.cliente.nombreComercial } : null,
+    sitio: u.sitio ? { id: u.sitio.id, nombre: u.sitio.nombre, cliente: u.sitio.cliente.nombreComercial } : null,
+    esComodin: u.esComodin,
+    supervisor: u.supervisor,
     activo: u.activo,
     debeCambiarPassword: u.debeCambiarPassword,
     bloqueadoHasta: u.bloqueadoHasta?.toISOString() ?? null,
@@ -91,15 +105,40 @@ function toUsuario(u: UsuarioRow): Usuario {
   };
 }
 
+/**
+ * Marca "pendiente de turno" a los guardias que tienen sitio pero ninguna asignación (directa o por un grupo) vigente o
+ * programada en él (A-127).
+ */
+async function conPendientes(usuarios: Usuario[]): Promise<Usuario[]> {
+  const guardias = usuarios.filter((u) => u.rol === 'guardia' && u.sitio);
+  if (guardias.length === 0) return usuarios;
+  const hoy = fechaADate(hoyISO());
+  const ids = guardias.map((u) => u.id);
+  const asignaciones = await getPrisma().sitioGuardia.findMany({
+    where: {
+      sitioId: { in: [...new Set(guardias.map((u) => u.sitio!.id))] },
+      OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: hoy } }],
+      AND: [{ OR: [{ usuarioId: { in: ids } }, { grupo: { integrantes: { some: { usuarioId: { in: ids } } } } }] }],
+    },
+    select: { sitioId: true, usuarioId: true, grupo: { select: { integrantes: { select: { usuarioId: true } } } } },
+  });
+  const cubiertos = new Set<string>();
+  for (const a of asignaciones) {
+    if (a.usuarioId) cubiertos.add(`${a.usuarioId}:${a.sitioId}`);
+    a.grupo?.integrantes.forEach((i) => cubiertos.add(`${i.usuarioId}:${a.sitioId}`));
+  }
+  return usuarios.map((u) => (u.rol === 'guardia' && u.sitio ? { ...u, pendienteDeTurno: !cubiertos.has(`${u.id}:${u.sitio.id}`) } : u));
+}
+
 export class PrismaUsuariosRepository extends UsuariosRepository {
   async findById(id: number) {
     const u = await getPrisma().usuario.findUnique({ where: { id }, select });
-    return u && toUsuario(u);
+    return u && (await conPendientes([toUsuario(u)]))[0];
   }
 
   async findByEmail(email: string) {
     const u = await getPrisma().usuario.findUnique({ where: { email }, select });
-    return u && toUsuario(u);
+    return u && (await conPendientes([toUsuario(u)]))[0];
   }
 
   async findPaged(
@@ -139,7 +178,7 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
       }),
       prisma.usuario.count({ where }),
     ]);
-    return { items: rows.map(toUsuario), total, page, limit };
+    return { items: await conPendientes(rows.map(toUsuario)), total, page, limit };
   }
 
   countAccesosActivos(clienteId: number) {
@@ -154,25 +193,32 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
     await getPrisma().usuario.update({ where: { id }, data: { esSuperAdmin: valor } });
   }
 
-  async create({ rol, propietarioId, ...data }: UsuarioCreateData) {
+  async create({ rol, propietarioId, sitioId, supervisorId, ...data }: UsuarioCreateData) {
     const u = await getPrisma().usuario.create({
       data: {
         ...data,
         rol: { connect: { clave: rol } },
         ...(propietarioId && { propietario: { connect: { id: propietarioId } } }),
+        ...(sitioId && { sitio: { connect: { id: sitioId } } }),
+        ...(supervisorId && { supervisor: { connect: { id: supervisorId } } }),
       },
       select,
     });
-    return toUsuario(u);
+    return (await conPendientes([toUsuario(u)]))[0];
   }
 
-  async update(id: number, { rol, ...data }: UsuarioUpdateData) {
+  async update(id: number, { rol, sitioId, supervisorId, ...data }: UsuarioUpdateData) {
     const u = await getPrisma().usuario.update({
       where: { id },
-      data: { ...data, ...(rol && { rol: { connect: { clave: rol } } }) },
+      data: {
+        ...data,
+        ...(rol && { rol: { connect: { clave: rol } } }),
+        ...(sitioId !== undefined && { sitio: sitioId === null ? { disconnect: true } : { connect: { id: sitioId } } }),
+        ...(supervisorId !== undefined && { supervisor: supervisorId === null ? { disconnect: true } : { connect: { id: supervisorId } } }),
+      },
       select,
     });
-    return toUsuario(u);
+    return (await conPendientes([toUsuario(u)]))[0];
   }
 
   async softDelete(id: number) {

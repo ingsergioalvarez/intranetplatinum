@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ROLES, contactoSchema, usuarioCreateSchema } from '@platinum/shared';
 
-const base = { nombre: 'Prueba Uno', email: 'prueba@platinum.com', rol: ROLES.GUARDIA };
+const base = { nombre: 'Prueba Uno', email: 'prueba@platinum.com', rol: ROLES.GUARDIA, sitioId: 1 };
 
 describe('teléfonos y correos (A-122)', () => {
   it('acepta 10 dígitos y los guarda limpios (con espacios, guiones o +52)', () => {

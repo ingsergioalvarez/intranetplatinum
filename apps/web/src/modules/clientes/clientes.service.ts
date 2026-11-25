@@ -18,6 +18,7 @@ import type {
   Contacto,
   ContactoCreado,
   GuardiaDisponible,
+  GuardiaPendiente,
   ContactoInput,
   ContactoNuevoInput,
   MiSitio,
@@ -106,6 +107,7 @@ export const sitiosService = {
     misGuardias: ['sitios', 'del-cliente'] as const,
     disponibles: ['sitios', 'guardias-disponibles'] as const,
     supervisores: ['sitios', 'supervisores'] as const,
+    pendientes: (sitioId: number) => ['sitios', sitioId, 'pendientes'] as const,
     puestos: (sitioId: number) => ['sitios', sitioId, 'puestos'] as const,
     bitacora: (sitioId: number) => ['sitios', sitioId, 'bitacora'] as const,
     estadoCobertura: (clienteId: number) => ['sitios', 'estado-cobertura', clienteId] as const,
@@ -135,6 +137,8 @@ export const sitiosService = {
   mios: () => api.get<MiSitio[]>('/sitios/mios'),
   /** Portal del cliente (A-38): los guardias de los sitios de su empresa. */
   misGuardias: () => api.get<SitioConMisGuardias[]>('/sitios/del-cliente'),
+  /** Guardias del sitio que esperan su turno (A-127). */
+  pendientes: (sitioId: number) => api.get<GuardiaPendiente[]>(`/sitios/${sitioId}/pendientes`),
   /** Supervisores que se pueden asignar a un sitio (DA-45). */
   supervisores: () => api.get<SupervisorOpcion[]>('/sitios/supervisores'),
   asignarSupervisor: (sitioId: number, supervisorId: number | null) =>

@@ -59,6 +59,15 @@ model Usuario {
   esSuperAdmin           Boolean                     @default(false) @map("es_super_admin")
   /// Supervisor o admin que no checa en zonas (A-119c): en "quién checó dónde" no sale con falta.
   noChecaZona            Boolean                     @default(false) @map("no_checa_zona")
+  /// Guardia fijo (A-127): el sitio al que pertenece, aunque todavía no tenga turno. Cambia si lo reasignan.
+  sitioId                Int?                        @map("sitio_id")
+  sitio                  Sitio?                      @relation("GuardiasDelSitio", fields: [sitioId], references: [id], onDelete: SetNull)
+  /// Guardia comodín (A-127): no tiene sitio fijo; se mueve entre los sitios de la cartera de su supervisor.
+  esComodin              Boolean                     @default(false) @map("es_comodin")
+  /// Supervisor del comodín.
+  supervisorId           Int?                        @map("supervisor_id")
+  supervisor             Usuario?                    @relation("ComodinesDe", fields: [supervisorId], references: [id], onDelete: SetNull)
+  comodines              Usuario[]                   @relation("ComodinesDe")
   /// Admin dueño de este usuario (A-65): lo ve y lo administra. null = sin asignar (solo lo ve el super admin).
   propietarioId          Int?                        @map("propietario_id")
   propietario            Usuario?                    @relation("Cartera", fields: [propietarioId], references: [id], onDelete: SetNull)
@@ -141,6 +150,8 @@ model Usuario {
   @@index([clienteId])
   @@index([activo, deletedAt])
   @@index([propietarioId])
+  @@index([sitioId])
+  @@index([supervisorId])
   @@map("usuarios")
 }
 
@@ -295,6 +306,8 @@ model Sitio {
   cliente              Cliente              @relation(fields: [clienteId], references: [id])
   supervisor           Usuario?             @relation("SitiosSupervisados", fields: [supervisorId], references: [id], onDelete: SetNull)
   asignaciones         SitioGuardia[]
+  /// Guardias fijos que pertenecen a este sitio (A-127), tengan o no turno.
+  guardias             Usuario[]            @relation("GuardiasDelSitio")
   reportes             Reporte[]
   reportesCliente      ReporteCliente[]
   marcaciones          Marcacion[]

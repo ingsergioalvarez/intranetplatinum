@@ -2,7 +2,9 @@ import type {
   Asignacion,
   AsignacionDeGuardia,
   DiasTurno,
+  GuardiaPendiente,
   MiSitio,
+  OpcionSitio,
   Rol,
   SupervisorOpcion,
   TipoAsignacion,
@@ -164,6 +166,16 @@ export abstract class SitiosRepository {
   abstract duenoDeSitio(sitioId: number): Promise<{ propietarioId: number | null; supervisorId: number | null } | null>;
   /** Solo para asignaciones que aún no empiezan. */
   abstract eliminarAsignacion(id: number): Promise<void>;
+  /** Si el guardia fijo aún no tiene sitio, queda en este (A-127). */
+  async fijarSitioSiNoTiene(_usuarioId: number, _sitioId: number): Promise<void> {}
+  /** Guardias fijos del sitio sin ninguna asignación vigente ni programada en él (A-127). */
+  async guardiasPendientes(_sitioId: number, _hoy: string): Promise<GuardiaPendiente[]> {
+    return [];
+  }
+  /** Sitios activos que puede elegir quien da de alta a un guardia: los de su cartera (y, si es supervisor, los suyos). */
+  async sitiosParaGuardias(_cartera: number | undefined, _supervisorId?: number): Promise<OpcionSitio[]> {
+    return [];
+  }
 }
 
 // La BD guarda `24x24` y `12x12` como `t24x24` y `t12x12` en el enum de Prisma.
@@ -688,6 +700,53 @@ export class PrismaSitiosRepository extends SitiosRepository {
       for (const id of de) mapa.get(id)?.push(a);
     }
     return mapa;
+  }
+
+  async fijarSitioSiNoTiene(usuarioId: number, sitioId: number) {
+    await getPrisma().usuario.updateMany({
+      where: { id: usuarioId, sitioId: null, esComodin: false, rol: { clave: 'guardia' } },
+      data: { sitioId },
+    });
+  }
+
+  async guardiasPendientes(sitioId: number, hoy: string) {
+    const d = fechaADate(hoy);
+    const db = getPrisma();
+    const guardias = await db.usuario.findMany({
+      where: { sitioId, esComodin: false, activo: true, deletedAt: null, rol: { clave: 'guardia' } },
+      orderBy: { nombre: 'asc' },
+      select: { id: true, nombre: true, telefono: true, telefonoPersonal: true },
+    });
+    if (guardias.length === 0) return [];
+    const ids = guardias.map((g) => g.id);
+    const asignaciones = await db.sitioGuardia.findMany({
+      where: {
+        sitioId,
+        OR: [{ vigenteHasta: null }, { vigenteHasta: { gte: d } }],
+        AND: [{ OR: [{ usuarioId: { in: ids } }, { grupo: { integrantes: { some: { usuarioId: { in: ids } } } } }] }],
+      },
+      select: { usuarioId: true, grupo: { select: { integrantes: { select: { usuarioId: true } } } } },
+    });
+    const cubiertos = new Set<number>();
+    for (const a of asignaciones) {
+      if (a.usuarioId) cubiertos.add(a.usuarioId);
+      a.grupo?.integrantes.forEach((i) => cubiertos.add(i.usuarioId));
+    }
+    return guardias.filter((g) => !cubiertos.has(g.id)).map((g) => ({ id: g.id, nombre: g.nombre, telefono: g.telefonoPersonal ?? g.telefono }));
+  }
+
+  async sitiosParaGuardias(cartera: number | undefined, supervisorId?: number) {
+    const rows = await getPrisma().sitio.findMany({
+      where: {
+        deletedAt: null,
+        cliente: { deletedAt: null, estatus: 'activo' },
+        ...(cartera === undefined ? {} : { OR: [{ cliente: { propietarioId: cartera } }, ...(supervisorId ? [{ supervisorId }] : [])] }),
+      },
+      select: { id: true, nombre: true, cliente: { select: { nombreComercial: true } }, supervisor: { select: { id: true, nombre: true } } },
+    });
+    return rows
+      .map((s) => ({ id: s.id, nombre: s.nombre, cliente: s.cliente.nombreComercial, supervisor: s.supervisor }))
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'es') || a.nombre.localeCompare(b.nombre, 'es'));
   }
 
   async duenoDeSitio(sitioId: number) {

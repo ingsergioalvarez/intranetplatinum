@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { KeyRound, ShieldCheck, Trash2, UserCheck, UserX } from 'lucide-react';
 import {
+  MOTIVOS_CAMBIO_SITIO,
+  MOTIVO_CAMBIO_SITIO_LABEL,
   PERMISOS,
   ROL_DESCRIPCIONES,
   ROLES,
@@ -11,6 +13,7 @@ import {
   type Usuario,
   type UsuarioConPassword,
   type UsuarioCreate,
+  type UsuarioUpdate,
 } from '@platinum/shared';
 import { ApiError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
@@ -19,6 +22,7 @@ import { formatFechaHora } from '../../core/format/fechas';
 import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, TelefonoInput, toast } from '../../components/ui';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
+import { sitiosService } from '../clientes/clientes.service';
 import { TransferirCarteraModal } from '../carteras/TransferirCarteraModal';
 import { ZonasDelSupervisor } from '../zonas/ZonasDelSupervisor';
 import { zonasService } from '../zonas/zonas.service';
@@ -30,6 +34,14 @@ interface Campos {
   telefono: string;
   telefonoPersonal: string;
   rol: Rol | '';
+  /** Guardia fijo o comodín (A-127). */
+  tipoGuardia: 'fijo' | 'comodin';
+  /** Sitio del guardia fijo (id) y supervisor del comodín (id), como texto de los selectores. */
+  sitioId: string;
+  supervisorId: string;
+  /** Por qué se le cambia de sitio si ya tenía turno. */
+  motivoSitio: string;
+  motivoSitioTexto: string;
 }
 type FieldErrors = Partial<Record<keyof Campos, string>>;
 type Accion = 'baja' | 'reactivar' | 'reset';
@@ -72,6 +84,11 @@ export function UsuarioModal({
     telefono: usuario?.telefono ?? '',
     telefonoPersonal: usuario?.telefonoPersonal ?? '',
     rol: usuario?.rol ?? '',
+    tipoGuardia: usuario?.esComodin ? 'comodin' : 'fijo',
+    sitioId: usuario?.sitio ? String(usuario.sitio.id) : '',
+    supervisorId: usuario?.supervisor ? String(usuario.supervisor.id) : '',
+    motivoSitio: '',
+    motivoSitioTexto: '',
   };
   const [form, setForm] = useState<Campos>(inicial);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -104,10 +121,28 @@ export function UsuarioModal({
   const zonasCambiadas = esSupervisor && zonasElegidas !== null && (zonasElegidas.length !== zonasActuales.length || zonasElegidas.some((id) => !zonasActuales.includes(id)));
   const pasaASupervisor = esSupervisor && !esNuevo && usuario?.rol !== ROLES.SUPERVISOR;
 
+  // Guardia (A-127): fijo con su sitio o comodín con su supervisor.
+  const esGuardia = form.rol === ROLES.GUARDIA && !deCliente;
+  const esComodin = esGuardia && form.tipoGuardia === 'comodin';
+  const opcionesSitio = useQuery({
+    queryKey: ['sitios', 'opciones'],
+    queryFn: () => usuariosService.sitiosOpciones(),
+    enabled: esGuardia && !esComodin && puedeEditar,
+  });
+  const opcionesSupervisor = useQuery({
+    queryKey: sitiosService.keys.supervisores,
+    queryFn: sitiosService.supervisores,
+    enabled: esComodin && puedeEditar,
+  });
+  /** Un guardia que ya tiene turno en su sitio: cambiarlo cierra ese turno y pide el motivo. */
+  const teniaTurno = !esNuevo && usuario?.rol === ROLES.GUARDIA && !!usuario.sitio && usuario.pendienteDeTurno === false;
+  const cambiaDeSitio = esGuardia && !!usuario?.sitio && (esComodin || form.sitioId !== String(usuario.sitio.id));
+  const pideMotivo = teniaTurno && cambiaDeSitio;
+
   const refrescar = () => qc.invalidateQueries({ queryKey: usuariosService.keys.all });
 
   const guardar = useMutation({
-    mutationFn: async (data: UsuarioCreate) => {
+    mutationFn: async (data: UsuarioCreate & Partial<UsuarioUpdate>) => {
       const res: UsuarioConPassword | Usuario = esNuevo ? await usuariosService.crear(data) : cambiado ? await usuariosService.update(usuario.id, data) : usuario;
       const id = esNuevo ? (res as UsuarioConPassword).usuario.id : usuario.id;
       // Las zonas del supervisor se fijan justo después de guardar a la persona.
@@ -176,13 +211,39 @@ export function UsuarioModal({
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const parsed = usuarioCreateSchema.safeParse(form);
+    const guardia = form.rol === ROLES.GUARDIA && !deCliente;
+    const comodin = guardia && form.tipoGuardia === 'comodin';
+    const ubicacion = guardia
+      ? { esComodin: comodin, sitioId: comodin || !form.sitioId ? null : Number(form.sitioId), supervisorId: comodin && form.supervisorId ? Number(form.supervisorId) : null }
+      : {};
+    const { tipoGuardia: _t, sitioId: _s, supervisorId: _v, motivoSitio, motivoSitioTexto, ...basicos } = form;
+    // Un guardia que ya existía sin sitio se puede editar sin obligarlo a tenerlo todavía.
+    const legadoSinSitio = !esNuevo && guardia && !comodin && !usuario?.sitio && !form.sitioId;
+    const parsed = usuarioCreateSchema.safeParse({ ...basicos, ...ubicacion, ...(legadoSinSitio && { sitioId: 1 }) });
     if (!parsed.success) return setFieldErrors(erroresDeCampos(parsed.error));
+    if (pideMotivo) {
+      if (!motivoSitio) return setFieldErrors((errs) => ({ ...errs, motivoSitio: 'Indica el motivo del cambio de sitio' }));
+      if (motivoSitio === 'otro' && motivoSitioTexto.trim().length < 3) return setFieldErrors((errs) => ({ ...errs, motivoSitioTexto: 'Escribe el motivo' }));
+    }
     // Un supervisor nuevo, o al que se le cambian las zonas, debe quedar con al menos una.
     if (esSupervisor && (esNuevo || pasaASupervisor || zonasElegidas !== null) && zonaIds.length === 0) {
       return setErrorZonas('Elige al menos una zona');
     }
-    guardar.mutate(parsed.data);
+    // Al editar solo se manda el sitio o el supervisor si cambiaron.
+    const cambios = { ...parsed.data } as UsuarioCreate & Partial<UsuarioUpdate>;
+    if (!esNuevo && guardia) {
+      const igualSitio = (usuario?.sitio?.id ?? null) === (cambios.sitioId ?? null) || legadoSinSitio;
+      const igualSup = (usuario?.supervisor?.id ?? null) === (cambios.supervisorId ?? null);
+      const igualTipo = !!usuario?.esComodin === !!cambios.esComodin;
+      if (igualSitio && igualSup && igualTipo) {
+        delete cambios.sitioId;
+        delete cambios.supervisorId;
+        delete cambios.esComodin;
+      }
+      if (pideMotivo) Object.assign(cambios, { motivoSitio, ...(motivoSitio === 'otro' && { motivoSitioTexto: motivoSitioTexto.trim() }) });
+    }
+    if (legadoSinSitio) delete cambios.sitioId;
+    guardar.mutate(cambios);
   };
 
   const estado = usuario && estadoUsuario(usuario);
@@ -289,6 +350,74 @@ export function UsuarioModal({
               disabled={!puedeEditar}
             />
           </FormField>
+          {esGuardia && (
+            <section className="space-y-3 rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200 ring-inset" aria-label="Sitio del guardia">
+              <div role="radiogroup" aria-label="Tipo de guardia" className="flex flex-wrap gap-x-6 gap-y-1">
+                {(['fijo', 'comodin'] as const).map((tipo) => (
+                  <label key={tipo} className="flex cursor-pointer items-center gap-2 py-1 text-sm text-slate-800">
+                    <input
+                      type="radio"
+                      name="tipoGuardia"
+                      className="size-4 accent-brand-700"
+                      checked={form.tipoGuardia === tipo}
+                      disabled={!puedeEditar}
+                      onChange={() => {
+                        setForm((f) => ({ ...f, tipoGuardia: tipo }));
+                        setFieldErrors((errs) => ({ ...errs, sitioId: undefined, supervisorId: undefined }));
+                      }}
+                    />
+                    {tipo === 'fijo' ? 'Guardia fijo' : 'Guardia comodín'}
+                  </label>
+                ))}
+              </div>
+              {esComodin ? (
+                <FormField label="Supervisor" required error={fieldErrors.supervisorId} hint="El comodín no tiene sitio fijo: se mueve entre los sitios de su supervisor.">
+                  <Select
+                    options={(opcionesSupervisor.data ?? []).map((s) => ({ value: s.id, label: s.nombre }))}
+                    placeholder={opcionesSupervisor.isLoading ? 'Cargando…' : 'Elige al supervisor…'}
+                    value={form.supervisorId}
+                    onChange={onChange('supervisorId')}
+                    disabled={!puedeEditar}
+                  />
+                </FormField>
+              ) : (
+                <FormField
+                  label="Sitio"
+                  required={esNuevo || !!usuario?.sitio}
+                  error={fieldErrors.sitioId}
+                  hint="El sitio al que pertenece. Su supervisor le pone el turno después, desde el sitio."
+                >
+                  <Select
+                    options={(opcionesSitio.data ?? []).map((s) => ({ value: s.id, label: `${s.cliente} · ${s.nombre}` }))}
+                    placeholder={opcionesSitio.isLoading ? 'Cargando…' : 'Elige el sitio…'}
+                    value={form.sitioId}
+                    onChange={onChange('sitioId')}
+                    disabled={!puedeEditar}
+                  />
+                </FormField>
+              )}
+              {pideMotivo && usuario?.sitio && (
+                <div className="space-y-3 rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200 ring-inset">
+                  <p className="text-sm text-amber-900">
+                    Tiene turno vigente en <strong>{usuario.sitio.nombre}</strong>: se cerrará hoy y quedará pendiente de turno en el sitio nuevo.
+                  </p>
+                  <FormField label="Motivo del cambio" required error={fieldErrors.motivoSitio}>
+                    <Select
+                      options={MOTIVOS_CAMBIO_SITIO.map((m) => ({ value: m, label: MOTIVO_CAMBIO_SITIO_LABEL[m] }))}
+                      placeholder="Elige el motivo…"
+                      value={form.motivoSitio}
+                      onChange={onChange('motivoSitio')}
+                    />
+                  </FormField>
+                  {form.motivoSitio === 'otro' && (
+                    <FormField label="¿Cuál?" required error={fieldErrors.motivoSitioTexto}>
+                      <Input value={form.motivoSitioTexto} maxLength={150} onChange={onChange('motivoSitioTexto')} />
+                    </FormField>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           {esSupervisor && !deCliente && (
             <ZonasDelSupervisor
               value={zonaIds}

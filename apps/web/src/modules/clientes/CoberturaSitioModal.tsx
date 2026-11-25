@@ -27,6 +27,7 @@ import {
   ConfirmDialog,
   EmptyState,
   Modal,
+  Select,
   Spinner,
   cn,
   toast,
@@ -85,7 +86,9 @@ export function CoberturaSitioModal({
   const qc = useQueryClient();
   const hoy = hoyLocal();
   const editable = puedeEditar && !sitio.deletedAt;
-  const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo | null; puesto: Puesto | null; existentes: Asignacion[]; puestoId: number | null } | null>(null);
+  const [asignando, setAsignando] = useState<{ turno: TurnoCatalogo | null; puesto: Puesto | null; existentes: Asignacion[]; puestoId: number | null; guardiaInicial?: number } | null>(null);
+  /** Puesto al que se asignan los pendientes de turno (A-127). */
+  const [puestoPendientes, setPuestoPendientes] = useState('');
   const [eligiendo, setEligiendo] = useState<{ puesto: Puesto | null } | null>(null);
   const [verDia, setVerDia] = useState<{ puesto: Puesto; fecha: string } | null>(null);
   const [cubriendo, setCubriendo] = useState<{ puesto: Puesto; fecha: string } | null>(null);
@@ -100,6 +103,10 @@ export function CoberturaSitioModal({
   });
   const turnos = useQuery({ queryKey: turnosService.keys.all, queryFn: turnosService.list });
   const puestos = useQuery({ queryKey: sitiosService.keys.puestos(sitio.id), queryFn: () => sitiosService.puestos(sitio.id) });
+  const pendientes = useQuery({
+    queryKey: sitiosService.keys.pendientes(sitio.id),
+    queryFn: () => sitiosService.pendientes(sitio.id),
+  });
   const disponibles = useQuery({
     queryKey: sitiosService.keys.disponibles,
     queryFn: sitiosService.guardiasDisponibles,
@@ -279,6 +286,64 @@ export function CoberturaSitioModal({
           </div>
         ) : (
           <div className="space-y-4">
+            {(pendientes.data ?? []).length > 0 && (
+              <section className="rounded-xl border border-amber-200 bg-amber-50/60" aria-label="Pendientes de turno">
+                <header className="px-3 py-2.5">
+                  <h3 className="font-semibold text-slate-900">Pendientes de turno ({pendientes.data!.length})</h3>
+                  <p className="text-xs text-slate-600">Pertenecen a este sitio, pero todavía no tienen turno: hasta entonces no ven el sitio ni checan.</p>
+                </header>
+                <div className="space-y-2 border-t border-amber-200 px-3 py-2.5">
+                  {(() => {
+                    const conHorario = (puestos.data ?? []).filter((p) => p.estado !== 'sin_horario');
+                    const elegido = conHorario.find((p) => String(p.id) === puestoPendientes) ?? conHorario[0];
+                    return (
+                      <>
+                        {editable && conHorario.length > 1 && (
+                          <Select
+                            aria-label="Puesto al que se asignan"
+                            value={String(elegido?.id ?? '')}
+                            onChange={(e) => setPuestoPendientes(e.target.value)}
+                            options={conHorario.map((p) => ({ value: p.id, label: `Puesto: ${p.nombre}` }))}
+                          />
+                        )}
+                        {editable && conHorario.length === 0 && (
+                          <p className="text-sm text-slate-600">Define el horario de un puesto en la pestaña Vigilancia del sitio para poder asignarles turno.</p>
+                        )}
+                        <ul className="divide-y divide-amber-100">
+                          {pendientes.data!.map((g) => (
+                            <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-medium text-slate-900">{g.nombre}</p>
+                                {g.telefono && <p className="text-xs text-slate-500">{g.telefono}</p>}
+                              </div>
+                              {editable && (
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  disabled={!elegido}
+                                  onClick={() =>
+                                    elegido &&
+                                    setAsignando({
+                                      turno: null,
+                                      puesto: elegido,
+                                      puestoId: elegido.id,
+                                      existentes: deTurno.filter((a) => a.puestoId === elegido.id),
+                                      guardiaInicial: g.id,
+                                    })
+                                  }
+                                >
+                                  Asignar turno
+                                </Button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    );
+                  })()}
+                </div>
+              </section>
+            )}
             <ResumenPersonas puestos={puestos.data ?? []} />
             <SemanaCobertura puestos={puestos.data ?? []} hoy={hoy} sitioId={sitio.id} onDia={(puesto, fecha) => setVerDia({ puesto, fecha })} />
             <CoberturasDelSitio sitio={sitio} editable={editable} />
@@ -473,6 +538,7 @@ export function CoberturaSitioModal({
           puesto={asignando.puesto}
           puestoId={asignando.puestoId}
           existentes={asignando.existentes}
+          guardiaInicial={asignando.guardiaInicial}
           onClose={() => setAsignando(null)}
         />
       )}

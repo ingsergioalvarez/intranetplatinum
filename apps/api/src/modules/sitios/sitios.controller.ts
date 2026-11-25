@@ -69,6 +69,11 @@ export class SitiosController extends BaseController {
       ),
     );
 
+  /** Guardias del sitio pendientes de turno (A-127). */
+  pendientes = async (req: Request, res: Response) => this.ok(res, await this.service.pendientes(this.params<IdParam>(req).id));
+
+  opciones = async (req: Request, res: Response) => this.ok(res, await this.service.opcionesParaGuardias(this.currentUser(req)));
+
   supervisores = async (req: Request, res: Response) =>
     this.ok(res, await this.service.supervisores(this.currentUser(req)));
 

@@ -471,6 +471,8 @@ export class SitiosService extends BaseService {
     for (const n of nuevas) {
       const asignacion = await this.repo.createAsignacion(n.data, hoy);
       creadas.push(asignacion);
+      // Un guardia que aún no tenía sitio queda con este (A-127).
+      if (n.data.usuarioId) await this.repo.fijarSitioSiNoTiene(n.data.usuarioId, sitioId);
       await this.audit.registrarAccion(ctx, 'sitios.asignar', 'sitio_guardia', asignacion.id, {
         sitioId,
         clienteId: sitio.clienteId,
@@ -607,6 +609,16 @@ export class SitiosService extends BaseService {
         `${actual.grupo ? `El grupo ${actual.grupo.nombre}` : (actual.guardia?.nombre ?? 'Un guardia')} ya no está asignado a ${sitio.nombre}`,
       );
     }
+  }
+
+  /** Guardias que pertenecen al sitio y esperan su turno (A-127). */
+  pendientes(sitioId: number) {
+    return this.repo.guardiasPendientes(sitioId, this.hoy());
+  }
+
+  /** Sitios que puede elegir quien da de alta o cambia a un guardia (A-127). */
+  opcionesParaGuardias(actor: AuthUser) {
+    return this.repo.sitiosParaGuardias(carteraDe(actor), actor.rol === ROLES.SUPERVISOR ? actor.id : undefined);
   }
 
   /** Supervisores que se pueden asignar a un sitio (DA-45). */

@@ -9,6 +9,23 @@ const roles = Object.values(ROLES) as [Rol, ...Rol[]];
 export const ROLES_CON_TELEFONO: readonly Rol[] = [ROLES.GUARDIA, ROLES.SUPERVISOR];
 export const MENSAJE_TELEFONO_OBLIGATORIO = 'Escribe el teléfono de contacto (puede ser el de la empresa)';
 
+/** Por qué se cambia de sitio a un guardia que ya tenía turno (A-127): se guarda siempre el motivo. */
+export const MOTIVOS_CAMBIO_SITIO = ['reasignacion', 'solicitud_cliente', 'cambio_supervisor', 'otro'] as const;
+export type MotivoCambioSitio = (typeof MOTIVOS_CAMBIO_SITIO)[number];
+
+export const MOTIVO_CAMBIO_SITIO_LABEL: Record<MotivoCambioSitio, string> = {
+  reasignacion: 'Reasignación operativa',
+  solicitud_cliente: 'Solicitud del cliente',
+  cambio_supervisor: 'Cambio de supervisor',
+  otro: 'Otro',
+};
+
+/** "Reasignación operativa", o el texto escrito si eligió "Otro". */
+export const textoMotivoCambioSitio = (motivo: MotivoCambioSitio, texto?: string | null) =>
+  motivo === 'otro' ? (texto?.trim() ?? '') : MOTIVO_CAMBIO_SITIO_LABEL[motivo];
+
+const idOpcional = z.coerce.number().int().positive().nullish();
+
 const usuarioBaseSchema = z.object({
   nombre: z.string().trim().min(3, 'Escribe el nombre completo').max(120),
   email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido').max(160)),
@@ -17,17 +34,52 @@ const usuarioBaseSchema = z.object({
   /** Número personal, opcional: si lo tiene, es el que se marca primero. */
   telefonoPersonal: telefonoOpcional(),
   rol: z.enum(roles, 'Selecciona un rol'),
+  /** Guardia fijo (A-127): el sitio al que pertenece, aunque todavía no tenga turno. Obligatorio al registrarlo. */
+  sitioId: idOpcional,
+  /** Guardia comodín: no tiene sitio fijo, se mueve entre los de la cartera de su supervisor. */
+  esComodin: z.boolean().optional(),
+  /** Supervisor del comodín. */
+  supervisorId: idOpcional,
 });
 
 export const usuarioCreateSchema = usuarioBaseSchema.superRefine((v, ctx) => {
   if (ROLES_CON_TELEFONO.includes(v.rol) && !v.telefono) {
     ctx.addIssue({ code: 'custom', path: ['telefono'], message: MENSAJE_TELEFONO_OBLIGATORIO });
   }
+  if (v.rol === ROLES.GUARDIA) {
+    if (v.esComodin) {
+      if (!v.supervisorId) ctx.addIssue({ code: 'custom', path: ['supervisorId'], message: 'Elige el supervisor del comodín' });
+      if (v.sitioId) ctx.addIssue({ code: 'custom', path: ['sitioId'], message: 'El comodín no lleva sitio fijo' });
+    } else if (!v.sitioId) {
+      ctx.addIssue({ code: 'custom', path: ['sitioId'], message: 'Elige el sitio del guardia' });
+    }
+  } else if (v.sitioId || v.esComodin || v.supervisorId) {
+    ctx.addIssue({ code: 'custom', path: ['rol'], message: 'Solo los guardias llevan sitio o supervisor' });
+  }
 });
 
 export type UsuarioCreate = z.infer<typeof usuarioCreateSchema>;
 
-export const usuarioUpdateSchema = usuarioBaseSchema.partial();
+/**
+ * Al cambiar de sitio a un guardia que ya tenía turno se pide el motivo (lista + "otro" con texto); el servidor lo exige
+ * cuando hace falta.
+ */
+export const usuarioUpdateSchema = usuarioBaseSchema
+  .extend({
+    motivoSitio: z.enum(MOTIVOS_CAMBIO_SITIO).optional(),
+    motivoSitioTexto: z
+      .string()
+      .trim()
+      .max(150, 'Máximo 150 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+  })
+  .partial()
+  .superRefine((v, ctx) => {
+    if (v.motivoSitio === 'otro' && (v.motivoSitioTexto?.length ?? 0) < 3) {
+      ctx.addIssue({ code: 'custom', path: ['motivoSitioTexto'], message: 'Escribe el motivo' });
+    }
+  });
 
 export type UsuarioUpdate = z.infer<typeof usuarioUpdateSchema>;
 
@@ -61,12 +113,36 @@ export interface Usuario {
   propietario: { id: number; nombre: string } | null;
   /** Si es un usuario de un cliente (A-101): el cliente al que pertenece; se administra desde sus contactos. */
   cliente?: { id: number; nombre: string } | null;
+  /** Guardia fijo (A-127): su sitio, con o sin turno. */
+  sitio?: { id: number; nombre: string; cliente: string } | null;
+  /** Guardia comodín (A-127). */
+  esComodin?: boolean;
+  /** Supervisor del comodín. */
+  supervisor?: { id: number; nombre: string } | null;
+  /** Tiene sitio pero todavía ninguna asignación (turno) en él: su supervisor se la pone después. */
+  pendienteDeTurno?: boolean;
   activo: boolean;
   debeCambiarPassword: boolean;
   bloqueadoHasta: string | null;
   ultimoAcceso: string | null;
   createdAt: string;
   deletedAt: string | null;
+}
+
+/** Un guardia que pertenece a un sitio pero todavía no tiene turno en él (A-127). */
+export interface GuardiaPendiente {
+  id: number;
+  nombre: string;
+  telefono: string | null;
+}
+
+/** Un sitio que se puede elegir al dar de alta o cambiar a un guardia (A-127). */
+export interface OpcionSitio {
+  id: number;
+  nombre: string;
+  /** Nombre comercial del cliente. */
+  cliente: string;
+  supervisor: { id: number; nombre: string } | null;
 }
 
 /** Respuesta de alta y de reset: la contraseña temporal se muestra una sola vez (D-012). */

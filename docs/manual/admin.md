@@ -54,6 +54,9 @@ Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
    - **"Teléfono de contacto"**: es **obligatorio para guardias y supervisores**. Puede ser el de la empresa.
    - **"Rol"**: *Supervisor, Guardia, Cliente* u *Operador C2*. (*Administrador* solo lo ofrece el super administrador.)
    - **"Teléfono personal (opcional)"**: si lo tiene, es el que se marca primero en una emergencia.
+   - **Si el rol es *Guardia*:** elige **"Guardia fijo"** o **"Guardia comodín"**.
+     - **Guardia fijo:** **"Sitio"** (obligatorio): el sitio al que pertenece. Todavía **no necesita turno**: su supervisor se lo pone después desde el sitio (sección *Pendientes de turno*, abajo).
+     - **Guardia comodín:** **"Supervisor"** (obligatorio). No tiene sitio fijo: se mueve entre los sitios de la cartera de su supervisor.
    - **"Zonas donde checa"** (solo si el rol es *Supervisor*, **obligatoria**): marca **al menos una**. Es para saber dónde checa; **no le da acceso a clientes**. Si todavía no hay zonas, la ventana lo dice y trae **"Crear una zona"** (abre Zonas en otra pestaña, así no pierdes lo que llevas) y **"Ya la creé, actualizar la lista"**.
 3. Toca **"Crear usuario"**.
 4. Se abre **"Usuario creado"** con la **"Contraseña temporal"**. Toca **"Copiar mensaje para enviar"**: te deja el texto listo para pegarlo en WhatsApp, con la página, el correo y la contraseña temporal.
@@ -76,6 +79,19 @@ Toca la fila de la persona. Se abre su ventana con los mismos campos del alta y 
 - Un guardia o supervisor **no puede quedarse sin teléfono de contacto**.
 - **Debe quedar siempre al menos un administrador activo.** Si intentas quitarle el rol o dar de baja al único, la app no lo permite.
 - Una persona **de baja** se ve en solo lectura.
+
+### Cambiar de sitio a un guardia
+
+En la ficha del guardia cambia el campo **"Sitio"** y guarda.
+
+- **Si todavía no tenía turno** (sale con la insignia **"Pendiente de turno"** en la lista), cambia de sitio sin más.
+- **Si ya tenía turno en su sitio**, la ventana avisa: *"Tiene turno vigente en X: se cerrará hoy y quedará pendiente de turno en el sitio nuevo"*, y te pide el **"Motivo del cambio"** (*Reasignación operativa, Solicitud del cliente, Cambio de supervisor* u *Otro*, que se escribe). El turno anterior **termina hoy**, el guardia queda **pendiente de turno** en el sitio nuevo y el turno nuevo empieza limpio.
+- Al guardia y a los supervisores les llega un aviso en la campanita, y todo queda en auditoría con el motivo.
+- Los guardias que ya existían sin sitio se pueden editar sin obligarlos a tener uno hasta que les toques el sitio.
+
+### Guardias pendientes de turno
+
+Un guardia con sitio pero sin turno **no ve el sitio, no puede checar y no genera retardos ni faltas** hasta que su supervisor le asigne turno. En **Usuarios** sale con **"Pendiente de turno"** junto a su sitio, y en la ventana **Cobertura** de ese sitio aparece el bloque **"Pendientes de turno"** con el botón **"Asignar turno"** (mira el manual del supervisor, sección 19).
 
 ## 5. Contraseñas olvidadas y cuentas bloqueadas
 

@@ -15,6 +15,7 @@ import {
   validate,
   type AppModule,
 } from '../../core';
+import { guardiaSitioConPrisma, type GuardiaSitioPuerto } from './guardia-sitio';
 import { UsuariosController } from './usuarios.controller';
 import { PrismaUsuariosRepository, UsuariosRepository } from './usuarios.repository';
 import { UsuariosService } from './usuarios.service';
@@ -22,14 +23,17 @@ import { UsuariosService } from './usuarios.service';
 interface UsuariosModuleDeps {
   repo?: UsuariosRepository;
   audit?: AuditLogger;
+  /** Sitios y avisos del guardia (A-127). */
+  sitios?: GuardiaSitioPuerto;
 }
 
 /** Gestión de usuarios (F1-07..F1-10). Fábrica para inyectar dobles en pruebas. */
 export function createUsuariosModule({
   repo = new PrismaUsuariosRepository(),
   audit = new PrismaAuditLogger(),
+  sitios = guardiaSitioConPrisma(audit),
 }: UsuariosModuleDeps = {}): AppModule {
-  const c = new UsuariosController(new UsuariosService(repo, audit));
+  const c = new UsuariosController(new UsuariosService(repo, audit, sitios));
   const id = validate({ params: idParamSchema });
 
   const router = Router();

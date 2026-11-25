@@ -571,6 +571,15 @@ En la ficha del cliente, la tarjeta de cada sitio muestra ese estado: **Cubierto
 - *"Hoy está en este sitio con otro horario (…): pasaría a este"*: aparece **"Cambiarlo a este horario"** (su turno anterior termina un día antes y se le avisa) o **"Quitarlo de la selección"**. Mientras no decidas, no puedes asignar.
 - *"Se cruza con su turno en (otro sitio)"*, *"Ya está en este turno"* o *"Ya cubre este sitio con el grupo X"*: ese guardia no se puede asignar así.
 
+### Guardias pendientes de turno
+
+Cuando el administrador registra a un guardia en uno de tus sitios, el guardia **pertenece al sitio pero todavía no tiene turno**. Te llega un aviso (**"Guardia pendiente de turno"**) y lo ves en la ventana **Cobertura** del sitio, arriba, en el bloque **"Pendientes de turno"**.
+
+1. Toca **"Asignar turno"** junto al guardia. Se abre **"Asignar guardia"** con él ya marcado. Si el sitio tiene varios puestos con horario, elige antes el **puesto** en la lista de ese bloque.
+2. Elige cómo trabaja y su primer día, y toca **"Asignar"**. El guardia sale de pendientes y ya ve el sitio y puede checar.
+
+Mientras no tenga turno, el guardia **no ve el sitio, no checa y no genera retardos ni faltas**. Si cambian a un guardia de sitio y tenía turno, ese turno termina ese día y queda pendiente en el sitio nuevo (empieza limpio). También ves a los guardias **comodín** a tu cargo en **Usuarios**.
+
 ### Ejemplo: un puesto de 24 h con dos guardias (24x24)
 
 El cliente pide **1 guardia las 24 horas**; uno viene un día y el otro al siguiente.
@@ -654,6 +663,8 @@ Las categorías **no se borran**: se desactivan.
 En **Usuarios** ves la lista de personas de tu cartera (y tu propia cuenta), con su correo, rol, estado y último acceso. Puedes buscar por **nombre, correo o teléfono** y filtrar por **rol** y por **activos o de baja**.
 
 **Estados:** **"Activo"**, **"Contraseña temporal"** (aún no la cambia), **"Bloqueado"** y **"De baja"**. Si un **guardia** de tus sitios se bloquea por escribir mal su contraseña, te llega el aviso **"Cuenta bloqueada"** y su cuenta **no se desbloquea sola**: pídele al administrador que **restablezca su contraseña**. Un guardia o supervisor **sin teléfono** lleva la insignia **"Sin teléfono"**.
+
+En un **guardia** ves también su **sitio** (o **"Comodín"** con su supervisor) y la insignia **"Pendiente de turno"** si todavía no tiene turno.
 
 Al tocar una persona ves sus datos **en solo lectura**. El rostro de un guardia lo registra él mismo y lo aprueba el administrador (sección 8).
 

@@ -3,6 +3,7 @@ import {
   MENSAJE_TELEFONO_OBLIGATORIO,
   ROLES,
   ROLES_CON_TELEFONO,
+  textoMotivoCambioSitio,
   type Paginated,
   type Usuario,
   type UsuarioConPassword,
@@ -23,6 +24,8 @@ import {
   type AccionCtx,
   type AuthUser,
 } from '../../core';
+import type { AsignacionDelGuardia, GuardiaSitioPuerto, SitioParaGuardia, SupervisorParaComodin } from './guardia-sitio';
+import { sinSitios } from './guardia-sitio';
 import type { UsuariosRepository } from './usuarios.repository';
 
 const correoDuplicado = () =>
@@ -30,14 +33,50 @@ const correoDuplicado = () =>
     { path: 'email', message: 'Ya existe un usuario con este correo' },
   ]);
 
+const invalido = (path: string, message: string) => HttpError.badRequest('Datos inválidos', [{ path, message }]);
+
+/** Dónde queda un guardia: en un sitio (fijo) o con un supervisor (comodín). */
+interface Ubicacion {
+  sitioId: number | null;
+  esComodin: boolean;
+  supervisorId: number | null;
+}
+
 const ultimoAdmin = () => HttpError.conflict('Debe quedar al menos un administrador activo en el sistema');
 
 export class UsuariosService extends BaseService {
   constructor(
     private readonly repo: UsuariosRepository,
     private readonly audit: AuditLogger,
+    private readonly sitios: GuardiaSitioPuerto = sinSitios,
   ) {
     super();
+  }
+
+  // ---------- Guardia con sitio y comodín (A-127) ----------
+
+  /** El sitio existe, no está dado de baja y está dentro de lo que ve quien lo pone. */
+  private async sitioValido(sitioId: number, actor: AuthUser): Promise<SitioParaGuardia> {
+    const s = await this.sitios.sitio(sitioId);
+    const cartera = carteraDe(actor);
+    const visible = !!s && (cartera === undefined || s.propietarioId === cartera || (actor.rol === ROLES.SUPERVISOR && s.supervisorId === actor.id));
+    if (!s || !visible) throw invalido('sitioId', 'Elige un sitio válido');
+    if (s.deletedAt || s.clienteDeBaja) throw invalido('sitioId', 'El sitio o su cliente está dado de baja');
+    return s;
+  }
+
+  /** Supervisor activo dentro de la cartera de quien lo pone. */
+  private async supervisorValido(supervisorId: number, actor: AuthUser): Promise<SupervisorParaComodin> {
+    const s = await this.sitios.supervisor(supervisorId);
+    const cartera = carteraDe(actor);
+    if (!s || (cartera !== undefined && s.propietarioId !== cartera)) throw invalido('supervisorId', 'Elige un supervisor activo');
+    return s;
+  }
+
+  /** Avisa sin romper nunca la operación y sin avisarle a quien hizo el cambio. */
+  private async avisarA(ids: (number | null | undefined)[], ctx: AccionCtx, aviso: Parameters<GuardiaSitioPuerto['avisar']>[1]) {
+    const destinatarios = ids.filter((i): i is number => typeof i === 'number' && i !== ctx.actorId);
+    if (destinatarios.length) await this.sitios.avisar(destinatarios, aviso);
   }
 
   /** Un admin ve a sus usuarios y a sí mismo; el super admin ve todos (y puede filtrar por dueño o sin asignar). */
@@ -105,18 +144,45 @@ export class UsuariosService extends BaseService {
     this.exigirSuperAdminParaAdmin(data.rol, actor);
     if (await this.repo.findByEmail(data.email)) throw correoDuplicado();
 
+    // Guardia: fijo con su sitio (obligatorio) o comodín con su supervisor (A-127).
+    const { sitioId, esComodin, supervisorId, ...resto } = data;
+    // Quien lo crea es su dueño (A-65): lo ve y lo administra. Si lo crea el super admin, lo es el dueño del sitio.
+    let propietarioId = propietarioParaCrear(actor);
+    let ubicacion: Ubicacion = { sitioId: null, esComodin: false, supervisorId: null };
+    let sitio: SitioParaGuardia | null = null;
+    if (data.rol === ROLES.GUARDIA) {
+      if (esComodin) {
+        const sup = await this.supervisorValido(supervisorId!, actor);
+        ubicacion = { sitioId: null, esComodin: true, supervisorId: sup.id };
+        if (esSuperAdmin(actor) && sup.propietarioId) propietarioId = sup.propietarioId;
+      } else {
+        sitio = await this.sitioValido(sitioId!, actor);
+        ubicacion = { sitioId: sitio.id, esComodin: false, supervisorId: null };
+        if (esSuperAdmin(actor) && sitio.propietarioId) propietarioId = sitio.propietarioId;
+      }
+    }
+
     const passwordTemporal = generateTemporaryPassword();
     const usuario = await this.repo.create({
-      ...data,
-      // Quien lo crea es su dueño (A-65): lo ve y lo administra.
-      propietarioId: propietarioParaCrear(actor),
+      ...resto,
+      ...ubicacion,
+      propietarioId,
       passwordHash: await hashPassword(passwordTemporal),
       debeCambiarPassword: true,
     });
     await this.auditar(ctx, 'usuarios.crear', usuario.id, {
       email: usuario.email,
       rol: usuario.rol,
+      ...(sitio && { sitio: sitio.nombre }),
+      ...(ubicacion.esComodin && { comodin: true, supervisorId: ubicacion.supervisorId }),
     });
+    if (sitio) {
+      await this.avisarA([usuario.id], ctx, { tipo: 'asignacion', titulo: 'Te asignaron a un sitio', mensaje: `Perteneces a ${sitio.nombre}. Tu supervisor te pondrá tu turno.`, ruta: '/marcar' });
+      await this.avisarA([sitio.supervisorId], ctx, { tipo: 'asignacion', titulo: 'Guardia pendiente de turno', mensaje: `${usuario.nombre} quedó en ${sitio.nombre} y espera su turno.`, ruta: '/clientes' });
+    } else if (ubicacion.esComodin) {
+      await this.avisarA([usuario.id], ctx, { tipo: 'asignacion', titulo: 'Eres guardia comodín', mensaje: 'Tu supervisor te asignará a los sitios donde se necesite.', ruta: '/marcar' });
+      await this.avisarA([ubicacion.supervisorId], ctx, { tipo: 'asignacion', titulo: 'Tienes un guardia comodín', mensaje: `${usuario.nombre} quedó como guardia comodín a tu cargo.`, ruta: '/usuarios' });
+    }
     return { usuario, passwordTemporal };
   }
 
@@ -160,12 +226,98 @@ export class UsuariosService extends BaseService {
       ]);
     }
 
-    const { antes, despues, hayCambios } = calcularCambios<Usuario>(actual, data);
-    if (!hayCambios) return actual;
+    // Sitio o supervisor del guardia (A-127): se valida y se prepara aparte, porque cambiarlo puede cerrar su turno.
+    const { sitioId: _s, esComodin: _c, supervisorId: _v, motivoSitio, motivoSitioTexto, ...resto } = data;
+    const plan = await this.planUbicacion(actual, data, actor);
 
-    const usuario = await this.repo.update(id, despues);
-    await this.auditar(ctx, 'usuarios.editar', id, { antes, despues });
+    const { antes, despues, hayCambios } = calcularCambios<Usuario>(actual, resto);
+    if (!hayCambios && !plan) return actual;
+
+    // Si deja un sitio donde tenía turno: se pide el motivo y se cierra ese turno.
+    let cerradas: AsignacionDelGuardia[] = [];
+    if (plan?.sale && actual.sitio) {
+      const hoy = this.sitios.hoy();
+      cerradas = await this.sitios.asignacionesEnSitio(id, actual.sitio.id, hoy);
+      if (cerradas.length > 0 && !motivoSitio) throw invalido('motivoSitio', 'Indica el motivo del cambio de sitio');
+      for (const a of cerradas) await this.sitios.terminar(a, hoy, ctx);
+    }
+
+    const usuario = await this.repo.update(id, { ...despues, ...(plan && plan.ubicacion) });
+    if (hayCambios) await this.auditar(ctx, 'usuarios.editar', id, { antes, despues });
+    if (plan) {
+      await this.auditar(ctx, 'usuarios.cambiar_sitio', id, {
+        persona: actual.nombre,
+        antes: { sitio: actual.sitio?.nombre ?? null, comodin: !!actual.esComodin, supervisor: actual.supervisor?.nombre ?? null },
+        despues: { sitio: plan.sitio?.nombre ?? null, comodin: plan.ubicacion.esComodin, supervisor: plan.supervisor?.nombre ?? null },
+        turnosCerrados: cerradas.length,
+        ...(motivoSitio && cerradas.length > 0 && { motivo: textoMotivoCambioSitio(motivoSitio, motivoSitioTexto) }),
+      });
+      await this.avisarCambioUbicacion(actual, plan, ctx);
+    }
     return usuario;
+  }
+
+  /**
+   * Dónde quedará un guardia según lo que se pide (A-127); null si no cambia nada. Valida el sitio o el supervisor. Al pasar
+   * a otro rol se le quitan el sitio y el supervisor. Un guardia que ya existía sin sitio no está obligado a tenerlo hasta
+   * que se le toque.
+   */
+  private async planUbicacion(
+    actual: Usuario,
+    data: UsuarioUpdate,
+    actor: AuthUser,
+  ): Promise<{ ubicacion: Ubicacion; sale: boolean; sitio: SitioParaGuardia | null; supervisor: SupervisorParaComodin | null } | null> {
+    const pide = data.sitioId !== undefined || data.esComodin !== undefined || data.supervisorId !== undefined || (data.rol !== undefined && data.rol !== actual.rol);
+    if (!pide) return null;
+    const rolFinal = data.rol ?? actual.rol;
+    const antesSitio = actual.sitio?.id ?? null;
+    const antesSup = actual.supervisor?.id ?? null;
+    const antesComodin = !!actual.esComodin;
+
+    let ubicacion: Ubicacion = { sitioId: null, esComodin: false, supervisorId: null };
+    let sitio: SitioParaGuardia | null = null;
+    let supervisor: SupervisorParaComodin | null = null;
+    if (rolFinal === ROLES.GUARDIA) {
+      const comodin = data.esComodin ?? antesComodin;
+      if (comodin) {
+        const supId = data.supervisorId !== undefined ? data.supervisorId : antesSup;
+        if (!supId) throw invalido('supervisorId', 'Elige el supervisor del comodín');
+        if (supId !== antesSup || !antesComodin) supervisor = await this.supervisorValido(supId, actor);
+        ubicacion = { sitioId: null, esComodin: true, supervisorId: supId };
+      } else {
+        const sId = data.sitioId !== undefined ? data.sitioId : antesSitio;
+        if (!sId && antesSitio) throw invalido('sitioId', 'Elige el sitio del guardia');
+        if (sId && (sId !== antesSitio || antesComodin)) sitio = await this.sitioValido(sId, actor);
+        ubicacion = { sitioId: sId ?? null, esComodin: false, supervisorId: null };
+      }
+    }
+    const cambia = ubicacion.sitioId !== antesSitio || ubicacion.esComodin !== antesComodin || ubicacion.supervisorId !== antesSup;
+    if (!cambia) return null;
+    // Cambia de sitio (o deja de ser fijo) solo si era guardia: al pasar a otro rol no se le tocan sus turnos.
+    const sale = actual.rol === ROLES.GUARDIA && rolFinal === ROLES.GUARDIA && antesSitio !== null && ubicacion.sitioId !== antesSitio;
+    return { ubicacion, sale, sitio, supervisor };
+  }
+
+  /** Avisos de la campanita al guardia y a los supervisores cuando cambia su sitio o su supervisor (A-127). */
+  private async avisarCambioUbicacion(
+    actual: Usuario,
+    plan: { ubicacion: Ubicacion; sitio: SitioParaGuardia | null; supervisor: SupervisorParaComodin | null },
+    ctx: AccionCtx,
+  ) {
+    const guardiaId = actual.id;
+    if (plan.ubicacion.esComodin) {
+      await this.avisarA([guardiaId], ctx, { tipo: 'asignacion', titulo: 'Eres guardia comodín', mensaje: 'Tu supervisor te asignará a los sitios donde se necesite.', ruta: '/marcar' });
+      await this.avisarA([plan.ubicacion.supervisorId], ctx, { tipo: 'asignacion', titulo: 'Tienes un guardia comodín', mensaje: `${actual.nombre} quedó como guardia comodín a tu cargo.`, ruta: '/usuarios' });
+      return;
+    }
+    if (plan.sitio) {
+      await this.avisarA([guardiaId], ctx, { tipo: 'asignacion', titulo: 'Te cambiaron de sitio', mensaje: `Ahora perteneces a ${plan.sitio.nombre}. Tu supervisor te pondrá tu turno.`, ruta: '/marcar' });
+      const anterior = actual.sitio ? await this.sitios.supervisorDelSitio(actual.sitio.id) : null;
+      await this.avisarA([plan.sitio.supervisorId], ctx, { tipo: 'asignacion', titulo: 'Guardia pendiente de turno', mensaje: `${actual.nombre} quedó en ${plan.sitio.nombre} y espera su turno.`, ruta: '/clientes' });
+      if (actual.sitio && anterior !== plan.sitio.supervisorId) {
+        await this.avisarA([anterior], ctx, { tipo: 'asignacion', titulo: 'Un guardia ya no está en tu sitio', mensaje: `${actual.nombre} ya no pertenece a ${actual.sitio.nombre}.`, ruta: '/clientes' });
+      }
+    }
   }
 
   /**

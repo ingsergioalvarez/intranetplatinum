@@ -226,6 +226,8 @@ En la pestaña **Mis sitios** ves **dónde estás asignado hoy**. Cada sitio mue
 - **"Ver reportes"** te lleva a los reportes de ese sitio.
 - Si estás **cubriendo a otro guardia**, ves un recuadro: *"Cubres este sitio en lugar de X. Motivo: …"*.
 - Si no tienes sitio, dice **"Sin sitios asignados"**: tu supervisor debe asignarte uno.
+- Si ya te registraron en un sitio pero **todavía no te ponen turno**, también dice **"Sin sitios asignados"** y no puedes checar. Te llega un aviso (**"Te asignaron a un sitio"**): tu supervisor te pondrá tu turno y, cuando lo haga, el sitio aparece aquí.
+- Si eres **guardia comodín**, no tienes un sitio fijo: tu supervisor te asigna a los sitios donde se necesite.
 
 {{captura:G13-mis-sitios|Pantalla "Mis sitios"}}
 

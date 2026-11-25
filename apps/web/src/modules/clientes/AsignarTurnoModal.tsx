@@ -124,6 +124,7 @@ export function AsignarTurnoModal({
   puesto = null,
   puestoId: puestoIdDado,
   existentes,
+  guardiaInicial,
   onClose,
 }: {
   sitio: Sitio;
@@ -135,6 +136,8 @@ export function AsignarTurnoModal({
   puestoId?: number | null;
   /** Asignaciones del puesto o del turno en el sitio (referencia para Día A / Día B). */
   existentes: Asignacion[];
+  /** Guardia que ya viene elegido (uno de los pendientes de turno del sitio, A-127). */
+  guardiaInicial?: number;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
@@ -179,7 +182,7 @@ export function AsignarTurnoModal({
   const [pestana, setPestana] = useState<'guardias' | 'grupos'>('guardias');
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
-  const [guardias, setGuardias] = useState<Map<number, string>>(new Map());
+  const [guardias, setGuardias] = useState<Map<number, string>>(() => (guardiaInicial ? new Map([[guardiaInicial, hoy]]) : new Map()));
   const [grupos, setGrupos] = useState<Map<number, string>>(new Map());
   const [reemplazar, setReemplazar] = useState<Set<number>>(new Set());
   const [hasta, setHasta] = useState('');

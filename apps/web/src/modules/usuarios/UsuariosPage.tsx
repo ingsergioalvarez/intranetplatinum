@@ -133,6 +133,32 @@ export function UsuariosPage() {
       render: (u) => <Badge tone="brand">{ROL_DESCRIPCIONES[u.rol]}</Badge>,
     },
     {
+      // Dónde está un guardia (A-127): su sitio, o su supervisor si es comodín; "Pendiente de turno" si aún no tiene turno.
+      key: 'sitio',
+      header: 'Sitio',
+      render: (u) => {
+        if (u.rol !== ROLES.GUARDIA || u.deletedAt) return '—';
+        if (u.esComodin) {
+          return (
+            <span className="text-sm text-slate-700">
+              <Badge tone="info">Comodín</Badge> {u.supervisor ? `· ${u.supervisor.nombre}` : ''}
+            </span>
+          );
+        }
+        if (!u.sitio) return <span className="text-sm text-amber-700">Sin sitio</span>;
+        return (
+          <span className="text-sm text-slate-700">
+            {u.sitio.nombre}
+            {u.pendienteDeTurno && (
+              <span className="ml-1.5">
+                <Badge tone="warning">Pendiente de turno</Badge>
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
+    {
       // Zonas donde checa un supervisor (A-118); "Sin zona" cuando no tiene ninguna activa.
       key: 'zonas',
       header: 'Zonas',

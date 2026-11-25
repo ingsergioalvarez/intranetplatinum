@@ -97,7 +97,7 @@ async function descargar(t: string, query = '') {
     });
   if (res.status !== 200) return { res, wb: null };
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(res.body as Buffer);
+  await wb.xlsx.load(res.body as unknown as Parameters<typeof wb.xlsx.load>[0]);
   return { res, wb };
 }
 

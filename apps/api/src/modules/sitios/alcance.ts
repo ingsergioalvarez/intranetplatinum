@@ -39,6 +39,19 @@ export const alcanceConPrisma: AlcanceFn = async (user) => {
     sitios = await db.sitio.findMany({ where: { clienteId: user.clienteId }, select: { id: true } });
   }
   const sitioIds = sitios.map((s) => s.id);
+  // Guardias que pertenecen a sus sitios aunque todavía no tengan turno, y sus comodines (A-127).
+  if (user.rol === ROLES.SUPERVISOR) {
+    const suyos = await db.usuario.findMany({
+      where: {
+        activo: true,
+        deletedAt: null,
+        rol: { clave: ROLES.GUARDIA },
+        OR: [{ supervisorId: user.id, esComodin: true }, ...(sitioIds.length ? [{ sitioId: { in: sitioIds } }] : [])],
+      },
+      select: { id: true },
+    });
+    propios.push(...suyos.map((g) => g.id));
+  }
   if (sitioIds.length === 0) return { sitioIds: new Set(), guardiaIds: new Set(propios) };
   const hoy = fechaADate(hoyISO());
   const desde = new Date(hoy.getTime() - DIAS_RECIENTES * 86_400_000);

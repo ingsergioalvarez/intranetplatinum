@@ -5,10 +5,21 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-25 #97 — Guardia con sitio y comodín (A-127)
+
+- Añadido: un **guardia pertenece a su sitio antes de tener turno**. Al registrar un guardia en Usuarios se elige **"Guardia fijo"** (con su **sitio**, obligatorio) o **"Guardia comodín"** (con su **supervisor**, sin sitio fijo). El sitio es el de la cartera de quien lo registra y no puede estar dado de baja.
+- **Pendiente de turno:** el guardia con sitio y sin asignación sale con la insignia **"Pendiente de turno"** en Usuarios (columna **Sitio**) y en la ventana **Cobertura** del sitio, en el bloque **"Pendientes de turno"**, con **"Asignar turno"** que abre la asignación con el guardia ya marcado. Mientras tanto no ve sitios, no checa y no genera retardos ni faltas.
+- **Cambiar de sitio:** se hace en la ficha del guardia. Si ya tenía turno, la ventana avisa, pide el **motivo** (reasignación operativa, solicitud del cliente, cambio de supervisor u otro con texto), **termina ese turno hoy** (o cancela el programado) y lo deja pendiente de turno en el sitio nuevo, que empieza limpio. Si un guardia sin sitio recibe su primera asignación, su sitio se llena solo. Todo en auditoría (`usuarios.cambiar_sitio`) y con avisos en la campanita al guardia y a los supervisores.
+- Cambiado: el supervisor **ve a los guardias de sus sitios y a sus comodines** aunque no tengan turno (`alcance`).
+- Un guardia fijo puede seguir teniendo asignaciones en otros sitios; el campo "sitio" es el principal.
+- Interno: migración `20261125000000_guardia_sitio_comodin` (escrita a mano, **sin probar contra una base de datos**; llena el sitio de los guardias existentes con su asignación vigente), campos `sitio_id`, `es_comodin` y `supervisor_id` en `usuarios`, `GET /api/sitios/opciones` y `GET /api/sitios/:id/pendientes`. Sin seed. 17 pruebas nuevas; las pruebas de usuarios y teléfonos que creaban guardias ahora llevan sitio.
+- Pendiente (fuera de alcance): cómo se mueve el comodín entre sitios, el Excel de carga (A-125 v2) y la pantalla "Cargar datos" (A-126).
+
 ### Sesión 2026-11-25 #96 — Excel de clientes y sitios por zona (A-121)
 
 - Añadido: botón **"Descargar Excel"** en la pestaña Clientes de Zonas. Baja **lo que tengas filtrado** (zona, cliente, texto, fuera de las zonas, sin coordenadas) en un archivo con **dos hojas**: **"Sitios por zona"** (una fila por sitio: zona, cliente, sitio, coordenadas en una sola columna con enlace al mapa, supervisor del sitio, supervisores de la zona, administrador, número de guardias y sus nombres, uno por renglón, sin teléfonos) y **"Sitios dados de baja"** (sitios dados de baja y los de clientes dados de baja o suspendidos, con su situación). Los que no caen en ninguna zona salen al final como "Fuera de las zonas" o "Sin coordenadas". El archivo dice arriba qué filtros se aplicaron y trae el filtro de Excel puesto en el encabezado.
 - Alcance: el administrador baja solo su cartera; la jefa, todo. Mismo permiso de Zonas; sin migración ni seed.
+- Añadido (A-125): **Excel de carga** de clientes, sitios y usuarios para mandar a supervisores y administradores: `docs/plantillas/platinum-carga-clientes-sitios-usuarios.xlsx` (hoja Instrucciones; hoja Clientes y sitios, pre-llenada con los 24 sitios de la lista de WhatsApp y los clientes sugeridos, con las dudas en amarillo y un enlace "Buscar en Maps" por sitio; hoja Usuarios solo de administradores y supervisores). La pantalla para cargarlo ("Cargar datos", solo super administrador) queda pendiente (A-126), en espera de revisar su diseño.
 - Interno: `GET /api/zonas/excel`, `zonas.excel.ts` (cruza sitios, zonas y supervisores con la misma regla de la pestaña Clientes). 6 pruebas nuevas.
 
 ### Sesión 2026-11-24 #95 — Quién checó dónde (A-119c) y otros ajustes (A-122, A-123, A-124)

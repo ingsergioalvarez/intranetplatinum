@@ -1416,3 +1416,34 @@ describe('contactos con acceso a la intranet (A-101)', () => {
     expect((await como(sinPermiso).post('/clientes/1/contactos', contacto('Con Acceso', { conAcceso: true }))).status).toBe(403);
   });
 });
+
+describe('guardias pendientes de turno y sitios a elegir (A-127)', () => {
+  it('un guardia sin sitio queda en el sitio donde le asignan su primer turno', async () => {
+    const fijados: [number, number][] = [];
+    sitios.fijarSitioSiNoTiene = async (usuarioId, sitioId) => void fijados.push([usuarioId, sitioId]);
+    const res = await como(SUPERVISOR).post('/sitios/1/turnos', { turnoId: 1, guardias: [{ usuarioId: 3, desde: '2026-10-12' }] });
+    expect(res.status).toBe(201);
+    expect(fijados).toEqual([[3, 1]]);
+  });
+
+  it('lista los guardias del sitio que esperan turno; solo quien ve clientes', async () => {
+    sitios.guardiasPendientes = async (sitioId) => (sitioId === 1 ? [{ id: 3, nombre: 'Gabriel', telefono: '5511111111' }] : []);
+    const ok = await como(SUPERVISOR).get('/sitios/1/pendientes');
+    expect(ok.status).toBe(200);
+    expect(ok.body.data).toEqual([{ id: 3, nombre: 'Gabriel', telefono: '5511111111' }]);
+    expect((await como(GUARDIA).get('/sitios/1/pendientes')).status).toBe(403);
+  });
+
+  it('los sitios a elegir al dar de alta un guardia: quien edita o crea usuarios; el supervisor solo ve los suyos', async () => {
+    const pedidos: [number | undefined, number | undefined][] = [];
+    sitios.sitiosParaGuardias = async (cartera, supervisorId) => {
+      pedidos.push([cartera, supervisorId]);
+      return [{ id: 1, nombre: 'Torre Norte', cliente: 'Plaza', supervisor: null }];
+    };
+    expect((await como(ADMIN).get('/sitios/opciones')).status).toBe(200);
+    expect((await como(SUPERVISOR).get('/sitios/opciones')).status).toBe(200);
+    expect((await como(GUARDIA).get('/sitios/opciones')).status).toBe(403);
+    // Super admin: sin límite. Supervisor: la cartera de su admin y sus propios sitios.
+    expect(pedidos).toEqual([[undefined, undefined], [7, 2]]);
+  });
+});
