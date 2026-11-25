@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-25 #96 — Excel de clientes y sitios por zona (A-121)
+
+- Añadido: botón **"Descargar Excel"** en la pestaña Clientes de Zonas. Baja **lo que tengas filtrado** (zona, cliente, texto, fuera de las zonas, sin coordenadas) en un archivo con **dos hojas**: **"Sitios por zona"** (una fila por sitio: zona, cliente, sitio, coordenadas en una sola columna con enlace al mapa, supervisor del sitio, supervisores de la zona, administrador, número de guardias y sus nombres, uno por renglón, sin teléfonos) y **"Sitios dados de baja"** (sitios dados de baja y los de clientes dados de baja o suspendidos, con su situación). Los que no caen en ninguna zona salen al final como "Fuera de las zonas" o "Sin coordenadas". El archivo dice arriba qué filtros se aplicaron y trae el filtro de Excel puesto en el encabezado.
+- Alcance: el administrador baja solo su cartera; la jefa, todo. Mismo permiso de Zonas; sin migración ni seed.
+- Interno: `GET /api/zonas/excel`, `zonas.excel.ts` (cruza sitios, zonas y supervisores con la misma regla de la pestaña Clientes). 6 pruebas nuevas.
+
 ### Sesión 2026-11-24 #95 — Quién checó dónde (A-119c) y otros ajustes (A-122, A-123, A-124)
 
 - Añadido (A-119c): pantalla **Checadas de zonas** (menú "Operación"; solo administrador y la jefa, permiso nuevo `asistencia.ver_checadas_zona`). Un día a la vez (con flechas), filtros por zona y por nombre y un resumen (a tiempo, tarde, faltas, con alertas). Cada supervisor y administrador sale con su entrada, comida y salida (hora, zona o "Fuera de zona" con su motivo o "Sin ubicación", y foto chica), las horas trabajadas y su estado: **A tiempo**, **Tarde** (minutos desde la hora de entrada), **Falta**, **Sin checar aún**, **No checa** o **Día sin trabajo**. Al tocar una fila se abre el detalle con las fotos grandes y las alertas. Los guardias que checaron en las oficinas salen en una sección aparte con su motivo.

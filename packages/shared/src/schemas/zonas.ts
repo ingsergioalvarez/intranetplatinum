@@ -219,3 +219,16 @@ export interface SupervisoresDeZona {
   /** Supervisores activos que todavía no tienen esta zona. */
   disponibles: { id: number; nombre: string; email: string }[];
 }
+
+/** Filtros del Excel de clientes y sitios de las zonas (A-121): los mismos de la pestaña Clientes. */
+export const zonasExcelFiltroSchema = z.object({
+  zonaId: z.coerce.number().int().positive().optional(),
+  clienteId: z.coerce.number().int().positive().optional(),
+  /** Busca en cliente, razón social, sitio y supervisor. */
+  q: z.string().trim().max(100).optional(),
+  /** Solo los que tienen coordenadas pero caen fuera de todas las zonas. */
+  fuera: z.stringbool().optional(),
+  /** Solo los que no tienen coordenadas. */
+  sinCoordenadas: z.stringbool().optional(),
+});
+export type ZonasExcelFiltro = z.infer<typeof zonasExcelFiltroSchema>;

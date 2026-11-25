@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Copy, ExternalLink, LocateFixed, Search } from 'lucide-react';
+import { ChevronDown, Copy, Download, ExternalLink, LocateFixed, Search } from 'lucide-react';
 import type { SitioDeZona, Zona } from '@platinum/shared';
 import { Button, Checkbox, EmptyState, Input, Select, cn, toast } from '../../components/ui';
+import { mensajeDeError } from '../../core/api';
 import { COLOR_SIN_ZONA, colorZona } from './colores';
 import type { ConZonas } from './sitiosConZona';
+import { zonasService } from './zonas.service';
 
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const coords = (s: SitioDeZona) => (s.lat !== null && s.lng !== null ? `${s.lat.toFixed(6)}, ${s.lng.toFixed(6)}` : null);
@@ -48,6 +50,7 @@ export function ListaClientesSitios({
   const [soloFuera, setSoloFuera] = useState(false);
   const [soloSin, setSoloSin] = useState(false);
   const [abiertos, setAbiertos] = useState<Set<number>>(new Set());
+  const [bajando, setBajando] = useState(false);
 
   const q = sinAcentos(texto.trim());
   const hayFiltro = !!(q || clienteFiltro || zonaFiltro || soloFuera || soloSin);
@@ -114,6 +117,18 @@ export function ListaClientesSitios({
     }
   };
 
+  // El Excel baja lo mismo que se ve: con los filtros puestos (los sitios dados de baja van en otra hoja).
+  const descargarExcel = async () => {
+    setBajando(true);
+    try {
+      await zonasService.descargarExcel({ zonaId: zonaFiltro, clienteId: clienteFiltro, q: texto, fuera: soloFuera, sinCoordenadas: soloSin });
+    } catch (e) {
+      toast.error(mensajeDeError(e));
+    } finally {
+      setBajando(false);
+    }
+  };
+
   const limpiar = () => {
     setTexto('');
     setClienteFiltro('');
@@ -147,9 +162,14 @@ export function ListaClientesSitios({
           </Button>
         )}
       </div>
-      <p className="text-xs text-slate-500">
-        {filtrados.length} {filtrados.length === 1 ? 'sitio' : 'sitios'} · {clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
+          {filtrados.length} {filtrados.length === 1 ? 'sitio' : 'sitios'} · {clientes.length} {clientes.length === 1 ? 'cliente' : 'clientes'}
+        </p>
+        <Button variant="secondary" size="sm" icon={<Download className="size-3.5" />} loading={bajando} onClick={() => void descargarExcel()}>
+          Descargar Excel
+        </Button>
+      </div>
 
       {clientes.length === 0 ? (
         <EmptyState title="Sin resultados" description={hayFiltro ? 'Ningún sitio cumple los filtros.' : 'Todavía no hay sitios.'} />

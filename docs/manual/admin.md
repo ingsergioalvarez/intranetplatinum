@@ -432,6 +432,13 @@ Una **zona** es un lugar donde pueden checar los **supervisores y administradore
 
 **Tu propio Checador.** Los administradores también checan en zonas (**"Más" → "Mi jornada" → Checador**). Funciona igual que el de los supervisores: sin sitio ni turno, sin bloquear por la ubicación y con el motivo solo si estás fuera de todas las zonas. Mira el manual del Supervisor, sección 23.
 
+**Descargar Excel.** En la pestaña **Clientes**, el botón **"Descargar Excel"** baja la lista **con los filtros que tengas puestos** (zona, cliente, texto, fuera de las zonas, sin coordenadas). El archivo trae dos hojas:
+
+- **"Sitios por zona":** una fila por sitio con **zona, cliente, sitio, coordenadas** (en una sola columna, con enlace al mapa), **supervisor del sitio**, **supervisores de la zona**, **administrador**, **número de guardias** y **sus nombres** (uno por renglón; no lleva teléfonos). Los sitios que no caen en ninguna zona van al final como *Fuera de las zonas* o *Sin coordenadas*. Los guardias son los que tienen asignación vigente hoy, directa o por grupo.
+- **"Sitios dados de baja":** los sitios dados de baja y los de clientes dados de baja o suspendidos, con su situación.
+
+Arriba dice qué filtros se aplicaron y el encabezado ya trae el filtro de Excel para que sigas filtrando ahí. Tú bajas solo lo de tu cartera; la jefa baja todo.
+
 Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**, con sus nombres y el enlace **"Ver en Usuarios"**. Un administrador de cartera solo ve y asigna a los supervisores de su cartera.
 
 > **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.
