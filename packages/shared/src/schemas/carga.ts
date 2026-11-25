@@ -62,7 +62,7 @@ export const COLUMNAS_CARGA: Record<HojaCarga, ColumnaCarga[]> = {
     { clave: 'zona', titulo: 'Zona', encabezado: 'zona', ancho: 100 },
     { clave: 'cliente', titulo: 'Cliente', encabezado: 'cliente', obligatoria: true, ancho: 170 },
     { clave: 'sitio', titulo: 'Sitio', encabezado: 'sitio', obligatoria: true, ancho: 220 },
-    { clave: 'supervisor', titulo: 'Supervisor del sitio', encabezado: 'supervisor del sitio', ancho: 170 },
+    { clave: 'supervisor', titulo: 'Supervisor del sitio', encabezado: 'supervisor del sitio', obligatoria: true, ancho: 170 },
     { clave: 'coordenadas', titulo: 'Coordenadas', encabezado: 'coordenadas', obligatoria: true, ancho: 190 },
     { clave: 'calle', titulo: 'Calle', encabezado: 'calle', ancho: 160 },
     { clave: 'numExterior', titulo: 'Núm. ext.', encabezado: 'num exterior', ancho: 80 },
@@ -79,8 +79,7 @@ export const COLUMNAS_CARGA: Record<HojaCarga, ColumnaCarga[]> = {
     { clave: 'telefonoPersonal', titulo: 'Teléfono personal', encabezado: 'telefono personal', ancho: 130 },
     { clave: 'correo', titulo: 'Correo de la empresa', encabezado: 'correo de la empresa', ancho: 240 },
     { clave: 'tipo', titulo: 'Tipo', encabezado: 'tipo', obligatoria: true, ancho: 100 },
-    { clave: 'sitio', titulo: 'Sitio (guardia fijo)', encabezado: 'sitio', ancho: 220 },
-    { clave: 'supervisorComodin', titulo: 'Supervisor del comodín', encabezado: 'supervisor del comodin', ancho: 170 },
+    { clave: 'sitio', titulo: 'Sitio', encabezado: 'sitio', obligatoria: true, ancho: 220 },
   ],
 };
 

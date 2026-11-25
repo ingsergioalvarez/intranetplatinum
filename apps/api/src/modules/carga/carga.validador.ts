@@ -434,7 +434,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     const supTexto = v(f, 'supervisor');
     let supervisorRef: Ref | null = null;
     if (supTexto) supervisorRef = resolverSupervisor(errores, 'supervisor', supTexto);
-    else avisos.push('Sin supervisor del sitio: nadie de supervisión verá a sus guardias hasta que se lo pongan.');
+    else errores.push({ campo: 'supervisor', mensaje: 'El sitio lleva su supervisor' });
 
     // Coordenadas (obligatorias)
     const coordTexto = v(f, 'coordenadas');
@@ -534,35 +534,10 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     let sitioRef: Ref | null = null;
     let supervisorRef: Ref | null = null;
     let liga = '';
-    if (comodin) {
-      // Su supervisor es el que escribieron o, si no, el del sitio que pusieron (el comodín no se queda en ese sitio).
-      const sup = v(f, 'supervisorComodin');
+    // Todo guardia lleva un sitio: el fijo se queda en él; el comodín solo toma el supervisor de ese sitio (uno de los de su supervisor).
+    if (tipoTexto === 'fijo' || comodin) {
       const sitioTexto = v(f, 'sitio');
-      if (sup) {
-        supervisorRef = resolverSupervisor(errores, 'supervisorComodin', sup);
-        if (sitioTexto) avisos.push('El comodín no lleva sitio fijo: se ignora el sitio.');
-        liga = `Comodín → supervisor ${sup}`;
-      } else if (!sitioTexto || esMarcaDeDuda(sitioTexto)) {
-        errores.push({ campo: 'supervisorComodin', mensaje: 'El comodín lleva a su supervisor (o un sitio que ya tenga el suyo)' });
-      } else {
-        const candidatos = indiceSitios.get(clave(sitioTexto)) ?? [];
-        const unicos = candidatos.filter((c, i) => candidatos.findIndex((d) => JSON.stringify(d.ref) === JSON.stringify(c.ref)) === i);
-        if (unicos.length !== 1) {
-          errores.push({ campo: 'supervisorComodin', mensaje: unicos.length === 0 ? `El sitio "${sitioTexto}" no está en la hoja Sitios: escribe el supervisor del comodín` : 'Hay varios sitios con ese nombre: escribe el supervisor del comodín' });
-        } else if (unicos[0].estado === 'error') {
-          errores.push({ campo: 'supervisorComodin', mensaje: `El sitio "${sitioTexto}" tiene errores en la hoja Sitios (fila ${unicos[0].fila}): corrígelos o escribe el supervisor del comodín` });
-        } else if (!unicos[0].supervisor) {
-          errores.push({ campo: 'supervisorComodin', mensaje: 'Ese sitio no tiene supervisor: escribe el supervisor del comodín' });
-        } else {
-          supervisorRef = unicos[0].supervisor;
-          avisos.push(`Como comodín queda con el supervisor de ${unicos[0].nombre}${unicos[0].supervisorNombre ? ` (${unicos[0].supervisorNombre})` : ''}; no se queda en ese sitio.`);
-          liga = `Comodín → supervisor ${unicos[0].supervisorNombre ?? `de ${unicos[0].nombre}`}`;
-        }
-      }
-    } else if (tipoTexto === 'fijo') {
-      if (v(f, 'supervisorComodin')) avisos.push('Para un guardia fijo se usa el supervisor de su sitio: se ignora el supervisor del comodín.');
-      const sitioTexto = v(f, 'sitio');
-      if (!sitioTexto) errores.push({ campo: 'sitio', mensaje: 'El guardia fijo lleva su sitio' });
+      if (!sitioTexto) errores.push({ campo: 'sitio', mensaje: comodin ? 'El comodín lleva un sitio de su supervisor' : 'El guardia fijo lleva su sitio' });
       else if (esMarcaDeDuda(sitioTexto)) errores.push({ campo: 'sitio', mensaje: 'Escribe el sitio (reemplaza el ¿?)' });
       else {
         const candidatos = indiceSitios.get(clave(sitioTexto)) ?? [];
@@ -575,6 +550,15 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
           errores.push({ campo: 'sitio', mensaje: `Hay varios sitios con ese nombre (${unicos.map((c) => c.cliente).join(', ')}): déjalo con un nombre único` });
         } else if (unicos[0].estado === 'error') {
           errores.push({ campo: 'sitio', mensaje: `El sitio "${sitioTexto}" tiene errores en la hoja Sitios (fila ${unicos[0].fila}): corrígelos primero` });
+        } else if (comodin) {
+          if (!unicos[0].supervisor) {
+            errores.push({ campo: 'sitio', mensaje: 'Ese sitio no tiene supervisor: pon un sitio que ya lo tenga' });
+          } else {
+            supervisorRef = unicos[0].supervisor;
+            const quien = unicos[0].supervisorNombre ? ` (${unicos[0].supervisorNombre})` : '';
+            avisos.push(`Como comodín queda con el supervisor de ${unicos[0].nombre}${quien}; no se queda en ese sitio.`);
+            liga = `Comodín → supervisor ${unicos[0].supervisorNombre ?? `de ${unicos[0].nombre}`}`;
+          }
         } else {
           sitioRef = unicos[0].ref;
           if (!unicos[0].tieneSupervisor) avisos.push('Su sitio no tiene supervisor: nadie de supervisión lo verá hasta que se lo pongan.');

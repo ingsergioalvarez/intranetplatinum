@@ -27,7 +27,7 @@ const completa = (): DatosCarga => ({
   clientes: [cliente(3)],
   supervisores: [supervisor(3)],
   sitios: [sitio(3)],
-  guardias: [guardia(3), guardia(4, { nombre: 'Pedro Ruiz', tipo: 'Comodín', sitio: '', supervisorComodin: 'Luis Mora' })],
+  guardias: [guardia(3), guardia(4, { nombre: 'Pedro Ruiz', tipo: 'Comodín' })],
 });
 const ctxVacio = (): ContextoCarga => ({ clientes: [], sitios: [], usuarios: [], zonas: [] });
 const errorDe = (v: ValidacionCarga, hoja: keyof DatosCarga, n: number, campo?: string) => v.hojas[hoja].find((r) => r.fila === n)?.errores.find((e) => !campo || e.campo === campo);
@@ -173,49 +173,42 @@ describe('revisión del archivo (A-126)', () => {
   });
 
   it('un comodín sin supervisor escrito toma el del sitio que pusieron, y no se queda en ese sitio', () => {
-    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
+    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán' })] };
     const { validacion, plan } = revisarCarga(datos, ctxVacio());
     expect(validacion.hojas.guardias[0].estado).toBe('crear');
     expect(validacion.hojas.guardias[0].avisos.join(' ')).toContain('queda con el supervisor de MG Atizapán (Luis Mora)');
     expect(plan.guardias[0]).toMatchObject({ esComodin: true, sitio: null, supervisor: { fila: 3 } });
   });
 
-  it('un comodín con supervisor escrito usa ese; sin supervisor ni sitio con supervisor, es error', () => {
-    const otro = { ...completa(), supervisores: [supervisor(3), supervisor(4, { nombre: 'Ana Gil' })], guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: 'Ana Gil' })] };
-    const r = revisarCarga(otro, ctxVacio());
-    expect(r.plan.guardias[0].supervisor).toEqual({ fila: 4 });
-    expect(r.validacion.hojas.guardias[0].avisos.join(' ')).toContain('se ignora el sitio');
-
-    const sinSup = { ...completa(), sitios: [sitio(3, { supervisor: '' })], guardias: [guardia(3, { tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
-    expect(errorDe(revisarCarga(sinSup, ctxVacio()).validacion, 'guardias', 3, 'supervisorComodin')?.mensaje).toContain('Ese sitio no tiene supervisor');
-    const sinNada = { ...completa(), guardias: [guardia(3, { tipo: 'Comodín', sitio: '', supervisorComodin: '' })] };
-    expect(errorDe(revisarCarga(sinNada, ctxVacio()).validacion, 'guardias', 3, 'supervisorComodin')?.mensaje).toContain('lleva a su supervisor');
+  it('un comodín lleva un sitio con supervisor: sin sitio, o con un sitio sin supervisor, es error', () => {
+    const sinSitio = { ...completa(), guardias: [guardia(3, { tipo: 'Comodín', sitio: '' })] };
+    expect(errorDe(revisarCarga(sinSitio, ctxVacio()).validacion, 'guardias', 3, 'sitio')?.mensaje).toContain('lleva un sitio de su supervisor');
+    // Un sitio que ya existe en el sistema pero no tiene supervisor.
+    const ctx: ContextoCarga = { ...ctxVacio(), clientes: [{ id: 1, nombre: 'MG', rfc: null }], sitios: [{ id: 5, nombre: 'MG Satélite', clienteId: 1, clienteNombre: 'MG', supervisorId: null }] };
+    const sinSup = { ...vacia(), guardias: [guardia(3, { tipo: 'Comodín', sitio: 'MG Satélite' })] };
+    expect(errorDe(revisarCarga(sinSup, ctx).validacion, 'guardias', 3, 'sitio')?.mensaje).toContain('Ese sitio no tiene supervisor');
+    // El fijo, en cambio, solo recibe un aviso: queda ligado a su sitio.
+    const fijo = { ...vacia(), guardias: [guardia(3, { sitio: 'MG Satélite' })] };
+    const v = revisarCarga(fijo, ctx).validacion;
+    expect(v.hojas.guardias[0].estado).toBe('crear');
+    expect(v.hojas.guardias[0].avisos.join(' ')).toContain('no tiene supervisor');
   });
-
   it('un comodín puede tomar el supervisor de un sitio que ya existe en el sistema', () => {
     const ctx: ContextoCarga = { ...ctxVacio(), clientes: [{ id: 1, nombre: 'MG', rfc: null }], sitios: [{ id: 5, nombre: 'MG Satélite', clienteId: 1, clienteNombre: 'MG', supervisorId: 8 }], usuarios: [{ id: 8, nombre: 'Luis Mora', email: 'luis.mora@platinumagency.com.mx', rol: ROLES.SUPERVISOR, activo: true }] };
-    const datos = { ...vacia(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Satélite', supervisorComodin: '' })] };
+    const datos = { ...vacia(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Satélite' })] };
     const r = revisarCarga(datos, ctx);
     expect(r.validacion.hojas.guardias[0].estado).toBe('crear');
     expect(r.plan.guardias[0].supervisor).toEqual({ id: 8 });
   });
-
-  it('un guardia fijo con algo en la columna del comodín: se ignora y se avisa', () => {
-    const datos = { ...completa(), guardias: [guardia(3, { supervisorComodin: 'jose luis' })] };
-    const v = revisarCarga(datos, ctxVacio()).validacion;
-    expect(v.hojas.guardias[0].estado).toBe('crear');
-    expect(v.hojas.guardias[0].avisos.join(' ')).toContain('se usa el supervisor de su sitio');
-  });
-
-  it('sitios: un sitio sin supervisor es aviso, no error; la zona escrita se compara con la real', () => {
+  it('sitios: el supervisor del sitio es obligatorio; la zona escrita se compara con la real', () => {
     const zonas: ContextoCarga['zonas'] = [{ nombre: 'Zona Sur', forma: 'circulo', lat: 19.3, lng: -99.1, radioM: 2000, puntos: null }];
-    const datos = { ...completa(), sitios: [sitio(3, { supervisor: '', coordenadas: '19.3, -99.1', zona: 'Norte' })] };
+    const sin = { ...completa(), sitios: [sitio(3, { supervisor: '' })] };
+    expect(errorDe(revisarCarga(sin, ctxVacio()).validacion, 'sitios', 3, 'supervisor')?.mensaje).toContain('lleva su supervisor');
+    const datos = { ...completa(), sitios: [sitio(3, { coordenadas: '19.3, -99.1', zona: 'Norte' })] };
     const v = revisarCarga(datos, { ...ctxVacio(), zonas }).validacion;
     expect(v.hojas.sitios[0].estado).toBe('crear');
-    expect(v.hojas.sitios[0].avisos.join(' ')).toContain('Sin supervisor del sitio');
     expect(v.hojas.sitios[0].avisos.join(' ')).toContain('Dice "Norte" pero cae en Zona Sur');
   });
-
   it('el sitio de pruebas que ya existe se reconoce aunque el cliente esté sin definir', () => {
     const ctx: ContextoCarga = { ...ctxVacio(), clientes: [{ id: 1, nombre: 'Comunicalo', rfc: null }], sitios: [{ id: 5, nombre: 'Poetas Comunicalo', clienteId: 1, clienteNombre: 'Comunicalo' }] };
     const datos = { ...vacia(), sitios: [sitio(3, { cliente: '¿? Cliente de Poetas', sitio: 'Poetas Comunicalo', coordenadas: 'ya existe en el sistema', supervisor: '' })] };
@@ -223,14 +216,14 @@ describe('revisión del archivo (A-126)', () => {
     expect(v.hojas.sitios[0].estado).toBe('existe');
   });
 
-  it('guardias: tipo, teléfono, sitio de la hoja Sitios y supervisor del comodín', () => {
+  it('guardias: tipo, teléfono y sitio de la hoja Sitios (también el comodín)', () => {
     const datos = {
       ...completa(),
       guardias: [
         guardia(3, { tipo: 'Otro' }),
         guardia(4, { nombre: 'Beto Ruiz', telefono: '12', sitio: 'MG Atizapan' }),
         guardia(5, { nombre: 'Carlos Gil', sitio: 'Lugar inexistente' }),
-        guardia(6, { nombre: 'Dani Soto', tipo: 'Comodín', sitio: '', supervisorComodin: '' }),
+        guardia(6, { nombre: 'Dani Soto', tipo: 'Comodín', sitio: '' }),
         guardia(7, { nombre: 'Eva Paz', sitio: '' }),
         guardia(8, { nombre: 'Fer Gil', correo: 'fer@gmail.com' }),
       ],
@@ -241,18 +234,16 @@ describe('revisión del archivo (A-126)', () => {
     // "MG Atizapan" (sin acento) se reconoce igual.
     expect(v.hojas.guardias.find((r) => r.fila === 4)?.errores.some((e) => e.campo === 'sitio')).toBe(false);
     expect(errorDe(v, 'guardias', 5, 'sitio')?.mensaje).toContain('no está en la hoja Sitios');
-    expect(errorDe(v, 'guardias', 6, 'supervisorComodin')?.mensaje).toContain('lleva a su supervisor');
+    expect(errorDe(v, 'guardias', 6, 'sitio')?.mensaje).toContain('lleva un sitio');
     expect(errorDe(v, 'guardias', 7, 'sitio')?.mensaje).toContain('lleva su sitio');
     expect(errorDe(v, 'guardias', 8, 'correo')?.mensaje).toContain('@platinumagency.com.mx');
   });
-
-  it('si el sitio tiene errores, sus guardias también quedan bloqueados hasta corregirlo', () => {
+  it('si el sitio tiene errores, sus guardias (fijos y comodines) también quedan bloqueados hasta corregirlo', () => {
     const datos = { ...completa(), sitios: [sitio(3, { coordenadas: '' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
     expect(errorDe(v, 'guardias', 3, 'sitio')?.mensaje).toContain('tiene errores en la hoja Sitios');
-    expect(v.hojas.guardias[1].estado).toBe('crear');
+    expect(errorDe(v, 'guardias', 4, 'sitio')?.mensaje).toContain('tiene errores en la hoja Sitios');
   });
-
   it('un guardia repetido en otra fila es aviso: su otro sitio se asigna con turno en la app', () => {
     const datos = { ...completa(), guardias: [guardia(3), guardia(4, { sitio: 'MG Atizapán' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
@@ -368,12 +359,11 @@ describe('carga masiva: API (A-126)', () => {
   it('solo carga lo válido: las filas con error se quedan fuera y lo que depende de ellas también', async () => {
     const datos = { ...completa(), sitios: [sitio(3, { coordenadas: '' })] };
     const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
-    expect(r.body.data.creados).toEqual({ clientes: 1, supervisores: 1, sitios: 0, guardias: 1 });
+    expect(r.body.data.creados).toEqual({ clientes: 1, supervisores: 1, sitios: 0, guardias: 0 });
     expect(repo.creados.some((c) => c.tipo === 'sitio')).toBe(false);
   });
-
   it('carga a un comodín con el supervisor de su sitio', async () => {
-    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
+    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán' })] };
     const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
     expect(r.body.data.creados.guardias).toBe(1);
     const sup = repo.creados.find((c) => c.tipo === 'usuario' && (c.datos as { rol: string }).rol === 'supervisor')!;
