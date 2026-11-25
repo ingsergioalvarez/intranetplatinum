@@ -1,10 +1,15 @@
 import {
+  DOMINIO_CORREO_EMPRESA,
   MAX_ACCESOS_CLIENTE,
+  MENSAJE_CORREO_DE_EMPRESA,
   MENSAJE_TELEFONO_OBLIGATORIO,
   ROLES,
   ROLES_CON_TELEFONO,
+  esCorreoDeEmpresa,
+  llevaCorreoDeEmpresa,
   textoMotivoCambioSitio,
   type Paginated,
+  type Rol,
   type Usuario,
   type UsuarioConPassword,
   type UsuarioCreate,
@@ -28,10 +33,6 @@ import type { AsignacionDelGuardia, GuardiaSitioPuerto, SitioParaGuardia, Superv
 import { sinSitios } from './guardia-sitio';
 import type { UsuariosRepository } from './usuarios.repository';
 
-const correoDuplicado = () =>
-  HttpError.conflict('Ya existe un usuario con este correo', [
-    { path: 'email', message: 'Ya existe un usuario con este correo' },
-  ]);
 
 const invalido = (path: string, message: string) => HttpError.badRequest('Datos inválidos', [{ path, message }]);
 
@@ -51,6 +52,25 @@ export class UsuariosService extends BaseService {
     private readonly sitios: GuardiaSitioPuerto = sinSitios,
   ) {
     super();
+  }
+
+  /**
+   * Error de correo repetido. En el correo de la empresa (A-128) propone el siguiente libre con número
+   * (`juan.perez2@…`), para no quedarse sin saber qué poner.
+   */
+  private async correoDuplicado(email: string, rol: Rol) {
+    let mensaje = 'Ya existe un usuario con este correo';
+    if (llevaCorreoDeEmpresa(rol) && esCorreoDeEmpresa(email)) {
+      const base = email.split('@')[0].replace(/\d+$/, '');
+      for (let i = 2; i <= 30; i++) {
+        const candidato = `${base}${i}@${DOMINIO_CORREO_EMPRESA}`;
+        if (!(await this.repo.findByEmail(candidato))) {
+          mensaje = `${mensaje}. Prueba con ${candidato}`;
+          break;
+        }
+      }
+    }
+    return HttpError.conflict(mensaje, [{ path: 'email', message: mensaje }]);
   }
 
   // ---------- Guardia con sitio y comodín (A-127) ----------
@@ -142,7 +162,7 @@ export class UsuariosService extends BaseService {
       ]);
     }
     this.exigirSuperAdminParaAdmin(data.rol, actor);
-    if (await this.repo.findByEmail(data.email)) throw correoDuplicado();
+    if (await this.repo.findByEmail(data.email)) throw await this.correoDuplicado(data.email, data.rol);
 
     // Guardia: fijo con su sitio (obligatorio) o comodín con su supervisor (A-127).
     const { sitioId, esComodin, supervisorId, ...resto } = data;
@@ -203,8 +223,12 @@ export class UsuariosService extends BaseService {
     }
 
     if (data.email && data.email !== actual.email) {
+      // El personal de la empresa lleva correo de su dominio (A-128); a quien ya existía con otro correo solo se le exige
+      // si se lo cambian.
+      const rolDelCorreo = data.rol ?? actual.rol;
+      if (llevaCorreoDeEmpresa(rolDelCorreo) && !esCorreoDeEmpresa(data.email)) throw invalido('email', MENSAJE_CORREO_DE_EMPRESA);
       const otro = await this.repo.findByEmail(data.email);
-      if (otro && otro.id !== id) throw correoDuplicado();
+      if (otro && otro.id !== id) throw await this.correoDuplicado(data.email, rolDelCorreo);
     }
     if (data.rol && data.rol !== actual.rol) {
       if (id === ctx.actorId) throw HttpError.badRequest('No puedes cambiar tu propio rol');

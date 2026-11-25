@@ -15,6 +15,8 @@ Cuando abres la app entras directo al **Checador**. Abajo tienes cuatro pestaña
 
 Arriba están la **campanita** (avisos), el **signo de interrogación** (ayuda: este manual) y el icono de **usuario**, que abre un menú con tu nombre, **"Acceso rápido (PIN)"**, **"Cambiar contraseña"** y **"Cerrar sesión"**. Y siempre a la vista, abajo a la derecha, el botón rojo **SOS**.
 
+**Para entrar:** escribe tu correo de la empresa y tu contraseña. En el correo **basta con la parte de antes de la arroba**: por ejemplo, `juan.perez` (la app agrega `@platinumagency.com.mx`). Si tu correo es de otro tipo (uno anterior), escríbelo completo.
+
 **El orden de tu día es siempre el mismo:**
 
 > **Entrada → Salir a comer → Regresar de comer → Salida**

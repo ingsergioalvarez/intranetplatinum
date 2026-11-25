@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MENSAJE_CORREO_DE_EMPRESA, esCorreoDeEmpresa, llevaCorreoDeEmpresa } from '../constants/correo';
 import { ROLES, type Rol } from '../constants/roles';
 import { paginationQuerySchema } from './pagination';
 import { telefonoOpcional } from './comunes';
@@ -42,7 +43,25 @@ const usuarioBaseSchema = z.object({
   supervisorId: idOpcional,
 });
 
-export const usuarioCreateSchema = usuarioBaseSchema.superRefine((v, ctx) => {
+/**
+ * Alta de usuario. El personal de la empresa lleva correo de su dominio (A-128); los clientes se dan de alta desde sus
+ * contactos, no aquí.
+ */
+export const usuarioCreateSchema = usuarioBaseSchema
+  .superRefine((v, ctx) => {
+    if (llevaCorreoDeEmpresa(v.rol) && !esCorreoDeEmpresa(v.email)) {
+      ctx.addIssue({ code: 'custom', path: ['email'], message: MENSAJE_CORREO_DE_EMPRESA });
+    }
+  })
+  .superRefine(reglasDelUsuario);
+
+/**
+ * Las mismas reglas sin exigir el dominio de la empresa: para editar a quien ya existía con otro correo y no se le toca
+ * (el servidor solo exige el dominio cuando cambia el correo).
+ */
+export const usuarioCreateSinDominioSchema = usuarioBaseSchema.superRefine(reglasDelUsuario);
+
+function reglasDelUsuario(v: z.infer<typeof usuarioBaseSchema>, ctx: z.RefinementCtx) {
   if (ROLES_CON_TELEFONO.includes(v.rol) && !v.telefono) {
     ctx.addIssue({ code: 'custom', path: ['telefono'], message: MENSAJE_TELEFONO_OBLIGATORIO });
   }
@@ -56,7 +75,7 @@ export const usuarioCreateSchema = usuarioBaseSchema.superRefine((v, ctx) => {
   } else if (v.sitioId || v.esComodin || v.supervisorId) {
     ctx.addIssue({ code: 'custom', path: ['rol'], message: 'Solo los guardias llevan sitio o supervisor' });
   }
-});
+}
 
 export type UsuarioCreate = z.infer<typeof usuarioCreateSchema>;
 

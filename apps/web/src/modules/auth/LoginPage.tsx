@@ -366,16 +366,16 @@ export function LoginPage() {
             </div>
           </div>
         ) : (
-          <FormField label="Correo" error={fieldErrors.email}>
+          <FormField label="Correo" error={fieldErrors.email} hint="Si eres de la empresa, basta con la parte de antes de la arroba (por ejemplo, juan.perez).">
             <Input
-              type="email"
+              type="text"
               name="email"
               inputMode="email"
               autoComplete="username"
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="tu@correo.com"
+              placeholder="nombre.apellido"
               value={form.email}
               onChange={onChange('email')}
               autoFocus

@@ -268,7 +268,7 @@ describe('POST /api/usuarios (F1-08)', () => {
   it('crea con contraseña temporal que cumple la regla y lo audita', async () => {
     const res = await como(ADMIN).post('/', {
       nombre: '  Nora Nueva ',
-      email: 'NORA@Platinum.local',
+      email: 'NORA@PlatinumAgency.com.mx',
       telefono: '5559998888',
       rol: 'guardia',
       sitioId: 50,
@@ -276,7 +276,7 @@ describe('POST /api/usuarios (F1-08)', () => {
     expect(res.status).toBe(201);
     expect(res.body.data.usuario).toMatchObject({
       nombre: 'Nora Nueva',
-      email: 'nora@platinum.local',
+      email: 'nora@platinumagency.com.mx',
       telefono: '5559998888',
       telefonoPersonal: null,
       debeCambiarPassword: true,
@@ -292,30 +292,30 @@ describe('POST /api/usuarios (F1-08)', () => {
     });
   });
 
-  it('rechaza correo duplicado (incluye usuarios de baja) con error en el campo', async () => {
+  it('rechaza correo duplicado (incluye usuarios de baja) con error en el campo y propone el siguiente libre', async () => {
+    repo.filas.push(semilla(9, ROLES.GUARDIA, { email: 'dup@platinumagency.com.mx', deletedAt: new Date().toISOString(), activo: false }));
     const res = await como(ADMIN).post('/', {
       nombre: 'Otra Persona',
-      email: 'u4@platinum.local',
+      email: 'dup@platinumagency.com.mx',
       telefono: '5550001111',
       rol: 'guardia',
       sitioId: 50,
     });
     expect(res.status).toBe(409);
-    expect(res.body.error.details).toEqual([
-      { path: 'email', message: 'Ya existe un usuario con este correo' },
-    ]);
+    const mensaje = 'Ya existe un usuario con este correo. Prueba con dup2@platinumagency.com.mx';
+    expect(res.body.error.details).toEqual([{ path: 'email', message: mensaje }]);
   });
 
   it('guardia y supervisor deben tener teléfono de contacto; el admin no; el personal es opcional (A-60)', async () => {
     for (const rol of ['guardia', 'supervisor']) {
-      const res = await como(ADMIN).post('/', { nombre: 'Sin Teléfono', email: `${rol}@x.mx`, rol, ...(rol === 'guardia' && { sitioId: 50 }) });
+      const res = await como(ADMIN).post('/', { nombre: 'Sin Teléfono', email: `${rol}@platinumagency.com.mx`, rol, ...(rol === 'guardia' && { sitioId: 50 }) });
       expect(res.status).toBe(400);
       expect(res.body.error.details[0]).toMatchObject({ path: 'telefono' });
     }
-    expect((await como(ADMIN).post('/', { nombre: 'Otro Admin', email: 'adm@x.mx', rol: 'admin' })).status).toBe(201);
+    expect((await como(ADMIN).post('/', { nombre: 'Otro Admin', email: 'adm@platinumagency.com.mx', rol: 'admin' })).status).toBe(201);
     const ok = await como(ADMIN).post('/', {
       nombre: 'Con Personal',
-      email: 'cp@x.mx',
+      email: 'cp@platinumagency.com.mx',
       rol: 'guardia',
       sitioId: 50,
       telefono: '5550001111',
@@ -379,7 +379,8 @@ describe('PATCH /api/usuarios/:id', () => {
   });
 
   it('rechaza correo de otro usuario', async () => {
-    expect((await como(ADMIN).patch('/3', { email: 'u2@platinum.local' })).status).toBe(409);
+    repo.filas[1].email = 'u2@platinumagency.com.mx';
+    expect((await como(ADMIN).patch('/3', { email: 'u2@platinumagency.com.mx' })).status).toBe(409);
   });
 });
 
@@ -490,7 +491,7 @@ describe('carteras de admin (A-65)', () => {
   });
 
   it('lo que crea un admin queda a su nombre; el otro admin no lo ve', async () => {
-    const res = await como(A).post('/', { nombre: 'Nuevo Guardia A', email: 'nga@x.mx', telefono: '5551112222', rol: 'guardia', sitioId: 51 });
+    const res = await como(A).post('/', { nombre: 'Nuevo Guardia A', email: 'nga@platinumagency.com.mx', telefono: '5551112222', rol: 'guardia', sitioId: 51 });
     expect(res.status).toBe(201);
     expect(res.body.data.usuario.propietario).toEqual({ id: 10, nombre: 'Admin A' });
     expect(nombres(await como(A).get('/'))).toContain('Nuevo Guardia A');
@@ -498,7 +499,7 @@ describe('carteras de admin (A-65)', () => {
   });
 
   it('solo el super admin crea o cambia administradores', async () => {
-    const nuevo = { nombre: 'Otro Admin', email: 'oa@x.mx', rol: 'admin' };
+    const nuevo = { nombre: 'Otro Admin', email: 'oa@platinumagency.com.mx', rol: 'admin' };
     expect((await como(A).post('/', nuevo)).status).toBe(403);
     expect((await como(ADMIN).post('/', nuevo)).status).toBe(201);
     // Subir a alguien de su cartera a admin tampoco.
@@ -620,7 +621,7 @@ describe('guardia con sitio y comodín (A-127)', () => {
   const B = tokenDe(11, ROLES.ADMIN);
   const SUP_A = tokenDe(20, ROLES.SUPERVISOR, { propietarioId: 10 });
   const dueno = (id: number) => ({ id, nombre: `Usuario ${id}` });
-  const guardia = (extra: object = {}) => ({ nombre: 'Juan Pérez', email: 'juan@x.mx', telefono: '5511111111', rol: 'guardia', ...extra });
+  const guardia = (extra: object = {}) => ({ nombre: 'Juan Pérez', email: 'juan@platinumagency.com.mx', telefono: '5511111111', rol: 'guardia', ...extra });
 
   beforeEach(() => {
     repo.filas.push(
@@ -679,7 +680,7 @@ describe('guardia con sitio y comodín (A-127)', () => {
   });
 
   it('solo los guardias llevan sitio o supervisor', async () => {
-    const r = await como(A).post('/', { nombre: 'Otra Sup', email: 'os@x.mx', telefono: '5522222222', rol: 'supervisor', sitioId: 51 });
+    const r = await como(A).post('/', { nombre: 'Otra Sup', email: 'os@platinumagency.com.mx', telefono: '5522222222', rol: 'supervisor', sitioId: 51 });
     expect(r.status).toBe(400);
     expect(r.body.error.details[0].path).toBe('rol');
   });
@@ -756,5 +757,57 @@ describe('guardia con sitio y comodín (A-127)', () => {
 
   it('un supervisor sin permiso de crear usuarios no puede registrar guardias', async () => {
     expect((await como(SUP_A).post('/', guardia({ sitioId: 51 }))).status).toBe(403);
+  });
+});
+
+// ---------- Correo de la empresa (A-128) ----------
+describe('correo de la empresa (A-128)', () => {
+  const A = tokenDe(10, ROLES.ADMIN);
+  const nuevo = (rol: string, email: string, extra: object = {}) => ({ nombre: 'Persona Nueva', email, telefono: '5511111111', rol, ...extra });
+
+  beforeEach(() => {
+    repo.filas.push(semilla(10, ROLES.ADMIN, { nombre: 'Admin A', propietario: { id: 1, nombre: 'Usuario 1' } }));
+  });
+
+  it('el personal de la empresa lleva correo del dominio: guardia, supervisor, administrador y C2', async () => {
+    const casos: [string, object][] = [['guardia', { sitioId: 50 }], ['supervisor', {}], ['admin', {}], ['c2', {}]];
+    for (const [rol, extra] of casos) {
+      const mal = await como(ADMIN).post('/', nuevo(rol, `${rol}@gmail.com`, extra));
+      expect(mal.status).toBe(400);
+      expect(mal.body.error.details[0]).toEqual({ path: 'email', message: 'El correo debe ser de la empresa (@platinumagency.com.mx)' });
+      const bien = await como(ADMIN).post('/', nuevo(rol, `${rol}@PlatinumAgency.com.mx`, extra));
+      expect(bien.status).toBe(201);
+      expect(bien.body.data.usuario.email).toBe(`${rol}@platinumagency.com.mx`);
+    }
+  });
+
+  it('un cliente conserva su correo normal (no se da de alta desde aquí, pero la regla no lo toca)', async () => {
+    const r = await como(ADMIN).post('/', nuevo('cliente', 'ana@cliente.mx'));
+    expect(r.status).toBe(400);
+    expect(r.body.error.details[0].path).toBe('rol');
+  });
+
+  it('quien ya existía con otro correo se edita sin que se lo exijan', async () => {
+    const r = await como(ADMIN).patch('/3', { nombre: 'Gabriel G.' });
+    expect(r.status).toBe(200);
+    expect(repo.filas[2].email).toBe('u3@platinum.local');
+    // Mandar el mismo correo de siempre tampoco cambia nada.
+    expect((await como(ADMIN).patch('/3', { email: 'u3@platinum.local', nombre: 'Gabriel H.' })).status).toBe(200);
+  });
+
+  it('al cambiarle el correo sí se exige el dominio de la empresa', async () => {
+    const mal = await como(ADMIN).patch('/3', { email: 'gabriel@gmail.com' });
+    expect(mal.status).toBe(400);
+    expect(mal.body.error.details).toEqual([{ path: 'email', message: 'El correo debe ser de la empresa (@platinumagency.com.mx)' }]);
+    const bien = await como(ADMIN).patch('/3', { email: 'gabriel.guardia@platinumagency.com.mx' });
+    expect(bien.status).toBe(200);
+    expect(bien.body.data.email).toBe('gabriel.guardia@platinumagency.com.mx');
+  });
+
+  it('un correo repetido propone el siguiente libre, saltándose los que ya están', async () => {
+    repo.filas.push(semilla(11, ROLES.SUPERVISOR, { email: 'luis.mora@platinumagency.com.mx' }), semilla(12, ROLES.SUPERVISOR, { email: 'luis.mora2@platinumagency.com.mx' }));
+    const r = await como(A).post('/', nuevo('supervisor', 'luis.mora@platinumagency.com.mx'));
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toContain('Prueba con luis.mora3@platinumagency.com.mx');
   });
 });

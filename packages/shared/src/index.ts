@@ -1,4 +1,5 @@
 export * from './constants/roles';
+export * from './constants/correo';
 export * from './constants/permisos';
 export * from './constants/reportes';
 export * from './constants/tips';

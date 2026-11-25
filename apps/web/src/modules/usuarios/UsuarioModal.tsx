@@ -8,7 +8,11 @@ import {
   PERMISOS,
   ROL_DESCRIPCIONES,
   ROLES,
+  correoDeEmpresaDeNombre,
+  esCorreoDeEmpresa,
+  llevaCorreoDeEmpresa,
   usuarioCreateSchema,
+  usuarioCreateSinDominioSchema,
   type Rol,
   type Usuario,
   type UsuarioConPassword,
@@ -20,6 +24,7 @@ import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
 import { formatFechaHora } from '../../core/format/fechas';
 import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, TelefonoInput, toast } from '../../components/ui';
+import { CorreoEmpresaInput } from './CorreoEmpresaInput';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
 import { sitiosService } from '../clientes/clientes.service';
@@ -91,6 +96,8 @@ export function UsuarioModal({
     motivoSitioTexto: '',
   };
   const [form, setForm] = useState<Campos>(inicial);
+  /** Correo de la empresa (A-128): se llena solo con el nombre hasta que alguien edita su parte. */
+  const [correoManual, setCorreoManual] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
   /** Antes de dar de baja a un admin, el super admin pasa su cartera a otro (A-65). */
@@ -138,6 +145,16 @@ export function UsuarioModal({
   const teniaTurno = !esNuevo && usuario?.rol === ROLES.GUARDIA && !!usuario.sitio && usuario.pendienteDeTurno === false;
   const cambiaDeSitio = esGuardia && !!usuario?.sitio && (esComodin || form.sitioId !== String(usuario.sitio.id));
   const pideMotivo = teniaTurno && cambiaDeSitio;
+
+  // Correo de la empresa (A-128): el personal lo lleva con el dominio fijo; quien ya existía con otro correo lo conserva en un
+  // campo normal y, si lo cambia, debe pasar al dominio de la empresa.
+  const correoDeEmpresa = !deCliente && (esNuevo || (llevaCorreoDeEmpresa(form.rol) && (!usuario?.email || esCorreoDeEmpresa(usuario.email))));
+  const cambiaCorreo = !esNuevo && form.email !== usuario?.email;
+  const alEscribirNombre = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nombre = e.target.value;
+    setForm((f) => ({ ...f, nombre, ...(esNuevo && !correoManual && { email: correoDeEmpresaDeNombre(nombre) }) }));
+    setFieldErrors((errs) => ({ ...errs, nombre: undefined, ...(esNuevo && !correoManual && { email: undefined }) }));
+  };
 
   const refrescar = () => qc.invalidateQueries({ queryKey: usuariosService.keys.all });
 
@@ -219,7 +236,9 @@ export function UsuarioModal({
     const { tipoGuardia: _t, sitioId: _s, supervisorId: _v, motivoSitio, motivoSitioTexto, ...basicos } = form;
     // Un guardia que ya existía sin sitio se puede editar sin obligarlo a tenerlo todavía.
     const legadoSinSitio = !esNuevo && guardia && !comodin && !usuario?.sitio && !form.sitioId;
-    const parsed = usuarioCreateSchema.safeParse({ ...basicos, ...ubicacion, ...(legadoSinSitio && { sitioId: 1 }) });
+    // A quien ya existía con otro correo y no se le toca, no se le exige el dominio de la empresa.
+    const esquema = esNuevo || cambiaCorreo ? usuarioCreateSchema : usuarioCreateSinDominioSchema;
+    const parsed = esquema.safeParse({ ...basicos, ...ubicacion, ...(legadoSinSitio && { sitioId: 1 }) });
     if (!parsed.success) return setFieldErrors(erroresDeCampos(parsed.error));
     if (pideMotivo) {
       if (!motivoSitio) return setFieldErrors((errs) => ({ ...errs, motivoSitio: 'Indica el motivo del cambio de sitio' }));
@@ -294,22 +313,49 @@ export function UsuarioModal({
           <FormField label="Nombre completo" required error={fieldErrors.nombre}>
             <Input
               value={form.nombre}
-              onChange={onChange('nombre')}
+              onChange={alEscribirNombre}
               autoComplete="off"
               disabled={!puedeEditar || deCliente}
               autoFocus={esNuevo}
             />
           </FormField>
-          <FormField label="Correo" required error={fieldErrors.email}>
-            <Input
-              type="email"
-              inputMode="email"
-              autoCapitalize="none"
-              autoComplete="off"
-              value={form.email}
-              onChange={onChange('email')}
-              disabled={!puedeEditar || deCliente}
-            />
+          <FormField
+            label="Correo"
+            required
+            error={fieldErrors.email}
+            hint={
+              correoDeEmpresa
+                ? cambiaCorreo
+                  ? 'Al guardar, esta persona entrará con el correo nuevo.'
+                  : 'Se llena solo con el nombre; puedes editar la parte de antes de la arroba.'
+                : cambiaCorreo
+                  ? 'Si lo cambias, debe ser de la empresa y la persona entrará con el correo nuevo.'
+                  : usuario && !deCliente
+                    ? 'Es su correo anterior. Si lo cambias, debe ser de la empresa.'
+                    : undefined
+            }
+          >
+            {correoDeEmpresa ? (
+              <CorreoEmpresaInput
+                value={form.email}
+                onChange={(email) => {
+                  setCorreoManual(true);
+                  setForm((f) => ({ ...f, email }));
+                  setFieldErrors((errs) => ({ ...errs, email: undefined }));
+                }}
+                disabled={!puedeEditar}
+              />
+            ) : (
+              <Input
+                type="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoComplete="off"
+                value={form.email}
+                onChange={onChange('email')}
+                disabled={!puedeEditar || deCliente}
+              />
+            )}
           </FormField>
           <div className="grid gap-4 md:grid-cols-2">
             <FormField

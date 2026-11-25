@@ -50,7 +50,7 @@ Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
 1. En **Usuarios** toca **"Nuevo usuario"**.
 2. Llena:
    - **"Nombre completo"** (obligatorio).
-   - **"Correo"** (obligatorio). Con ese correo entrará. Si ya existe, la app avisa: *"Ya existe un usuario con este correo"* (aunque esa persona esté de baja).
+   - **"Correo"** (obligatorio). Con ese correo entrará. **El personal de la empresa** (guardias, supervisores, administradores y operadores C2) **lleva correo de la empresa**: el dominio `@platinumagency.com.mx` queda fijo y la parte de antes de la arroba **se llena sola** con el nombre (primer nombre y apellido paterno, sin acentos: *Juan Pérez López* → `juan.perez`). Puedes **editar esa parte** si el nombre es compuesto o si ya existe. Si ya existe, la app avisa *"Ya existe un usuario con este correo"* (aunque esa persona esté de baja) y **propone el siguiente libre** (`juan.perez2`). Un correo de otro dominio se rechaza.
    - **"Teléfono de contacto"**: es **obligatorio para guardias y supervisores**. Puede ser el de la empresa.
    - **"Rol"**: *Supervisor, Guardia, Cliente* u *Operador C2*. (*Administrador* solo lo ofrece el super administrador.)
    - **"Teléfono personal (opcional)"**: si lo tiene, es el que se marca primero en una emergencia.
@@ -74,6 +74,7 @@ Quien tú das de alta **queda en tu cartera**. Si das de alta a un supervisor, �
 
 Toca la fila de la persona. Se abre su ventana con los mismos campos del alta y una sección **"Cuenta"** (estado, último acceso y fecha de baja si aplica).
 
+- **Correo:** quien ya existía **conserva el suyo** y no se le exige el dominio de la empresa mientras no lo cambies. Si se lo cambias, debe ser `@platinumagency.com.mx` y la ventana avisa que **entrará con el correo nuevo**. Los clientes y sus contactos siguen con su correo propio.
 - Cambia lo que necesites y toca **"Guardar cambios"** (se activa cuando algo cambió). Verás **"Cambios guardados"**.
 - **No puedes cambiar tu propio rol.**
 - Un guardia o supervisor **no puede quedarse sin teléfono de contacto**.

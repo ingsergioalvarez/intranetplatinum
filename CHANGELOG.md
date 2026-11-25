@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-25 #98 — Correo de la empresa (A-128)
+
+- Añadido: **correo de la empresa** `@platinumagency.com.mx` para el personal (guardias, supervisores, administradores y operadores C2). Al crear a alguien en Usuarios, el dominio queda fijo y la parte de antes de la arroba **se llena sola** con el nombre (primer nombre y apellido paterno, sin acentos ni ñ); se puede **editar** para nombres compuestos. **Se exige el dominio** al crear y al cambiar el correo (la API rechaza otro). Un correo repetido **propone el siguiente libre** (`juan.perez2`).
+- Las cuentas que ya existen **conservan su correo**: solo se les exige el dominio si se lo cambian (la ventana avisa que entrarán con el correo nuevo). Los clientes y sus contactos siguen con su correo propio.
+- **Login:** acepta solo la parte de antes de la arroba (`juan.perez`) y agrega el dominio; el correo completo sigue funcionando.
+- Cambiado: el Excel de carga (`...-v2b.xlsx`) usa el dominio nuevo en la fórmula del correo, los ejemplos y las instrucciones.
+- Interno: constantes y reglas en `@platinum/shared` (`DOMINIO_CORREO_EMPRESA`, `correoLocalDeNombre`, `esCorreoDeEmpresa`, `completarCorreoDeEmpresa`), `CorreoEmpresaInput` en el formulario. Sin migración ni seed. 10 pruebas nuevas; las pruebas que creaban usuarios ahora usan el dominio.
+- Pendiente: **A-129**, número de colaborador (en espera). La carga masiva (A-126) generará el correo con la misma regla.
+
 ### Sesión 2026-11-25 #97 — Guardia con sitio y comodín (A-127)
 
 - Añadido: un **guardia pertenece a su sitio antes de tener turno**. Al registrar un guardia en Usuarios se elige **"Guardia fijo"** (con su **sitio**, obligatorio) o **"Guardia comodín"** (con su **supervisor**, sin sitio fijo). El sitio es el de la cartera de quien lo registra y no puede estar dado de baja.
@@ -13,6 +22,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Cambiado: el supervisor **ve a los guardias de sus sitios y a sus comodines** aunque no tengan turno (`alcance`).
 - Un guardia fijo puede seguir teniendo asignaciones en otros sitios; el campo "sitio" es el principal.
 - Interno: migración `20261125000000_guardia_sitio_comodin` (escrita a mano, **sin probar contra una base de datos**; llena el sitio de los guardias existentes con su asignación vigente), campos `sitio_id`, `es_comodin` y `supervisor_id` en `usuarios`, `GET /api/sitios/opciones` y `GET /api/sitios/:id/pendientes`. Sin seed. 17 pruebas nuevas; las pruebas de usuarios y teléfonos que creaban guardias ahora llevan sitio.
+- Añadido (A-125 v2): **Excel de carga, versión 2** en `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx` (ajustada: sin administrador dueño, correo y teléfono de la empresa obligatorios con teléfono personal opcional, y las hojas en orden Instrucciones, Clientes, Administradores y supervisores, Sitios, Guardias; el correo de supervisores y guardias se llena solo con `nombre.apellido@platinum.com`): hojas Instrucciones, **Clientes** (una fila por cliente; contacto obligatorio; RFC, giro, dirección fiscal, teléfono y correo opcionales), **Sitios** (una fila por sitio con 24 sitios pre-llenados, supervisor, coordenadas obligatorias y dirección en campos opcionales), **Administradores y supervisores** y **Guardias** (fijo con su sitio, o comodín con su supervisor; sin turno). La v1 se conserva.
 - Pendiente (fuera de alcance): cómo se mueve el comodín entre sitios, el Excel de carga (A-125 v2) y la pantalla "Cargar datos" (A-126).
 
 ### Sesión 2026-11-25 #96 — Excel de clientes y sitios por zona (A-121)

@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import type { Permiso } from '../constants/permisos';
+import { completarCorreoDeEmpresa } from '../constants/correo';
 import type { Rol } from '../constants/roles';
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido')),
+  // Se puede escribir solo la parte antes de la arroba (`juan.perez`): se completa con el dominio de la empresa (A-128).
+  email: z.string().trim().toLowerCase().transform(completarCorreoDeEmpresa).pipe(z.email('Correo inválido')),
   password: z.string().min(1, 'Escribe tu contraseña').max(200),
   /** Clave de este celular si ya tiene perfil rápido guardado (A-40, solo guardias). */
   dispositivoToken: z.string().max(200).optional(),

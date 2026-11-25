@@ -301,7 +301,7 @@ describe('POST /api/auth/login', () => {
   });
 
   it('valida el body (correo inválido → 400)', async () => {
-    const res = await login('no-es-correo');
+    const res = await login('correo@invalido');
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
