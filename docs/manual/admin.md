@@ -422,17 +422,18 @@ Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renuev
 Solo el super administrador ve **"Cargar datos"** (menú, grupo **Administración**, junto a Roles y permisos). Sirve para dar de alta de una vez los **clientes, sus sitios, los supervisores y los guardias** que los supervisores y administradores llenaron en el **Excel de carga**. No cambia nada hasta que tú confirmas.
 
 1. **Paso 1 · Sube el archivo.** Toca **"Elegir archivo…"**, escoge el Excel y el **administrador dueño** de todo lo que se cargue. Toca **"Revisar archivo"**.
-2. **Paso 2 · Revisa y corrige.** El archivo se muestra **como tabla**, con una pestaña por hoja (Clientes, Administradores y supervisores, Sitios, Guardias) y su número de errores. Cada fila dice qué pasará:
-   - **Se crea** (verde): es válida.
-   - **Ya existe** (gris): ya está en el sistema; no se toca ni se duplica.
-   - **Se omite** (ámbar): por ejemplo, un guardia repetido en otra fila; su otro sitio se asigna después con su turno.
-   - **Error** (rojo): no se carga hasta corregirla.
+2. **Paso 2 · Revisa y corrige.** El archivo se muestra **como una tabla**, igual que en Excel (con cuadrícula), con una pestaña por hoja (Clientes, Administradores y supervisores, Sitios, Guardias) y su número de errores. La tabla ocupa todo el ancho de la pantalla, el título se queda fijo al bajar y a la izquierda siempre ves el **número de fila**, un **ícono de estado** y el **bote de basura** para quitar la fila. El ícono dice qué pasará:
+   - **✔ verde:** se crea.
+   - **⊘ gris:** ya existe en el sistema; no se toca ni se duplica.
+   - **⚠ ámbar:** se omite (por ejemplo, un guardia repetido en otra fila; su otro sitio se asigna después con su turno).
+   - **✖ rojo:** tiene un error y no se carga hasta corregirla.
 
-   **Las celdas con problema salen en rojo** y debajo de la fila dice por qué. Cuando hay una sugerencia, aparece **«Usar …»** (por ejemplo, el nombre bien escrito de un supervisor o las coordenadas invertidas): tócala y se aplica. También puedes **escribir directamente en cualquier celda**: se revisa de nuevo solo, un momento después. El botón del bote de basura **quita la fila**. **"Solo con error"** deja a la vista únicamente lo que falta arreglar.
+   **Las celdas con problema salen en rojo.** Al final de cada fila, la columna **"Qué corregir"** dice el primer problema (o cuántos más hay). Al tocar una celda, la **barra de abajo de la tabla** (como la barra de fórmulas de Excel) muestra todo lo de esa fila: los errores, las observaciones y a qué queda ligado un guardia. Si hay una sugerencia, aparece **«Usar …»** (por ejemplo, el nombre bien escrito de un supervisor o las coordenadas invertidas): tócala y se aplica.
+   - **Se corrige ahí mismo:** haz clic en cualquier celda y escribe; se revisa de nuevo sola un momento después. **Tab** pasa a la celda de al lado; **Enter** o la **flecha ↓** bajan a la misma columna de la fila siguiente (**Shift+Enter** o **↑**, a la anterior).
+   - **"Siguiente error" y "Error anterior"** saltan de una celda en rojo a la siguiente, aunque esté en otra hoja. **"Solo con error"** deja a la vista únicamente las filas que faltan por arreglar.
    - Las **coordenadas** de cada sitio son obligatorias y deben estar en México. La zona que escribieron es solo de referencia: si no coincide con la real, sale un aviso.
-   - Todo guardia lleva un **sitio**. El **comodín** pone uno de los sitios de su supervisor y toma a ese supervisor (no se queda en el sitio); la fila lo avisa. El supervisor de cada sitio es obligatorio en la hoja Sitios.
-   - Cada **guardia** muestra a qué queda ligado (su sitio y el cliente, o su supervisor si es comodín). Si su sitio no tiene supervisor, avisa que nadie de supervisión lo verá todavía.
-   - El **correo** de supervisores y guardias se arma con la regla de la empresa (`nombre.apellido@platinumagency.com.mx`, con número si ya existe); sale en gris en la celda y puedes escribir otro.
+   - Cada **guardia** muestra a qué queda ligado (su sitio y el cliente, o su supervisor si es comodín). Todo guardia lleva un **sitio**: el comodín pone uno de los sitios de su supervisor y toma a ese supervisor (no se queda en el sitio). El supervisor de cada sitio es obligatorio en la hoja Sitios.
+   - El **correo** de supervisores y guardias se arma con la regla de la empresa (`nombre.apellido@platinumagency.com.mx`, con número si ya existe); sale en gris dentro de la celda y puedes escribir otro.
 3. **Paso 3 · Cargar.** **"Cargar N filas válidas"** crea, en este orden: clientes (con su contacto principal, **sin acceso a la intranet**), administradores y supervisores, sitios (cada uno con su puesto **"General" sin horario**) y guardias (el fijo con su sitio, el comodín con su supervisor; **sin turno**). Lo que tiene error no se carga, y lo que depende de ello tampoco.
 
 **Al terminar:**

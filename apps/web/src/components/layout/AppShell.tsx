@@ -626,6 +626,8 @@ export function AppShell() {
   // Supervisores y administradores envían sus checadas en zonas guardadas sin conexión (A-119a).
   useSincronizacionZona(user && hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA) ? user.id : undefined);
   const reducida = useBarraLateral((s) => s.reducida);
+  // Pantallas con una tabla ancha (Cargar datos) usan todo el ancho disponible.
+  const anchoCompleto = useLocation().pathname === '/cargar-datos';
   // Para decir, en cada sección, qué avisos explican su burbuja roja (A-85).
   const rutasMenu = useMenu().todos.map((i) => i.to);
   return (
@@ -634,7 +636,7 @@ export function AppShell() {
       <div className={cn('flex min-w-0 flex-1 flex-col transition-[padding] duration-200', reducida ? 'md:pl-16' : 'md:pl-64')}>
         <Topbar />
         <main className="flex-1 px-4 pb-24 pt-4 md:px-8 md:pb-8 md:pt-8">
-          <div className="mx-auto max-w-6xl">
+          <div className={cn('mx-auto', anchoCompleto ? 'max-w-none' : 'max-w-6xl')}>
             <AvisoPin />
             <FranjaAvisos rutas={rutasMenu} />
             {user?.rol === 'c2' && <EstadoSala />}

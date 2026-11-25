@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleCheck, Download, FileSpreadsheet, TriangleAlert, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleCheck, Download, FileSpreadsheet, TriangleAlert, Upload } from 'lucide-react';
 import {
+  COLUMNAS_CARGA,
   HOJAS_CARGA,
   HOJA_CARGA_NOMBRE,
   type DatosCarga,
@@ -16,7 +17,7 @@ import { useAuthStore } from '../../core/auth/authStore';
 import { useDebounced } from '../../core/hooks/useDebounced';
 import { usuariosService } from '../usuarios/usuarios.service';
 import { cargaService, descargarArchivo } from './carga.service';
-import { TablaCarga } from './TablaCarga';
+import { DetalleCarga, TablaCarga, type CeldaCarga } from './TablaCarga';
 
 type Paso = 'subir' | 'revisar' | 'resultado';
 
@@ -43,6 +44,8 @@ export function CargarDatosPage() {
   const [validacion, setValidacion] = useState<ValidacionCarga | null>(null);
   const [hoja, setHoja] = useState<HojaCarga>('clientes');
   const [soloErrores, setSoloErrores] = useState(false);
+  const [seleccion, setSeleccion] = useState<CeldaCarga | null>(null);
+  const [enfocar, setEnfocar] = useState<(CeldaCarga & { n: number }) | null>(null);
   const [confirmando, setConfirmando] = useState(false);
   const [resultado, setResultado] = useState<ResultadoCarga | null>(null);
   const [bajandoErrores, setBajandoErrores] = useState(false);
@@ -107,6 +110,8 @@ export function CargarDatosPage() {
   const quitar = (h: HojaCarga) => (fila: number) => setDatos((d) => d && { ...d, [h]: d[h].filter((f) => f.fila !== fila) });
 
   const reiniciar = () => {
+    setSeleccion(null);
+    setEnfocar(null);
     setPaso('subir');
     setArchivo(null);
     setDatos(null);
@@ -114,6 +119,48 @@ export function CargarDatosPage() {
     setResultado(null);
     ultimoRevisado.current = null;
     if (entrada.current) entrada.current.value = '';
+  };
+
+  const cambiarHoja = (h: HojaCarga) => {
+    setHoja(h);
+    setSeleccion(null);
+  };
+
+  /** Las celdas con error de una hoja, en el orden de la tabla. */
+  const erroresDe = (h: HojaCarga): CeldaCarga[] => {
+    if (!datos || !validacion) return [];
+    const primera = COLUMNAS_CARGA[h][0].clave;
+    const porFila = new Map(validacion.hojas[h].map((r) => [r.fila, r]));
+    const vistas = new Set<string>();
+    const celdas: CeldaCarga[] = [];
+    for (const f of datos[h]) {
+      for (const e of porFila.get(f.fila)?.errores ?? []) {
+        const campo = e.campo || primera;
+        if (!vistas.has(`${f.fila}:${campo}`)) {
+          vistas.add(`${f.fila}:${campo}`);
+          celdas.push({ fila: f.fila, campo });
+        }
+      }
+    }
+    return celdas;
+  };
+
+  /** Salta a la siguiente (o anterior) celda con error; si esta hoja ya no tiene, pasa a la siguiente que sí. */
+  const irAError = (dir: 1 | -1) => {
+    let h = hoja;
+    let lista = erroresDe(h);
+    if (lista.length === 0) {
+      const i = HOJAS_CARGA.indexOf(hoja);
+      const otra = [...HOJAS_CARGA.slice(i + 1), ...HOJAS_CARGA.slice(0, i)].find((x) => erroresDe(x).length > 0);
+      if (!otra) return void toast.success('No queda ningún error');
+      h = otra;
+      lista = erroresDe(h);
+      setHoja(h);
+    }
+    const actual = seleccion && h === hoja ? lista.findIndex((c) => c.fila === seleccion.fila && c.campo === seleccion.campo) : -1;
+    const destino = lista[actual === -1 ? (dir === 1 ? 0 : lista.length - 1) : (actual + dir + lista.length) % lista.length];
+    setSeleccion(destino);
+    setEnfocar({ ...destino, n: Date.now() });
   };
 
   const total = (estado: 'crear' | 'existe' | 'aviso' | 'error') => (validacion ? HOJAS_CARGA.reduce((s, h) => s + validacion.resumen[h][estado], 0) : 0);
@@ -201,7 +248,10 @@ export function CargarDatosPage() {
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2">
+          </Card>
+
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div role="tablist" aria-label="Hojas del archivo" className="flex flex-wrap gap-1">
                 {HOJAS_CARGA.map((h) => {
                   const errores = validacion.resumen[h].error;
@@ -211,7 +261,7 @@ export function CargarDatosPage() {
                       type="button"
                       role="tab"
                       aria-selected={hoja === h}
-                      onClick={() => setHoja(h)}
+                      onClick={() => cambiarHoja(h)}
                       className={cn(
                         'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium',
                         hoja === h ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200',
@@ -227,13 +277,35 @@ export function CargarDatosPage() {
                   );
                 })}
               </div>
-              <Checkbox label="Solo con error" checked={soloErrores} onChange={(e) => setSoloErrores(e.target.checked)} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" size="sm" icon={<ChevronLeft className="size-4" />} onClick={() => irAError(-1)} disabled={total('error') === 0}>
+                  Error anterior
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => irAError(1)} disabled={total('error') === 0}>
+                  Siguiente error <ChevronRight className="size-4" />
+                </Button>
+                <Checkbox label="Solo con error" checked={soloErrores} onChange={(e) => setSoloErrores(e.target.checked)} />
+              </div>
             </div>
 
-            <div className="border-t border-slate-100">
-              <TablaCarga hoja={hoja} filas={datos[hoja]} resultados={validacion.hojas[hoja]} soloErrores={soloErrores} onEditar={editar(hoja)} onQuitar={quitar(hoja)} />
-            </div>
-          </Card>
+            <TablaCarga
+              hoja={hoja}
+              filas={datos[hoja]}
+              resultados={validacion.hojas[hoja]}
+              soloErrores={soloErrores}
+              seleccion={seleccion}
+              enfocar={enfocar}
+              onSeleccionar={setSeleccion}
+              onEditar={editar(hoja)}
+              onQuitar={quitar(hoja)}
+            />
+            <DetalleCarga
+              hoja={hoja}
+              seleccion={seleccion && datos[hoja].some((f) => f.fila === seleccion.fila) ? seleccion : null}
+              resultado={seleccion ? validacion.hojas[hoja].find((r) => r.fila === seleccion.fila) : undefined}
+              onEditar={editar(hoja)}
+            />
+          </div>
 
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-3 p-4">
