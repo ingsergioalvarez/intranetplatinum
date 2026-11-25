@@ -22,6 +22,7 @@ import { solicitudesCoberturaModule } from './solicitudes-cobertura';
 import { ausenciasModule } from './ausencias';
 import { c2Module } from './c2';
 import { carterasModule } from './carteras';
+import { cargaModule } from './carga';
 import { checadasModule } from './checadas';
 import { emergenciasModule } from './emergencias';
 import { privacidadModule } from './privacidad';
@@ -48,6 +49,7 @@ export const modules: AppModule[] = [
   turnosModule,
   zonasModule,
   checadasModule,
+  cargaModule,
   gruposModule,
   categoriasModule,
   reportesModule,

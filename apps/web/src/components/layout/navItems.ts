@@ -14,6 +14,7 @@ import {
   ScrollText,
   ShieldCheck,
   MapPin,
+  FileUp,
   ListChecks,
   MapPinned,
   MonitorDot,
@@ -91,6 +92,8 @@ export const navItems: NavItem[] = [
   { label: 'Mis administradores', to: '/carteras', icon: Briefcase, superAdmin: true },
   // Qué puede hacer cada rol (A-88): solo el super administrador.
   { label: 'Roles y permisos', to: '/roles', icon: UserCog, superAdmin: true },
+  // Carga masiva de clientes, sitios, supervisores y guardias desde el Excel (A-126): solo el super administrador.
+  { label: 'Cargar datos', to: '/cargar-datos', icon: FileUp, superAdmin: true },
   // Datos del servidor de correo (A-87).
   // Cartas e informes en hoja con membrete (A-91).
   { label: 'Documentos', to: '/documentos', icon: FileText, permiso: PERMISOS.DOCUMENTOS_VER },

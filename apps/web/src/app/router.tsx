@@ -34,6 +34,7 @@ import { CasosPage } from '../modules/casos/CasosPage';
 import { SolicitudesPage } from '../modules/solicitudes/SolicitudesPage';
 import { CarterasPage } from '../modules/carteras/CarterasPage';
 import { RolesPage } from '../modules/roles/RolesPage';
+import { CargarDatosPage } from '../modules/carga/CargarDatosPage';
 import { CorreoPage } from '../modules/correo/CorreoPage';
 import { EmergenciasPage } from '../modules/emergencias/EmergenciasPage';
 import { AusenciasPage } from '../modules/ausencias/AusenciasPage';
@@ -344,6 +345,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.CLIENTES_VER}>
             <ClienteDetallePage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'cargar-datos',
+        element: (
+          <ProtectedRoute superAdmin>
+            <CargarDatosPage />
           </ProtectedRoute>
         ),
       },

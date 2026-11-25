@@ -417,6 +417,33 @@ Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renuev
 
 **Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado.
 
+### Cargar datos desde el Excel
+
+Solo el super administrador ve **"Cargar datos"** (menú, grupo **Administración**, junto a Roles y permisos). Sirve para dar de alta de una vez los **clientes, sus sitios, los supervisores y los guardias** que los supervisores y administradores llenaron en el **Excel de carga**. No cambia nada hasta que tú confirmas.
+
+1. **Paso 1 · Sube el archivo.** Toca **"Elegir archivo…"**, escoge el Excel y el **administrador dueño** de todo lo que se cargue. Toca **"Revisar archivo"**.
+2. **Paso 2 · Revisa y corrige.** El archivo se muestra **como tabla**, con una pestaña por hoja (Clientes, Administradores y supervisores, Sitios, Guardias) y su número de errores. Cada fila dice qué pasará:
+   - **Se crea** (verde): es válida.
+   - **Ya existe** (gris): ya está en el sistema; no se toca ni se duplica.
+   - **Se omite** (ámbar): por ejemplo, un guardia repetido en otra fila; su otro sitio se asigna después con su turno.
+   - **Error** (rojo): no se carga hasta corregirla.
+
+   **Las celdas con problema salen en rojo** y debajo de la fila dice por qué. Cuando hay una sugerencia, aparece **«Usar …»** (por ejemplo, el nombre bien escrito de un supervisor o las coordenadas invertidas): tócala y se aplica. También puedes **escribir directamente en cualquier celda**: se revisa de nuevo solo, un momento después. El botón del bote de basura **quita la fila**. **"Solo con error"** deja a la vista únicamente lo que falta arreglar.
+   - Las **coordenadas** de cada sitio son obligatorias y deben estar en México. La zona que escribieron es solo de referencia: si no coincide con la real, sale un aviso.
+   - Cada **guardia** muestra a qué queda ligado (su sitio y el cliente, o su supervisor si es comodín). Si su sitio no tiene supervisor, avisa que nadie de supervisión lo verá todavía.
+   - El **correo** de supervisores y guardias se arma con la regla de la empresa (`nombre.apellido@platinumagency.com.mx`, con número si ya existe); sale en gris en la celda y puedes escribir otro.
+3. **Paso 3 · Cargar.** **"Cargar N filas válidas"** crea, en este orden: clientes (con su contacto principal, **sin acceso a la intranet**), administradores y supervisores, sitios (cada uno con su puesto **"General" sin horario**) y guardias (el fijo con su sitio, el comodín con su supervisor; **sin turno**). Lo que tiene error no se carga, y lo que depende de ello tampoco.
+
+**Al terminar:**
+- **"Descargar credenciales"**: un Excel con el correo y la **contraseña temporal** de cada persona nueva. **Se descarga una sola vez**: guárdalo en un lugar seguro. Cada quien cambia su contraseña al entrar.
+- Si alguna fila no se pudo crear, la pantalla lo dice. Vuelve a subir el archivo: **lo ya creado se salta** y solo se intenta lo que faltó.
+- **"Descargar filas con error"** (en el paso 2) baja en un Excel las filas que siguen mal, con el motivo, por si prefieres corregirlas allá.
+- A cada supervisor le llega **un solo aviso** con los guardias nuevos a su cargo.
+
+**Lo que sigue después de cargar:** asignar las zonas a los supervisores (en **Usuarios**), que los supervisores asignen turno a sus guardias pendientes (en el sitio, pestaña **Cobertura**), capturar lo que necesita cada sitio (sus puestos con horario) y dar acceso a los clientes, uno por uno.
+
+> **IMPORTANTE:** subir el mismo archivo dos veces **no duplica nada**. Las personas se reconocen por su correo o por su nombre completo, y los clientes y sitios por su nombre.
+
 ## 21. Zonas
 
 Una **zona** es un lugar donde pueden checar los **supervisores y administradores**, que se mueven todo el día y no tienen un sitio fijo. Todavía no se asignan a nadie ni cambian el Checador: por ahora solo las **defines y las ves en el mapa**. Entra a **Zonas** en el menú (**"Más"** en el celular). Solo la ve quien tiene el permiso **"Zonas"** (el administrador de partida).

@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-25 #99 — Cargar datos desde el Excel (A-126)
+
+- Añadido: pantalla **"Cargar datos"** (menú Administración; solo el super administrador). Sube el Excel de carga (v2b), lo muestra **como tabla por hojas** (Clientes, Administradores y supervisores, Sitios, Guardias) con el estado de cada fila (**se crea**, **ya existe**, **se omite**, **error**), las celdas con problema en rojo con su motivo y sugerencia («Usar …»), y se **corrige ahí mismo**: se edita cualquier celda (se vuelve a revisar sola) o se quita la fila.
+- Al cargar crea solo lo válido, en orden: **clientes** (con su contacto principal, **sin acceso a la intranet**), **administradores y supervisores**, **sitios** (cada uno con su puesto "General" **sin horario**) y **guardias** (fijo con su sitio, comodín con su supervisor, sin turno). El administrador dueño se elige al subir; los administradores quedan a cargo de quien carga.
+- Reglas de la revisión: coordenadas obligatorias y dentro de México (avisa si invirtieron latitud y longitud y acepta el enlace largo de Google Maps); cliente y supervisor deben estar en su hoja (sugiere el nombre más parecido); teléfonos de 10 dígitos; correo de la empresa (generado con la regla de A-128, con número si ya existe); RFC válido y no repetido; un sitio o guardia con errores bloquea a lo que depende de él; un guardia repetido en otra fila es aviso (su otro sitio se asigna con turno en la app); la zona del Excel solo se compara con la real y avisa; el sitio de pruebas que ya existe se reconoce aunque su cliente esté sin definir.
+- **Solo crea**: lo que ya existe se salta, así que subir el archivo dos veces no duplica nada. Al terminar: **credenciales** (contraseñas temporales) en un Excel que se descarga **una sola vez**, **filas con error** en otro Excel, un **aviso por supervisor** con sus guardias nuevos y auditoría (`carga.cargar`).
+- Interno: módulo `carga` (`POST /api/carga/leer|validar|cargar|errores`, solo super admin), revisión como función pura (`revisarCarga`), `uploadExcel`. Sin migración ni seed. 26 pruebas nuevas (incluida la lectura de la plantilla real).
+
 ### Sesión 2026-11-25 #98 — Correo de la empresa (A-128)
 
 - Añadido: **correo de la empresa** `@platinumagency.com.mx` para el personal (guardias, supervisores, administradores y operadores C2). Al crear a alguien en Usuarios, el dominio queda fijo y la parte de antes de la arroba **se llena sola** con el nombre (primer nombre y apellido paterno, sin acentos ni ñ); se puede **editar** para nombres compuestos. **Se exige el dominio** al crear y al cambiar el correo (la API rechaza otro). Un correo repetido **propone el siguiente libre** (`juan.perez2`).

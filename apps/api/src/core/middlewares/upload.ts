@@ -17,3 +17,15 @@ export const uploadImages = multer({
     cb(new HttpError(400, 'UPLOAD_ERROR', `Tipo de archivo no permitido: ${file.mimetype}`));
   },
 });
+
+const EXCEL_MIME_TYPES = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'];
+
+/** Subida de un Excel (.xlsx) en memoria, para la carga masiva (A-126). */
+export const uploadExcel = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (/\.xlsx$/i.test(file.originalname) && EXCEL_MIME_TYPES.includes(file.mimetype)) return cb(null, true);
+    cb(new HttpError(400, 'UPLOAD_ERROR', 'Sube el Excel de carga (.xlsx)'));
+  },
+});
