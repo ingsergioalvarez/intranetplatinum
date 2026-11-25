@@ -165,6 +165,20 @@ describe('revisión del archivo (A-126)', () => {
     expect(errorDe(v, 'sitios', 6, 'coordenadas')?.mensaje).toContain('No se entienden');
   });
 
+  it('las coordenadas de Google Maps traen hasta 15 decimales: se guardan con 7', () => {
+    const datos = { ...completa(), sitios: [sitio(3, { coordenadas: '19.562369477826124, -99.20123456789' })] };
+    const { plan, validacion } = revisarCarga(datos, ctxVacio());
+    expect(validacion.hojas.sitios[0].estado).toBe('crear');
+    expect(plan.sitios[0]).toMatchObject({ lat: 19.5623695, lng: -99.2012346 });
+  });
+
+  it('un guardia fijo con algo en la columna del comodín: se ignora y se avisa', () => {
+    const datos = { ...completa(), guardias: [guardia(3, { supervisorComodin: 'jose luis' })] };
+    const v = revisarCarga(datos, ctxVacio()).validacion;
+    expect(v.hojas.guardias[0].estado).toBe('crear');
+    expect(v.hojas.guardias[0].avisos.join(' ')).toContain('se usa el supervisor de su sitio');
+  });
+
   it('sitios: un sitio sin supervisor es aviso, no error; la zona escrita se compara con la real', () => {
     const zonas: ContextoCarga['zonas'] = [{ nombre: 'Zona Sur', forma: 'circulo', lat: 19.3, lng: -99.1, radioM: 2000, puntos: null }];
     const datos = { ...completa(), sitios: [sitio(3, { supervisor: '', coordenadas: '19.3, -99.1', zona: 'Norte' })] };

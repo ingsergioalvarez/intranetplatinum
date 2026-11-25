@@ -470,8 +470,9 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
         cliente: clienteRef,
         supervisor: supervisorRef,
         nombre,
-        lat: coord.lat,
-        lng: coord.lng,
+        // La base guarda 7 decimales: Google Maps da hasta 15.
+        lat: Number(coord.lat.toFixed(7)),
+        lng: Number(coord.lng.toFixed(7)),
         calle: vacio(v(f, 'calle')),
         numExterior: vacio(v(f, 'numExterior')),
         numInterior: vacio(v(f, 'numInterior')),
@@ -532,6 +533,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
       if (v(f, 'sitio')) avisos.push('El comodín no lleva sitio fijo: se ignora el sitio.');
       liga = `Comodín → supervisor ${sup || '—'}`;
     } else if (tipoTexto === 'fijo') {
+      if (v(f, 'supervisorComodin')) avisos.push('Para un guardia fijo se usa el supervisor de su sitio: se ignora el supervisor del comodín.');
       const sitioTexto = v(f, 'sitio');
       if (!sitioTexto) errores.push({ campo: 'sitio', mensaje: 'El guardia fijo lleva su sitio' });
       else if (esMarcaDeDuda(sitioTexto)) errores.push({ campo: 'sitio', mensaje: 'Escribe el sitio (reemplaza el ¿?)' });
