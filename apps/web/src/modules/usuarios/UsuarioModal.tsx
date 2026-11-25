@@ -98,6 +98,8 @@ export function UsuarioModal({
   const [form, setForm] = useState<Campos>(inicial);
   /** Correo de la empresa (A-128): se llena solo con el nombre hasta que alguien edita su parte. */
   const [correoManual, setCorreoManual] = useState(false);
+  /** Quien ya existía con otro correo y lo pasa al de la empresa con el botón. */
+  const [pasaACorreoEmpresa, setPasaACorreoEmpresa] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
   /** Antes de dar de baja a un admin, el super admin pasa su cartera a otro (A-65). */
@@ -148,12 +150,15 @@ export function UsuarioModal({
 
   // Correo de la empresa (A-128): el personal lo lleva con el dominio fijo; quien ya existía con otro correo lo conserva en un
   // campo normal y, si lo cambia, debe pasar al dominio de la empresa.
-  const correoDeEmpresa = !deCliente && (esNuevo || (llevaCorreoDeEmpresa(form.rol) && (!usuario?.email || esCorreoDeEmpresa(usuario.email))));
+  const correoDeEmpresa = !deCliente && (esNuevo || pasaACorreoEmpresa || (llevaCorreoDeEmpresa(form.rol) && (!usuario?.email || esCorreoDeEmpresa(usuario.email))));
+  /** Persona del personal con un correo anterior: puede pasarlo al de la empresa. */
+  const puedePasarACorreoEmpresa = !correoDeEmpresa && !deCliente && !!usuario && llevaCorreoDeEmpresa(form.rol) && puedeEditar;
   const cambiaCorreo = !esNuevo && form.email !== usuario?.email;
   const alEscribirNombre = (e: React.ChangeEvent<HTMLInputElement>) => {
     const nombre = e.target.value;
-    setForm((f) => ({ ...f, nombre, ...(esNuevo && !correoManual && { email: correoDeEmpresaDeNombre(nombre) }) }));
-    setFieldErrors((errs) => ({ ...errs, nombre: undefined, ...(esNuevo && !correoManual && { email: undefined }) }));
+    const sigueAlNombre = (esNuevo || pasaACorreoEmpresa) && !correoManual;
+    setForm((f) => ({ ...f, nombre, ...(sigueAlNombre && { email: correoDeEmpresaDeNombre(nombre) }) }));
+    setFieldErrors((errs) => ({ ...errs, nombre: undefined, ...(sigueAlNombre && { email: undefined }) }));
   };
 
   const refrescar = () => qc.invalidateQueries({ queryKey: usuariosService.keys.all });
@@ -236,6 +241,7 @@ export function UsuarioModal({
     const { tipoGuardia: _t, sitioId: _s, supervisorId: _v, motivoSitio, motivoSitioTexto, ...basicos } = form;
     // Un guardia que ya existía sin sitio se puede editar sin obligarlo a tenerlo todavía.
     const legadoSinSitio = !esNuevo && guardia && !comodin && !usuario?.sitio && !form.sitioId;
+    if (!form.email.trim()) return setFieldErrors((errs) => ({ ...errs, email: 'Escribe el correo (o usa el de la empresa)' }));
     // A quien ya existía con otro correo y no se le toca, no se le exige el dominio de la empresa.
     const esquema = esNuevo || cambiaCorreo ? usuarioCreateSchema : usuarioCreateSinDominioSchema;
     const parsed = esquema.safeParse({ ...basicos, ...ubicacion, ...(legadoSinSitio && { sitioId: 1 }) });
@@ -357,6 +363,21 @@ export function UsuarioModal({
               />
             )}
           </FormField>
+          {puedePasarACorreoEmpresa && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="w-full sm:w-auto"
+              onClick={() => {
+                setPasaACorreoEmpresa(true);
+                setCorreoManual(false);
+                setForm((f) => ({ ...f, email: correoDeEmpresaDeNombre(f.nombre) }));
+                setFieldErrors((errs) => ({ ...errs, email: undefined }));
+              }}
+            >
+              Usar el correo de la empresa
+            </Button>
+          )}
           <div className="grid gap-4 md:grid-cols-2">
             <FormField
               label="Teléfono de contacto"

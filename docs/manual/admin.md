@@ -74,7 +74,7 @@ Quien tú das de alta **queda en tu cartera**. Si das de alta a un supervisor, �
 
 Toca la fila de la persona. Se abre su ventana con los mismos campos del alta y una sección **"Cuenta"** (estado, último acceso y fecha de baja si aplica).
 
-- **Correo:** quien ya existía **conserva el suyo** y no se le exige el dominio de la empresa mientras no lo cambies. Si se lo cambias, debe ser `@platinumagency.com.mx` y la ventana avisa que **entrará con el correo nuevo**. Los clientes y sus contactos siguen con su correo propio.
+- **Correo:** quien ya existía **conserva el suyo** y no se le exige el dominio de la empresa mientras no lo cambies. Para pasarlo al correo de la empresa, abre su ventana y toca **"Usar el correo de la empresa"** (debajo del correo): se llena con su nombre y puedes editar la parte de antes de la arroba. Si lo cambias a mano, debe ser `@platinumagency.com.mx`. La ventana avisa que **entrará con el correo nuevo**. Los clientes y sus contactos siguen con su correo propio.
 - Cambia lo que necesites y toca **"Guardar cambios"** (se activa cuando algo cambió). Verás **"Cambios guardados"**.
 - **No puedes cambiar tu propio rol.**
 - Un guardia o supervisor **no puede quedarse sin teléfono de contacto**.
