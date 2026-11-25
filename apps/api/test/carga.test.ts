@@ -172,6 +172,34 @@ describe('revisión del archivo (A-126)', () => {
     expect(plan.sitios[0]).toMatchObject({ lat: 19.5623695, lng: -99.2012346 });
   });
 
+  it('un comodín sin supervisor escrito toma el del sitio que pusieron, y no se queda en ese sitio', () => {
+    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
+    const { validacion, plan } = revisarCarga(datos, ctxVacio());
+    expect(validacion.hojas.guardias[0].estado).toBe('crear');
+    expect(validacion.hojas.guardias[0].avisos.join(' ')).toContain('queda con el supervisor de MG Atizapán (Luis Mora)');
+    expect(plan.guardias[0]).toMatchObject({ esComodin: true, sitio: null, supervisor: { fila: 3 } });
+  });
+
+  it('un comodín con supervisor escrito usa ese; sin supervisor ni sitio con supervisor, es error', () => {
+    const otro = { ...completa(), supervisores: [supervisor(3), supervisor(4, { nombre: 'Ana Gil' })], guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: 'Ana Gil' })] };
+    const r = revisarCarga(otro, ctxVacio());
+    expect(r.plan.guardias[0].supervisor).toEqual({ fila: 4 });
+    expect(r.validacion.hojas.guardias[0].avisos.join(' ')).toContain('se ignora el sitio');
+
+    const sinSup = { ...completa(), sitios: [sitio(3, { supervisor: '' })], guardias: [guardia(3, { tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
+    expect(errorDe(revisarCarga(sinSup, ctxVacio()).validacion, 'guardias', 3, 'supervisorComodin')?.mensaje).toContain('Ese sitio no tiene supervisor');
+    const sinNada = { ...completa(), guardias: [guardia(3, { tipo: 'Comodín', sitio: '', supervisorComodin: '' })] };
+    expect(errorDe(revisarCarga(sinNada, ctxVacio()).validacion, 'guardias', 3, 'supervisorComodin')?.mensaje).toContain('lleva a su supervisor');
+  });
+
+  it('un comodín puede tomar el supervisor de un sitio que ya existe en el sistema', () => {
+    const ctx: ContextoCarga = { ...ctxVacio(), clientes: [{ id: 1, nombre: 'MG', rfc: null }], sitios: [{ id: 5, nombre: 'MG Satélite', clienteId: 1, clienteNombre: 'MG', supervisorId: 8 }], usuarios: [{ id: 8, nombre: 'Luis Mora', email: 'luis.mora@platinumagency.com.mx', rol: ROLES.SUPERVISOR, activo: true }] };
+    const datos = { ...vacia(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Satélite', supervisorComodin: '' })] };
+    const r = revisarCarga(datos, ctx);
+    expect(r.validacion.hojas.guardias[0].estado).toBe('crear');
+    expect(r.plan.guardias[0].supervisor).toEqual({ id: 8 });
+  });
+
   it('un guardia fijo con algo en la columna del comodín: se ignora y se avisa', () => {
     const datos = { ...completa(), guardias: [guardia(3, { supervisorComodin: 'jose luis' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
@@ -342,6 +370,15 @@ describe('carga masiva: API (A-126)', () => {
     const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
     expect(r.body.data.creados).toEqual({ clientes: 1, supervisores: 1, sitios: 0, guardias: 1 });
     expect(repo.creados.some((c) => c.tipo === 'sitio')).toBe(false);
+  });
+
+  it('carga a un comodín con el supervisor de su sitio', async () => {
+    const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán', supervisorComodin: '' })] };
+    const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
+    expect(r.body.data.creados.guardias).toBe(1);
+    const sup = repo.creados.find((c) => c.tipo === 'usuario' && (c.datos as { rol: string }).rol === 'supervisor')!;
+    const lalo = repo.creados.at(-1)!;
+    expect(lalo.datos).toMatchObject({ esComodin: true, sitioId: null, supervisorId: sup.id });
   });
 
   it('si una fila falla al crearse se informa y el resto sigue', async () => {

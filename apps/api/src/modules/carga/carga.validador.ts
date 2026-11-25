@@ -25,7 +25,7 @@ type ZonaConocida = { nombre: string } & Parameters<typeof puntoEnZona>[0];
 /** Lo que el sistema ya tiene, para no duplicarlo y para ligar lo que se carga con lo que existe. */
 export interface ContextoCarga {
   clientes: { id: number; nombre: string; rfc: string | null }[];
-  sitios: { id: number; nombre: string; clienteId: number; clienteNombre: string }[];
+  sitios: { id: number; nombre: string; clienteId: number; clienteNombre: string; supervisorId?: number | null }[];
   /** Todos los usuarios, también los dados de baja (el correo es único en toda la tabla). */
   usuarios: { id: number; nombre: string; email: string; rol: Rol; activo: boolean }[];
   zonas: ZonaConocida[];
@@ -181,6 +181,10 @@ interface Candidato {
   cliente: string;
   nombre: string;
   tieneSupervisor: boolean;
+  /** Supervisor del sitio, para el guardia comodín que no trae el suyo. */
+  supervisor: Ref | null;
+  /** Cómo se llama ese supervisor (el escrito en la hoja Sitios o el que ya existe). */
+  supervisorNombre: string | null;
   fila?: number;
 }
 
@@ -382,7 +386,11 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
   const sitiosEnDb = ctx.sitios.map((s) => ({ ...s, k: clave(s.nombre), kc: clave(s.clienteNombre) }));
   const indiceSitios = new Map<string, Candidato[]>();
   const agregarCandidato = (k: string, c: Candidato) => indiceSitios.set(k, [...(indiceSitios.get(k) ?? []), c]);
-  for (const s of sitiosEnDb) agregarCandidato(s.k, { ref: { id: s.id }, estado: 'existe', cliente: s.clienteNombre, nombre: s.nombre, tieneSupervisor: true });
+  const nombreDeUsuario = new Map(ctx.usuarios.map((u) => [u.id, u.nombre]));
+  for (const s of sitiosEnDb) {
+    const supervisorId = s.supervisorId ?? null;
+    agregarCandidato(s.k, { ref: { id: s.id }, estado: 'existe', cliente: s.clienteNombre, nombre: s.nombre, tieneSupervisor: supervisorId !== null, supervisor: supervisorId ? { id: supervisorId } : null, supervisorNombre: supervisorId ? (nombreDeUsuario.get(supervisorId) ?? null) : null });
+  }
   const sitiosVistos = new Set<string>();
 
   for (const f of datos.sitios) {
@@ -463,7 +471,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
 
     const estado = estadoDe(errores);
     resultados.sitios.push({ fila: f.fila, estado, errores, avisos });
-    agregarCandidato(ks, { ref: { fila: f.fila }, estado, cliente: clienteTexto, nombre, tieneSupervisor: !!supervisorRef, fila: f.fila });
+    agregarCandidato(ks, { ref: { fila: f.fila }, estado, cliente: clienteTexto, nombre, tieneSupervisor: !!supervisorRef, supervisor: supervisorRef, supervisorNombre: supTexto || null, fila: f.fila });
     if (estado === 'crear' && clienteRef && coord) {
       plan.sitios.push({
         fila: f.fila,
@@ -527,11 +535,30 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     let supervisorRef: Ref | null = null;
     let liga = '';
     if (comodin) {
+      // Su supervisor es el que escribieron o, si no, el del sitio que pusieron (el comodín no se queda en ese sitio).
       const sup = v(f, 'supervisorComodin');
-      if (!sup) errores.push({ campo: 'supervisorComodin', mensaje: 'El comodín lleva a su supervisor' });
-      else supervisorRef = resolverSupervisor(errores, 'supervisorComodin', sup);
-      if (v(f, 'sitio')) avisos.push('El comodín no lleva sitio fijo: se ignora el sitio.');
-      liga = `Comodín → supervisor ${sup || '—'}`;
+      const sitioTexto = v(f, 'sitio');
+      if (sup) {
+        supervisorRef = resolverSupervisor(errores, 'supervisorComodin', sup);
+        if (sitioTexto) avisos.push('El comodín no lleva sitio fijo: se ignora el sitio.');
+        liga = `Comodín → supervisor ${sup}`;
+      } else if (!sitioTexto || esMarcaDeDuda(sitioTexto)) {
+        errores.push({ campo: 'supervisorComodin', mensaje: 'El comodín lleva a su supervisor (o un sitio que ya tenga el suyo)' });
+      } else {
+        const candidatos = indiceSitios.get(clave(sitioTexto)) ?? [];
+        const unicos = candidatos.filter((c, i) => candidatos.findIndex((d) => JSON.stringify(d.ref) === JSON.stringify(c.ref)) === i);
+        if (unicos.length !== 1) {
+          errores.push({ campo: 'supervisorComodin', mensaje: unicos.length === 0 ? `El sitio "${sitioTexto}" no está en la hoja Sitios: escribe el supervisor del comodín` : 'Hay varios sitios con ese nombre: escribe el supervisor del comodín' });
+        } else if (unicos[0].estado === 'error') {
+          errores.push({ campo: 'supervisorComodin', mensaje: `El sitio "${sitioTexto}" tiene errores en la hoja Sitios (fila ${unicos[0].fila}): corrígelos o escribe el supervisor del comodín` });
+        } else if (!unicos[0].supervisor) {
+          errores.push({ campo: 'supervisorComodin', mensaje: 'Ese sitio no tiene supervisor: escribe el supervisor del comodín' });
+        } else {
+          supervisorRef = unicos[0].supervisor;
+          avisos.push(`Como comodín queda con el supervisor de ${unicos[0].nombre}${unicos[0].supervisorNombre ? ` (${unicos[0].supervisorNombre})` : ''}; no se queda en ese sitio.`);
+          liga = `Comodín → supervisor ${unicos[0].supervisorNombre ?? `de ${unicos[0].nombre}`}`;
+        }
+      }
     } else if (tipoTexto === 'fijo') {
       if (v(f, 'supervisorComodin')) avisos.push('Para un guardia fijo se usa el supervisor de su sitio: se ignora el supervisor del comodín.');
       const sitioTexto = v(f, 'sitio');

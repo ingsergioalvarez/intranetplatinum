@@ -44,7 +44,7 @@ export class PrismaCargaRepository extends CargaRepository {
     ]);
     return {
       clientes: clientes.map((c) => ({ id: c.id, nombre: c.nombreComercial, rfc: c.rfc })),
-      sitios: sitios.map((s) => ({ id: s.id, nombre: s.nombre, clienteId: s.cliente.id, clienteNombre: s.cliente.nombreComercial })),
+      sitios: sitios.map((s) => ({ id: s.id, nombre: s.nombre, clienteId: s.cliente.id, clienteNombre: s.cliente.nombreComercial, supervisorId: s.supervisorId })),
       usuarios: usuarios.map((u) => ({ id: u.id, nombre: u.nombre, email: u.email, rol: u.rol.clave as Rol, activo: u.activo && !u.deletedAt })),
       zonas: zonas.map((z) => ({
         nombre: z.nombre,
