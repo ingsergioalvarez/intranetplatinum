@@ -91,6 +91,16 @@ export function MapaChecadas({
         forma.addTo(g);
       }
     }
+    // Si todavía nadie tiene punto, el mapa se acerca a las zonas y sitios en vez de mostrar todo el país.
+    if (!firmaEncuadre.current) {
+      const fondo = L.latLngBounds([]);
+      for (const z of zonas.filter((x) => !x.deletedAt)) {
+        if (z.forma === 'circulo' && z.radioM) fondo.extend(L.latLng(z.lat, z.lng).toBounds(z.radioM * 2));
+        else for (const p of z.puntos ?? []) fondo.extend([p.lat, p.lng]);
+      }
+      for (const s of sitios) fondo.extend([s.lat, s.lng]);
+      if (fondo.isValid()) mapa.current?.fitBounds(fondo, { padding: [40, 40], maxZoom: 14 });
+    }
     if (mostrarSitios) {
       for (const s of sitios) {
         L.circleMarker([s.lat, s.lng], { radius: 5, color: '#fff', weight: 2, fillColor: COLOR_SIN_ZONA, fillOpacity: 1, bubblingMouseEvents: false })
