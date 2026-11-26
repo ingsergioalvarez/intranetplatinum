@@ -12,7 +12,7 @@ import {
   type Rol,
 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
-import { Badge, Button, Card, EmptyState, Input, Select, Spinner, toast } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, Input, Select, Spinner, cn, toast } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { formatFecha, hoyLocal } from '../../core/format/fechas';
@@ -21,6 +21,7 @@ import { AjustesChecadasModal } from './AjustesChecadasModal';
 import { DetalleChecadasModal, DetalleOficinaModal } from './DetalleChecadasModal';
 import { DondeChecó, TONO_ESTADO, duracion, horaDe, sumarDias } from './tableroUtil';
 import { checadasService } from './checadas.service';
+import { VistaMapaChecadas } from './VistaMapaChecadas';
 
 /** Una checada en la tabla: foto chica, hora y dónde estaba. */
 function Celda({ c }: { c: ChecadaZona | null }) {
@@ -63,6 +64,7 @@ export function TableroChecadasPage() {
   const [fecha, setFecha] = useState(hoyLocal());
   const [zonaId, setZonaId] = useState('');
   const [q, setQ] = useState('');
+  const [vista, setVista] = useState<'tabla' | 'mapa'>('tabla');
   const [ajustes, setAjustes] = useState(false);
   const [detalle, setDetalle] = useState<number | null>(null);
   const [oficina, setOficina] = useState<FilaOficina | null>(null);
@@ -120,6 +122,21 @@ export function TableroChecadasPage() {
         </div>
       </div>
 
+      <div role="tablist" aria-label="Vista" className="mb-3 flex gap-1">
+        {(['tabla', 'mapa'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="tab"
+            aria-selected={vista === v}
+            onClick={() => setVista(v)}
+            className={cn('rounded-lg px-4 py-1.5 text-sm font-medium', vista === v ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}
+          >
+            {v === 'tabla' ? 'Tabla' : 'Mapa'}
+          </button>
+        ))}
+      </div>
+
       {tablero.isLoading && (
         <div className="flex justify-center py-12">
           <Spinner />
@@ -127,7 +144,9 @@ export function TableroChecadasPage() {
       )}
       {tablero.isError && <p className="py-8 text-center text-sm text-red-600">{mensajeDeError(tablero.error)}</p>}
 
-      {data && (
+      {data && vista === 'mapa' && <VistaMapaChecadas data={data} />}
+
+      {data && vista === 'tabla' && (
         <>
           <p className="mb-2 text-sm text-slate-500">
             {formatFecha(data.fecha)} · Horario base: {data.config.horaEntrada} a {data.config.horaSalida}, {dias}

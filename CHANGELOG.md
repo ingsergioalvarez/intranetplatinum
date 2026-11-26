@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-26 #100 — Mapa en Checadas de zonas (A-130)
+
+- Añadido: en **Checadas de zonas**, pestañas **Tabla | Mapa**. El mapa muestra **un punto por persona en su última checada** (verde en zona, ámbar fuera de zona), con la lista a un lado (hora de la última checada, rol y zona; en gris quien no checó o no trae ubicación) y los guardias que checaron en oficinas en su propia sección. Respeta el día, la zona y el nombre de los filtros y se refresca cada minuto si es hoy.
+- Al tocar a alguien (en la lista o en el mapa) se ve su **recorrido del día**: puntos numerados (entrada, comida, salida) unidos con línea punteada, círculo de precisión, zona o motivo de fuera de zona, alertas y foto; «Volver a todos» regresa.
+- Capas opcionales de **zonas** y **sitios** (solo para quien tiene el permiso de zonas). En celular el mapa va arriba y la lista abajo. Si el mapa falla solo se cae el mapa.
+- Componente `MapaChecadas` reutilizable para las rutas (A-131). Sin migración ni seed.
+- Tareas: A-130.
+
 ### Sesión 2026-11-25 #99 — Cargar datos desde el Excel (A-126)
 
 - Añadido: pantalla **"Cargar datos"** (menú Administración; solo el super administrador). Sube el Excel de carga (v2b), lo muestra **como tabla por hojas** (Clientes, Administradores y supervisores, Sitios, Guardias) con el estado de cada fila (**se crea**, **ya existe**, **se omite**, **error**), las celdas con problema en rojo con su motivo y sugerencia («Usar …»), y se **corrige ahí mismo**: se edita cualquier celda (se vuelve a revisar sola) o se quita la fila.
