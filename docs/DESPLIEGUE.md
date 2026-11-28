@@ -39,6 +39,28 @@ Repetir 1 y 2 (en la misma carpeta; el `.env` y los volúmenes se conservan: ext
 `cd ~/platinum/deploy && docker compose up -d --build`. Si hay migraciones nuevas:
 `docker compose exec api npm run db:deploy`.
 
+## Actualizar desde GitHub (A-149)
+
+Reemplaza al `tar.gz` y al `scp`: la PC sube a GitHub y el servidor se actualiza solo con un comando.
+
+**Una sola vez, en el servidor** (el `.env` y los volúmenes no se tocan; los archivos extraídos antes coinciden con el repositorio):
+
+1. Si el repositorio es privado, una llave de solo lectura para ese servidor:
+   `ssh-keygen -t ed25519 -f ~/.ssh/id_platinum_deploy -N ""` y `cat ~/.ssh/id_platinum_deploy.pub`; esa línea se agrega en GitHub,
+   repositorio `intranetplatinum`, Settings, Deploy keys (sin permiso de escritura). En `~/.ssh/config`:
+   `Host github-platinum` / `HostName github.com` / `User git` / `IdentityFile ~/.ssh/id_platinum_deploy`.
+2. Convertir la carpeta en un clon:
+   `cd ~/platinum && git init -q && git remote add origin git@github-platinum:ingsergioalvarez/intranetplatinum.git`
+   (si el repositorio es público, la URL `https://github.com/ingsergioalvarez/intranetplatinum.git`),
+   luego `git fetch origin Alexis-Cambios && git checkout -f -B Alexis-Cambios origin/Alexis-Cambios`.
+
+**Cada vez que se sube algo:**
+
+1. En la PC: `git push origin Alexis-Cambios`.
+2. En el servidor: `bash ~/platinum/deploy/actualizar.sh` (trae la rama, reconstruye, aplica migraciones y seed, y muestra el estado).
+
+Si el script dice que hay archivos cambiados a mano en el servidor, no los borra: se revisan primero.
+
 ## Notificaciones push (A-20): claves, una sola vez
 
 Después de construir con el código que trae el push (`docker compose up -d --build`):
