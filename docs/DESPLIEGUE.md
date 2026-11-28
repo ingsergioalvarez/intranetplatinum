@@ -61,6 +61,36 @@ Reemplaza al `tar.gz` y al `scp`: la PC sube a GitHub y el servidor se actualiza
 
 Si el script dice que hay archivos cambiados a mano en el servidor, no los borra: se revisan primero.
 
+## Entrar desde fuera de la oficina (A-149)
+
+El servidor está en una red privada (`192.168.251.x`) y ninguna otra máquina de la oficina llega a su puerto 2255, así que el
+SSH sale por el mismo túnel de Cloudflare que la web, con el nombre `ssh-platinum.grupocomunicalo.mx`. Ya está en
+`deploy/cloudflared.yml` y `docker-compose.yml`; se activa con el siguiente despliegue.
+
+**Una sola vez, en la oficina:**
+
+1. Subir esta versión al servidor (con `scp`, como siempre) y `docker compose up -d --build`.
+2. En Cloudflare, DNS: un CNAME `ssh-platinum` hacia `fe51bf90-21ae-4768-9202-250300febaf3.cfargotunnel.com` (con proxy), o
+   `cloudflared tunnel route dns platinum ssh-platinum.grupocomunicalo.mx`.
+3. En Cloudflare Zero Trust, Access, una aplicación autoalojada para `ssh-platinum.grupocomunicalo.mx` que solo deje entrar a
+   los correos autorizados: sin esto, cualquiera en internet vería la puerta del SSH (aunque aún necesite llave).
+4. Revisar `docker compose logs tunnel --tail 20` sin errores y probar desde la PC (abajo). Si el firewall del servidor (`ufw`)
+   bloquea a los contenedores, permitir el puerto 2255 desde la red de Docker (`172.16.0.0/12`).
+5. Hacer el paso único de "Actualizar desde GitHub" (arriba).
+
+**En la PC, una sola vez:** instalar `cloudflared` (`winget install Cloudflare.cloudflared`) y agregar a `C:\Users\<usuario>\.ssh\config`:
+
+```
+Host platinum
+    HostName ssh-platinum.grupocomunicalo.mx
+    User sergio
+    IdentityFile ~/.ssh/pdr_deploy_key
+    ProxyCommand "C:\Program Files (x86)\cloudflared\cloudflared.exe" access ssh --hostname %h
+```
+
+La primera vez abre el navegador para validar el correo (Access). Después: `ssh platinum` entra al servidor, y
+`deploy\subir-produccion.cmd` sube la rama y actualiza el servidor en un solo paso.
+
 ## Notificaciones push (A-20): claves, una sola vez
 
 Después de construir con el código que trae el push (`docker compose up -d --build`):

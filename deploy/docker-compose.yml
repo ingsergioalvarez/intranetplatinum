@@ -69,6 +69,9 @@ services:
     restart: unless-stopped
     user: "${PLATINUM_UID:-1000}:${PLATINUM_GID:-1000}"
     command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+    # Para que el túnel llegue al SSH del propio servidor (A-149).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - web
     volumes:
