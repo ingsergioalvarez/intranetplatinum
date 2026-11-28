@@ -16,7 +16,7 @@ export interface Tip {
   roles?: readonly Rol[];
 }
 
-const { GUARDIA, SUPERVISOR, ADMIN, CLIENTE, C2 } = ROLES;
+const { GUARDIA, SUPERVISOR, ADMIN, CLIENTE, C2, RH } = ROLES;
 
 export const TIPS: readonly Tip[] = [
   // ---------- Para todos ----------
@@ -248,6 +248,33 @@ export const TIPS: readonly Tip[] = [
     texto:
       'A la derecha de cada sitio tienes cuatro iconos: Llamar (los números del supervisor), Avisar al supervisor, Nota y Reporte. Todo lo que haces con ellos queda en la bitácora con tu nombre y la hora, y la última nota del día se ve en el sitio.',
     roles: [C2],
+  },
+  // ---------- Recursos Humanos ----------
+  {
+    id: 'rh-privacidad',
+    titulo: 'Acepta el aviso y registra tu rostro',
+    texto:
+      'Para poder checar necesitas aceptar el aviso de privacidad, que explica cómo usamos tu rostro, y registrar tu rostro. Si algo falta, la pantalla de Checar te lo avisa arriba.',
+    roles: [RH],
+  },
+  {
+    id: 'rh-fuera-de-zona',
+    titulo: 'Fuera de las zonas también puedes checar',
+    texto: 'Si estás fuera de las zonas, al checar te pediremos el motivo. No te impide checar: solo queda anotado.',
+    roles: [RH],
+  },
+  {
+    id: 'rh-sin-ubicacion',
+    titulo: 'Sin ubicación también puedes checar',
+    texto:
+      'Si el celular no da tu ubicación, puedes checar igual: tu checada queda con la alerta «sin ubicación». Si quieres, escribe una nota con el motivo.',
+    roles: [RH],
+  },
+  {
+    id: 'rh-sin-conexion',
+    titulo: 'Puedes checar sin internet',
+    texto: 'Sin conexión puedes checar: tu checada se guarda en el celular y se envía sola cuando vuelve la señal.',
+    roles: [RH],
   },
 ];
 

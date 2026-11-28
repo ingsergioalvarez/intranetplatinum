@@ -344,6 +344,13 @@ describe('checadas en zonas: permisos (A-119a)', () => {
     expect((await request(app).get('/api/checadas/estado')).status).toBe(401);
   });
 
+  it('Recursos Humanos también checa en zonas (A-143)', async () => {
+    const RH = token(30, ROLES.RH);
+    expect((await estado(RH)).status).toBe(200);
+    expect((await checar(RH, { tipo: 'entrada', ...ENZONA_NORTE })).status).toBe(201);
+    expect((await estado(RH)).body.data.permitidas).toEqual(['inicio_comida', 'salida']);
+  });
+
   it('cada quien tiene sus propias checadas', async () => {
     await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
     expect((await estado(ADMIN)).body.data.permitidas).toEqual(['entrada']);

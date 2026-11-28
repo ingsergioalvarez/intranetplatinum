@@ -292,6 +292,30 @@ describe('POST /api/usuarios (F1-08)', () => {
     });
   });
 
+  it('turno de checadas (A-144): lo llevan supervisores, administradores y RH; un guardia no', async () => {
+    const sup = await como(ADMIN).post('/', { nombre: 'Edgar Noche', email: 'edgar.noche@platinumagency.com.mx', telefono: '5559990000', rol: 'supervisor', turnoId: 4 });
+    expect(sup.status).toBe(201);
+    expect(repo.filas.at(-1)!.turnoId).toBe(4);
+    const rh = await como(ADMIN).post('/', { nombre: 'Rocio Sanchez', email: 'rocio.sanchez@platinumagency.com.mx', telefono: '5559990001', rol: 'rh', turnoId: 4 });
+    expect(rh.status).toBe(201);
+    const guardia = await como(ADMIN).post('/', { nombre: 'Gabo Guardia', email: 'gabo.guardia@platinumagency.com.mx', telefono: '5559990002', rol: 'guardia', sitioId: 50, turnoId: 4 });
+    expect(guardia.status).toBe(400);
+    expect(guardia.body.error.details.some((d: { path: string }) => d.path === 'turnoId')).toBe(true);
+  });
+
+  it('turno de checadas (A-144): se cambia, se quita y se pierde al pasar a otro rol', async () => {
+    const sup = await como(ADMIN).post('/', { nombre: 'Edgar Noche', email: 'edgar.noche@platinumagency.com.mx', telefono: '5559990000', rol: 'supervisor' });
+    const id = sup.body.data.usuario.id;
+    expect(repo.filas.at(-1)!.turnoId ?? null).toBeNull();
+    expect((await como(ADMIN).patch(`/${id}`, { turnoId: 4 })).status).toBe(200);
+    expect(repo.filas.at(-1)!.turnoId).toBe(4);
+    expect((await como(ADMIN).patch(`/${id}`, { turnoId: null })).status).toBe(200);
+    expect(repo.filas.at(-1)!.turnoId).toBeNull();
+    // Un turno a un guardia no se acepta.
+    const g = await como(ADMIN).post('/', { nombre: 'Gabo Guardia', email: 'gabo.guardia@platinumagency.com.mx', telefono: '5559990002', rol: 'guardia', sitioId: 50 });
+    expect((await como(ADMIN).patch(`/${g.body.data.usuario.id}`, { turnoId: 4 })).status).toBe(400);
+  });
+
   it('rechaza correo duplicado (incluye usuarios de baja) con error en el campo y propone el siguiente libre', async () => {
     repo.filas.push(semilla(9, ROLES.GUARDIA, { email: 'dup@platinumagency.com.mx', deletedAt: new Date().toISOString(), activo: false }));
     const res = await como(ADMIN).post('/', {

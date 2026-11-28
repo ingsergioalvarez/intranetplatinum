@@ -45,7 +45,7 @@ export interface PlanCliente {
   direccionFiscal: string | null;
   telefono: string | null;
   email: string | null;
-  contacto: { nombre: string; puesto: string; telefono: string; email: string };
+  contacto: { nombre: string; puesto: string; telefono: string; email: string | null };
 }
 
 export interface PlanUsuario {
@@ -234,9 +234,10 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
       errores.push({ campo: 'cliente', mensaje: `Cliente repetido (ya aparece en la fila ${clientesPorNombre.get(k)!.fila})` });
     }
 
-    const razonSocial = v(f, 'razonSocial');
-    if (razonSocial.length < 2) errores.push({ campo: 'razonSocial', mensaje: 'Escribe la razón social' });
-    largo(errores, 'razonSocial', razonSocial, 200);
+    // La razón social es opcional (A-146): si no la traen, se usa el nombre del cliente, que la base de datos sí necesita.
+    const razonSocialEscrita = v(f, 'razonSocial');
+    largo(errores, 'razonSocial', razonSocialEscrita, 200);
+    const razonSocial = razonSocialEscrita || nombre;
 
     let rfc: string | null = null;
     const rfcTexto = v(f, 'rfc').toUpperCase();
@@ -263,8 +264,8 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     largo(errores, 'cargo', cargo, 100);
     const telContacto = telefonoDe(errores, 'telefonoContacto', v(f, 'telefonoContacto'), true, 'Escribe el teléfono del contacto');
     const correoContacto = v(f, 'correoContacto').toLowerCase();
-    if (!correoContacto) errores.push({ campo: 'correoContacto', mensaje: 'Escribe el correo del contacto' });
-    else if (!correoValido(correoContacto)) errores.push({ campo: 'correoContacto', mensaje: 'Correo inválido' });
+    // El correo del contacto es opcional (A-147): solo hace falta para darle acceso a la intranet, y eso se hace después.
+    if (correoContacto && !correoValido(correoContacto)) errores.push({ campo: 'correoContacto', mensaje: 'Correo inválido' });
     largo(errores, 'correoContacto', correoContacto, 160);
 
     const estado = estadoDe(errores);
@@ -281,7 +282,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
         direccionFiscal: vacio(dirFiscal),
         telefono,
         email: vacio(correo),
-        contacto: { nombre: contacto, puesto: cargo, telefono: telContacto!, email: correoContacto },
+        contacto: { nombre: contacto, puesto: cargo, telefono: telContacto!, email: vacio(correoContacto) },
       });
     }
   }
@@ -327,7 +328,8 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     let rol: Rol | null = null;
     if (rolTexto === 'supervisor') rol = ROLES.SUPERVISOR;
     else if (rolTexto === 'administrador' || rolTexto === 'admin') rol = ROLES.ADMIN;
-    else errores.push({ campo: 'rol', mensaje: 'Elige Administrador o Supervisor' });
+    else if (rolTexto === 'rh' || rolTexto === 'recursos humanos') rol = ROLES.RH;
+    else errores.push({ campo: 'rol', mensaje: 'Elige Administrador, Supervisor o RH' });
 
     const telefono = telefonoDe(errores, 'telefono', v(f, 'telefono'), rol !== ROLES.ADMIN, 'Escribe el teléfono de la empresa');
     const telPersonal = telefonoDe(errores, 'telefonoPersonal', v(f, 'telefonoPersonal'), false, '');

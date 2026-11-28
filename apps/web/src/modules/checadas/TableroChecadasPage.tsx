@@ -52,6 +52,8 @@ function EstadoBadge({ fila }: { fila: FilaChecadasZona }) {
 }
 
 const rolDe = (rol: string) => ROL_DESCRIPCIONES[rol as Rol] ?? rol;
+/** Rol y, si lleva turno del catálogo, su turno con el horario (A-144). */
+const rolYTurno = (f: FilaChecadasZona) => `${rolDe(f.persona.rol)}${f.turno ? ` · ${f.turno.nombre} (${f.turno.horaEntrada} a ${f.turno.horaSalida})` : ''}`;
 
 /**
  * Checadas de zonas (A-119c): quién checó dónde en un día. Supervisores y administradores con su entrada, comida y salida
@@ -189,7 +191,7 @@ export function TableroChecadasPage() {
                             <button type="button" className="text-left font-medium text-slate-900" onClick={() => setDetalle(f.persona.id)}>
                               {f.persona.nombre}
                             </button>
-                            <p className="text-xs text-slate-500">{rolDe(f.persona.rol)}</p>
+                            <p className="text-xs text-slate-500">{rolYTurno(f)}</p>
                           </td>
                           <td className="px-3 py-3"><Celda c={f.entrada} /></td>
                           <td className="px-3 py-3 text-xs text-slate-600">
@@ -217,7 +219,7 @@ export function TableroChecadasPage() {
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <p className="truncate font-medium text-slate-900">{f.persona.nombre}</p>
-                            <p className="text-xs text-slate-500">{rolDe(f.persona.rol)}</p>
+                            <p className="text-xs text-slate-500">{rolYTurno(f)}</p>
                           </div>
                           <span className="text-xs text-slate-600">{f.enCurso ? 'en curso' : duracion(f.minutosTrabajados)}</span>
                         </div>

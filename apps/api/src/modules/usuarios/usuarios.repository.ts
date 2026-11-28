@@ -15,6 +15,8 @@ export interface UsuarioCreateData {
   sitioId?: number | null;
   esComodin?: boolean;
   supervisorId?: number | null;
+  /** Turno del catálogo de quien checa en zonas (A-144). */
+  turnoId?: number | null;
   passwordHash: string;
   debeCambiarPassword: boolean;
 }
@@ -29,6 +31,8 @@ export interface UsuarioUpdateData {
   sitioId?: number | null;
   esComodin?: boolean;
   supervisorId?: number | null;
+  /** `null` = vuelve al horario base (A-144). */
+  turnoId?: number | null;
 }
 
 export type UsuarioFiltroData = Omit<UsuarioFiltro, 'page' | 'limit'> & {
@@ -46,6 +50,10 @@ export abstract class UsuariosRepository extends BaseRepository<
   abstract findByEmail(email: string): Promise<Usuario | null>;
   /** Administradores activos, para no dejar el sistema sin ninguno. */
   abstract countAdminsActivos(): Promise<number>;
+  /** ¿Existe ese turno del catálogo y está activo? (A-144) */
+  async turnoActivo(_id: number): Promise<boolean> {
+    return true;
+  }
   /** Super administradores activos (A-88): siempre debe quedar al menos uno. */
   abstract countSuperAdmins(): Promise<number>;
   /** Usuarios con acceso activo de un cliente (A-101): siempre debe quedar al menos uno. */
@@ -72,6 +80,8 @@ const select = {
   sitio: { select: { id: true, nombre: true, cliente: { select: { nombreComercial: true } } } },
   esComodin: true,
   supervisor: { select: { id: true, nombre: true } },
+  turnoId: true,
+  turno: { select: { id: true, nombre: true } },
   debeCambiarPassword: true,
   bloqueadoHasta: true,
   ultimoAcceso: true,
@@ -96,6 +106,8 @@ function toUsuario(u: UsuarioRow): Usuario {
     sitio: u.sitio ? { id: u.sitio.id, nombre: u.sitio.nombre, cliente: u.sitio.cliente.nombreComercial } : null,
     esComodin: u.esComodin,
     supervisor: u.supervisor,
+    turnoId: u.turnoId,
+    turno: u.turno,
     activo: u.activo,
     debeCambiarPassword: u.debeCambiarPassword,
     bloqueadoHasta: u.bloqueadoHasta?.toISOString() ?? null,
@@ -193,7 +205,11 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
     await getPrisma().usuario.update({ where: { id }, data: { esSuperAdmin: valor } });
   }
 
-  async create({ rol, propietarioId, sitioId, supervisorId, ...data }: UsuarioCreateData) {
+  async turnoActivo(id: number) {
+    return (await getPrisma().turno.count({ where: { id, activo: true } })) > 0;
+  }
+
+  async create({ rol, propietarioId, sitioId, supervisorId, turnoId, ...data }: UsuarioCreateData) {
     const u = await getPrisma().usuario.create({
       data: {
         ...data,
@@ -201,13 +217,14 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
         ...(propietarioId && { propietario: { connect: { id: propietarioId } } }),
         ...(sitioId && { sitio: { connect: { id: sitioId } } }),
         ...(supervisorId && { supervisor: { connect: { id: supervisorId } } }),
+        ...(turnoId && { turno: { connect: { id: turnoId } }, turnoDesde: fechaADate(hoyISO()) }),
       },
       select,
     });
     return (await conPendientes([toUsuario(u)]))[0];
   }
 
-  async update(id: number, { rol, sitioId, supervisorId, ...data }: UsuarioUpdateData) {
+  async update(id: number, { rol, sitioId, supervisorId, turnoId, ...data }: UsuarioUpdateData) {
     const u = await getPrisma().usuario.update({
       where: { id },
       data: {
@@ -215,6 +232,11 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
         ...(rol && { rol: { connect: { clave: rol } } }),
         ...(sitioId !== undefined && { sitio: sitioId === null ? { disconnect: true } : { connect: { id: sitioId } } }),
         ...(supervisorId !== undefined && { supervisor: supervisorId === null ? { disconnect: true } : { connect: { id: supervisorId } } }),
+        // Al elegir un turno, "desde hoy" es el punto de partida si sus días son un ciclo.
+        ...(turnoId !== undefined && {
+          turno: turnoId === null ? { disconnect: true } : { connect: { id: turnoId } },
+          turnoDesde: turnoId === null ? null : fechaADate(hoyISO()),
+        }),
       },
       select,
     });

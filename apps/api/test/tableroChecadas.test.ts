@@ -186,6 +186,83 @@ describe('cálculo del día (A-119c)', () => {
   });
 });
 
+describe('turno de quien checa en zonas (A-144)', () => {
+  const NOCHE = { horaEntrada: '21:00', minutosJornada: 12 * 60 };
+  const lunes = '2026-11-23';
+  const jornada = (r: ChecadaRow | null) => ({ entrada: r, inicioComida: null, finComida: null, salida: null });
+  const base = { config: CONFIG_CHECADAS_BASE, fecha: lunes, hoy: dia, esDiaLaboral: true, excluida: false, horario: NOCHE };
+  const entrada = (hhmm: string) => ({ ...checada(9, 'Edgar', 'supervisor', 'entrada', '09:00'), registradaEn: hora(hhmm, lunes) });
+
+  it('una jornada de noche sigue en curso después de la medianoche y se evalúa con la hora de su turno', () => {
+    // Entró el lunes a las 9:05 pm; ya es martes de madrugada: no es "sin salida" ni "falta".
+    const r = evaluarDia({ ...base, ahora: hora('02:00'), jornada: jornada(entrada('21:05')) });
+    expect(r).toMatchObject({ estado: 'a_tiempo', enCurso: true, sinSalida: false });
+    // Llegó 25 minutos tarde a las 21:00.
+    expect(evaluarDia({ ...base, ahora: hora('02:00'), jornada: jornada(entrada('21:25')) })).toMatchObject({ estado: 'tarde', minutosTarde: 25 });
+  });
+
+  it('sin salida tras muchas horas: deja de estar en curso', () => {
+    const r = evaluarDia({ ...base, hoy: '2026-11-25', ahora: hora('10:00', '2026-11-25'), jornada: jornada(entrada('21:05')) });
+    expect(r).toMatchObject({ enCurso: false, sinSalida: true });
+  });
+
+  it('sin entrada: pendiente mientras dure su jornada (aunque ya sea otro día) y falta cuando termina', () => {
+    expect(evaluarDia({ ...base, ahora: hora('02:00'), jornada: jornada(null) }).estado).toBe('pendiente');
+    expect(evaluarDia({ ...base, ahora: hora('08:59'), jornada: jornada(null) }).estado).toBe('pendiente');
+    expect(evaluarDia({ ...base, ahora: hora('09:00'), jornada: jornada(null) }).estado).toBe('falta');
+  });
+
+  it('el tablero evalúa a quien lleva turno con su horario y le muestra su turno', async () => {
+    repo.gente.push({
+      id: 9,
+      nombre: 'Edgar Noche',
+      rol: ROLES.SUPERVISOR,
+      propietarioId: 10,
+      noChecaZona: false,
+      turno: { id: 1, nombre: 'Nocturno', horaEntrada: '21:00', horas: 12, dias: { tipo: 'diario' } },
+      turnoDesde: '2026-01-01',
+    });
+    // Son las 8 pm: con el horario base (sale a las 6 pm) sería falta; con su turno (entra a las 9 pm) todavía no le toca.
+    const fila = (await get(JEFA, `/tablero?fecha=${dia}`)).body.data.personas.find((p: { persona: { id: number } }) => p.persona.id === 9);
+    expect(fila.estado).toBe('pendiente');
+    expect(fila.turno).toEqual({ id: 1, nombre: 'Nocturno', horaEntrada: '21:00', horaSalida: '09:00' });
+    const otra = (await get(JEFA, `/tablero?fecha=${dia}`)).body.data.personas.find((p: { persona: { id: number } }) => p.persona.id === 5);
+    expect(otra.turno).toBeNull();
+    expect(otra.estado).toBe('falta');
+  });
+
+  it('sus días de trabajo salen del turno: en un día de descanso no hay falta', async () => {
+    repo.gente.push({
+      id: 9,
+      nombre: 'Edgar Noche',
+      rol: ROLES.SUPERVISOR,
+      propietarioId: 10,
+      noChecaZona: false,
+      turno: { id: 1, nombre: 'Nocturno L-V', horaEntrada: '21:00', horas: 12, dias: { tipo: 'semanal', semana: [1, 2, 3, 4, 5] } },
+      turnoDesde: '2026-01-01',
+    });
+    const domingo = '2026-11-29';
+    ahora = hora('23:00', '2026-11-30');
+    const fila = (await get(JEFA, `/tablero?fecha=${domingo}`)).body.data.personas.find((p: { persona: { id: number } }) => p.persona.id === 9);
+    expect(fila.estado).toBe('dia_sin_trabajo');
+  });
+
+  it('antes de la fecha en que recibió el turno cuenta el horario base', async () => {
+    repo.gente.push({
+      id: 9,
+      nombre: 'Edgar Noche',
+      rol: ROLES.SUPERVISOR,
+      propietarioId: 10,
+      noChecaZona: false,
+      turno: { id: 1, nombre: 'Nocturno', horaEntrada: '21:00', horas: 12, dias: { tipo: 'diario' } },
+      turnoDesde: '2026-11-25',
+    });
+    const fila = (await get(JEFA, `/tablero?fecha=${dia}`)).body.data.personas.find((p: { persona: { id: number } }) => p.persona.id === 9);
+    expect(fila.turno).toBeNull();
+    expect(fila.estado).toBe('falta');
+  });
+});
+
 describe('quién checó dónde: tablero (A-119c)', () => {
   it('solo lo ven la jefa y los administradores; supervisores y guardias no', async () => {
     expect((await get(JEFA, `/tablero?fecha=${dia}`)).status).toBe(200);

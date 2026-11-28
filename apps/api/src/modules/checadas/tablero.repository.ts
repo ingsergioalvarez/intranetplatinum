@@ -1,7 +1,8 @@
-import { CONFIG_CHECADAS_BASE, ROLES, type AlertaMarcacion, type ConfigChecadas, type DiaSinTrabajo } from '@platinum/shared';
+import { CONFIG_CHECADAS_BASE, ROLES, type AlertaMarcacion, type ConfigChecadas, type DiaSinTrabajo, type DiasTurno } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
+import { diasDeDb, diasSelect } from '../turnos/dias';
 import type { ChecadaRow } from './checadas.repository';
 
 export interface PersonaChecada {
@@ -10,12 +11,46 @@ export interface PersonaChecada {
   rol: string;
   propietarioId: number | null;
   noChecaZona: boolean;
+  /** Su turno del catálogo (A-144); null = horario base. */
+  turno?: TurnoDePersona | null;
+  /** Desde cuándo lo lleva (`AAAA-MM-DD`): antes de esa fecha cuenta el horario base. */
+  turnoDesde?: string | null;
+}
+
+export interface TurnoDePersona {
+  id: number;
+  nombre: string;
+  horaEntrada: string;
+  horas: number;
+  dias: DiasTurno | null;
 }
 
 /** Una checada con quién la hizo (para el tablero). */
 export type ChecadaDeDia = ChecadaRow & { usuarioNombre: string; usuarioRol: string };
 
 /** Lo que el tablero de "quién checó dónde" lee y guarda (A-119c). */
+const personaSelect = {
+  id: true,
+  nombre: true,
+  propietarioId: true,
+  noChecaZona: true,
+  turnoDesde: true,
+  turno: { select: { id: true, nombre: true, horaEntrada: true, horas: true, ...diasSelect } },
+  rol: { select: { clave: true } },
+} as const;
+
+type PersonaRow = Prisma.UsuarioGetPayload<{ select: typeof personaSelect }>;
+
+const aPersona = (u: PersonaRow): PersonaChecada => ({
+  id: u.id,
+  nombre: u.nombre,
+  rol: u.rol.clave,
+  propietarioId: u.propietarioId,
+  noChecaZona: u.noChecaZona,
+  turno: u.turno && { id: u.turno.id, nombre: u.turno.nombre, horaEntrada: u.turno.horaEntrada, horas: u.turno.horas, dias: diasDeDb(u.turno) },
+  turnoDesde: u.turnoDesde ? dateAFecha(u.turnoDesde) : null,
+});
+
 export abstract class TableroRepository {
   /** El horario base; null mientras nadie lo haya editado. */
   abstract config(): Promise<ConfigChecadas | null>;
@@ -101,22 +136,22 @@ export class PrismaTableroRepository extends TableroRepository {
       where: {
         activo: true,
         deletedAt: null,
-        rol: { clave: { in: [ROLES.SUPERVISOR, ROLES.ADMIN] } },
+        rol: { clave: { in: [ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.RH] } },
         ...(cartera === undefined ? {} : { OR: [{ propietarioId: cartera }, { id: cartera }] }),
         ...(q ? { nombre: { contains: q } } : {}),
       },
       orderBy: { nombre: 'asc' },
-      select: { id: true, nombre: true, propietarioId: true, noChecaZona: true, rol: { select: { clave: true } } },
+      select: personaSelect,
     });
-    return rows.map((u) => ({ id: u.id, nombre: u.nombre, rol: u.rol.clave, propietarioId: u.propietarioId, noChecaZona: u.noChecaZona }));
+    return rows.map(aPersona);
   }
 
   async persona(id: number) {
     const u = await getPrisma().usuario.findFirst({
       where: { id, deletedAt: null },
-      select: { id: true, nombre: true, propietarioId: true, noChecaZona: true, rol: { select: { clave: true } } },
+      select: personaSelect,
     });
-    return u && { id: u.id, nombre: u.nombre, rol: u.rol.clave, propietarioId: u.propietarioId, noChecaZona: u.noChecaZona };
+    return u && aPersona(u);
   }
 
   async fijarNoChecaZona(id: number, valor: boolean) {
@@ -126,7 +161,7 @@ export class PrismaTableroRepository extends TableroRepository {
   async checadasDelDia(inicio: Date, fin: Date, cartera: number | undefined) {
     const db = getPrisma();
     const usuario: Prisma.UsuarioWhereInput = {
-      rol: { clave: { in: [ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.GUARDIA] } },
+      rol: { clave: { in: [ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.RH, ROLES.GUARDIA] } },
       ...(cartera === undefined ? {} : { OR: [{ propietarioId: cartera }, { id: cartera }] }),
     };
     const entradas = await db.checadaZona.findMany({

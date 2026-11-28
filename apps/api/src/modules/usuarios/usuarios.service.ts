@@ -5,6 +5,7 @@ import {
   MENSAJE_TELEFONO_OBLIGATORIO,
   ROLES,
   ROLES_CON_TELEFONO,
+  ROLES_CON_TURNO_DE_ZONA,
   esCorreoDeEmpresa,
   llevaCorreoDeEmpresa,
   textoMotivoCambioSitio,
@@ -165,7 +166,10 @@ export class UsuariosService extends BaseService {
     if (await this.repo.findByEmail(data.email)) throw await this.correoDuplicado(data.email, data.rol);
 
     // Guardia: fijo con su sitio (obligatorio) o comodín con su supervisor (A-127).
-    const { sitioId, esComodin, supervisorId, ...resto } = data;
+    const { sitioId, esComodin, supervisorId, turnoId, ...resto } = data;
+    if (turnoId) {
+      if (!(await this.repo.turnoActivo(turnoId))) throw invalido('turnoId', 'Elige un turno activo del catálogo');
+    }
     // Quien lo crea es su dueño (A-65): lo ve y lo administra. Si lo crea el super admin, lo es el dueño del sitio.
     let propietarioId = propietarioParaCrear(actor);
     let ubicacion: Ubicacion = { sitioId: null, esComodin: false, supervisorId: null };
@@ -186,6 +190,7 @@ export class UsuariosService extends BaseService {
     const usuario = await this.repo.create({
       ...resto,
       ...ubicacion,
+      ...(turnoId ? { turnoId } : {}),
       propietarioId,
       passwordHash: await hashPassword(passwordTemporal),
       debeCambiarPassword: true,
@@ -252,6 +257,13 @@ export class UsuariosService extends BaseService {
 
     // Sitio o supervisor del guardia (A-127): se valida y se prepara aparte, porque cambiarlo puede cerrar su turno.
     const { sitioId: _s, esComodin: _c, supervisorId: _v, motivoSitio, motivoSitioTexto, ...resto } = data;
+    // Turno de quien checa en zonas (A-144): solo supervisores, administradores y RH; al pasar a otro rol se le quita.
+    if (resto.turnoId) {
+      if (!ROLES_CON_TURNO_DE_ZONA.includes(rolFinal)) throw invalido('turnoId', 'Solo supervisores, administradores y RH llevan turno de checadas');
+      if (resto.turnoId !== actual.turnoId && !(await this.repo.turnoActivo(resto.turnoId))) throw invalido('turnoId', 'Elige un turno activo del catálogo');
+    } else if (resto.turnoId === undefined && actual.turnoId && !ROLES_CON_TURNO_DE_ZONA.includes(rolFinal)) {
+      resto.turnoId = null;
+    }
     const plan = await this.planUbicacion(actual, data, actor);
 
     const { antes, despues, hayCambios } = calcularCambios<Usuario>(actual, resto);

@@ -55,6 +55,7 @@ const POR_ROL: Record<Rol, string[]> = {
   [ROLES.SUPERVISOR]: ['comun', 'supervisor'],
   [ROLES.CLIENTE]: ['comun', 'cliente'],
   [ROLES.C2]: ['comun', 'c2'],
+  [ROLES.RH]: ['comun'],
   [ROLES.ADMIN]: PARTES.map((p) => p.clave),
 };
 

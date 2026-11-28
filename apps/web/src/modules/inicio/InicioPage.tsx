@@ -21,6 +21,8 @@ export function InicioPage() {
   if (rol === ROLES.GUARDIA) return <Navigate to="/marcar" replace />;
   // El C2 entra directo a su pantalla de monitoreo (A-61).
   if (rol === ROLES.C2) return <Navigate to="/c2" replace />;
+  // Recursos Humanos entra directo a checar (A-143).
+  if (rol === ROLES.RH) return <Navigate to="/checar" replace />;
   if (rol === ROLES.CLIENTE) return <ResumenCliente />;
   return <TableroPage />;
 }

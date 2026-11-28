@@ -79,7 +79,7 @@ describe('lectura del Excel de carga (A-126)', () => {
     expect(datos.clientes.some((c) => c.cliente === 'Agencia Demo')).toBe(false);
   });
 
-  it('la plantilla sin llenar sale toda con error (faltan coordenadas, razón social y contacto)', async () => {
+  it('la plantilla sin llenar sale toda con error (faltan coordenadas y contacto)', async () => {
     const datos = await leerExcelDeCarga(readFileSync(PLANTILLA));
     const { validacion } = revisarCarga(datos, ctxVacio());
     expect(validacion.resumen.clientes.error).toBe(11);
@@ -122,10 +122,12 @@ describe('revisión del archivo (A-126)', () => {
     expect(plan.guardias[1]).toMatchObject({ esComodin: true, supervisor: { fila: 3 }, sitio: null });
   });
 
-  it('clientes: pide razón social y contacto completo, valida RFC, teléfonos y correos', () => {
+  it('clientes: pide contacto completo, valida RFC, teléfonos y correos; la razón social es opcional', () => {
     const datos = { ...vacia(), clientes: [fila(3, { cliente: 'X' }), cliente(4, { cliente: 'Y', rfc: 'malo', telefonoContacto: '123', correoContacto: 'nada', telefono: '55', correo: 'x' }), cliente(5, { cliente: '¿? escribe el cliente' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
-    expect(v.hojas.clientes[0].errores.map((e) => e.campo)).toEqual(expect.arrayContaining(['razonSocial', 'contacto', 'cargo', 'telefonoContacto', 'correoContacto']));
+    expect(v.hojas.clientes[0].errores.map((e) => e.campo)).toEqual(expect.arrayContaining(['contacto', 'cargo', 'telefonoContacto']));
+    expect(v.hojas.clientes[0].errores.map((e) => e.campo)).not.toContain('razonSocial');
+    expect(v.hojas.clientes[0].errores.map((e) => e.campo)).not.toContain('correoContacto');
     expect(v.hojas.clientes[1].errores.map((e) => e.campo)).toEqual(expect.arrayContaining(['rfc', 'telefonoContacto', 'correoContacto', 'telefono', 'correo']));
     expect(errorDe(v, 'clientes', 5, 'cliente')?.mensaje).toContain('¿?');
   });
@@ -139,6 +141,18 @@ describe('revisión del archivo (A-126)', () => {
     expect(ya.hojas.clientes[0].estado).toBe('existe');
   });
 
+  it('clientes: el correo del contacto es opcional; si lo escriben, debe ser válido (A-147)', () => {
+    const r = revisarCarga({ ...vacia(), clientes: [cliente(3, { cliente: 'Lexus', correoContacto: '' }), cliente(4, { cliente: 'Isuzu', correoContacto: 'nada' })] }, ctxVacio());
+    expect(r.validacion.hojas.clientes.map((x) => x.estado)).toEqual(['crear', 'error']);
+    expect(r.plan.clientes[0].contacto.email).toBeNull();
+  });
+
+  it('clientes: sin razón social se carga con el nombre del cliente (A-146)', () => {
+    const r = revisarCarga({ ...vacia(), clientes: [cliente(3, { cliente: 'Lexus', razonSocial: '' }), cliente(4, { cliente: 'Isuzu', razonSocial: 'Isuzu Motors SA' })] }, ctxVacio());
+    expect(r.validacion.hojas.clientes.map((x) => x.estado)).toEqual(['crear', 'crear']);
+    expect(r.plan.clientes.map((c) => c.razonSocial)).toEqual(['Lexus', 'Isuzu Motors SA']);
+  });
+
   it('supervisores: rol, teléfono y correo de la empresa; sugiere el nombre bien escrito', () => {
     const datos = { ...vacia(), supervisores: [supervisor(3, { rol: 'Jefe', telefono: '' }), supervisor(4, { nombre: 'Ana Gil', correo: 'ana@gmail.com' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
@@ -147,6 +161,12 @@ describe('revisión del archivo (A-126)', () => {
     // Un administrador no necesita teléfono.
     const admin = revisarCarga({ ...vacia(), supervisores: [supervisor(3, { nombre: 'Marta Gil', rol: 'Administrador', telefono: '' })] }, ctxVacio()).validacion;
     expect(admin.hojas.supervisores[0].estado).toBe('crear');
+    // Recursos Humanos (A-143): se reconoce como RH o como Recursos Humanos, y tampoco exige teléfono personal.
+    for (const rol of ['RH', 'Recursos Humanos']) {
+      const rh = revisarCarga({ ...vacia(), supervisores: [supervisor(3, { nombre: 'Rocio Sanchez', rol, telefono: '5610833397', correo: 'rh@platinumagency.com.mx' })] }, ctxVacio());
+      expect(rh.validacion.hojas.supervisores[0].estado, rol).toBe('crear');
+      expect(rh.plan.supervisores[0].rol, rol).toBe('rh');
+    }
   });
 
   it('sitios: el cliente debe estar en la hoja Clientes y el supervisor entre los supervisores, con sugerencia', () => {

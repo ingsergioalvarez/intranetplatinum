@@ -1,5 +1,6 @@
-import type { ConfigChecadas, EstadoDiaChecada } from '@platinum/shared';
+import { JORNADA_MAX_HORAS, type ConfigChecadas, type EstadoDiaChecada } from '@platinum/shared';
 import { env } from '../../config/env';
+import { inicioDelDia } from '../../core';
 import type { ChecadaRow } from './checadas.repository';
 
 /** Día de la semana de una fecha `AAAA-MM-DD`: 1 = lunes … 7 = domingo. */
@@ -36,6 +37,12 @@ export interface EvaluacionDia {
   comidaLarga: boolean;
 }
 
+/** El horario de quien lleva un turno del catálogo (A-144): hora de entrada y cuánto dura la jornada (puede cruzar la medianoche). */
+export interface HorarioDeTurno {
+  horaEntrada: string;
+  minutosJornada: number;
+}
+
 const minutosEntre = (a: Date, b: Date) => Math.round((b.getTime() - a.getTime()) / 60_000);
 
 /**
@@ -52,8 +59,10 @@ export function evaluarDia(args: {
   esDiaLaboral: boolean;
   excluida: boolean;
   jornada: JornadaDeDia;
+  /** Si lleva turno, se evalúa con su horario y no con el base (A-144). */
+  horario?: HorarioDeTurno | null;
 }): EvaluacionDia {
-  const { config, fecha, hoy, ahora, esDiaLaboral, excluida, jornada } = args;
+  const { config, fecha, hoy, ahora, esDiaLaboral, excluida, jornada, horario } = args;
   const { entrada, inicioComida, finComida, salida } = jornada;
 
   const comidaReal = inicioComida && finComida ? Math.max(0, minutosEntre(inicioComida.registradaEn, finComida.registradaEn)) : null;
@@ -66,13 +75,17 @@ export function evaluarDia(args: {
     let estado: EstadoDiaChecada;
     if (excluida) estado = 'excluida';
     else if (!esDiaLaboral) estado = 'dia_sin_trabajo';
-    else if (fecha < hoy) estado = 'falta';
+    else if (horario) {
+      // Con turno, la falta llega cuando termina su jornada, que puede acabar al día siguiente.
+      const fin = inicioDelDia(fecha).getTime() + (horaAMinutos(horario.horaEntrada) + horario.minutosJornada) * 60_000;
+      estado = ahora.getTime() >= fin ? 'falta' : 'pendiente';
+    } else if (fecha < hoy) estado = 'falta';
     else if (fecha === hoy && minutosDelDia(ahora) >= horaAMinutos(config.horaSalida)) estado = 'falta';
     else estado = 'pendiente';
     return { estado, minutosTarde: null, minutosTrabajados: null, enCurso: false, sinSalida: false, ...base };
   }
 
-  const tarde = minutosDelDia(entrada.registradaEn) - horaAMinutos(config.horaEntrada);
+  const tarde = minutosDelDia(entrada.registradaEn) - horaAMinutos(horario?.horaEntrada ?? config.horaEntrada);
   let estado: EstadoDiaChecada;
   let minutosTarde: number | null = null;
   if (!esDiaLaboral) estado = 'dia_sin_trabajo';
@@ -81,13 +94,15 @@ export function evaluarDia(args: {
     minutosTarde = tarde;
   } else estado = 'a_tiempo';
 
+  // Con turno, una jornada que cruza la medianoche sigue en curso mientras la entrada sea reciente (igual que al checar).
+  const enCurso = !salida && (fecha === hoy || (!!horario && ahora.getTime() - entrada.registradaEn.getTime() < JORNADA_MAX_HORAS * 3_600_000));
   const minutosTrabajados = salida ? Math.max(0, minutosEntre(entrada.registradaEn, salida.registradaEn) - (comidaReal ?? 0)) : null;
   return {
     estado,
     minutosTarde,
     minutosTrabajados,
-    enCurso: !salida && fecha === hoy,
-    sinSalida: !salida && fecha < hoy,
+    enCurso,
+    sinSalida: !salida && !enCurso,
     ...base,
   };
 }

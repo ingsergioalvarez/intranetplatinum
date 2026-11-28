@@ -83,6 +83,8 @@ export const ESTADO_DIA_CHECADA_LABEL: Record<EstadoDiaChecada, string> = {
 /** Un supervisor o administrador en el día consultado. */
 export interface FilaChecadasZona {
   persona: { id: number; nombre: string; rol: string; noChecaZona: boolean };
+  /** Su turno del catálogo (A-144) con la hora de entrada y la de salida; null = horario base. */
+  turno: { id: number; nombre: string; horaEntrada: string; horaSalida: string } | null;
   estado: EstadoDiaChecada;
   /** Minutos después de la hora de entrada (solo si llegó pasada la tolerancia). */
   minutosTarde: number | null;

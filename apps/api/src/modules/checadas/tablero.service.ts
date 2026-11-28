@@ -9,6 +9,8 @@ import {
   type FilaOficina,
   type TableroChecadas,
   type TableroChecadasFiltro,
+  horaSalida,
+  trabajaEl,
 } from '@platinum/shared';
 import { BaseService, HttpError, dateAFecha, fechaADate, hoyISO, inicioDelDia, type AccionCtx, type AuditLogger } from '../../core';
 import type { ChecadaDeDia, PersonaChecada, TableroRepository } from './tablero.repository';
@@ -58,9 +60,16 @@ export class TableroChecadasService extends BaseService {
     const filas: FilaChecadasZona[] = personas.map((p) => {
       const entrada = rows.find((r) => r.usuarioId === p.id && delDia(r)) ?? null;
       const jornada: JornadaDeDia = entrada ? porEntrada(entrada) : { entrada: null, inicioComida: null, finComida: null, salida: null };
-      const ev = evaluarDia({ config, fecha, hoy, ahora, esDiaLaboral, excluida: p.noChecaZona, jornada });
+      // Quien lleva turno (A-144) se evalúa con su horario y sus días; antes de la fecha en que lo recibió, cuenta el horario base.
+      const turno = p.turno && (!p.turnoDesde || fecha >= p.turnoDesde) ? p.turno : null;
+      const horario = turno ? { horaEntrada: turno.horaEntrada, minutosJornada: turno.horas * 60 } : null;
+      const diaLaboral = turno
+        ? !diaSinTrabajo && trabajaEl(fecha, { tipo: 'fija', horas: turno.horas, dias: turno.dias, horaInicio: turno.horaEntrada, horaFin: null, desde: p.turnoDesde ?? '2000-01-01', hasta: null })
+        : esDiaLaboral;
+      const ev = evaluarDia({ config, fecha, hoy, ahora, esDiaLaboral: diaLaboral, excluida: p.noChecaZona, jornada, horario });
       return {
         persona: { id: p.id, nombre: p.nombre, rol: p.rol, noChecaZona: p.noChecaZona },
+        turno: turno && { id: turno.id, nombre: turno.nombre, horaEntrada: turno.horaEntrada, horaSalida: horaSalida(turno.horas, turno.horaEntrada) },
         estado: ev.estado,
         minutosTarde: ev.minutosTarde,
         entrada: jornada.entrada && toChecada(jornada.entrada),
@@ -149,7 +158,7 @@ export class TableroChecadasService extends BaseService {
   /** Apaga o enciende "esta persona no checa" (solo gente de la cartera de quien lo pide). */
   async fijarNoChecaZona(usuarioId: number, valor: boolean, ctx: AccionCtx, cartera: number | undefined): Promise<PersonaChecada> {
     const p = await this.repo.persona(usuarioId);
-    const visible = p && (p.rol === ROLES.SUPERVISOR || p.rol === ROLES.ADMIN) && (cartera === undefined || p.propietarioId === cartera || p.id === cartera);
+    const visible = p && (p.rol === ROLES.SUPERVISOR || p.rol === ROLES.ADMIN || p.rol === ROLES.RH) && (cartera === undefined || p.propietarioId === cartera || p.id === cartera);
     if (!p || !visible) throw HttpError.notFound('Persona no encontrada');
     if (p.noChecaZona !== valor) {
       await this.repo.fijarNoChecaZona(usuarioId, valor);

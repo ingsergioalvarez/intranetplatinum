@@ -8,6 +8,7 @@ import {
   PERMISOS,
   ROL_DESCRIPCIONES,
   ROLES,
+  ROLES_CON_TURNO_DE_ZONA,
   correoDeEmpresaDeNombre,
   esCorreoDeEmpresa,
   llevaCorreoDeEmpresa,
@@ -31,6 +32,7 @@ import { sitiosService } from '../clientes/clientes.service';
 import { TransferirCarteraModal } from '../carteras/TransferirCarteraModal';
 import { ZonasDelSupervisor } from '../zonas/ZonasDelSupervisor';
 import { zonasService } from '../zonas/zonas.service';
+import { turnosService } from '../catalogos/turnos.service';
 import { usuariosService } from './usuarios.service';
 
 interface Campos {
@@ -44,6 +46,8 @@ interface Campos {
   /** Sitio del guardia fijo (id) y supervisor del comodín (id), como texto de los selectores. */
   sitioId: string;
   supervisorId: string;
+  /** Turno del catálogo de quien checa en zonas (A-144): id como texto; vacío = horario base. */
+  turnoId: string;
   /** Por qué se le cambia de sitio si ya tenía turno. */
   motivoSitio: string;
   motivoSitioTexto: string;
@@ -92,6 +96,7 @@ export function UsuarioModal({
     tipoGuardia: usuario?.esComodin ? 'comodin' : 'fijo',
     sitioId: usuario?.sitio ? String(usuario.sitio.id) : '',
     supervisorId: usuario?.supervisor ? String(usuario.supervisor.id) : '',
+    turnoId: usuario?.turnoId ? String(usuario.turnoId) : '',
     motivoSitio: '',
     motivoSitioTexto: '',
   };
@@ -129,6 +134,13 @@ export function UsuarioModal({
   const zonaIds = zonasElegidas ?? zonasActuales;
   const zonasCambiadas = esSupervisor && zonasElegidas !== null && (zonasElegidas.length !== zonasActuales.length || zonasElegidas.some((id) => !zonasActuales.includes(id)));
   const pasaASupervisor = esSupervisor && !esNuevo && usuario?.rol !== ROLES.SUPERVISOR;
+
+  // Turno de quien checa en zonas (A-144): se elige del mismo catálogo que usan los guardias.
+  const llevaTurno = !deCliente && ROLES_CON_TURNO_DE_ZONA.includes(form.rol as Rol);
+  const turnos = useQuery({ queryKey: turnosService.keys.all, queryFn: turnosService.list, enabled: llevaTurno });
+  const opcionesTurno = (turnos.data ?? [])
+    .filter((x) => x.activo || String(x.id) === form.turnoId)
+    .map((x) => ({ value: x.id, label: `${x.nombre} · ${x.horaEntrada} a ${x.horaSalida}${x.activo ? '' : ' (apagado)'}` }));
 
   // Guardia (A-127): fijo con su sitio o comodín con su supervisor.
   const esGuardia = form.rol === ROLES.GUARDIA && !deCliente;
@@ -238,13 +250,13 @@ export function UsuarioModal({
     const ubicacion = guardia
       ? { esComodin: comodin, sitioId: comodin || !form.sitioId ? null : Number(form.sitioId), supervisorId: comodin && form.supervisorId ? Number(form.supervisorId) : null }
       : {};
-    const { tipoGuardia: _t, sitioId: _s, supervisorId: _v, motivoSitio, motivoSitioTexto, ...basicos } = form;
+    const { tipoGuardia: _t, sitioId: _s, supervisorId: _v, turnoId: turnoTexto, motivoSitio, motivoSitioTexto, ...basicos } = form;
     // Un guardia que ya existía sin sitio se puede editar sin obligarlo a tenerlo todavía.
     const legadoSinSitio = !esNuevo && guardia && !comodin && !usuario?.sitio && !form.sitioId;
     if (!form.email.trim()) return setFieldErrors((errs) => ({ ...errs, email: 'Escribe el correo (o usa el de la empresa)' }));
     // A quien ya existía con otro correo y no se le toca, no se le exige el dominio de la empresa.
     const esquema = esNuevo || cambiaCorreo ? usuarioCreateSchema : usuarioCreateSinDominioSchema;
-    const parsed = esquema.safeParse({ ...basicos, ...ubicacion, ...(legadoSinSitio && { sitioId: 1 }) });
+    const parsed = esquema.safeParse({ ...basicos, ...ubicacion, turnoId: llevaTurno && turnoTexto ? Number(turnoTexto) : null, ...(legadoSinSitio && { sitioId: 1 }) });
     if (!parsed.success) return setFieldErrors(erroresDeCampos(parsed.error));
     if (pideMotivo) {
       if (!motivoSitio) return setFieldErrors((errs) => ({ ...errs, motivoSitio: 'Indica el motivo del cambio de sitio' }));
@@ -484,6 +496,21 @@ export function UsuarioModal({
                 </div>
               )}
             </section>
+          )}
+          {llevaTurno && (
+            <FormField
+              label="Turno de checadas (opcional)"
+              error={fieldErrors.turnoId}
+              hint="Sin turno se usa el horario base de Checadas de zonas. Los turnos se arman en el catálogo de Turnos."
+            >
+              <Select
+                options={opcionesTurno}
+                placeholder={turnos.isLoading ? 'Cargando…' : 'Horario base (sin turno)'}
+                value={form.turnoId}
+                onChange={onChange('turnoId')}
+                disabled={!puedeEditar}
+              />
+            </FormField>
           )}
           {esSupervisor && !deCliente && (
             <ZonasDelSupervisor

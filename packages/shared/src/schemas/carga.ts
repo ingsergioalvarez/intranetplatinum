@@ -39,7 +39,7 @@ export function normalizarEncabezado(h: string): string {
 export const COLUMNAS_CARGA: Record<HojaCarga, ColumnaCarga[]> = {
   clientes: [
     { clave: 'cliente', titulo: 'Cliente', encabezado: 'cliente', obligatoria: true, ancho: 180 },
-    { clave: 'razonSocial', titulo: 'Razón social', encabezado: 'razon social', obligatoria: true, ancho: 200 },
+    { clave: 'razonSocial', titulo: 'Razón social', encabezado: 'razon social', ancho: 200 },
     { clave: 'rfc', titulo: 'RFC', encabezado: 'rfc', ancho: 120 },
     { clave: 'giro', titulo: 'Giro', encabezado: 'giro', ancho: 120 },
     { clave: 'direccionFiscal', titulo: 'Dirección fiscal', encabezado: 'direccion fiscal', ancho: 220 },
@@ -48,7 +48,7 @@ export const COLUMNAS_CARGA: Record<HojaCarga, ColumnaCarga[]> = {
     { clave: 'contacto', titulo: 'Contacto principal', encabezado: 'contacto principal', obligatoria: true, ancho: 170 },
     { clave: 'cargo', titulo: 'Cargo del contacto', encabezado: 'cargo del contacto', obligatoria: true, ancho: 140 },
     { clave: 'telefonoContacto', titulo: 'Teléfono del contacto', encabezado: 'telefono del contacto', obligatoria: true, ancho: 130 },
-    { clave: 'correoContacto', titulo: 'Correo del contacto', encabezado: 'correo del contacto', obligatoria: true, ancho: 200 },
+    { clave: 'correoContacto', titulo: 'Correo del contacto', encabezado: 'correo del contacto', ancho: 200 },
   ],
   supervisores: [
     { clave: 'nombre', titulo: 'Nombre completo', encabezado: 'nombre completo', obligatoria: true, ancho: 200 },

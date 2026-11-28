@@ -34,4 +34,5 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
   [ROLES.C2]: { barra: ['/c2', '/reportes'], mas: [] },
+  [ROLES.RH]: { barra: ['/checar'], mas: [{ titulo: 'Consulta', rutas: ['/privacidad'] }] },
 };

@@ -231,6 +231,8 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.REPORTES_SEGUIMIENTO,
     P.EMERGENCIAS_ATENDER,
   ],
+  // Recursos Humanos (A-143): por ahora solo checa en zonas, como el resto del personal de oficina.
+  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.PRIVACIDAD_VER],
 };
 
 export const ROL_DESCRIPCIONES: Record<Rol, string> = {
@@ -239,6 +241,7 @@ export const ROL_DESCRIPCIONES: Record<Rol, string> = {
   [ROLES.GUARDIA]: 'Guardia',
   [ROLES.CLIENTE]: 'Cliente',
   [ROLES.C2]: 'Operador C2',
+  [ROLES.RH]: 'Recursos Humanos',
 };
 
 // ---------- Roles y permisos (A-88) ----------
@@ -343,6 +346,7 @@ export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
   [ROLES.GUARDIA]: [],
   [ROLES.CLIENTE]: [],
   [ROLES.C2]: [],
+  [ROLES.RH]: [],
 };
 
 /** La base bloqueada de cada rol: lo que trae de partida menos lo opcional. */
@@ -351,7 +355,7 @@ export const PERMISOS_BASE_POR_ROL: Record<Rol, Permiso[]> = Object.fromEntries(
 ) as Record<Rol, Permiso[]>;
 
 /** Roles cuyos permisos se administran en la pantalla (el super administrador pasa por encima de todo y no se edita). */
-export const ROLES_EDITABLES: readonly Rol[] = [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA, ROLES.C2, ROLES.CLIENTE];
+export const ROLES_EDITABLES: readonly Rol[] = [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.GUARDIA, ROLES.C2, ROLES.CLIENTE, ROLES.RH];
 
 /**
  * Permisos de los puestos de otros roles (A-88): marcar asistencia es del guardia, y el portal y levantar quejas son del

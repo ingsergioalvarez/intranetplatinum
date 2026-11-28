@@ -27,6 +27,9 @@ export const textoMotivoCambioSitio = (motivo: MotivoCambioSitio, texto?: string
 
 const idOpcional = z.coerce.number().int().positive().nullish();
 
+/** Quién checa en zonas y por eso puede llevar un turno del catálogo (A-144). */
+export const ROLES_CON_TURNO_DE_ZONA: readonly Rol[] = [ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.RH];
+
 const usuarioBaseSchema = z.object({
   nombre: z.string().trim().min(3, 'Escribe el nombre completo').max(120),
   email: z.string().trim().toLowerCase().pipe(z.email('Correo inválido').max(160)),
@@ -41,6 +44,8 @@ const usuarioBaseSchema = z.object({
   esComodin: z.boolean().optional(),
   /** Supervisor del comodín. */
   supervisorId: idOpcional,
+  /** Turno del catálogo de quien checa en zonas (A-144); vacío = horario base. */
+  turnoId: idOpcional,
 });
 
 /**
@@ -74,6 +79,9 @@ function reglasDelUsuario(v: z.infer<typeof usuarioBaseSchema>, ctx: z.Refinemen
     }
   } else if (v.sitioId || v.esComodin || v.supervisorId) {
     ctx.addIssue({ code: 'custom', path: ['rol'], message: 'Solo los guardias llevan sitio o supervisor' });
+  }
+  if (v.turnoId && !ROLES_CON_TURNO_DE_ZONA.includes(v.rol)) {
+    ctx.addIssue({ code: 'custom', path: ['turnoId'], message: 'Solo supervisores, administradores y RH llevan turno de checadas' });
   }
 }
 
@@ -126,6 +134,9 @@ export interface Usuario {
   telefono: string | null;
   telefonoPersonal: string | null;
   rol: Rol;
+  /** Turno del catálogo con el que checa en zonas (A-144); null = horario base. */
+  turnoId?: number | null;
+  turno?: { id: number; nombre: string } | null;
   /** Super admin (A-65). */
   esSuperAdmin: boolean;
   /** Admin dueño (A-65); null = sin asignar. */

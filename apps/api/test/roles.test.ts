@@ -14,7 +14,7 @@ import { createRolesModule } from '../src/modules/roles';
 import { RolesRepository, type RolFila } from '../src/modules/roles/roles.repository';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
-const NOMBRES: Record<Rol, string> = { admin: 'Administrador', supervisor: 'Supervisor', guardia: 'Guardia', cliente: 'Cliente', c2: 'Operador C2' };
+const NOMBRES: Record<Rol, string> = { admin: 'Administrador', supervisor: 'Supervisor', guardia: 'Guardia', cliente: 'Cliente', c2: 'Operador C2', rh: 'Recursos Humanos' };
 
 class Memoria extends RolesRepository {
   filas: RolFila[] = (Object.values(ROLES) as Rol[]).map((clave) => ({ clave, nombre: NOMBRES[clave], personas: 2, activos: [...PERMISOS_POR_ROL[clave]] }));
@@ -51,7 +51,7 @@ describe('roles y permisos (A-88)', () => {
     expect((await guardar(ROLES.SUPERVISOR, [], ADMIN)).status).toBe(403);
     const r = await request(app).get('/api/roles').set('Authorization', SUPER);
     expect(r.status).toBe(200);
-    expect(r.body.data.map((x: { clave: string }) => x.clave).sort()).toEqual(['admin', 'c2', 'cliente', 'guardia', 'supervisor']);
+    expect(r.body.data.map((x: { clave: string }) => x.clave).sort()).toEqual(['admin', 'c2', 'cliente', 'guardia', 'rh', 'supervisor']);
   });
 
   it('enciende un opcional y lo apaga; la base nunca se quita', async () => {

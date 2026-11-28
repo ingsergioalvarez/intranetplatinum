@@ -5,6 +5,18 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-27 #101 — Rol Recursos Humanos (A-143)
+
+- Añadido: rol **Recursos Humanos** (`rh`). Por ahora **solo checa en zonas** (como supervisores y administradores) y consulta el aviso de privacidad; entra directo a "Checar" y su menú tiene solo eso. Su pantalla propia llegará con los roles flexibles (A-135) y la vista de RH (A-139).
+- Aparece en Checadas de zonas junto con supervisores y administradores, en la lista de usuarios, en Roles y permisos, en el manual y con sus cuatro tips de notificación.
+- **Cargar datos** reconoce "RH" o "Recursos Humanos" en la columna Rol de la hoja de administradores y supervisores.
+- Requiere `db:seed` en el servidor (crea el rol y sus permisos); no hay migración.
+- Cambiado (A-146): en **Cargar datos** la **razón social del cliente es opcional**; si no la traen se usa el nombre del cliente (la base de datos la necesita). Se quitó el asterisco en la plantilla v2b y se ajustó su hoja de instrucciones. Grupo Vision se carga como un solo cliente: la fila repetida sale como "Cliente repetido" y se salta.
+- Cambiado (A-147): el **correo del contacto del cliente** también es opcional (solo hace falta para darle acceso a la intranet, y se da después); si lo escriben, se valida. Plantilla v2b ajustada.
+- Añadido (A-144): **turno de checadas** para supervisores, administradores y RH. Se elige en **Usuarios** (editar o crear) del mismo catálogo de Turnos que usan los guardias; sin turno usa el horario base. **Checadas de zonas** evalúa a quien lleva turno con su hora de entrada, su duración y sus días (diario, ciclo o días de la semana): la falta llega al terminar su jornada, aunque acabe al día siguiente; la jornada que cruza la medianoche es del día de su entrada y sigue "En curso" hasta 30 h; y antes de la fecha en que recibió el turno cuenta el horario base. Bajo su nombre sale el turno con su horario. Nosotros no creamos turnos: los arman ellos.
+- **Migración** `20261127000000_usuarios_turno` (columnas `turno_id` y `turno_desde` en `usuarios`). Requiere `db:deploy` y luego `db:seed` (por el rol RH).
+- Tareas: A-143, A-144, A-146, A-147. Pendiente la hora extra de esas personas (A-148).
+
 ### Sesión 2026-11-26 #100 — Mapa en Checadas de zonas (A-130)
 
 - Añadido: en **Checadas de zonas**, pestañas **Tabla | Mapa**. El mapa muestra **un punto por persona en su última checada** (verde en zona, ámbar fuera de zona), con la lista a un lado (hora de la última checada, rol y zona; en gris quien no checó o no trae ubicación) y los guardias que checaron en oficinas en su propia sección. Respeta el día, la zona y el nombre de los filtros y se refresca cada minuto si es hoy.

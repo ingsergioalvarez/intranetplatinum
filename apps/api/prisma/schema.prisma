@@ -59,6 +59,11 @@ model Usuario {
   esSuperAdmin           Boolean                     @default(false) @map("es_super_admin")
   /// Supervisor o admin que no checa en zonas (A-119c): en "quién checó dónde" no sale con falta.
   noChecaZona            Boolean                     @default(false) @map("no_checa_zona")
+  /// Turno del catálogo de quien checa en zonas (A-144): supervisor, administrador o RH. null = usa el horario base.
+  turnoId                Int?                        @map("turno_id")
+  turno                  Turno?                      @relation("TurnoDelPersonal", fields: [turnoId], references: [id], onDelete: SetNull)
+  /// Desde cuándo lleva ese turno: es el punto de partida si su patrón de días es un ciclo (N días sí, M no).
+  turnoDesde             DateTime?                   @map("turno_desde") @db.Date
   /// Guardia fijo (A-127): el sitio al que pertenece, aunque todavía no tenga turno. Cambia si lo reasignan.
   sitioId                Int?                        @map("sitio_id")
   sitio                  Sitio?                      @relation("GuardiasDelSitio", fields: [sitioId], references: [id], onDelete: SetNull)
@@ -152,6 +157,7 @@ model Usuario {
   @@index([propietarioId])
   @@index([sitioId])
   @@index([supervisorId])
+  @@index([turnoId])
   @@map("usuarios")
 }
 
@@ -1051,6 +1057,8 @@ model Turno {
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
   asignaciones SitioGuardia[]
+  /// Personal que checa en zonas con este turno (A-144).
+  personal     Usuario[]      @relation("TurnoDelPersonal")
 
   @@map("turnos")
 }

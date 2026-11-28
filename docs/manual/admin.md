@@ -30,7 +30,7 @@ En **Asistencia, Inicio, Calendario, Casos, Cambios, Horas extra, Incidencias y 
 Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
 
 - **Buscar:** por **nombre, correo o teléfono**.
-- **Filtros:** **"Rol"** (*Administrador, Supervisor, Guardia, Cliente, Operador C2*) y el estado: **"Activos"** (por omisión), **"De baja"** o **"Todos"**.
+- **Filtros:** **"Rol"** (*Administrador, Supervisor, Guardia, Cliente, Operador C2, Recursos Humanos*) y el estado: **"Activos"** (por omisión), **"De baja"** o **"Todos"**.
 - **Columnas:** **Nombre** (con "(tú)" en tu fila), **Correo**, **Rol**, **Estado** y **Último acceso**. En el celular cada persona es una tarjeta.
 - Un guardia o supervisor **sin teléfono** lleva la insignia amarilla **"Sin teléfono"**. Conviene corregirlo: el teléfono se usa en las emergencias.
 
@@ -54,6 +54,7 @@ Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
    - **"Teléfono de contacto"**: es **obligatorio para guardias y supervisores**. Puede ser el de la empresa.
    - **"Rol"**: *Supervisor, Guardia, Cliente* u *Operador C2*. (*Administrador* solo lo ofrece el super administrador.)
    - **"Teléfono personal (opcional)"**: si lo tiene, es el que se marca primero en una emergencia.
+   - **"Turno de checadas (opcional)"** (si el rol es *Supervisor*, *Administrador* o *Recursos Humanos*): elige un turno del catálogo de **Turnos**, el mismo que usan los guardias. Con él, **Checadas de zonas** evalúa a la persona con su hora de entrada, su duración y sus días de trabajo; sirve para los turnos que cruzan la medianoche. Sin turno se usa el horario base. Quien lo recibe hoy se evalúa con su turno desde hoy; los días anteriores siguen con el horario base.
    - **Si el rol es *Guardia*:** elige **"Guardia fijo"** o **"Guardia comodín"**.
      - **Guardia fijo:** **"Sitio"** (obligatorio): el sitio al que pertenece. Todavía **no necesita turno**: su supervisor se lo pone después desde el sitio (sección *Pendientes de turno*, abajo).
      - **Guardia comodín:** **"Supervisor"** (obligatorio). No tiene sitio fijo: se mueve entre los sitios de la cartera de su supervisor.
@@ -406,7 +407,7 @@ La **contraseña se guarda cifrada y no se vuelve a mostrar**: después solo dic
 
 ### Roles y permisos
 
-Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: **Administrador, Supervisor, Guardia, Operador C2 o Cliente**, con cuántas personas lo tienen. Cada rol muestra sus permisos agrupados por módulo (Usuarios, Clientes y sitios, Reportes, Asistencia, C2, Documentos…):
+Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: **Administrador, Supervisor, Guardia, Operador C2, Cliente o Recursos Humanos**, con cuántas personas lo tienen. Cada rol muestra sus permisos agrupados por módulo (Usuarios, Clientes y sitios, Reportes, Asistencia, C2, Documentos…):
 
 - **Candado ("Base"):** lo que el rol necesita para funcionar. **No se puede quitar.**
 - **Casilla (opcional):** se enciende o se apaga. Los permisos marcados **"Delicado"** (eliminar, dar de baja, revertir) piden confirmar al encenderlos.
@@ -496,6 +497,7 @@ Entra a **Checadas de zonas** (menú **"Operación"**; en el celular, **"Más"**
 **La pantalla.** Muestra **un día a la vez**: cambia de día con las flechas o con la fecha, y filtra por **zona** o por **nombre**. Arriba dice el horario base del día y un resumen: **a tiempo, tarde, faltas y con alertas**.
 
 - **Supervisores y administradores.** Cada persona sale con su **entrada, comida y salida** (hora, **dónde estaba**: la zona, *Fuera de zona* con su motivo o *Sin ubicación*, y una foto chica), las **horas trabajadas** (entrada a salida menos la comida) y su **estado**. Toca una fila para ver el detalle con las **fotos grandes** y las alertas.
+- **Quien lleva turno.** Bajo su nombre sale el **turno** con su horario (por ejemplo *Nocturno (21:00 a 09:00)*). Se le evalúa con ese horario: la falta le llega hasta que termina su jornada, y la jornada que cruza la medianoche pertenece al **día de su entrada** (la comida y la salida de madrugada se suman a esa entrada). Una entrada sin salida sigue "En curso" hasta 30 horas.
 - **Oficinas de Platinum (guardias).** Aparte salen los guardias que checaron en las oficinas, con su motivo y la hora de entrada y salida.
 
 | Estado | Cuándo sale |
