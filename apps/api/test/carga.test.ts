@@ -176,6 +176,20 @@ describe('revisión del archivo (A-126)', () => {
     expect(errorDe(v, 'sitios', 3, 'supervisor')).toMatchObject({ sugerencia: 'Luis Mora' });
   });
 
+  it('un administrador también puede ser el responsable de un sitio (A-141)', () => {
+    const datos = {
+      ...completa(),
+      supervisores: [supervisor(3), supervisor(4, { nombre: 'Luis Zamora', rol: 'Administrador', telefono: '', correo: 'zamora@platinumagency.com.mx' })],
+      sitios: [sitio(3, { supervisor: 'Luis Zamora' })],
+    };
+    const v = revisarCarga(datos, ctxVacio()).validacion;
+    expect(v.hojas.sitios[0].estado).toBe('crear');
+    expect(v.hojas.guardias[0].estado).toBe('crear');
+    // Un administrador que ya existe en el sistema también sirve.
+    const ctx: ContextoCarga = { ...ctxVacio(), usuarios: [{ id: 9, nombre: 'Luis Zamora', email: 'zamora@platinumagency.com.mx', rol: 'admin', activo: true }] };
+    expect(revisarCarga({ ...completa(), sitios: [sitio(3, { supervisor: 'Luis Zamora' })] }, ctx).validacion.hojas.sitios[0].estado).toBe('crear');
+  });
+
   it('sitios: las coordenadas son obligatorias, deben estar en México y se avisa si las invirtieron', () => {
     const datos = { ...completa(), sitios: [sitio(3, { coordenadas: '' }), sitio(4, { sitio: 'B', coordenadas: '-99.2, 19.5' }), sitio(5, { sitio: 'C', coordenadas: '40.7, -74.0' }), sitio(6, { sitio: 'D', coordenadas: 'xx' })] };
     const v = revisarCarga(datos, ctxVacio()).validacion;
@@ -364,6 +378,38 @@ describe('carga masiva: API (A-126)', () => {
     expect(otra.body.data.credenciales).toBeNull();
   });
 
+  it('el Excel de credenciales trae una hoja por supervisor con sus guardias, para repartirlo (A-126)', async () => {
+    const datos = {
+      ...completa(),
+      supervisores: [supervisor(3), supervisor(4, { nombre: 'Ana Gil', correo: 'ana.gil@platinumagency.com.mx' })],
+      sitios: [sitio(3), sitio(4, { sitio: 'MG Satélite', supervisor: 'Ana Gil' })],
+      guardias: [guardia(3), guardia(4, { nombre: 'Pedro Ruiz', tipo: 'Comodín' }), guardia(5, { nombre: 'Rita Gil', sitio: 'MG Satélite' })],
+    };
+    const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(r.body.data.credenciales.base64, 'base64') as unknown as Parameters<typeof wb.xlsx.load>[0]);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Credenciales', 'Personal', 'Guardias de Ana Gil', 'Guardias de Luis Mora']);
+    const nombres = (hoja: string) => {
+      const filas: string[] = [];
+      wb.getWorksheet(hoja)!.eachRow((fila, i) => {
+        if (i >= 5) filas.push(String(fila.getCell(1).value));
+      });
+      return filas;
+    };
+    expect(nombres('Credenciales')).toHaveLength(2 + 3);
+    expect(nombres('Personal')).toEqual(['Luis Mora', 'Ana Gil']);
+    expect(nombres('Guardias de Ana Gil')).toEqual(['Rita Gil']);
+    expect(nombres('Guardias de Luis Mora')).toHaveLength(2);
+    expect(nombres('Guardias de Luis Mora')).toContain('Pedro Ruiz');
+    // Cada hoja de guardias trae el sitio y el supervisor; el comodín dice "Comodín".
+    const ana = wb.getWorksheet('Guardias de Ana Gil')!.getRow(5);
+    expect(ana.getCell(5).value).toBe('MG Satélite');
+    expect(ana.getCell(6).value).toBe('Ana Gil');
+    const luis = wb.getWorksheet('Guardias de Luis Mora')!;
+    const comodin = [5, 6].map((i) => luis.getRow(i)).find((f) => f.getCell(1).value === 'Pedro Ruiz')!;
+    expect(comodin.getCell(5).value).toBe('Comodín');
+  });
+
   it('subir lo mismo dos veces no duplica nada', async () => {
     await post(SUPER, '/cargar', { administradorId: 1, datos: completa() });
     const antes = repo.creados.length;
@@ -382,6 +428,19 @@ describe('carga masiva: API (A-126)', () => {
     expect(r.body.data.creados).toEqual({ clientes: 1, supervisores: 1, sitios: 0, guardias: 0 });
     expect(repo.creados.some((c) => c.tipo === 'sitio')).toBe(false);
   });
+  it('carga un sitio cuyo responsable es un administrador (A-141)', async () => {
+    const datos = {
+      ...completa(),
+      supervisores: [supervisor(3), supervisor(4, { nombre: 'Luis Zamora', rol: 'Administrador', telefono: '', correo: 'zamora@platinumagency.com.mx' })],
+      sitios: [sitio(3, { supervisor: 'Luis Zamora' })],
+    };
+    const r = await post(SUPER, '/cargar', { administradorId: 1, datos });
+    expect(r.body.data.creados).toMatchObject({ sitios: 1, guardias: 2 });
+    const zamora = repo.creados.find((c) => c.tipo === 'usuario' && (c.datos as { nombre?: string }).nombre === 'Luis Zamora')!;
+    const sit = repo.creados.find((c) => c.tipo === 'sitio')!;
+    expect(sit.datos).toMatchObject({ supervisorId: zamora.id });
+  });
+
   it('carga a un comodín con el supervisor de su sitio', async () => {
     const datos = { ...completa(), guardias: [guardia(3, { nombre: 'Lalo Gil', tipo: 'Comodín', sitio: 'MG Atizapán' })] };
     const r = await post(SUPER, '/cargar', { administradorId: 1, datos });

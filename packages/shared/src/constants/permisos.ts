@@ -55,6 +55,7 @@ export const PERMISOS = {
   ZONAS_GESTIONAR: 'zonas.gestionar',
   ASISTENCIA_CHECAR_ZONA: 'asistencia.checar_zona',
   ASISTENCIA_VER_CHECADAS_ZONA: 'asistencia.ver_checadas_zona',
+  ASISTENCIA_HORAS_EXTRA_PERSONAL: 'asistencia.horas_extra_personal',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -111,6 +112,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
   'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
   'asistencia.checar_zona': 'Checar entrada, comida y salida en zonas (supervisores y administradores), sin sitio ni turno',
+  'asistencia.horas_extra_personal': 'Ver y aprobar o rechazar las horas extra de supervisores, administradores y RH con turno (el administrador, las de su cartera; RH, todas)',
   'asistencia.ver_checadas_zona': 'Ver quién checó dónde (supervisores, administradores y guardias en las oficinas) y ajustar el horario base',
 };
 
@@ -142,6 +144,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.ZONAS_GESTIONAR,
   P.ASISTENCIA_CHECAR_ZONA,
   P.ASISTENCIA_VER_CHECADAS_ZONA,
+  P.ASISTENCIA_HORAS_EXTRA_PERSONAL,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
   P.C2_VER,
@@ -232,7 +235,8 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.EMERGENCIAS_ATENDER,
   ],
   // Recursos Humanos (A-143): por ahora solo checa en zonas, como el resto del personal de oficina.
-  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.PRIVACIDAD_VER],
+  // Recursos Humanos: checa en zonas y revisa todas las horas extra del personal (A-148).
+  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.PRIVACIDAD_VER],
 };
 
 export const ROL_DESCRIPCIONES: Record<Rol, string> = {
@@ -315,6 +319,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'zonas.gestionar': { modulo: 'Zonas' },
   'asistencia.checar_zona': { modulo: 'Asistencia' },
   'asistencia.ver_checadas_zona': { modulo: 'Asistencia' },
+  'asistencia.horas_extra_personal': { modulo: 'Asistencia' },
   'portal.cliente': { modulo: 'Sistema' },
   'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
 };

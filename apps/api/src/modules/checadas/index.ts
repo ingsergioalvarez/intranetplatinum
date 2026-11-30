@@ -37,6 +37,8 @@ import { PrismaAsistenciaRepository } from '../asistencia/asistencia.repository'
 import { atencionConPrisma } from '../avisos/atencion';
 import { bitacoraConPrisma } from '../bitacora/registrar';
 import { sinHorasExtra } from '../horas-extra/puerto';
+import { crearServicioHorasExtraPersonal } from '../horas-extra-personal';
+import { sinHorasExtraPersonal, type HorasExtraPersonalPuerto } from '../horas-extra-personal/puerto';
 import { medidasConPrisma } from '../medidas/medidas';
 import { avisoAceptadoConPrisma, requireAvisoAceptado, type AvisoAceptado } from '../privacidad/aceptado';
 import { crearServicioSolicitudes } from '../solicitudes-cobertura';
@@ -124,6 +126,8 @@ interface ChecadasModuleDeps {
   rostros?: RostrosPuerto;
   avisos?: AvisosPuerto;
   tablero?: TableroRepository;
+  /** Horas extra del personal con turno (A-148); con la base real, las de producción; en pruebas, ninguna. */
+  horasExtraPersonal?: HorasExtraPersonalPuerto;
   storage?: StorageService;
   audit?: AuditLogger;
   ahora?: () => Date;
@@ -141,11 +145,12 @@ export function createChecadasModule({
   rostros,
   ahora,
   avisoAceptado = avisoAceptadoConPrisma,
+  horasExtraPersonal = repo instanceof PrismaChecadasRepository ? crearServicioHorasExtraPersonal() : sinHorasExtraPersonal,
 }: ChecadasModuleDeps = {}): AppModule {
   const asistencia = rostros && avisos ? null : asistenciaDe(storage, audit);
   const puertoRostros = rostros ?? rostrosDeAsistencia(asistencia!);
   const puertoAvisos = avisos ?? { checadaOficina: (usuarioId, tipo, motivo) => asistencia!.avisarChecadaOficina(usuarioId, tipo, motivo) };
-  const c = new ChecadasController(new ChecadasService(repo, puertoRostros, storage, ahora, puertoAvisos));
+  const c = new ChecadasController(new ChecadasService(repo, puertoRostros, storage, ahora, puertoAvisos, horasExtraPersonal));
   const t = new TableroController(new TableroChecadasService(tablero, audit, ahora));
   const checar = requirePermission(PERMISOS.ASISTENCIA_CHECAR_ZONA);
   const ver = requirePermission(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA);

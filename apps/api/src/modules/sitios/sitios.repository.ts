@@ -126,7 +126,8 @@ export interface RangoAsignacion {
 export abstract class SitiosRepository {
   abstract findSitio(id: number): Promise<SitioEstado | null>;
   /** Supervisores activos con cuántos sitios tienen (DA-45). */
-  abstract supervisores(cartera?: number): Promise<SupervisorOpcion[]>;
+  /** Supervisores activos; con `incluirAdmins`, también los administradores (responsables de sitio, A-141). */
+  abstract supervisores(cartera?: number, incluirAdmins?: boolean): Promise<SupervisorOpcion[]>;
   abstract setSupervisor(sitioId: number, supervisorId: number | null): Promise<void>;
   abstract findGuardia(usuarioId: number): Promise<GuardiaEstado | null>;
   abstract findGrupo(grupoId: number): Promise<GrupoEstado | null>;
@@ -261,12 +262,12 @@ export class PrismaSitiosRepository extends SitiosRepository {
     );
   }
 
-  async supervisores(cartera?: number) {
+  async supervisores(cartera?: number, incluirAdmins = false) {
     const rows = await getPrisma().usuario.findMany({
       where: {
         activo: true,
         deletedAt: null,
-        rol: { clave: ROLES.SUPERVISOR },
+        rol: { clave: incluirAdmins ? { in: [ROLES.SUPERVISOR, ROLES.ADMIN] } : ROLES.SUPERVISOR },
         ...(cartera !== undefined && { propietarioId: cartera }),
       },
       orderBy: { nombre: 'asc' },

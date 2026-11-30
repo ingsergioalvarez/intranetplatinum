@@ -15,6 +15,7 @@ import { coberturasModule } from './coberturas';
 import { gruposModule } from './grupos';
 import { healthModule } from './health';
 import { horasExtraModule } from './horas-extra';
+import { horasExtraPersonalModule } from './horas-extra-personal';
 import { documentosModule } from './documentos';
 import { informesModule } from './informes';
 import { horariosModule } from './horarios';
@@ -71,5 +72,6 @@ export const modules: AppModule[] = [
   rolesModule,
   correoModule,
   horasExtraModule,
+  horasExtraPersonalModule,
   adminModule,
 ];

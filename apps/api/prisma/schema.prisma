@@ -134,6 +134,8 @@ model Usuario {
   cambiosResueltos       CambioTurno[]               @relation("CambioResolvio")
   horasExtra             HoraExtra[]                 @relation("HoraExtraDe")
   horasExtraResueltas    HoraExtra[]                 @relation("HoraExtraResolvio")
+  horasExtraPersonal     HoraExtraPersonal[]         @relation("HoraExtraPersonalDe")
+  horasExtraPersonalResueltas HoraExtraPersonal[]    @relation("HoraExtraPersonalResolvio")
   casosCobertura         CasoCobertura[]             @relation("CasoGuardia")
   suscripcionesPush      SuscripcionPush[]
   pausasTurno            PausaTurno[]
@@ -479,6 +481,7 @@ model ChecadaZona {
   ip              String?        @db.VarChar(45)
   userAgent       String?        @map("user_agent") @db.VarChar(255)
   usuario         Usuario        @relation(fields: [usuarioId], references: [id])
+  horaExtraPersonal HoraExtraPersonal?
   zona            Zona?          @relation(fields: [zonaId], references: [id], onDelete: SetNull)
   rostro          RostroGuardia? @relation(fields: [rostroId], references: [id], onDelete: SetNull)
 
@@ -1457,6 +1460,36 @@ model HoraExtra {
   @@index([estado])
   @@index([resueltoPorId])
   @@map("horas_extra")
+}
+
+/// Horas extra del personal que checa en zonas (A-148): supervisores, administradores y RH con turno. Va aparte de las de los
+/// guardias (que dependen de su sitio y de su marcación): aquí la jornada es una entrada de `checadas_zona`.
+model HoraExtraPersonal {
+  id             Int              @id @default(autoincrement())
+  usuarioId      Int              @map("usuario_id")
+  entradaId      Int?             @unique @map("entrada_id")
+  /// Día de la jornada (el de su entrada).
+  fecha          DateTime         @db.Date
+  /// Cuándo terminaba su turno.
+  desde          DateTime
+  hasta          DateTime?
+  minutos        Int?
+  estado         EstadoHoraExtra
+  resueltoPorId  Int?             @map("resuelto_por_id")
+  resueltoEn     DateTime?        @map("resuelto_en")
+  notaResolucion String?          @map("nota_resolucion") @db.VarChar(255)
+  /// Cuándo subió el aviso a RH y a los administradores por falta de respuesta.
+  escaladaEn     DateTime?        @map("escalada_en")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  usuario        Usuario          @relation("HoraExtraPersonalDe", fields: [usuarioId], references: [id], onDelete: Cascade)
+  resueltoPor    Usuario?         @relation("HoraExtraPersonalResolvio", fields: [resueltoPorId], references: [id], onDelete: SetNull)
+  entrada        ChecadaZona?     @relation(fields: [entradaId], references: [id], onDelete: SetNull)
+
+  @@index([usuarioId, fecha])
+  @@index([estado])
+  @@index([resueltoPorId])
+  @@map("horas_extra_personal")
 }
 
 /// Historial formal de medidas disciplinarias del guardia (A-48, A-49): llamada de atención verbal o

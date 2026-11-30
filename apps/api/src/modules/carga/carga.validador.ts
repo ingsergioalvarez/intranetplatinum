@@ -289,10 +289,10 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
 
   // ===== 2. Administradores y supervisores =====
   const usuariosPorEmail = new Map(ctx.usuarios.map((u) => [u.email.toLowerCase(), u]));
-  /** Supervisores a los que se puede ligar un sitio o un comodín: los que ya existen y los del archivo. */
+  /** Responsables a los que se puede ligar un sitio o un comodín (supervisores y administradores, A-141): los que ya existen y los del archivo. */
   const supervisoresPorNombre = new Map<string, { ref: Ref; estado: EstadoFilaCarga; fila?: number; nombre: string }>();
   for (const u of ctx.usuarios) {
-    if (u.rol === ROLES.SUPERVISOR && u.activo) supervisoresPorNombre.set(clave(u.nombre), { ref: { id: u.id }, estado: 'existe', nombre: u.nombre });
+    if ((u.rol === ROLES.SUPERVISOR || u.rol === ROLES.ADMIN) && u.activo) supervisoresPorNombre.set(clave(u.nombre), { ref: { id: u.id }, estado: 'existe', nombre: u.nombre });
   }
   const nombresVistos = new Map<string, number>();
 
@@ -345,7 +345,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
     if (existente && !errores.length) {
       resultados.supervisores.push({ fila: f.fila, estado: 'existe', errores: [], avisos: ['Ya existe en el sistema: no se toca.'], correo: existente.email });
       if (k) nombresVistos.set(k, f.fila);
-      if (rol === ROLES.SUPERVISOR && k) supervisoresPorNombre.set(k, { ref: { id: existente.id }, estado: 'existe', fila: f.fila, nombre });
+      if ((rol === ROLES.SUPERVISOR || rol === ROLES.ADMIN) && k) supervisoresPorNombre.set(k, { ref: { id: existente.id }, estado: 'existe', fila: f.fila, nombre });
       continue;
     }
 
@@ -363,7 +363,7 @@ export function revisarCarga(datos: DatosCarga, ctx: ContextoCarga): Revision {
       emailsUsados.add(correo);
       plan.supervisores.push({ fila: f.fila, nombre, rol, telefono, telefonoPersonal: telPersonal, email: correo, sitio: null, supervisor: null, esComodin: false });
     }
-    if (rol === ROLES.SUPERVISOR && k && !supervisoresPorNombre.has(k)) {
+    if ((rol === ROLES.SUPERVISOR || rol === ROLES.ADMIN) && k && !supervisoresPorNombre.has(k)) {
       supervisoresPorNombre.set(k, { ref: { fila: f.fila }, estado, fila: f.fila, nombre });
     }
   }

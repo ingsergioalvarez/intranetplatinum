@@ -626,6 +626,11 @@ export class SitiosService extends BaseService {
     return this.repo.supervisores(carteraDe(actor));
   }
 
+  /** A quién se puede dar un sitio como responsable: supervisores y administradores (A-141). */
+  responsables(actor: AuthUser) {
+    return this.repo.supervisores(carteraDe(actor), true);
+  }
+
   /** Un admin solo asigna a sus guardias y supervisores (A-65); el super admin, a cualquiera. */
   private esDeMiCartera(persona: { propietarioId?: number | null }, ctx: AccionCtx) {
     const cartera = ctx.actor ? carteraDe(ctx.actor) : undefined;
@@ -657,8 +662,8 @@ export class SitiosService extends BaseService {
     let nombre: string | null = null;
     if (supervisorId !== null) {
       const sup = await this.repo.findGuardia(supervisorId);
-      if (!sup || sup.deletedAt || sup.rol !== ROLES.SUPERVISOR || !this.esDeMiCartera(sup, ctx)) {
-        throw invalido('supervisorId', 'Elige un supervisor activo');
+      if (!sup || sup.deletedAt || (sup.rol !== ROLES.SUPERVISOR && sup.rol !== ROLES.ADMIN) || !this.esDeMiCartera(sup, ctx)) {
+        throw invalido('supervisorId', 'Elige un supervisor o administrador activo');
       }
       nombre = sup.nombre;
     }

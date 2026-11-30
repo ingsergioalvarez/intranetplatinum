@@ -1127,6 +1127,15 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
     expect(audit.acciones().filter((a) => a === 'sitios.supervisor')).toHaveLength(2);
   });
 
+  it('un administrador también puede ser el responsable de un sitio (A-141)', async () => {
+    sitios.guardias.push({ id: 9, nombre: 'Zamora', rol: ROLES.ADMIN, deletedAt: null, propietarioId: 7 });
+    expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 9 })).status).toBe(204);
+    expect(sitios.sitio.supervisorId).toBe(9);
+    expect(avisos).toEqual([expect.objectContaining({ usuarioIds: [9], mensaje: expect.stringMatching(/^Ahora supervisas Torre Norte/) })]);
+    // Un guardia sigue sin poder ser responsable.
+    expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 3 })).status).toBe(400);
+  });
+
   it('el admin elimina al momento una asignación que ya empezó (aunque termine hoy) y avisa', async () => {
     await asignarTurno({ turnoId: 1, guardias: [{ usuarioId: 3, desde: '2026-10-01' }] });
     await como(SUPERVISOR).patch('/sitios/1/guardias/1', { hasta: HOY });

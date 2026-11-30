@@ -107,6 +107,7 @@ export const sitiosService = {
     misGuardias: ['sitios', 'del-cliente'] as const,
     disponibles: ['sitios', 'guardias-disponibles'] as const,
     supervisores: ['sitios', 'supervisores'] as const,
+    responsables: ['sitios', 'responsables'] as const,
     pendientes: (sitioId: number) => ['sitios', sitioId, 'pendientes'] as const,
     puestos: (sitioId: number) => ['sitios', sitioId, 'puestos'] as const,
     bitacora: (sitioId: number) => ['sitios', sitioId, 'bitacora'] as const,
@@ -141,6 +142,8 @@ export const sitiosService = {
   pendientes: (sitioId: number) => api.get<GuardiaPendiente[]>(`/sitios/${sitioId}/pendientes`),
   /** Supervisores que se pueden asignar a un sitio (DA-45). */
   supervisores: () => api.get<SupervisorOpcion[]>('/sitios/supervisores'),
+  /** Supervisores y administradores: quien puede ser responsable de un sitio (A-141). */
+  responsables: () => api.get<SupervisorOpcion[]>('/sitios/responsables'),
   asignarSupervisor: (sitioId: number, supervisorId: number | null) =>
     api.put<void>(`/sitios/${sitioId}/supervisor`, { supervisorId }),
 };

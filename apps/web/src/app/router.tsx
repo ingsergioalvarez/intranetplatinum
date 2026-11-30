@@ -40,6 +40,7 @@ import { EmergenciasPage } from '../modules/emergencias/EmergenciasPage';
 import { AusenciasPage } from '../modules/ausencias/AusenciasPage';
 import { CalendarioPage } from '../modules/cobertura/CalendarioPage';
 import { HorasExtraPage } from '../modules/horas-extra/HorasExtraPage';
+import { HorasExtraPersonalPage } from '../modules/horas-extra-personal/HorasExtraPersonalPage';
 import { DocumentoPage } from '../modules/documentos/DocumentoPage';
 import { DocumentosPage } from '../modules/documentos/DocumentosPage';
 import { InformeVerPage } from '../modules/informes/InformeVerPage';
@@ -189,6 +190,15 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.COBERTURAS_GESTIONAR}>
             <CalendarioPage />
+          </ProtectedRoute>
+        ),
+      },
+      // Horas extra de supervisores, administradores y RH con turno (A-148).
+      {
+        path: 'horas-extra-personal',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL}>
+            <HorasExtraPersonalPage />
           </ProtectedRoute>
         ),
       },

@@ -69,6 +69,9 @@ export class CargaService extends BaseService {
     const clienteDeFila = new Map<number, number>();
     const supervisorDeFila = new Map<number, number>();
     const sitioDeFila = new Map<number, number>();
+    // Nombres para ordenar el Excel de credenciales por supervisor y sitio.
+    const nombreDeUsuario = new Map<number, string>(db.usuarios.map((u) => [u.id, u.nombre]));
+    const nombreDeSitio = new Map<number, string>(db.sitios.map((s) => [s.id, s.nombre]));
     const idDe = (ref: Ref | null, deFila: Map<number, number>): number | null | undefined =>
       ref === null ? null : 'id' in ref ? ref.id : deFila.get(ref.fila);
 
@@ -98,7 +101,8 @@ export class CargaService extends BaseService {
           supervisorId: null,
           passwordHash: await this.hash(password),
         });
-        if (u.rol === ROLES.SUPERVISOR) supervisorDeFila.set(u.fila, id);
+        nombreDeUsuario.set(id, u.nombre);
+        if (u.rol === ROLES.SUPERVISOR || u.rol === ROLES.ADMIN) supervisorDeFila.set(u.fila, id);
         credenciales.push({ nombre: u.nombre, rol: u.rol, correo: u.email, password });
         creados.supervisores++;
       } catch (e) {
@@ -123,6 +127,7 @@ export class CargaService extends BaseService {
         const { cliente: _c, supervisor: _s, fila: _f, ...resto } = s;
         const id = await this.repo.crearSitio({ ...resto, clienteId, supervisorId: supervisorId ?? null });
         sitioDeFila.set(s.fila, id);
+        nombreDeSitio.set(id, s.nombre);
         supervisorDelSitio.set(id, supervisorId ?? null);
         creados.sitios++;
       } catch (e) {
@@ -157,9 +162,16 @@ export class CargaService extends BaseService {
           supervisorId: g.esComodin ? (supervisorId ?? null) : null,
           passwordHash: await this.hash(password),
         });
-        credenciales.push({ nombre: g.nombre, rol: ROLES.GUARDIA, correo: g.email, password });
-        creados.guardias++;
         const quien = g.esComodin ? supervisorId : sitioId ? (supervisorDelSitio.get(sitioId) ?? db.supervisorDeSitio.get(sitioId) ?? null) : null;
+        credenciales.push({
+          nombre: g.nombre,
+          rol: ROLES.GUARDIA,
+          correo: g.email,
+          password,
+          sitio: !g.esComodin && sitioId ? (nombreDeSitio.get(sitioId) ?? null) : null,
+          supervisor: quien ? (nombreDeUsuario.get(quien) ?? null) : null,
+        });
+        creados.guardias++;
         if (quien) {
           const n = nuevosPorSupervisor.get(quien) ?? { fijos: 0, comodines: 0 };
           if (g.esComodin) n.comodines++;

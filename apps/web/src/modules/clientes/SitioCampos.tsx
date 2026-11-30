@@ -22,7 +22,7 @@ export function SitioCampos({ estado, sitio, soloLectura }: { estado: SitioFormS
   const direccionConError = CAMPOS_DIRECCION.some((c) => errors[c]);
   const mostrarDireccion = direccionAbierta || direccionConError;
 
-  const supervisores = useQuery({ queryKey: sitiosService.keys.supervisores, queryFn: sitiosService.supervisores, enabled: !soloLectura });
+  const supervisores = useQuery({ queryKey: sitiosService.keys.responsables, queryFn: sitiosService.responsables, enabled: !soloLectura });
 
   const alPegar = (texto: string) => {
     setPegado(texto);

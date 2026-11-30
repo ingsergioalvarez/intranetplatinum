@@ -34,36 +34,77 @@ export interface Credencial {
   rol: Rol;
   correo: string;
   password: string;
+  /** Solo guardias: su sitio (los comodines no tienen) y su supervisor, para repartir el archivo por supervisor. */
+  sitio?: string | null;
+  supervisor?: string | null;
 }
 
-/** Las contraseñas temporales de lo que se acaba de crear: se entrega una sola vez. */
-export async function excelDeCredenciales(credenciales: Credencial[]): Promise<ArchivoDescargable> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Platinum';
-  const ws = wb.addWorksheet('Credenciales');
-  ws.columns = [{ width: 34 }, { width: 16 }, { width: 40 }, { width: 22 }];
-  ws.mergeCells(1, 1, 1, 4);
+/** Nombre de hoja válido en Excel (máximo 31 letras, sin \ / ? * [ ] :) y sin repetirse. */
+function nombreDeHoja(base: string, usados: Set<string>): string {
+  const limpio = base.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Hoja';
+  let nombre = limpio;
+  for (let i = 2; usados.has(nombre.toLowerCase()); i++) nombre = `${limpio.slice(0, 31 - String(i).length - 1)} ${i}`;
+  usados.add(nombre.toLowerCase());
+  return nombre;
+}
+
+/** Una hoja de credenciales: aviso de confidencialidad, encabezado y una fila por persona. */
+function hojaDeCredenciales(wb: ExcelJS.Workbook, nombre: string, titulo: string, filas: Credencial[], conUbicacion: boolean) {
+  const columnas = conUbicacion ? 6 : 4;
+  const ws = wb.addWorksheet(nombre);
+  ws.columns = [{ width: 34 }, { width: 16 }, { width: 40 }, { width: 22 }, ...(conUbicacion ? [{ width: 30 }, { width: 34 }] : [])];
+  ws.mergeCells(1, 1, 1, columnas);
   const t = ws.getCell(1, 1);
-  t.value = 'GRUPO Platinum · Credenciales de acceso (CONFIDENCIAL)';
+  t.value = titulo;
   t.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } };
   t.fill = relleno(NAVY);
   ws.getRow(1).height = 26;
-  ws.mergeCells(2, 1, 2, 4);
+  ws.mergeCells(2, 1, 2, columnas);
   ws.getCell(2, 1).value = 'Cada persona debe cambiar su contraseña al entrar por primera vez. Este archivo no se vuelve a generar: guárdalo en un lugar seguro y bórralo cuando ya las hayas entregado.';
   ws.getCell(2, 1).font = { bold: true, size: 10, color: { argb: 'FF991B1B' } };
   ws.getCell(2, 1).fill = relleno(ROJO);
   ws.getCell(2, 1).alignment = { wrapText: true, vertical: 'top' };
   ws.getRow(2).height = 32;
-  encabezado(ws, 4, ['Nombre', 'Rol', 'Correo (para entrar)', 'Contraseña temporal']);
-  credenciales.forEach((c, i) => {
+  encabezado(ws, 4, ['Nombre', 'Rol', 'Correo (para entrar)', 'Contraseña temporal', ...(conUbicacion ? ['Sitio', 'Supervisor'] : [])]);
+  filas.forEach((c, i) => {
     const r = ws.getRow(5 + i);
     r.getCell(1).value = c.nombre;
     r.getCell(2).value = ROL_DESCRIPCIONES[c.rol] ?? c.rol;
     r.getCell(3).value = c.correo;
     r.getCell(4).value = c.password;
     r.getCell(4).font = { name: 'Consolas', size: 11 };
+    if (conUbicacion) {
+      r.getCell(5).value = c.sitio ?? (c.rol === 'guardia' ? 'Comodín' : '');
+      r.getCell(6).value = c.supervisor ?? '';
+    }
   });
   ws.views = [{ state: 'frozen', ySplit: 4 }];
+}
+
+/**
+ * Las contraseñas temporales de lo que se acaba de crear: se entrega una sola vez. La primera hoja trae a todos; después, una
+ * hoja con el personal (para quien reparte los accesos del equipo) y una por cada supervisor con sus guardias, para que cada
+ * quien reciba solo las filas que le tocan repartir.
+ */
+export async function excelDeCredenciales(credenciales: Credencial[]): Promise<ArchivoDescargable> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Platinum';
+  const usados = new Set<string>();
+  hojaDeCredenciales(wb, nombreDeHoja('Credenciales', usados), 'GRUPO Platinum · Credenciales de acceso (CONFIDENCIAL)', credenciales, true);
+
+  const personal = credenciales.filter((c) => c.rol !== 'guardia');
+  if (personal.length > 0) hojaDeCredenciales(wb, nombreDeHoja('Personal', usados), 'Personal, supervisores y RH · Credenciales de acceso (CONFIDENCIAL)', personal, false);
+
+  const guardias = credenciales.filter((c) => c.rol === 'guardia');
+  const porSupervisor = new Map<string, Credencial[]>();
+  for (const g of guardias) {
+    const clave = g.supervisor ?? '';
+    porSupervisor.set(clave, [...(porSupervisor.get(clave) ?? []), g]);
+  }
+  for (const [supervisor, filas] of [...porSupervisor.entries()].sort(([a], [b]) => a.localeCompare(b, 'es'))) {
+    const nombre = supervisor ? `Guardias de ${supervisor}` : 'Guardias sin supervisor';
+    hojaDeCredenciales(wb, nombreDeHoja(nombre, usados), `${nombre} · Credenciales de acceso (CONFIDENCIAL)`, filas, true);
+  }
   return { nombreArchivo: `credenciales-${fecha()}.xlsx`, base64: await aBase64(wb) };
 }
 

@@ -85,6 +85,7 @@ export function createSitiosModule({
   router.get('/guardias-disponibles', editar, c.guardiasDisponibles);
   // Supervisor del sitio (DA-45).
   router.get('/supervisores', editar, c.supervisores);
+  router.get('/responsables', editar, c.responsables);
   // Sitios que se pueden elegir al dar de alta o cambiar a un guardia, y los guardias que esperan su turno (A-127).
   router.get('/opciones', requireAnyPermission(PERMISOS.USUARIOS_CREAR, PERMISOS.USUARIOS_EDITAR, PERMISOS.CLIENTES_EDITAR), c.opciones);
   router.get('/:id/pendientes', requirePermission(PERMISOS.CLIENTES_VER), validate({ params: idParamSchema }), c.pendientes);

@@ -1,3 +1,4 @@
+import { sinHorasExtraPersonal, type HorasExtraPersonalPuerto } from '../horas-extra-personal/puerto';
 import {
   DESFASE_RELOJ_MAX_SEG,
   HORAS_MAX_SIN_CONEXION,
@@ -108,6 +109,8 @@ export class ChecadasService extends BaseService {
     private readonly storage: StorageService,
     private readonly ahora: () => Date = () => new Date(),
     private readonly avisos: AvisosPuerto = { checadaOficina: async () => undefined },
+    /** Horas extra del personal con turno (A-148): se avisa al checar una salida. */
+    private readonly horasExtra: HorasExtraPersonalPuerto = sinHorasExtraPersonal,
   ) {
     super();
   }
@@ -390,6 +393,11 @@ export class ChecadasService extends BaseService {
     } catch (err) {
       if (evidencia) await this.storage.eliminar(evidencia.fotoClave).catch(() => undefined);
       throw err;
+    }
+    // Una salida después de la hora de salida de su turno deja horas extra por aprobar (A-148); nunca rompe la checada.
+    const entrada = jornada.find((r) => r.tipo === 'entrada');
+    if (data.tipo === 'salida' && entrada) {
+      await this.horasExtra.alSalir({ entradaId: entrada.id, usuarioId, entradaEn: entrada.registradaEn, salida: checada.registradaEn }).catch((err) => console.error('[horas extra del personal]', err));
     }
     return toChecada(checada);
   }

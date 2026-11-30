@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Briefcase,
+  Hourglass,
   Building2,
   ClipboardCheck,
   ClipboardList,
@@ -86,6 +87,8 @@ export const navItems: NavItem[] = [
   { label: 'Zonas', to: '/zonas', icon: MapPinned, permiso: PERMISOS.ZONAS_GESTIONAR },
   // Quién checó dónde: supervisores, administradores y guardias en las oficinas (A-119c).
   { label: 'Checadas de zonas', to: '/checadas-zona', icon: ListChecks, permiso: PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA },
+  // Horas extra de quienes checan en zonas con un turno (A-148).
+  { label: 'Horas extra del personal', to: '/horas-extra-personal', icon: Hourglass, permiso: PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL },
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },

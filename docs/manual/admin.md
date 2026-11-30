@@ -438,7 +438,7 @@ Solo el super administrador ve **"Cargar datos"** (menú, grupo **Administració
 3. **Paso 3 · Cargar.** **"Cargar N filas válidas"** crea, en este orden: clientes (con su contacto principal, **sin acceso a la intranet**), administradores y supervisores, sitios (cada uno con su puesto **"General" sin horario**) y guardias (el fijo con su sitio, el comodín con su supervisor; **sin turno**). Lo que tiene error no se carga, y lo que depende de ello tampoco.
 
 **Al terminar:**
-- **"Descargar credenciales"**: un Excel con el correo y la **contraseña temporal** de cada persona nueva. **Se descarga una sola vez**: guárdalo en un lugar seguro. Cada quien cambia su contraseña al entrar.
+- **"Descargar credenciales"**: un Excel con el correo y la **contraseña temporal** de cada persona nueva. **Se descarga una sola vez**: guárdalo en un lugar seguro. Cada quien cambia su contraseña al entrar. El archivo trae una hoja con todos, una hoja **"Personal"** (administradores, supervisores y RH) y **una hoja por supervisor con sus guardias** (con su sitio; los comodines dicen "Comodín"): así le das a cada supervisor solo su hoja, y al director la del personal.
 - Si alguna fila no se pudo crear, la pantalla lo dice. Vuelve a subir el archivo: **lo ya creado se salta** y solo se intenta lo que faltó.
 - **"Descargar filas con error"** (en el paso 2) baja en un Excel las filas que siguen mal, con el motivo, por si prefieres corregirlas allá.
 - A cada supervisor le llega **un solo aviso** con los guardias nuevos a su cargo.
@@ -518,6 +518,32 @@ También puede salir **"En curso"** (ya entró y no sale todavía), **"Sin salid
 - **Quién no checa.** Marca a quien no deba checar para que no salga con falta (también está en el detalle de cada persona).
 
 > **IMPORTANTE:** esta pantalla **calcula al momento**: no guarda retardos ni faltas ni manda avisos. Si cambias el horario o agregas un festivo, los días ya pasados se vuelven a calcular. Las vacaciones y los permisos por persona todavía no existen: quien esté de vacaciones saldrá con falta, y puedes apagarlo con **"Esta persona no checa"** mientras tanto.
+
+## 22 bis. Horas extra del personal
+
+Cuando un supervisor, un administrador o alguien de RH **lleva un turno** (campo "Turno de checadas" en Usuarios) y sigue trabajando pasada la hora de salida de su turno, lo que trabaja de más son **horas extra** y alguien debe aprobarlas. Quien **no lleva turno** no genera horas extra: no se sabe a qué hora termina.
+
+Entra a **Horas extra del personal** (menú **"Operación"**; en el celular, **"Más"**). Tienes dos pestañas: **"Por resolver"** y **"Todas"**.
+
+**Cuándo se generan**
+- Pasados **15 minutos** de la hora de salida de su turno sin que haya checado su salida, el sistema abre el registro (**"Abierta"**) y **te avisa** que sigue en turno.
+- Al checar su salida, si fue después de esos 15 minutos, quedan **"Por aprobar"** con las horas exactas.
+- Si pasan **30 horas** sin checar salida, queda **"Sin salida"**: se revisa con la persona y se puede rechazar.
+
+**A quién le llega primero**
+
+| De quién | Le llega a |
+|---|---|
+| Un supervisor | El administrador de su cartera (si no hay, a RH; y si tampoco, a los administradores) |
+| Un administrador o RH | A RH (si no hay, a los administradores) |
+
+El aviso llega solo a quien decide primero. Si **pasan 12 horas** sin respuesta, sube también a RH y a los administradores. **RH siempre ve todas** y puede aprobar o rechazar cualquiera; un administrador ve las de su cartera; la jefa (super administrador) ve todas.
+
+**Qué haces**
+- **"Aprobar"** (solo las "Por aprobar"): puedes agregar una nota.
+- **"Rechazar"**: **el motivo es obligatorio** (se les muestra a la persona). También se rechazan las abiertas o sin salida.
+- Nadie aprueba ni rechaza sus propias horas extra.
+- La persona recibe un aviso con tu decisión y todo queda en la auditoría.
 
 ## 23. Lo que la app todavía no tiene
 

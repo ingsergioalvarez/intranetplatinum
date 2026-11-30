@@ -77,6 +77,9 @@ export class SitiosController extends BaseController {
   supervisores = async (req: Request, res: Response) =>
     this.ok(res, await this.service.supervisores(this.currentUser(req)));
 
+  responsables = async (req: Request, res: Response) =>
+    this.ok(res, await this.service.responsables(this.currentUser(req)));
+
   /** Para las rutas con `:id` de sitio (A-65). */
   exigirSitio = async (req: Request, sitioId: number) => this.service.exigirSitioEnCartera(sitioId, this.currentUser(req));
 

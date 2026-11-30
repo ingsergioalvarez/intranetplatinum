@@ -35,6 +35,14 @@ describe('correo de la empresa: reglas compartidas (A-128)', () => {
       ['  Ana   Gil  ', 'ana.gil'],
       ['María del Carmen López Ruiz', 'maria.lopez'],
       ['Cher', 'cher'],
+      // Las palabras de enlace no cuentan (A-142).
+      ['Durán González Flor de María', 'duran.flor'],
+      ['Quintana Perez Carlos de Jesus', 'quintana.carlos'],
+      ['ZUGARAZO SANCHEZ MARIA DE LOS ANGELES', 'zugarazo.maria'],
+      ['Ana de la Cruz', 'ana.cruz'],
+      ['María y José López', 'maria.jose'],
+      ['De la', 'de.la'],
+      ['Santiago Santiago Jesus Manuel', 'santiago.jesus'],
       ['', ''],
     ];
     for (const [nombre, local] of casos) expect(correoLocalDeNombre(nombre)).toBe(local);
