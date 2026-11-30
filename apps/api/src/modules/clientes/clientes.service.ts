@@ -59,7 +59,7 @@ export class ClientesService extends BaseService {
     private readonly audit: AuditLogger,
     /** Inyectable en pruebas. */
     private readonly hoy: () => string = () => hoyISO(),
-    /** Avisa al administrador dueño cuando un supervisor crea un cliente o un acceso (A-101). */
+    /** Avisa a todos los administradores cuando alguien crea un cliente o un acceso (A-101, A-150). */
     private readonly avisar: AvisarUsuarios = sinAvisos,
   ) {
     super();
@@ -125,7 +125,6 @@ export class ClientesService extends BaseService {
     const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
     await this.avisarAlAdministrador(
       ctx,
-      propietarioId,
       `Cliente nuevo: ${cliente.nombreComercial}`,
       `${quien} creó el cliente ${cliente.nombreComercial} con acceso para ${acceso.nombre} (${acceso.email})`,
       cliente.id,
@@ -290,7 +289,6 @@ export class ClientesService extends BaseService {
       const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
       await this.avisarAlAdministrador(
         ctx,
-        cliente.propietario?.id ?? null,
         `Acceso nuevo: ${cliente.nombreComercial}`,
         `${quien} dio acceso a ${data.nombre} (${data.email}) en ${cliente.nombreComercial}`,
         clienteId,
@@ -359,7 +357,6 @@ export class ClientesService extends BaseService {
     const quien = (await this.repo.nombreDe(ctx.actorId)) ?? 'Un supervisor';
     await this.avisarAlAdministrador(
       ctx,
-      cliente.propietario?.id ?? null,
       `Acceso nuevo: ${cliente.nombreComercial}`,
       `${quien} dio acceso a ${contacto.nombre} (${contacto.email}) en ${cliente.nombreComercial}`,
       clienteId,
@@ -487,10 +484,11 @@ export class ClientesService extends BaseService {
     return { acceso, passwordTemporal };
   }
 
-  /** Cuando un supervisor crea un cliente o un acceso, el administrador dueño se entera (sin limitar al supervisor). */
-  private async avisarAlAdministrador(ctx: AccionCtx, propietarioId: number | null, titulo: string, mensaje: string, clienteId: number) {
-    if (!propietarioId || propietarioId === ctx.actorId) return;
-    await this.avisar([propietarioId], { tipo: 'asignacion', titulo, mensaje, ruta: `/clientes/${clienteId}` });
+  /** Cuando se crea un cliente o un acceso, se enteran todos los administradores (A-150), menos quien lo hizo. */
+  private async avisarAlAdministrador(ctx: AccionCtx, titulo: string, mensaje: string, clienteId: number) {
+    const ids = (await this.repo.administradores()).filter((id) => id !== ctx.actorId);
+    if (ids.length === 0) return;
+    await this.avisar(ids, { tipo: 'asignacion', titulo, mensaje, ruta: `/clientes/${clienteId}` });
   }
 
   private async clienteEditable(id: number, actor?: AuthUser) {

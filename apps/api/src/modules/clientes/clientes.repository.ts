@@ -49,6 +49,8 @@ export abstract class ClientesRepository extends BaseRepository<
   abstract softDeleteContacto(id: number): Promise<void>;
   /** Nombre de un usuario (para los avisos). */
   abstract nombreDe(usuarioId: number): Promise<string | null>;
+  /** Los administradores activos: a ellos se les avisa cuando alguien crea un cliente o un acceso (A-150). */
+  abstract administradores(): Promise<number[]>;
   /** Liga (o suelta con null) al usuario que entra a la intranet como este contacto (A-101). */
   abstract vincularContacto(contactoId: number, usuarioId: number | null): Promise<void>;
   /** Da de baja al usuario de un acceso y le cierra las sesiones. */
@@ -339,6 +341,10 @@ export class PrismaClientesRepository extends ClientesRepository {
 
   async softDeleteContacto(id: number) {
     await getPrisma().clienteContacto.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async administradores() {
+    return (await getPrisma().usuario.findMany({ where: { activo: true, deletedAt: null, rol: { clave: 'admin' } }, select: { id: true } })).map((u) => u.id);
   }
 
   async nombreDe(usuarioId: number) {

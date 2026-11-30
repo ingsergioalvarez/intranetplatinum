@@ -119,6 +119,9 @@ class MemoryClientesRepository extends ClientesRepository {
   async nombreDe(usuarioId: number) {
     return `Usuario ${usuarioId}`;
   }
+  async administradores() {
+    return [7, 10, 11];
+  }
   async vincularContacto(contactoId: number, usuarioId: number | null) {
     this.contactos.find((c) => c.id === contactoId)!.usuarioId = usuarioId;
   }
@@ -1326,9 +1329,10 @@ describe('contactos con acceso a la intranet (A-101)', () => {
     expect(clientes.clientes).toHaveLength(2);
   });
 
-  it('cuando un supervisor crea un cliente, el administrador dueño recibe un aviso', async () => {
+  it('cuando un supervisor crea un cliente, todos los administradores reciben un aviso (A-150)', async () => {
     await principal();
     const aviso = avisosClientes.find((a) => a.usuarioIds.includes(7));
+    expect(aviso?.usuarioIds).toEqual([7, 10, 11]);
     expect(aviso?.mensaje).toContain('Cliente Nuevo');
     expect(aviso?.mensaje).toContain('Usuario 2');
   });

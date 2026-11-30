@@ -9,7 +9,7 @@ import type {
   TipoAviso,
   TipoMarcacion,
 } from '@platinum/shared';
-import { ROLES, tituloDeAviso, trabajaEl } from '@platinum/shared';
+import { tituloDeAviso, trabajaEl } from '@platinum/shared';
 import type { EntidadAviso } from '../avisos/atencion';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
@@ -595,17 +595,10 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
     return rows.map((u) => u.id);
   }
 
-  async revisoresDeRostro(usuarioId: number) {
-    const db = getPrisma();
-    const u = await db.usuario.findUnique({ where: { id: usuarioId }, select: { propietarioId: true } });
-    if (u?.propietarioId) {
-      const dueno = await db.usuario.findFirst({
-        where: { id: u.propietarioId, activo: true, deletedAt: null, rol: { clave: ROLES.ADMIN } },
-        select: { id: true },
-      });
-      if (dueno) return [dueno.id];
-    }
-    return this.superAdmins();
+  /** Quién revisa un rostro: todos los administradores (A-150). El rostro no importa: ya no hay carteras. */
+  async revisoresDeRostro(_usuarioId: number) {
+    const admins = await adminsDe();
+    return admins.length > 0 ? admins : this.superAdmins();
   }
 
   async revisoresDe({ sitioId, guardiaId }: DestinoRevision) {

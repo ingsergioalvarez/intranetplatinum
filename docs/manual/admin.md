@@ -305,7 +305,7 @@ Si un supervisor (o tú) se equivocó al **justificar**, **confirmar una falta**
 
 ## 16. Avisos que te llegan
 
-Los avisos llegan a la **campanita** (y como notificación del celular). **Lo que llega al supervisor del sitio, a ti solo te llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** te llegan:
+Los avisos llegan a la **campanita** (y como notificación del celular). **Todos los administradores reciben los mismos avisos** (A-150): ya no importa quién creó al guardia o al cliente. **Lo que llega al supervisor del sitio, a los administradores solo les llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** les llegan:
 
 | Aviso | Cuándo |
 |---|---|
@@ -316,12 +316,12 @@ Los avisos llegan a la **campanita** (y como notificación del celular). **Lo qu
 | **"Sitio sin guardia"** | Un supervisor mandó a casa a un guardia y dejó el sitio solo. |
 | **"Guardia sin aceptar el aviso de privacidad"** | Un guardia intentó checar sin aceptarlo. |
 | **"Reporte URGENTE de un cliente"** | Una queja urgente (y las demás, si el sitio no tiene supervisor). |
-| **"Reporte nuevo"** y comentarios | De los sitios de tu cartera, según la regla de avisos del cliente (sección 12). |
+| **"Reporte nuevo"** y comentarios | De cualquier sitio, según la regla de avisos del cliente (sección 12). |
 | **"Te pasaron una cartera"** | El super administrador te pasó clientes o usuarios. |
 
 **Si un sitio no tiene supervisor,** te llegan además los avisos de asistencia (no se presentó, retardos, rostros por revisar…), de cambios de turno, de horas extra y de cobertura. Por eso conviene que **todos los sitios tengan supervisor** (**"Sin supervisor: los avisos le llegan al admin"** se ve en la tarjeta del sitio).
 
-> **IMPORTANTE:** si un guardia o un cliente **no tiene dueño** (administrador asignado), **el aviso no le llega a ningún administrador**: queda pendiente en pantalla y le llega a quien lo reciba cuando se asigne. El super administrador ve estos casos en **"Sin asignar"** (sección 20).
+> **NOTA:** como todos los administradores reciben todo, ya no hay casos en que un aviso se quede sin administrador por no tener dueño. El "dueño" de cada cosa se sigue guardando, pero ya no decide a quién llegan los avisos.
 
 ## 17. Emergencias
 
@@ -333,9 +333,9 @@ Lo que haces es lo mismo que en el manual del Supervisor, sección 14: **"Voy en
 
 | Quién la lanza | Quién la recibe |
 |---|---|
-| Un **guardia** | Su supervisor del sitio, el administrador del supervisor, y los administradores dueños del guardia y del cliente. |
-| Un **supervisor** | Su administrador. |
-| Un **administrador** | Los supervisores de su administrador dueño y los super administradores. |
+| Un **guardia** | Su supervisor del sitio y **todos los administradores**. |
+| Un **supervisor** | **Todos los administradores**. |
+| Un **administrador** | Los supervisores y los super administradores. |
 | Un **super administrador** | Todos los administradores. |
 
 Si **nadie la recibe en 60 segundos**, la alerta se repite cada minuto con el aviso **"SIN RESPUESTA"**, y se suma a los super administradores. También tienes tu propio botón **SOS** (mantenlo presionado 2 segundos).
