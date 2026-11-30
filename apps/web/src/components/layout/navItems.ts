@@ -1,6 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Briefcase,
   Hourglass,
   Building2,
   ClipboardCheck,
@@ -92,7 +91,8 @@ export const navItems: NavItem[] = [
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },
-  { label: 'Mis administradores', to: '/carteras', icon: Briefcase, superAdmin: true },
+  // "Mis administradores" (/carteras) está oculto del menú desde A-150: ya no hay carteras que repartir. La pantalla y su ruta siguen
+  // existiendo por si se vuelve a necesitar; se decide después si se quita.
   // Qué puede hacer cada rol (A-88): solo el super administrador.
   { label: 'Roles y permisos', to: '/roles', icon: UserCog, superAdmin: true },
   // Carga masiva de clientes, sitios, supervisores y guardias desde el Excel (A-126): solo el super administrador.

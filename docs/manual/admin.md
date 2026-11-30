@@ -375,6 +375,8 @@ El super administrador es un administrador con más poderes: además de lo que v
 
 ### Mis administradores (carteras)
 
+> **NOTA:** desde A-150 esta pantalla está **oculta del menú**: ya no hay carteras que repartir porque todos los administradores ven todo. Se deja la explicación por si se vuelve a mostrar.
+
 Entra a **Mis administradores**: *"Lo que ve y administra cada administrador. Tú ves todo."* Cada administrador es una tarjeta con **"N usuarios · N clientes · N grupos"**.
 
 **Sin asignar:** si hay cosas que no tienen administrador, aparece una tarjeta ámbar. Dice cuántos usuarios, clientes y grupos son. **Solo tú los ves y siguen funcionando**, pero nadie los atiende. Toca **"Ver usuarios"** o **"Asignar"**.

@@ -18,7 +18,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
       { titulo: 'Mi jornada', rutas: ['/checar'] },
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
       { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/checadas-zona', '/horas-extra-personal'] },
-      { titulo: 'Administración', rutas: ['/usuarios', '/carteras', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
+      { titulo: 'Administración', rutas: ['/usuarios', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/privacidad'] },
     ],
   },
