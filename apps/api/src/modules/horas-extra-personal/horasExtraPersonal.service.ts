@@ -25,9 +25,9 @@ const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.sl
 
 /**
  * Horas extra del personal que checa en zonas (A-148). Quien lleva turno y sigue trabajando pasada la hora de salida de su
- * turno (más la tolerancia de los guardias) genera horas extra: se avisa a quien decide primero (de un supervisor, el
- * administrador de su cartera; de un administrador o RH, RH; si no hay, RH y, al final, los administradores) y, si no
- * responde en 12 horas, sube a RH y a los administradores. RH ve y resuelve todas. Quien no lleva turno no genera horas extra.
+ * turno (más la tolerancia de los guardias) genera horas extra: se avisa a quien decide primero (de un supervisor, los
+ * administradores; de un administrador o RH, RH; si no hay, el otro grupo) y, si no responde en 12 horas, sube a RH y a los
+ * administradores. RH ve y resuelve todas. Quien no lleva turno no genera horas extra.
  */
 export class HorasExtraPersonalService extends BaseService implements HorasExtraPersonalPuerto {
   constructor(
@@ -50,14 +50,19 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
     return { fecha, fin: new Date(inicioDelDia(fecha).getTime() + (horaAMinutos(turno.horaEntrada) + turno.horas * 60) * MIN) };
   }
 
-  /** A quién le toca decidir primero: de un supervisor, su administrador; si no hay, RH; si tampoco, los administradores. */
-  private async decisores(p: { id: number; rol: string; propietarioId: number | null }): Promise<number[]> {
-    if (p.rol === ROLES.SUPERVISOR && p.propietarioId && p.propietarioId !== p.id && (await this.repo.administradorActivo(p.propietarioId))) {
-      return [p.propietarioId];
+  /**
+   * A quién le toca decidir primero (A-150, sin carteras): de un supervisor, los administradores; de un administrador o de RH,
+   * RH. Si no hay a quién, el otro grupo: RH para el supervisor y los administradores para los demás.
+   */
+  private async decisores(p: { id: number; rol: string }): Promise<number[]> {
+    const admins = () => this.repo.usuariosDeRol(ROLES.ADMIN, p.id);
+    const rh = () => this.repo.usuariosDeRol(ROLES.RH, p.id);
+    if (p.rol === ROLES.SUPERVISOR) {
+      const a = await admins();
+      return a.length > 0 ? a : rh();
     }
-    const rh = await this.repo.usuariosDeRol(ROLES.RH, p.id);
-    if (rh.length > 0) return rh;
-    return this.repo.usuariosDeRol(ROLES.ADMIN, p.id);
+    const r = await rh();
+    return r.length > 0 ? r : admins();
   }
 
   private aHora(r: HoraExtraPersonalRow): HoraExtraPersonal {
@@ -105,7 +110,7 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
   // ---------- Quien decide ----------
 
   private cartera(actor: AuthUser) {
-    // RH y el super administrador ven todo; un administrador, la gente de su cartera.
+    // Los administradores, RH y el super administrador ven todo (A-150); sin límite de cartera.
     return carteraDe(actor);
   }
 
@@ -180,7 +185,7 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
       if (!r.entradaEn || ahora.getTime() - r.entradaEn.getTime() < JORNADA_MAX_HORAS * HORA) continue;
       await this.repo.actualizar(r.id, { estado: 'sin_salida' });
       const persona = await this.repo.persona(r.usuarioId);
-      await this.avisar(await this.decisores({ id: r.usuarioId, rol: r.usuarioRol, propietarioId: r.propietarioId }), {
+      await this.avisar(await this.decisores({ id: r.usuarioId, rol: r.usuarioRol }), {
         tipo: 'horas_extra',
         titulo: 'Horas extra sin salida',
         mensaje: `${persona?.nombre ?? r.usuarioNombre} no checó su salida del ${fechaCorta(r.fecha)}: revisa con la persona`,

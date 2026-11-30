@@ -1192,7 +1192,7 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
 });
 
 // ---------- Carteras de los admin (A-65) ----------
-describe('clientes: carteras de admin (A-65)', () => {
+describe('clientes: administradores sin carteras (A-65, A-150)', () => {
   // Los dos de siempre son del admin 7. Admin A = 10 y admin B = 11 tienen uno cada uno; hay uno sin dueño.
   const A = tokenDe(10, ROLES.ADMIN);
   const B = tokenDe(11, ROLES.ADMIN);
@@ -1205,14 +1205,13 @@ describe('clientes: carteras de admin (A-65)', () => {
 
   const nombres = (res: request.Response) => res.body.data.items.map((c: { nombreComercial: string }) => c.nombreComercial).sort();
 
-  it('un admin ve solo sus clientes; el super admin ve todos y puede filtrar por dueño o sin asignar', async () => {
-    expect(nombres(await como(A).get('/clientes'))).toEqual(['Cliente de A']);
-    expect(nombres(await como(B).get('/clientes'))).toEqual(['Cliente de B']);
+  it('todos los administradores ven todos los clientes y pueden filtrar por dueño o sin asignar (A-150)', async () => {
+    expect((await como(A).get('/clientes')).body.data.total).toBe(5);
+    expect((await como(B).get('/clientes')).body.data.total).toBe(5);
     expect((await como(ADMIN).get('/clientes')).body.data.total).toBe(5);
     expect(nombres(await como(ADMIN).get('/clientes?propietarioId=10'))).toEqual(['Cliente de A']);
     expect(nombres(await como(ADMIN).get('/clientes?sinAsignar=true'))).toEqual(['Sin dueño']);
-    // Un admin no puede usar el filtro para asomarse a otro.
-    expect(nombres(await como(A).get('/clientes?propietarioId=11'))).toEqual(['Cliente de A']);
+    expect(nombres(await como(A).get('/clientes?propietarioId=11'))).toEqual(['Cliente de B']);
   });
 
   it('un supervisor ve los clientes del admin de su cartera', async () => {
@@ -1222,27 +1221,21 @@ describe('clientes: carteras de admin (A-65)', () => {
     expect(nombres(await como(sinAdmin).get('/clientes'))).toEqual([]);
   });
 
-  it('el cliente (y todo lo que cuelga de él) de otro admin o sin dueño no existe para un admin', async () => {
+  it('un administrador ve y administra también el cliente de otro administrador o sin dueño (A-150)', async () => {
     // 3 = de A, 4 = de B, 5 = sin dueño.
-    for (const id of [4, 5]) {
-      expect((await como(A).get(`/clientes/${id}`)).status).toBe(404);
-      expect((await como(A).put(`/clientes/${id}`, { nombreComercial: 'X', razonSocial: 'X SA' })).status).toBe(404);
-      expect((await como(A).patch(`/clientes/${id}/baja`)).status).toBe(404);
-      expect((await como(A).post(`/clientes/${id}/sitios`, sitioNuevo({ nombre: 'Sitio' }))).status).toBe(404);
-      expect((await como(A).post(`/clientes/${id}/contactos`, contacto('Persona'))).status).toBe(404);
-      expect((await como(A).post(`/clientes/${id}/accesos`, { nombre: 'Ana', email: 'a@x.mx' })).status).toBe(404);
-      expect((await como(A).put(`/clientes/${id}/avisos`, { porDefecto: 'supervisor' })).status).toBe(404);
+    for (const id of [3, 4, 5]) {
+      expect((await como(A).get(`/clientes/${id}`)).status).toBe(200);
+      expect((await como(A).patch(`/clientes/${id}`, { nombreComercial: 'Nombre nuevo' })).status).toBe(200);
     }
-    expect((await como(A).get('/clientes/3')).status).toBe(200);
     expect((await como(ADMIN).get('/clientes/4')).status).toBe(200);
   });
 
-  it('lo que crea un admin es suyo; un supervisor crea para el admin de su cartera', async () => {
+  it('lo que crea un admin queda a su nombre y todos lo ven; un supervisor crea para el admin de su cartera (A-150)', async () => {
     const nuevo = { nombreComercial: 'Nuevo de A', razonSocial: 'Nuevo SA', contactoPrincipal: contacto('Nuevo Uno') };
     const res = await como(A).post('/clientes', nuevo);
     expect(res.status).toBe(201);
     expect(res.body.data.propietario).toEqual({ id: 10, nombre: 'Admin 10' });
-    expect(nombres(await como(B).get('/clientes'))).not.toContain('Nuevo de A');
+    expect(nombres(await como(B).get('/clientes'))).toContain('Nuevo de A');
 
     const supDeB = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 11 });
     const delSup = await como(supDeB).post('/clientes', {
@@ -1252,7 +1245,7 @@ describe('clientes: carteras de admin (A-65)', () => {
     });
     expect(delSup.body.data.propietario).toEqual({ id: 11, nombre: 'Admin 11' });
     expect(nombres(await como(B).get('/clientes'))).toContain('Del sup');
-    expect(nombres(await como(A).get('/clientes'))).not.toContain('Del sup');
+    expect(nombres(await como(A).get('/clientes'))).toContain('Del sup');
   });
 
   it('el acceso nuevo de un cliente queda del mismo dueño que el cliente', async () => {
@@ -1263,16 +1256,15 @@ describe('clientes: carteras de admin (A-65)', () => {
   });
 });
 
-describe('sitios: carteras de admin (A-65)', () => {
+describe('sitios: administradores sin carteras (A-65, A-150)', () => {
   // El cliente del sitio 1 es del admin 7; el guardia 5 es del admin 11.
   const A7 = tokenDe(7, ROLES.ADMIN);
   const A10 = tokenDe(10, ROLES.ADMIN);
 
-  it('un admin solo ve y toca los sitios de sus clientes', async () => {
+  it('un administrador ve y toca también los sitios de los clientes de otro (A-150)', async () => {
     expect((await como(A7).get('/sitios/1/guardias')).status).toBe(200);
-    expect((await como(A10).get('/sitios/1/guardias')).status).toBe(404);
-    expect((await como(A10).post('/sitios/1/guardias', { tipo: 'fija', usuarioId: 3, turno: '24x24', horaInicio: '08:00', desde: HOY })).status).toBe(404);
-    expect((await como(A10).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(404);
+    expect((await como(A10).get('/sitios/1/guardias')).status).toBe(200);
+    expect((await como(A10).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(204);
     expect((await como(ADMIN).get('/sitios/1/guardias')).status).toBe(200);
   });
 
@@ -1284,23 +1276,21 @@ describe('sitios: carteras de admin (A-65)', () => {
     expect((await como(SUPERVISOR).get('/sitios/1/guardias')).status).toBe(404);
   });
 
-  it('las listas para elegir solo traen a los guardias y supervisores del admin', async () => {
-    const guardias = (await como(A7).get('/sitios/guardias-disponibles')).body.data.map((g: { id: number }) => g.id).sort();
-    expect(guardias).toEqual([3, 4]);
-    expect((await como(A10).get('/sitios/guardias-disponibles')).body.data).toEqual([]);
-    const todos = (await como(ADMIN).get('/sitios/guardias-disponibles')).body.data.map((g: { id: number }) => g.id).sort();
-    expect(todos).toEqual([3, 4, 5]);
-    expect((await como(A7).get('/sitios/supervisores')).body.data.map((s: { id: number }) => s.id)).toEqual([2]);
-    expect((await como(A10).get('/sitios/supervisores')).body.data).toEqual([]);
+  it('las listas para elegir traen a todos los guardias y supervisores, de cualquier administrador (A-150)', async () => {
+    for (const token of [A7, A10, ADMIN]) {
+      const guardias = (await como(token).get('/sitios/guardias-disponibles')).body.data.map((g: { id: number }) => g.id).sort();
+      expect(guardias).toEqual([3, 4, 5]);
+      expect((await como(token).get('/sitios/supervisores')).body.data.map((s: { id: number }) => s.id)).toEqual([2]);
+    }
   });
 
-  it('no deja asignar a un guardia o supervisor que es de otro admin', async () => {
+  it('deja asignar a un guardia o supervisor que es de otro administrador, pero no a quien no es de ese rol (A-150)', async () => {
     const otroGuardia = await como(A7).post('/sitios/1/guardias', { tipo: 'fija', usuarioId: 5, turno: '24x24', horaInicio: '08:00', desde: HOY });
-    expect(otroGuardia.status).toBe(400);
-    expect((await como(ADMIN).post('/sitios/1/guardias', { tipo: 'fija', usuarioId: 5, turno: '24x24', horaInicio: '08:00', desde: HOY })).status).toBe(201);
+    expect(otroGuardia.status).toBe(201);
     sitios.guardias.push({ id: 6, nombre: 'Sup ajeno', rol: ROLES.SUPERVISOR, deletedAt: null, propietarioId: 11 });
-    expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 6 })).status).toBe(400);
-    expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(204);
+    expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 6 })).status).toBe(204);
+    // Un guardia no puede ser responsable del sitio.
+    expect((await como(A7).put('/sitios/1/supervisor', { supervisorId: 3 })).status).toBe(400);
   });
 });
 

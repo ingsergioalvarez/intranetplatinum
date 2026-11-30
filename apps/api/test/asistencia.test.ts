@@ -973,7 +973,7 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
     expect((await autoregistrar(11, ROSA)).status).toBe(201);
   });
 
-  it('el supervisor y un administrador ajeno no ven ni aprueban rostros; la jefa sí (A-119d)', async () => {
+  it('el supervisor no ve ni aprueba rostros; cualquier administrador y la jefa sí (A-119d, A-150)', async () => {
     await autoregistrar(11, ROSA);
     const lista = (t: string) => request(app).get('/api/asistencia/rostros/pendientes').set('Authorization', t);
     const aprobar = (t: string) => request(app).post('/api/asistencia/rostros/11/aprobar').set('Authorization', t);
@@ -981,8 +981,8 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
 
     expect((await lista(token(5, 'supervisor'))).body.data).toEqual([]);
     expect((await aprobar(token(5, 'supervisor'))).status).toBe(404);
-    expect((await lista(token(3, 'admin'))).body.data).toEqual([]);
-    expect((await aprobar(token(3, 'admin'))).status).toBe(404);
+    // Un administrador (de cualquier cartera) sí los ve (A-150).
+    expect((await lista(token(3, 'admin'))).body.data).toHaveLength(1);
     expect((await request(app).post('/api/asistencia/rostros/11/rechazar').set('Authorization', token(5, 'supervisor')).send({ motivo: 'La foto está borrosa' })).status).toBe(404);
     expect((await registrar(11, ROSA, { rol: 'supervisor' })).status).toBe(404);
     expect((await repo.rostroActual(11))!.estado).toBe('pendiente');

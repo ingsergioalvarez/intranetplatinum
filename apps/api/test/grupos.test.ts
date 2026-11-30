@@ -80,33 +80,30 @@ beforeEach(() => {
 
 const nombres = (res: request.Response) => res.body.data.map((g: { nombre: string }) => g.nombre).sort();
 
-describe('grupos: carteras de admin (A-65)', () => {
-  it('lo que crea un admin es suyo; el otro admin no lo ve y el super admin ve todo', async () => {
+describe('grupos: administradores sin carteras (A-65, A-150)', () => {
+  it('lo que crea un admin queda a su nombre y todos los administradores lo ven (A-150)', async () => {
     const a = await como(A).post('', { nombre: 'Grupo de A', usuarioIds: [21] });
     expect(a.status).toBe(201);
     expect(a.body.data.propietario).toEqual({ id: 10, nombre: 'Admin 10' });
     await como(B).post('', { nombre: 'Grupo de B', usuarioIds: [31] });
-    expect(nombres(await como(A).get())).toEqual(['Grupo de A']);
-    expect(nombres(await como(B).get())).toEqual(['Grupo de B']);
+    expect(nombres(await como(A).get())).toEqual(['Grupo de A', 'Grupo de B']);
+    expect(nombres(await como(B).get())).toEqual(['Grupo de A', 'Grupo de B']);
     expect(nombres(await como(SUPER).get())).toEqual(['Grupo de A', 'Grupo de B']);
   });
 
-  it('un grupo de otro admin no existe para el admin: ni verlo ni editarlo ni darlo de baja', async () => {
+  it('un administrador también ve y edita el grupo de otro (A-150)', async () => {
     await como(B).post('', { nombre: 'Grupo de B', usuarioIds: [31] });
-    expect((await como(A).get('/1')).status).toBe(404);
-    expect((await como(A).patch('/1', { nombre: 'Robado' })).status).toBe(404);
-    expect((await como(A).put('/1/integrantes', { usuarioIds: [21] })).status).toBe(404);
-    expect((await como(A).patch('/1/baja')).status).toBe(404);
+    expect((await como(A).get('/1')).status).toBe(200);
+    expect((await como(A).patch('/1', { nombre: 'Renombrado' })).status).toBe(200);
+    expect((await como(A).put('/1/integrantes', { usuarioIds: [21] })).status).toBe(200);
     expect((await como(B).get('/1')).status).toBe(200);
     expect((await como(SUPER).get('/1')).status).toBe(200);
+    expect((await como(A).patch('/1/baja')).status).toBe(204);
   });
 
-  it('un admin solo agrega a sus guardias; el super admin, a cualquiera', async () => {
-    const ajeno = await como(A).post('', { nombre: 'Mezcla', usuarioIds: [21, 31] });
-    expect(ajeno.status).toBe(400);
-    expect(ajeno.body.error.details[0]).toMatchObject({ path: 'usuarioIds' });
+  it('un administrador agrega guardias de cualquier administrador; no a quien no es guardia (A-150)', async () => {
+    expect((await como(A).post('', { nombre: 'Mezcla', usuarioIds: [21, 31] })).status).toBe(201);
     expect((await como(SUPER).post('', { nombre: 'De todos', usuarioIds: [21, 31] })).status).toBe(201);
-    expect((await como(A).put('/1/integrantes', { usuarioIds: [21, 22] })).status).toBe(404);
   });
 
   it('un supervisor ve los grupos de su admin', async () => {

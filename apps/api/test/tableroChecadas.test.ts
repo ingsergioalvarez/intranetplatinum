@@ -271,7 +271,7 @@ describe('quién checó dónde: tablero (A-119c)', () => {
     expect((await get(GUARDIA, `/tablero?fecha=${dia}`)).status).toBe(403);
   });
 
-  it('muestra llegada, falta y horas de cada persona de la cartera del administrador', async () => {
+  it('muestra llegada, falta y horas de cada persona; un administrador ve a todos (A-150)', async () => {
     const e1 = checada(5, 'Ana Pérez', 'supervisor', 'entrada', '09:02');
     const e2 = checada(6, 'Luis Mora', 'supervisor', 'entrada', '09:22');
     repo.filas = [
@@ -286,9 +286,9 @@ describe('quién checó dónde: tablero (A-119c)', () => {
     expect(por(5)).toMatchObject({ estado: 'a_tiempo', minutosTrabajados: 9 * 60 + 3 });
     expect(por(6)).toMatchObject({ estado: 'tarde', minutosTarde: 22 });
     expect(por(7)).toMatchObject({ estado: 'falta' });
-    // La cartera del admin 10: él mismo y sus supervisores; no el otro admin ni su gente.
-    expect(filas.map((f) => f.persona.id).sort()).toEqual([10, 5, 6, 7].sort());
-    expect(r.body.data.resumen).toMatchObject({ aTiempo: 1, tarde: 1, falta: 2 });
+    // Un administrador ve a todos, también al otro administrador y a su gente.
+    expect(filas.map((f) => f.persona.id).sort()).toEqual([10, 11, 5, 6, 7, 8].sort());
+    expect(r.body.data.resumen).toMatchObject({ aTiempo: 1, tarde: 1, falta: 4 });
   });
 
   it('la jefa ve a todos', async () => {
@@ -368,11 +368,11 @@ describe('quién checó dónde: ajustes (A-119c)', () => {
     expect((await request(app).delete('/api/checadas/ajustes/dias-sin-trabajo/99').set('Authorization', `Bearer ${ADMIN}`)).status).toBe(404);
   });
 
-  it('"no checa" se apaga y enciende, pero solo en la cartera de quien lo pide', async () => {
+  it('"no checa" se apaga y enciende, en cualquier administrador o supervisor (A-150)', async () => {
     expect((await patch(ADMIN, '/ajustes/personas/7/no-checa', { noChecaZona: true })).status).toBe(200);
     expect(repo.gente.find((p) => p.id === 7)!.noChecaZona).toBe(true);
-    // El supervisor 8 es del admin 11: el admin 10 no lo ve.
-    expect((await patch(ADMIN, '/ajustes/personas/8/no-checa', { noChecaZona: true })).status).toBe(404);
+    // El supervisor 8 es del admin 11: el admin 10 también puede (A-150).
+    expect((await patch(ADMIN, '/ajustes/personas/8/no-checa', { noChecaZona: true })).status).toBe(200);
     expect((await patch(JEFA, '/ajustes/personas/8/no-checa', { noChecaZona: true })).status).toBe(200);
     // Un guardia no es de quienes checan en zonas.
     expect((await patch(JEFA, '/ajustes/personas/20/no-checa', { noChecaZona: true })).status).toBe(404);
@@ -380,6 +380,6 @@ describe('quién checó dónde: ajustes (A-119c)', () => {
     expect((await patch(SUP, '/ajustes/personas/7/no-checa', { noChecaZona: true })).status).toBe(403);
     expect((await put(SUP, '/ajustes/config', CONFIG_CHECADAS_BASE)).status).toBe(403);
     expect((await get(GUARDIA, '/ajustes')).status).toBe(403);
-    expect((await patch(OTRO_ADMIN, '/ajustes/personas/7/no-checa', { noChecaZona: true })).status).toBe(404);
+    expect((await patch(OTRO_ADMIN, '/ajustes/personas/7/no-checa', { noChecaZona: true })).status).toBe(200);
   });
 });

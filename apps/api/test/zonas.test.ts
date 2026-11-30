@@ -270,14 +270,14 @@ describe('zonas de los supervisores (A-118)', () => {
     expect((await zonasDe(5)).zonas.map((z) => z.id)).toEqual([2]);
   });
 
-  it('solo se asigna a supervisores activos de la cartera del administrador', async () => {
+  it('se asigna a cualquier supervisor activo, de cualquier administrador (A-150)', async () => {
     await zonas();
-    expect((await como(ADMIN).put('/supervisores/7', { zonaIds: [1] })).status).toBe(404);
+    expect((await como(ADMIN).put('/supervisores/7', { zonaIds: [1] })).status).toBe(200);
     expect((await como(admin11).put('/supervisores/7', { zonaIds: [1] })).status).toBe(200);
     expect((await como(ADMIN).put('/supervisores/99', { zonaIds: [1] })).status).toBe(404);
-    expect(((await como(ADMIN).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([5, 6]);
-    expect(((await como(admin11).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([7]);
-    expect(((await como(SUPER).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([5, 6, 7]);
+    for (const token of [ADMIN, admin11, SUPER]) {
+      expect(((await como(token).get('/supervisores')).body.data as { id: number }[]).map((s) => s.id)).toEqual([5, 6, 7]);
+    }
   });
 
   it('dar de baja una zona no borra la asignación: el supervisor queda sin zona activa y al reactivar la recupera', async () => {
@@ -286,7 +286,7 @@ describe('zonas de los supervisores (A-118)', () => {
     await como(ADMIN).patch('/1/baja');
     expect(await zonasDe(5)).toMatchObject({ sinZona: true, zonas: [{ id: 1, activa: false }] });
     const v = (await como(ADMIN).get()).body.data;
-    expect(v.supervisoresSinZona.map((s: { id: number }) => s.id)).toEqual([5, 6]);
+    expect(v.supervisoresSinZona.map((s: { id: number }) => s.id)).toEqual([5, 6, 7]);
     await como(ADMIN).patch('/1/reactivar');
     expect(await zonasDe(5)).toMatchObject({ sinZona: false, zonas: [{ id: 1, activa: true }] });
   });
@@ -305,7 +305,8 @@ describe('zonas de los supervisores (A-118)', () => {
     await como(ADMIN).put('/supervisores/6', { zonaIds: [2] });
     const v = (await como(ADMIN).get()).body.data;
     expect(v.zonas.map((z: { nombre: string; supervisores: number }) => [z.nombre, z.supervisores])).toEqual([['Norte', 1], ['Sur', 2]]);
-    expect(v.supervisoresSinZona).toEqual([]);
+    // El supervisor 7 es de otro administrador, pero ahora también cuenta (A-150).
+    expect(v.supervisoresSinZona.map((s: { id: number }) => s.id)).toEqual([7]);
   });
 
   it('desde la zona: lista asignados y disponibles, agrega y quita, y quita sin bloquear aunque sea su única zona', async () => {
@@ -314,19 +315,19 @@ describe('zonas de los supervisores (A-118)', () => {
     await como(ADMIN).put('/supervisores/6', { zonaIds: [1] });
     let r = (await como(ADMIN).get('/1/supervisores')).body.data;
     expect(r.asignados.map((s: { id: number; otrasZonas: number }) => [s.id, s.otrasZonas])).toEqual([[5, 1], [6, 0]]);
-    expect(r.disponibles).toEqual([]);
+    expect(r.disponibles.map((s: { id: number }) => s.id)).toEqual([7]);
     expect((await como(ADMIN).delete('/1/supervisores/6')).status).toBe(204);
     expect((await zonasDe(6)).sinZona).toBe(true);
     r = (await como(ADMIN).get('/1/supervisores')).body.data;
-    expect(r.disponibles.map((s: { id: number }) => s.id)).toEqual([6]);
+    expect(r.disponibles.map((s: { id: number }) => s.id).sort()).toEqual([6, 7]);
     expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 6 })).status).toBe(204);
     expect((await zonasDe(6)).sinZona).toBe(false);
     expect(audit.acciones()).toEqual(expect.arrayContaining(['zonas.quitar_supervisor', 'zonas.agregar_supervisor']));
   });
 
-  it('no se agregan supervisores a una zona de baja ni de otra cartera', async () => {
+  it('no se agregan supervisores a una zona de baja; los de otro administrador sí (A-150)', async () => {
     await zonas();
-    expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 7 })).status).toBe(404);
+    expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 7 })).status).toBe(204);
     await como(ADMIN).patch('/1/baja');
     expect((await como(ADMIN).postEn('/1/supervisores', { usuarioId: 5 })).status).toBe(409);
   });

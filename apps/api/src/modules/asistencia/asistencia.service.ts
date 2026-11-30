@@ -137,9 +137,8 @@ type OtroRostro = { usuario: { id: number; nombre: string }; distancia: number }
 /** Ruta de la pantalla donde se revisan los rostros pendientes. */
 const RUTA_REVISION = '/asistencia/rostros';
 
-/** Solo el administrador dueño de la persona o la jefa (super administrador) revisan su rostro; el supervisor no (A-119d). */
-export const puedeRevisarRostro = (actor: AuthUser | undefined, propietarioId: number | null) =>
-  !!actor && (actor.esSuperAdmin === true || (actor.rol === ROLES.ADMIN && propietarioId !== null && propietarioId === actor.id));
+/** Los administradores y la jefa (super administrador) revisan los rostros; el supervisor no (A-119d). Sin límite de dueño desde A-150. */
+export const puedeRevisarRostro = (actor: AuthUser | undefined, _propietarioId: number | null) => !!actor && (actor.esSuperAdmin === true || actor.rol === ROLES.ADMIN);
 
 /** Menor distancia entre un vector y cualquiera de los registrados. */
 const menorDistancia = (descriptor: number[], registrados: number[][]) =>

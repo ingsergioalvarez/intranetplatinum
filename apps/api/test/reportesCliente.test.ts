@@ -358,9 +358,9 @@ describe('reportes del cliente (A-59)', () => {
       expect((await sup(6).get()).body.data.items.map((r: { id: number }) => r.id).sort()).toEqual([2, 3]);
     });
 
-    it('el admin, solo los de sus clientes', async () => {
-      expect((await adminAda().get()).body.data.items.map((r: { id: number }) => r.id).sort()).toEqual([1, 2]);
-      expect((await adminBeto().get()).body.data.items.map((r: { id: number }) => r.id)).toEqual([3]);
+    it('el admin ve todos, sin importar de qué administrador sea el cliente (A-150)', async () => {
+      expect((await adminAda().get()).body.data.items.map((r: { id: number }) => r.id).sort()).toEqual([1, 2, 3]);
+      expect((await adminBeto().get()).body.data.items.map((r: { id: number }) => r.id).sort()).toEqual([1, 2, 3]);
     });
 
     it('el super admin ve todos', async () => {
@@ -375,8 +375,8 @@ describe('reportes del cliente (A-59)', () => {
       await cliente().post('', { ...delServicio, urgente: true, asunto: 'Urgente de Acme' }); // 4
       await sup(5).post('/1/atender', { estatus: 'resuelto', respuesta: 'Ya se habló con el relevo' });
       const res = await adminAda().get();
-      expect(res.body.data.items.map((r: { id: number }) => r.id)).toEqual([4, 2, 1]);
-      expect(res.body.data.pendientes).toBe(2);
+      expect(res.body.data.items.map((r: { id: number }) => r.id)).toEqual([4, 2, 3, 1]);
+      expect(res.body.data.pendientes).toBe(3);
     });
   });
 
@@ -413,10 +413,10 @@ describe('reportes del cliente (A-59)', () => {
       expect((await sup(5).post('/1/atender', { estatus: 'resuelto', respuesta: 'Otra vez' })).status).toBe(409);
     });
 
-    it('un supervisor o admin ajeno lo ve como si no existiera', async () => {
+    it('un supervisor ajeno lo ve como si no existiera; cualquier administrador lo atiende (A-150)', async () => {
       expect((await sup(6).post('/1/atender', { estatus: 'en_revision' })).status).toBe(404);
-      expect((await adminBeto().post('/1/atender', { estatus: 'en_revision' })).status).toBe(404);
       expect(repo.filas[0].estatus).toBe('abierto');
+      expect((await adminBeto().post('/1/atender', { estatus: 'en_revision' })).status).toBe(200);
     });
 
     it('el super admin atiende cualquiera', async () => {

@@ -258,20 +258,16 @@ describe('solicitudes de cobertura (A-39)', () => {
   });
 });
 
-describe('solicitudes de cobertura: cada admin ve las de su cartera (A-66)', () => {
-  it('un admin ve solo las solicitudes de los sitios de sus clientes; el super admin, todas', async () => {
+describe('solicitudes de cobertura: todos los administradores ven todas (A-66, A-150)', () => {
+  it('cualquier administrador ve las solicitudes de todos los sitios (A-150)', async () => {
     await pedir(1);
     await pedir(2, 6);
-    const ids = async (c: ReturnType<typeof como>) => (await c.get()).body.data.items.map((s: { sitio: { id: number } }) => s.sitio.id);
-    expect(await ids(como(10, ROLES.ADMIN))).toEqual([1]);
-    expect(await ids(como(11, ROLES.ADMIN))).toEqual([2]);
-    expect((await ids(admin())).sort()).toEqual([1, 2]);
-    expect(await ids(como(12, ROLES.ADMIN))).toEqual([]);
+    const ids = async (c: ReturnType<typeof como>) => (await c.get()).body.data.items.map((s: { sitio: { id: number } }) => s.sitio.id).sort();
+    for (const c of [como(10, ROLES.ADMIN), como(11, ROLES.ADMIN), como(12, ROLES.ADMIN), admin()]) expect(await ids(c)).toEqual([1, 2]);
   });
 
-  it('un admin no cancela la solicitud de un sitio que no es de su cartera', async () => {
+  it('cualquier administrador cancela la solicitud de un sitio (A-150)', async () => {
     await pedir(2, 6);
-    expect((await como(10, ROLES.ADMIN).cancelar(1, { categoria: 'ya_no_se_necesita' })).status).toBe(404);
-    expect((await como(11, ROLES.ADMIN).cancelar(1, { categoria: 'ya_no_se_necesita' })).status).toBe(200);
+    expect((await como(10, ROLES.ADMIN).cancelar(1, { categoria: 'ya_no_se_necesita' })).status).toBe(200);
   });
 });

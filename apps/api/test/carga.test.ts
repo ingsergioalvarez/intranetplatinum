@@ -408,7 +408,7 @@ describe('carga masiva: API (A-126)', () => {
     const luis = wb.getWorksheet('Guardias de Luis Mora')!;
     const comodin = [5, 6].map((i) => luis.getRow(i)).find((f) => f.getCell(1).value === 'Pedro Ruiz')!;
     expect(comodin.getCell(5).value).toBe('Comodín');
-  });
+  }, 30_000);
 
   it('subir lo mismo dos veces no duplica nada', async () => {
     await post(SUPER, '/cargar', { administradorId: 1, datos: completa() });

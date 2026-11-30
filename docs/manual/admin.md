@@ -19,15 +19,15 @@ Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, A
 | **Elegir quién cubre** una solicitud de cobertura | **Asistencia → "Solicitudes de cobertura"** |
 | **Revertir una decisión** (justificar, confirmar falta, aceptar retardo) | Bitácora del guardia |
 
-**Tu cartera.** Cada administrador ve y administra **lo que él creó** (sus usuarios, clientes, sitios y grupos) y lo que cuelga de eso. A eso se le llama **cartera**. Lo que es de otro administrador **no lo ves**: si intentas abrirlo, la app responde "no encontrado". Tus **supervisores** ven la cartera de su administrador, es decir, la tuya.
+**Todos los administradores ven lo mismo (A-150).** Ya no hay carteras que limiten lo que ves: todos los administradores ven y administran **todos** los usuarios, clientes, sitios, grupos, reportes, quejas, ausencias y solicitudes de la empresa. A cada cosa se le sigue guardando su **dueño** (quien la creó), pero solo sirve para decidir **a quién le llega primero un aviso**, por ejemplo las horas extra de un supervisor. Tus **supervisores** siguen viendo lo de su administrador y lo de sus sitios.
 
 En **Asistencia, Inicio, Calendario, Casos, Cambios, Horas extra, Incidencias y Rostros** ves **todos los sitios de tus clientes**, de cualquier supervisor, y a tus guardias aunque todavía no tengan sitio. El supervisor, en cambio, ve solo los sitios donde él es el supervisor.
 
-> **NOTA:** si eres **super administrador**, ves todo, de todas las carteras. Lo que solo tú haces está en la sección 20.
+> **NOTA:** el **super administrador** sigue teniendo lo que solo él hace (roles y permisos, cargar datos, correo, pasar carteras y dar de baja a otros administradores). Está en la sección 20.
 
 ## 2. Usuarios: la lista
 
-Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
+Entra a **Usuarios**. Ves a todas las personas de la empresa.
 
 - **Buscar:** por **nombre, correo o teléfono**.
 - **Filtros:** **"Rol"** (*Administrador, Supervisor, Guardia, Cliente, Operador C2, Recursos Humanos*) y el estado: **"Activos"** (por omisión), **"De baja"** o **"Todos"**.
@@ -64,7 +64,7 @@ Entra a **Usuarios**. Ves las personas de tu cartera y tu propia cuenta.
 
 > **IMPORTANTE:** la contraseña temporal **se muestra solo esta vez**. Al cerrar la ventana ya no se puede volver a ver. Si se pierde, usa **"Restablecer contraseña"** (sección 5). Al entrar por primera vez, la persona **debe crear una contraseña nueva**.
 
-Quien tú das de alta **queda en tu cartera**. Si das de alta a un supervisor, él verá tu cartera.
+Quien tú das de alta **queda a tu nombre** (tú eres su dueño: los avisos de esa persona te llegan primero). Todos los administradores lo ven.
 
 {{captura:A02-nuevo-usuario|Ventana "Nuevo usuario" con sus campos}}
 {{captura:A03-contrasena-temporal|Ventana "Usuario creado" con la contraseña temporal y "Copiar mensaje para enviar"}}
@@ -183,7 +183,7 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 ## 10. Rostros: eliminar y registrar en persona
 
-**Los rostros los aprueba solo el administrador dueño de la cartera de cada persona** (guardias y supervisores), y la jefa puede aprobar cualquiera; los supervisores ya no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros por revisar"** apruebas o rechazas (con motivo). **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
+**Los rostros los aprueba cualquier administrador** (guardias, supervisores y RH), y la jefa también; los supervisores no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros por revisar"** apruebas o rechazas (con motivo). **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
 
 En **Usuarios**, el botón **"Rostro"** de un guardia abre su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
 
@@ -242,7 +242,7 @@ La tarjeta te muestra una advertencia amarilla si avisas al cliente pero **ning�
 
 Las ausencias del personal (vacaciones, incapacidades, permisos) las **aprueba el administrador**. El supervisor las pide.
 
-Entra a **Asistencia → "Ausencias"**. Ves las ausencias de **los guardias de tu cartera** (el super administrador ve todas). Por omisión salen las **"Por aprobar"**; el filtro **"Todas"** muestra el resto.
+Entra a **Asistencia → "Ausencias"**. Ves las ausencias de **todos los guardias**. Por omisión salen las **"Por aprobar"**; el filtro **"Todas"** muestra el resto.
 
 ### Aprobar o rechazar
 
@@ -335,22 +335,22 @@ Lo que haces es lo mismo que en el manual del Supervisor, sección 14: **"Voy en
 |---|---|
 | Un **guardia** | Su supervisor del sitio, el administrador del supervisor, y los administradores dueños del guardia y del cliente. |
 | Un **supervisor** | Su administrador. |
-| Un **administrador** | Los supervisores de su cartera y los super administradores. |
+| Un **administrador** | Los supervisores de su administrador dueño y los super administradores. |
 | Un **super administrador** | Todos los administradores. |
 
 Si **nadie la recibe en 60 segundos**, la alerta se repite cada minuto con el aviso **"SIN RESPUESTA"**, y se suma a los super administradores. También tienes tu propio botón **SOS** (mantenlo presionado 2 segundos).
 
 ### Lo que hace el C2
 
-Ves lo mismo que el supervisor, pero de **toda tu cartera**: la tarjeta **"Lo que hizo el C2 hoy"** en Inicio, la **bitácora** completa dentro de **C2 → Bitácora**, la **última nota** bajo cada sitio en Asistencia, la **campanita** ("Aviso del C2", "Respuesta del C2", "Reporte del C2") y, en cada SOS, **"Lo que ya se hizo"**. Los reportes del C2 llevan la etiqueta **C2** y son **internos**: los ven tú y el supervisor, no el cliente ni los guardias. Los avisos no se mandan a quien hizo la acción: si pruebas con tu propia cuenta, no te llegarán a ti.
+Ves lo mismo que el supervisor, pero de **toda la empresa**: la tarjeta **"Lo que hizo el C2 hoy"** en Inicio, la **bitácora** completa dentro de **C2 → Bitácora**, la **última nota** bajo cada sitio en Asistencia, la **campanita** ("Aviso del C2", "Respuesta del C2", "Reporte del C2") y, en cada SOS, **"Lo que ya se hizo"**. Los reportes del C2 llevan la etiqueta **C2** y son **internos**: los ven tú y el supervisor, no el cliente ni los guardias. Los avisos no se mandan a quien hizo la acción: si pruebas con tu propia cuenta, no te llegarán a ti.
 
 ## 18. Quejas, reportes y privacidad: lo que ves distinto
 
-- **Quejas** (reportes de clientes): ves **todas las de tu cartera**, no solo las de un sitio. Puedes **"Tomar a revisión"** y **"Resolver"** cualquiera, igual que el supervisor. Ves también las **fotos** que el cliente adjuntó (hasta 5). Si eliminas un cliente, un sitio o un usuario, también se borran las fotos de sus quejas. Te llega el aviso de las **urgentes** siempre, y el de las demás **solo si el sitio no tiene supervisor**.
-- **Reportes** (de los guardias): ves los de tu cartera. No hay diferencia con el supervisor.
+- **Quejas** (reportes de clientes): ves **todas**, no solo las de un sitio. Puedes **"Tomar a revisión"** y **"Resolver"** cualquiera, igual que el supervisor. Ves también las **fotos** que el cliente adjuntó (hasta 5). Si eliminas un cliente, un sitio o un usuario, también se borran las fotos de sus quejas. Te llega el aviso de las **urgentes** siempre, y el de las demás **solo si el sitio no tiene supervisor**.
+- **Reportes** (de los guardias): ves todos. No hay diferencia con el supervisor.
 - **Privacidad:** ves la misma lista que el supervisor, pero **el aviso de que un guardia no aceptó solo te llega a ti**, no al supervisor.
-- **Catálogos y Turnos:** son los mismos para todos. Para **borrar un turno** que usan sitios de otro supervisor (o de otra cartera) hace falta que lo borre quien tenga ese alcance.
-- **Reportes de asistencia y horarios PDF:** incluyen **todos los sitios y guardias de tu cartera**. Aunque una etiqueta diga "Todos los sitios" o "Todos los guardias", solo trae lo tuyo.
+- **Catálogos y Turnos:** son los mismos para todos. Para **borrar un turno** que usan sitios de otro supervisor hace falta que lo borre quien tenga ese alcance.
+- **Reportes de asistencia y horarios PDF:** incluyen **todos los sitios y guardias**.
 
 ## 19. Mi cuenta
 
@@ -362,7 +362,7 @@ Tu menú de usuario (arriba a la derecha en el celular) trae **"Acceso rápido (
 
 ## 20. Si eres super administrador
 
-El super administrador es un administrador con más alcance. Ves **todo**, de todas las carteras. Además:
+El super administrador es un administrador con más poderes: además de lo que ven todos los administradores, administra los roles, carga datos, configura el correo y mueve carteras. Además:
 
 - **Eliminas definitivamente** usuarios, clientes y sitios siempre; los administradores normales solo dan de baja, a menos que les concedas ese permiso en **Roles y permisos**.
 - **Solo tú creas o cambias administradores.** En **Usuarios**, el rol *Administrador* solo aparece para ti.
@@ -534,8 +534,8 @@ Entra a **Horas extra del personal** (menú **"Operación"**; en el celular, **"
 
 | De quién | Le llega a |
 |---|---|
-| Un supervisor | El administrador de su cartera (si no hay, a RH; y si tampoco, a los administradores) |
-| Un administrador o RH | A RH (si no hay, a los administradores) |
+| Un supervisor | **Todos los administradores** (si no hay, a RH) |
+| Un administrador o RH | A RH (si no hay, a los demás administradores) |
 
 El aviso llega solo a quien decide primero. Si **pasan 12 horas** sin respuesta, sube también a RH y a los administradores. **RH siempre ve todas** y puede aprobar o rechazar cualquiera; un administrador ve las de su cartera; la jefa (super administrador) ve todas.
 
@@ -571,5 +571,5 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 | **Un supervisor justificó o confirmó mal** | Abre la bitácora del guardia y usa **"Revertir decisión"** (sección 15). |
 | **No me llegan avisos de un sitio** | Es normal si el sitio **tiene supervisor**: a él le llegan. Revisa la sección 16. |
 | **El cliente dice que no le llegan correos** | **Hoy no salen correos.** Se avisa en la campanita de su app. |
-| **No veo a una persona o un cliente** | Pertenece a la cartera de **otro administrador**. Pregúntale al super administrador. |
+| **No veo a una persona o un cliente** | Los administradores ven todo; si eres supervisor, solo ves lo de tus sitios y de tu administrador. Revisa que tengas el rol correcto con el super administrador. |
 | **Un cliente ya tiene 2 accesos y necesito otro** | Da de baja uno en **Usuarios** (sección 6) y crea el nuevo. |

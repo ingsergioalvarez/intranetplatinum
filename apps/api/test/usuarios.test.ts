@@ -468,7 +468,7 @@ describe('generateTemporaryPassword', () => {
 });
 
 // ---------- Carteras de los admin y super admin (A-65) ----------
-describe('carteras de admin (A-65)', () => {
+describe('administradores sin carteras (A-65, A-150)', () => {
   // Super admin = 1. Admin A = 10 y admin B = 11 (los creó el super admin). Cada uno tiene supervisor y guardia.
   const A = tokenDe(10, ROLES.ADMIN);
   const B = tokenDe(11, ROLES.ADMIN);
@@ -488,9 +488,11 @@ describe('carteras de admin (A-65)', () => {
 
   const nombres = (res: request.Response) => res.body.data.items.map((u: { nombre: string }) => u.nombre).sort();
 
-  it('un admin ve solo a los suyos y a sí mismo: no ve a otros admin ni lo sin asignar', async () => {
-    expect(nombres(await como(A).get('/'))).toEqual(['Admin A', 'Guardia de A', 'Sup de A']);
-    expect(nombres(await como(B).get('/'))).toEqual(['Admin B', 'Guardia de B', 'Sup de B']);
+  it('todos los administradores ven a todos, también lo de otro administrador y lo sin asignar (A-150)', async () => {
+    const todos = nombres(await como(ADMIN).get('/'));
+    expect(nombres(await como(A).get('/'))).toEqual(todos);
+    expect(nombres(await como(B).get('/'))).toEqual(todos);
+    expect(todos).toEqual(expect.arrayContaining(['Guardia de A', 'Guardia de B', 'Sup de B', 'Guardia sin dueño']));
   });
 
   it('el super admin ve todos y puede filtrar por dueño o por sin asignar', async () => {
@@ -499,27 +501,29 @@ describe('carteras de admin (A-65)', () => {
     expect(nombres(await como(ADMIN).get('/?sinAsignar=true'))).toEqual(['Gabriel Guardia', 'Guardia sin dueño', 'Sofía Supervisora']);
   });
 
-  it('un admin no puede filtrar para ver lo de otro', async () => {
-    expect(nombres(await como(A).get('/?propietarioId=11'))).toEqual(['Admin A', 'Guardia de A', 'Sup de A']);
-    expect(nombres(await como(A).get('/?sinAsignar=true'))).toEqual(['Admin A', 'Guardia de A', 'Sup de A']);
+  it('un administrador también puede filtrar por dueño o por sin asignar (A-150)', async () => {
+    expect(nombres(await como(A).get('/?propietarioId=11'))).toEqual(['Guardia de B', 'Sup de B']);
+    expect(nombres(await como(A).get('/?sinAsignar=true'))).toEqual(['Gabriel Guardia', 'Guardia sin dueño', 'Sofía Supervisora']);
   });
 
-  it('lo de otro admin o sin dueño se responde como si no existiera', async () => {
-    for (const id of [31, 30, 11, 40, 1]) {
-      expect((await como(A).get(`/${id}`)).status).toBe(404);
-      expect((await como(A).patch(`/${id}`, { nombre: 'Hackeado' })).status).toBe(404);
-      expect((await como(A).patch(`/${id}/baja`)).status).toBe(404);
-      expect((await como(A).post(`/${id}/reset-password`)).status).toBe(404);
+  it('lo de otro administrador o sin dueño se ve y se administra igual; la cuenta del super admin, no (A-150)', async () => {
+    for (const id of [31, 30, 40]) {
+      expect((await como(A).get(`/${id}`)).status).toBe(200);
+      expect((await como(A).patch(`/${id}`, { nombre: 'Nombre nuevo' })).status).toBe(200);
+      expect((await como(A).post(`/${id}/reset-password`)).status).toBe(200);
     }
-    expect((await como(A).get('/21')).status).toBe(200);
+    expect((await como(A).patch('/31/baja')).status).toBe(204);
+    // La cuenta del super admin sigue protegida.
+    expect((await como(A).patch('/1', { nombre: 'Hackeado' })).status).toBe(403);
+    expect((await como(A).patch('/1/baja')).status).toBe(403);
   });
 
-  it('lo que crea un admin queda a su nombre; el otro admin no lo ve', async () => {
+  it('lo que crea un admin queda a su nombre y el otro administrador también lo ve (A-150)', async () => {
     const res = await como(A).post('/', { nombre: 'Nuevo Guardia A', email: 'nga@platinumagency.com.mx', telefono: '5551112222', rol: 'guardia', sitioId: 51 });
     expect(res.status).toBe(201);
     expect(res.body.data.usuario.propietario).toEqual({ id: 10, nombre: 'Admin A' });
     expect(nombres(await como(A).get('/'))).toContain('Nuevo Guardia A');
-    expect(nombres(await como(B).get('/'))).not.toContain('Nuevo Guardia A');
+    expect(nombres(await como(B).get('/'))).toContain('Nuevo Guardia A');
   });
 
   it('solo el super admin crea o cambia administradores', async () => {
@@ -534,7 +538,7 @@ describe('carteras de admin (A-65)', () => {
   it('nadie más puede tocar la cuenta del super admin; ella misma sí puede editar sus datos', async () => {
     repo.filas.push(semilla(12, ROLES.ADMIN, { nombre: 'Admin C', propietario: dueno(1) }));
     const C = tokenDe(12, ROLES.ADMIN);
-    for (const t of [A, B, C]) expect((await como(t).patch('/1', { nombre: 'Hackeado' })).status).toBe(404);
+    for (const t of [A, B, C]) expect([403, 404]).toContain((await como(t).patch('/1', { nombre: 'Hackeado' })).status);
     // El super admin no se da de baja a sí mismo ni se quita su rol.
     expect((await como(ADMIN).patch('/1/baja')).status).toBe(400);
     expect((await como(ADMIN).patch('/1', { rol: 'guardia' })).status).toBe(400);
@@ -666,13 +670,14 @@ describe('guardia con sitio y comodín (A-127)', () => {
     expect(audit.eventos.at(-1)).toMatchObject({ accion: 'usuarios.crear', datos: { sitio: 'MG Satélite' } });
   });
 
-  it('el sitio debe ser de la cartera de quien lo pone y no estar dado de baja', async () => {
-    for (const sitioId of [53, 50, 999, 54]) {
+  it('el sitio debe existir y no estar dado de baja; ya no importa de qué administrador sea (A-150)', async () => {
+    for (const sitioId of [999, 54]) {
       const r = await como(A).post('/', guardia({ sitioId }));
       expect(r.status).toBe(400);
       expect(r.body.error.details[0].path).toBe('sitioId');
     }
     expect((await como(B).post('/', guardia({ sitioId: 53 }))).status).toBe(201);
+    expect((await como(A).post('/', guardia({ sitioId: 53, email: 'otro.guardia@platinumagency.com.mx' }))).status).toBe(201);
   });
 
   it('el super admin lo deja a nombre del dueño del sitio', async () => {
@@ -695,8 +700,8 @@ describe('guardia con sitio y comodín (A-127)', () => {
     const conSitio = await como(A).post('/', guardia({ esComodin: true, supervisorId: 20, sitioId: 51 }));
     expect(conSitio.status).toBe(400);
     expect(conSitio.body.error.details[0]).toMatchObject({ path: 'sitioId' });
-    const ajeno = await como(A).post('/', guardia({ esComodin: true, supervisorId: 30 }));
-    expect(ajeno.status).toBe(400);
+    const inexistente = await como(A).post('/', guardia({ esComodin: true, supervisorId: 999 }));
+    expect(inexistente.status).toBe(400);
     const ok = await como(A).post('/', guardia({ esComodin: true, supervisorId: 20 }));
     expect(ok.status).toBe(201);
     expect(ok.body.data.usuario).toMatchObject({ esComodin: true, supervisor: { id: 20 }, sitio: null });
@@ -752,8 +757,8 @@ describe('guardia con sitio y comodín (A-127)', () => {
       expect(audit.eventos.at(-1)).toMatchObject({ datos: { motivo: 'Pidió cambio por traslado' } });
     });
 
-    it('no se puede cambiar a un sitio fuera de la cartera ni quitar el sitio a un fijo', async () => {
-      expect((await como(A).patch(`/${id}`, { sitioId: 53 })).status).toBe(400);
+    it('no se puede cambiar a un sitio que no existe ni quitar el sitio a un fijo', async () => {
+      expect((await como(A).patch(`/${id}`, { sitioId: 999 })).status).toBe(400);
       expect((await como(A).patch(`/${id}`, { sitioId: null })).status).toBe(400);
     });
 

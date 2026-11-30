@@ -163,13 +163,12 @@ describe('Excel de clientes y sitios por zona (A-121)', () => {
     expect(texto).not.toMatch(/@|\d{10}/);
   });
 
-  it('el administrador baja solo su cartera; la jefa, todo', async () => {
+  it('el administrador baja lo mismo que la jefa: todo (A-150)', async () => {
     const admin = filas((await descargar(ADMIN)).wb!, 'Sitios por zona');
-    expect(admin.map((f) => f[2])).toEqual(['Planta Norte', 'Lejos', 'Sin mapa']);
-    // Los supervisores de la zona también salen solo de su cartera.
-    expect(admin[0][5]).toBe('Ana Pérez');
     const jefa = filas((await descargar(SUPER)).wb!, 'Sitios por zona');
-    expect(jefa).toHaveLength(4);
+    expect(admin.map((f) => f[2])).toEqual(jefa.map((f) => f[2]));
+    expect(admin).toHaveLength(4);
+    expect(admin[0][5]).toBe('Ana Pérez');
   });
 
   it('respeta los filtros de la pestaña Clientes', async () => {

@@ -2,9 +2,9 @@ import { ROLES } from '@platinum/shared';
 import type { AuthUser } from './types/auth';
 
 /**
- * Carteras de los admin (A-65). Cada admin ve y administra lo que él creó (sus usuarios, clientes, sitios y
- * grupos) y lo que cuelga de ello; el super admin ve todo. Lo que no tiene dueño ("sin asignar") solo lo ve el
- * super admin. Un supervisor ve la cartera de su admin.
+ * Carteras (A-65). Desde A-150 los administradores ya no se limitan por dueño: todos ven y administran lo mismo, igual que el
+ * super admin. El dueño (`propietarioId`) se sigue guardando y sirve para decidir a quién le llega primero un aviso. Un
+ * supervisor sigue viendo lo del administrador de su cartera.
  */
 export const esSuperAdmin = (u: Pick<AuthUser, 'esSuperAdmin'>) => u.esSuperAdmin === true;
 
@@ -12,12 +12,11 @@ export const esSuperAdmin = (u: Pick<AuthUser, 'esSuperAdmin'>) => u.esSuperAdmi
 export const SIN_CARTERA = 0;
 
 /**
- * Admin dueño por el que se filtra lo que ve este usuario: el propio admin, o el admin del supervisor.
- * `undefined` = sin límite de dueño: el super admin y los roles con sus propios límites por sitio (guardia, cliente).
+ * Admin dueño por el que se filtra lo que ve este usuario: el del supervisor. `undefined` = sin límite de dueño: el super
+ * admin, los administradores (A-150) y los roles con sus propios límites por sitio (guardia, cliente) o sin límite (RH).
  */
 export function carteraDe(u: Pick<AuthUser, 'id' | 'rol' | 'esSuperAdmin' | 'propietarioId'>): number | undefined {
   if (esSuperAdmin(u)) return undefined;
-  if (u.rol === ROLES.ADMIN) return u.id;
   if (u.rol === ROLES.SUPERVISOR) return u.propietarioId ?? SIN_CARTERA;
   return undefined;
 }

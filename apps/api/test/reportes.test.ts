@@ -378,18 +378,18 @@ describe('visibilidad y seguimiento', () => {
   });
 });
 
-describe('reportes: cada admin ve los de su cartera (A-66)', () => {
+describe('reportes: los administradores ven todos; el supervisor, los de su administrador (A-66, A-150)', () => {
   const adminDe = (id: number) => usuario(id, ROLES.ADMIN);
 
-  it('el admin dueño del cliente y su supervisor ven el reporte; otro admin, no; el super admin sí', async () => {
+  it('cualquier administrador y el supervisor de su cartera ven el reporte; el supervisor de otro administrador, no (A-150)', async () => {
     expect(await codigo(service.detalle(adminDe(7), 1))).toBe('OK');
     expect(await codigo(service.detalle(SUPERVISOR, 1))).toBe('OK');
-    expect(await codigo(service.detalle(adminDe(8), 1))).toBe('404');
+    expect(await codigo(service.detalle(adminDe(8), 1))).toBe('OK');
     expect(await codigo(service.detalle(usuario(3, ROLES.SUPERVISOR, { propietarioId: 8 }), 1))).toBe('404');
     expect(await codigo(service.detalle(SUPER_ADMIN, 1))).toBe('OK');
   });
 
-  it('la lista se acota al dueño del cliente; el super admin no tiene límite', async () => {
+  it('la lista de un supervisor se acota al administrador de su cartera; los administradores no tienen límite (A-150)', async () => {
     const visibilidades: unknown[] = [];
     repo.findPaged = async (_f: ReporteFiltroData, v: Visibilidad) => {
       visibilidades.push(v);
@@ -398,14 +398,10 @@ describe('reportes: cada admin ve los de su cartera (A-66)', () => {
     await service.list(adminDe(7), { page: 1, limit: 20 });
     await service.list(SUPERVISOR, { page: 1, limit: 20 });
     await service.list(SUPER_ADMIN, { page: 1, limit: 20 });
-    expect(visibilidades).toEqual([
-      { tipo: 'cartera', propietarioId: 7 },
-      { tipo: 'cartera', propietarioId: 7 },
-      { tipo: 'todos' },
-    ]);
+    expect(visibilidades).toEqual([{ tipo: 'todos' }, { tipo: 'cartera', propietarioId: 7 }, { tipo: 'todos' }]);
   });
 
-  it('un admin solo puede reportar en sitios de sus clientes', async () => {
+  it('un administrador puede reportar en cualquier sitio (A-150)', async () => {
     const restricciones: unknown[] = [];
     repo.sitioParaReportar = async (_id: number, f: RestriccionSitio) => {
       restricciones.push(f);
@@ -413,7 +409,7 @@ describe('reportes: cada admin ve los de su cartera (A-66)', () => {
     };
     await service.crear(adminDe(7), datos, [foto()]);
     await service.crear(SUPER_ADMIN, datos, [foto()]);
-    expect(restricciones).toEqual([{ tipo: 'cartera', propietarioId: 7 }, null]);
+    expect(restricciones).toEqual([null, null]);
   });
 });
 

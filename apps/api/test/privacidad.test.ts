@@ -196,19 +196,19 @@ describe('GET /privacidad/guardias', () => {
     );
   });
 
-  it('el admin ve solo los guardias de su cartera, con los pendientes primero', async () => {
+  it('el admin ve todos los guardias, con los pendientes primero (A-150)', async () => {
     const res = await adminAda().get('/guardias');
     expect(res.status).toBe(200);
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 12, 10]);
-    expect(res.body.data).toMatchObject({ versionVigente: AVISO_PRIVACIDAD_VERSION, sinAceptar: 1, pendientes: 2 });
-    expect(res.body.data.items[2]).toMatchObject({ id: 10, aceptada: true, vigente: true });
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12, 10]);
+    expect(res.body.data).toMatchObject({ versionVigente: AVISO_PRIVACIDAD_VERSION, sinAceptar: 2, pendientes: 3 });
+    expect(res.body.data.items[3]).toMatchObject({ id: 10, aceptada: true, vigente: true });
     expect(res.body.data.items[0]).toMatchObject({ id: 11, aceptada: true, vigente: false, versionAceptada: 'v-vieja' });
-    expect(res.body.data.items[1]).toMatchObject({ id: 12, aceptada: false, vigente: false });
+    expect(res.body.data.items[2]).toMatchObject({ id: 12, aceptada: false, vigente: false });
   });
 
-  it('otro admin no ve los guardias de Ada', async () => {
+  it('otro admin ve los mismos guardias (A-150)', async () => {
     const res = await adminBeto().get('/guardias');
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([13]);
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12, 10]);
   });
 
   it('el super admin los ve todos', async () => {
@@ -223,8 +223,8 @@ describe('GET /privacidad/guardias', () => {
 
   it('el filtro "pendientes" quita a quien ya aceptó la versión vigente', async () => {
     const res = await adminAda().get('/guardias?filtro=pendientes');
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 12]);
-    expect(res.body.data.pendientes).toBe(2);
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12]);
+    expect(res.body.data.pendientes).toBe(3);
   });
 
   it('guardia y cliente no entran', async () => {

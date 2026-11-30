@@ -73,7 +73,6 @@ export abstract class HorasExtraPersonalRepository {
   abstract abiertas(): Promise<HoraExtraPersonalRow[]>;
   /** Por aprobar o sin salida, creadas antes de `antes` y sin haberse escalado. */
   abstract sinResponder(antes: Date): Promise<HoraExtraPersonalRow[]>;
-  abstract administradorActivo(id: number): Promise<boolean>;
   /** Usuarios activos de ese rol (sin contar a `excluirId`). */
   abstract usuariosDeRol(rol: Rol, excluirId?: number): Promise<number[]>;
 }
@@ -199,10 +198,6 @@ export class PrismaHorasExtraPersonalRepository extends HorasExtraPersonalReposi
       select,
     });
     return rows.map(aRow);
-  }
-
-  async administradorActivo(id: number) {
-    return (await getPrisma().usuario.count({ where: { id, activo: true, deletedAt: null, rol: { clave: 'admin' } } })) > 0;
   }
 
   async usuariosDeRol(rol: Rol, excluirId?: number) {

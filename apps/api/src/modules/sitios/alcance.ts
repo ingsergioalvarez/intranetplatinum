@@ -1,12 +1,11 @@
 import { ROLES } from '@platinum/shared';
-import { HttpError, esSuperAdmin, fechaADate, hoyISO, type AuthUser } from '../../core';
+import { HttpError, fechaADate, hoyISO, type AuthUser } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 
 /**
  * Lo que un supervisor puede ver (DA-45): sus sitios y los guardias asignados a ellos (directo o
  * por grupo) en el último mes, para que pueda revisar lo reciente aunque ya los hayan movido.
- * Un admin que no es super admin ve los sitios de sus clientes y sus guardias (A-66), más quienes están asignados
- * a esos sitios. `null` = sin límite (super admin y otros roles).
+ * Los administradores ya no tienen límite (A-150). `null` = sin límite (super admin, administradores y otros roles).
  */
 export interface Alcance {
   sitioIds: Set<number>;
@@ -19,20 +18,12 @@ export type AlcanceFn = (user: AuthUser) => Promise<Alcance | null>;
 const DIAS_RECIENTES = 31;
 
 export const alcanceConPrisma: AlcanceFn = async (user) => {
-  const esAdminDeCartera = user.rol === ROLES.ADMIN && !esSuperAdmin(user);
-  if (user.rol !== ROLES.SUPERVISOR && user.rol !== ROLES.CLIENTE && !esAdminDeCartera) return null;
+  if (user.rol !== ROLES.SUPERVISOR && user.rol !== ROLES.CLIENTE) return null;
   const db = getPrisma();
   let sitios: { id: number }[] = [];
-  /** Guardias que son suyos aunque aún no tengan sitio (A-66). */
+  /** Guardias que son suyos aunque aún no tengan sitio (comodines y guardias sin turno, A-127). */
   const propios: number[] = [];
-  if (esAdminDeCartera) {
-    sitios = await db.sitio.findMany({ where: { cliente: { propietarioId: user.id } }, select: { id: true } });
-    const guardias = await db.usuario.findMany({
-      where: { propietarioId: user.id, rol: { clave: ROLES.GUARDIA } },
-      select: { id: true },
-    });
-    propios.push(...guardias.map((g) => g.id));
-  } else if (user.rol === ROLES.SUPERVISOR) {
+  if (user.rol === ROLES.SUPERVISOR) {
     sitios = await db.sitio.findMany({ where: { supervisorId: user.id }, select: { id: true } });
   } else if (user.rol === ROLES.CLIENTE) {
     if (!user.clienteId) return { sitioIds: new Set(), guardiaIds: new Set() };
