@@ -3,24 +3,26 @@
 > Se sobrescribe al final de cada sesión. El historial completo está en [CHANGELOG.md](../CHANGELOG.md).
 
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
-**Fase actual:** Platinum corre en el servidor de la oficina (Docker, `platinum.grupocomunicalo.mx`). **Ya se está registrando el personal**: se repartió la Guía de inicio en PDF y la gente empezó a instalar la app, entrar y registrar su rostro. Estado: en producción y en mantenimiento.
+**Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** A-154 (Guía de inicio en PDF: `docs/guia-inicio/Guia-de-inicio-Platinum.pdf`, con capturas y HTML fuente; el usuario ya la compartió).
+**Última tarea terminada:** corte a A (A-155): respaldo, ensayo, túnel movido y servidor viejo apagado.
 
-**Esta racha (rama `Alexis-Cambios`, solo Platinum):**
+## Siguiente paso (A-155)
 
-- **A-140 a A-150:** carga de clientes, sitios y usuarios desde Excel; sin cartera para el administrador (todo les llega a todos los administradores); "Mis administradores" escondido; turno y horas extra del personal (A-135 en adelante según el PLAN).
-- **A-151:** jornada abierta sin turno (aviso al guardia y botón de salida). **A-152:** fotos de la campanita (refresco al abrir y ícono si falla). **A-153:** recordatorios de incidencias sin acumular (un aviso por persona que se actualiza). **Hechas en local; el usuario no ha confirmado que estén subidas** (sin migración).
-- **A-154:** guía de inicio en PDF (hecha y repartida).
-- 995 pruebas pasando, tipado y lint limpios.
+1. ~~Respaldo diario automático en A~~ **Hecho 2026-11-30:** `deploy/respaldar.sh` (instalado en `/opt/apps/platinum/respaldar.sh`) corre a las 3:00 a.m. de México con el cron del usuario `platinum`; guarda la base y las fotos en `/opt/apps/platinum/respaldos-auto/` y conserva 14 días. **Falta la copia fuera de A** cuando definan el servidor de respaldos (se pensó en el servidor viejo de la oficina, `sergio@192.168.251.17:2255`, que A no alcanza por ser IP privada: tendría que bajarse desde allá o desde la PC). Mientras tanto el respaldo vive en el mismo servidor que la app.
+2. ~~Probar las notificaciones push desde A~~ **Hecho 2026-11-30:** llegan al celular (16 suscripciones, claves VAPID presentes).
+3. **Borrar el servidor viejo de Platinum** cuando pasen unos días sin problemas (carpeta `/home/sergio/platinum`, volúmenes `platinum_*`, su `respaldos-platinum` con secretos). Antes, para regresar: detener el túnel en A y arrancar el del viejo.
+4. Secretos de la mudanza: **limpiados en la PC y en A** (queda el `.env` real, `secretos/tunel.json` y las bases en `respaldo/`); falta la carpeta de respaldos del servidor viejo. Avisar a quien administra A del reinicio pendiente y de los puertos 81, 5000 y 8080 abiertos.
 
-## Siguiente paso
+## Cómo se sube a producción
 
-1. **Seguir el registro del personal** y corregir lo que salga (rostros rechazados, gente que no entra, permisos bloqueados).
-2. **Confirmar que A-151, A-152 y A-153 estén subidas.**
-3. **Aviso de privacidad (A-68):** sigue como «Borrador» (`AVISO_PRIVACIDAD_ES_BORRADOR = true` en `packages/shared/src/constants/avisoPrivacidad.ts`) y el personal lo ve así. Falta el texto final del abogado.
-4. Pendientes del PLAN: rutas A-131 a A-134, roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129. Extras: pregunta «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
-5. **Despliegue desde fuera de la oficina (A-149):** hoy solo se puede desde la LAN; falta el arreglo de una sola vez en la oficina (DNS, Access, clon, cloudflared).
+`git archive` + `scp` + `docker compose` hacia A (ver `docs/DESPLIEGUE.md`, «Actualizar a una versión nueva en A»). El flujo por GitHub (`actualizar.sh`) no se usa.
+
+## Otros pendientes
+
+- **Aviso de privacidad (A-68):** sigue como «Borrador» (`AVISO_PRIVACIDAD_ES_BORRADOR = true`); falta el texto final.
+- Rutas A-131 a A-134, roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129; «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
+- 995 pruebas pasando.
 
 ## Decisiones vigentes
 

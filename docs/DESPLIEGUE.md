@@ -54,7 +54,27 @@ Repetir 1 y 2 (en la misma carpeta; el `.env` y los volúmenes se conservan: ext
 `cd ~/platinum/deploy && docker compose up -d --build`. Si hay migraciones nuevas:
 `docker compose exec api npm run db:deploy`.
 
-## Actualizar desde GitHub (A-155)
+## Actualizar a una versión nueva en A (el flujo que se usa)
+
+**EN LA PC** (`...\intranetplatinum-platinum>`, ya con el commit hecho):
+
+1. `git archive --format=tar.gz -o "%USERPROFILE%\platinum-codigo.tar.gz" HEAD apps packages deploy docs/manual package.json package-lock.json tsconfig.base.json .dockerignore`
+2. `scp -i "%USERPROFILE%\.ssh\platinum_a" "%USERPROFILE%\platinum-codigo.tar.gz" platinum@72.60.175.105:/opt/apps/platinum/`
+3. `ssh -i "%USERPROFILE%\.ssh\platinum_a" platinum@72.60.175.105` (abre la sesión en A)
+
+**EN A, como `platinum`:**
+
+4. `cd /opt/apps/platinum && tar xzf platinum-codigo.tar.gz && rm platinum-codigo.tar.gz && cd deploy`
+5. `docker compose up -d --build api web` (solo si cambió el túnel o el compose: `docker compose up -d --build`)
+6. Si hay migraciones nuevas: `docker compose exec -T api npm run db:deploy` y `docker compose exec -T api npm run db:seed`
+7. `docker compose ps`; `curl -s http://127.0.0.1:5190/api/` (debe contestar `en línea`).
+
+El `.env`, `secretos/`, `respaldo/` y los volúmenes no están en el paquete: no se tocan. Pegar los comandos de uno en uno en CMD.
+Solo se tocan los contenedores `platinum-*`.
+
+## Actualizar desde GitHub (SIN USO desde 2026-11-30)
+
+> No se usa: en A se sigue subiendo con el flujo de «Actualizar a una versión nueva en A». Se conserva por si algún día se retoma.
 
 Reemplaza al `tar.gz` y al `scp`: la PC sube a GitHub y el servidor se actualiza solo con un comando.
 
@@ -124,5 +144,5 @@ Cada persona las activa desde la campanita ("Activar").
 
 ## Pendiente
 
-- Respaldo automático de MySQL (`mysqldump`) y de las fotos (volumen `uploads`), con copia fuera del servidor.
+- Respaldo de MySQL y de las fotos: **ya hay uno diario en A** (`deploy/respaldar.sh`, 3:00 a.m. de México, 14 días, en `/opt/apps/platinum/respaldos-auto/`). Falta la copia fuera de A (servidor por definir).
 - SMTP para correos y recuperación de contraseña.

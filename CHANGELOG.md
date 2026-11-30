@@ -9,7 +9,10 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 - Cambiado (A-155): Platinum corre ahora en el servidor **A** (`/opt/apps/platinum`, usuario `platinum` con llave, proyecto Docker `platinum`). Se movió el mismo túnel de Cloudflare, así que `platinum.grupocomunicalo.mx` y las apps instaladas siguen igual. Se hizo con respaldo (base: 103 usuarios y 57 tablas; 25 fotos), ensayo sin túnel ni notificaciones y corte con la app detenida. El servidor viejo quedó apagado, sin borrar.
 - Cambiado: `deploy/cloudflared.yml` y `docker-compose.yml` sin la ruta de SSH por el túnel (A-149 en esa parte se descartó, D-029); comentarios de `actualizar.sh` y `subir-produccion.cmd`; `docs/DESPLIEGUE.md` con el servidor nuevo.
-- Pendiente de A-155: clon de GitHub en A y atajo `ssh platinum` en la PC, respaldo diario automático (servidor de respaldos por definir), probar las notificaciones desde A, limpiar secretos y borrar el servidor viejo.
+- Se mantiene el flujo de subir de siempre (`git archive` + `scp` + `docker compose`), ahora hacia A; el flujo por GitHub no se usa.
+- Comprobado: las notificaciones push llegan al celular desde A. Secretos de la mudanza limpiados en la PC y en A.
+- Añadido (A-155): `deploy/respaldar.sh`, respaldo diario de la base y las fotos en A (3:00 a.m. de México, cron del usuario `platinum`, 14 días, verificado). Prueba manual: 57 tablas y 25 archivos.
+- Pendiente de A-155: copia de los respaldos fuera de A (servidor por definir) y borrar el servidor viejo cuando todo siga bien.
 - Tareas: A-155.
 
 ### Sesión 2026-11-27 #101 — Rol Recursos Humanos (A-143)
