@@ -333,6 +333,17 @@ export function MarcarPage() {
           onReintentar={() => void actualizarUbicacion()}
         />
 
+        {/* Le quitaron el turno con la jornada abierta (A-151): solo puede cerrarla con su salida. */}
+        {data.turnoQuitado && (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
+            <div>
+              <p className="font-medium">Tu turno ya no está asignado</p>
+              <p className="text-sm">Checa tu salida para cerrar tu jornada.</p>
+            </div>
+          </div>
+        )}
+
         {data.plan && <PlanDelDia plan={data.plan} />}
         {data.horaExtra && (
           <HorasExtraGuardia

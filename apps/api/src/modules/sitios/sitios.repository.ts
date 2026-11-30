@@ -167,6 +167,10 @@ export abstract class SitiosRepository {
   abstract duenoDeSitio(sitioId: number): Promise<{ propietarioId: number | null; supervisorId: number | null } | null>;
   /** Solo para asignaciones que aún no empiezan. */
   abstract eliminarAsignacion(id: number): Promise<void>;
+  /** De estos guardias, quiénes tienen su jornada abierta en el sitio (entrada sin salida desde `desde`) (A-151). */
+  async jornadasAbiertas(_usuarioIds: number[], _sitioId: number, _desde: Date): Promise<{ id: number; nombre: string }[]> {
+    return [];
+  }
   /** Si el guardia fijo aún no tiene sitio, queda en este (A-127). */
   async fijarSitioSiNoTiene(_usuarioId: number, _sitioId: number): Promise<void> {}
   /** Guardias fijos del sitio sin ninguna asignación vigente ni programada en él (A-127). */
@@ -784,5 +788,23 @@ export class PrismaSitiosRepository extends SitiosRepository {
 
   async eliminarAsignacion(id: number) {
     await getPrisma().sitioGuardia.delete({ where: { id } });
+  }
+
+  async jornadasAbiertas(usuarioIds: number[], sitioId: number, desde: Date) {
+    if (usuarioIds.length === 0) return [];
+    const db = getPrisma();
+    const entradas = await db.marcacion.findMany({
+      where: { usuarioId: { in: usuarioIds }, sitioId, tipo: 'entrada', registradaEn: { gte: desde } },
+      select: { id: true, usuarioId: true, usuario: { select: { nombre: true } } },
+    });
+    if (entradas.length === 0) return [];
+    const salidas = await db.marcacion.findMany({
+      where: { entradaId: { in: entradas.map((e) => e.id) }, tipo: { in: ['salida', 'salida_extra'] } },
+      select: { entradaId: true },
+    });
+    const cerradas = new Set(salidas.map((s) => s.entradaId));
+    const abiertas = new Map<number, string>();
+    for (const e of entradas) if (!cerradas.has(e.id)) abiertas.set(e.usuarioId, e.usuario.nombre);
+    return [...abiertas].map(([id, nombre]) => ({ id, nombre }));
   }
 }

@@ -501,6 +501,11 @@ export interface EstadoAsistencia {
   horaExtra: HoraExtraGuardia | null;
   /** El plan que dejó el supervisor si sigue en el sitio por un relevo que no llegó (AS6-08). */
   plan: PlanGuardia | null;
+  /**
+   * Su jornada sigue abierta pero ya no tiene turno en ese sitio (se lo quitaron, A-151): solo puede checar su salida, sin
+   * pedir la comida, para cerrarla con su hora real.
+   */
+  turnoQuitado?: boolean;
 }
 
 // ---------- Vista de admin / supervisor (AS1-07) ----------

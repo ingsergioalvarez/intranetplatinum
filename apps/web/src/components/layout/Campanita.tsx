@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -23,6 +23,7 @@ import {
   Siren,
   SmartphoneNfc,
   TriangleAlert,
+  ImageOff,
 } from 'lucide-react';
 import type { Aviso, BandejaAvisos, TipoAviso } from '@platinum/shared';
 import { api } from '../../core/api';
@@ -84,6 +85,8 @@ export function Campanita({ className, tono = 'oscuro' }: { className?: string; 
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [abierta, setAbierta] = useState(false);
+  /** Si una foto no carga se pide la lista otra vez (sus ligas caducan a los 60 min), pero solo una vez por apertura. */
+  const yaRefrescada = useRef(false);
 
   const bandeja = useQuery({
     queryKey: CLAVE,
@@ -100,6 +103,19 @@ export function Campanita({ className, tono = 'oscuro' }: { className?: string; 
     mutationFn: () => api.patch('/avisos/leidos'),
     onSettled: () => qc.invalidateQueries({ queryKey: CLAVE }),
   });
+
+  const abrirBandeja = () => {
+    yaRefrescada.current = false;
+    setAbierta(true);
+    // Las ligas de las fotos caducan: al abrir se pide la lista de nuevo para no mostrar una guardada de hace rato (A-152).
+    void bandeja.refetch();
+  };
+
+  const alFallarFoto = () => {
+    if (yaRefrescada.current) return;
+    yaRefrescada.current = true;
+    void bandeja.refetch();
+  };
 
   const abrir = (a: Aviso) => {
     if (!a.leido) marcar.mutate(a.id);
@@ -121,7 +137,7 @@ export function Campanita({ className, tono = 'oscuro' }: { className?: string; 
     <>
       <button
         type="button"
-        onClick={() => setAbierta(true)}
+        onClick={abrirBandeja}
         className={cn(
           'relative rounded-lg p-2.5 md:p-2',
           tono === 'oscuro'
@@ -173,7 +189,7 @@ export function Campanita({ className, tono = 'oscuro' }: { className?: string; 
                 <ul className="divide-y divide-slate-100">
                   {g.avisos.map((a) => (
                     <li key={a.id}>
-                      <FilaAviso aviso={a} ahora={ahora} onAbrir={() => abrir(a)} />
+                      <FilaAviso aviso={a} ahora={ahora} onAbrir={() => abrir(a)} onFotoFalla={alFallarFoto} />
                     </li>
                   ))}
                 </ul>
@@ -186,7 +202,34 @@ export function Campanita({ className, tono = 'oscuro' }: { className?: string; 
   );
 }
 
-function FilaAviso({ aviso: a, ahora, onAbrir }: { aviso: Aviso; ahora: Date; onAbrir: () => void }) {
+/** La miniatura de un aviso; si no carga, un ícono suave en vez del icono roto del navegador (A-152). */
+function FotoAviso({ src, onFalla }: { src: string; onFalla: () => void }) {
+  const [fallo, setFallo] = useState(false);
+  if (fallo) {
+    return (
+      <span
+        role="img"
+        aria-label="No se pudo cargar la foto"
+        className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 ring-1 ring-slate-200"
+      >
+        <ImageOff className="size-5" aria-hidden />
+      </span>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt=""
+      onError={() => {
+        setFallo(true);
+        onFalla();
+      }}
+      className="size-12 shrink-0 -scale-x-100 rounded-lg object-cover ring-1 ring-slate-200"
+    />
+  );
+}
+
+function FilaAviso({ aviso: a, ahora, onAbrir, onFotoFalla }: { aviso: Aviso; ahora: Date; onAbrir: () => void; onFotoFalla: () => void }) {
   const { icono: Icono, tono: tonoAviso } = TIPO[a.tipo];
   const { contexto, detalle } = partes(a.mensaje);
   // Atendido (A-54): se ve verde y dice quién lo atendió y con qué resultado, en lugar de "por revisar".
@@ -235,13 +278,8 @@ function FilaAviso({ aviso: a, ahora, onAbrir }: { aviso: Aviso; ahora: Date; on
           detalle && <span className="block text-sm text-slate-500">{detalle}</span>
         )}
       </span>
-      {a.foto && (
-        <img
-          src={a.foto}
-          alt=""
-          className="size-12 shrink-0 -scale-x-100 rounded-lg object-cover ring-1 ring-slate-200"
-        />
-      )}
+      {/* Con `key`, si la lista se refresca y trae una liga nueva, se vuelve a intentar. */}
+      {a.foto && <FotoAviso key={a.foto} src={a.foto} onFalla={onFotoFalla} />}
       {!a.leido && (
         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand-600" aria-label="Sin leer" />
       )}

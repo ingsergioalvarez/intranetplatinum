@@ -296,6 +296,11 @@ class MemorySitiosRepository extends SitiosRepository {
       .filter((g) => cartera === undefined || g.propietarioId === cartera)
       .map((g) => ({ id: g.id, nombre: g.nombre, email: `${g.id}@x.mx`, sitios: 0 }));
   }
+  /** Guardias con la jornada abierta (A-151); la prueba los pone a mano. */
+  abiertas: { id: number; nombre: string }[] = [];
+  async jornadasAbiertas(usuarioIds: number[]) {
+    return this.abiertas.filter((a) => usuarioIds.includes(a.id));
+  }
   async setSupervisor(_sitioId: number, supervisorId: number | null) {
     this.sitio.supervisorId = supervisorId;
   }
@@ -1155,6 +1160,20 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
       ['asignacion_fin', [3], 'Lo quitaron de Torre Norte'],
     ]);
     expect(bitacora[2].actorId).toBe(1);
+  });
+
+  it('al quitar el turno a quien tiene la jornada abierta, se le dice que cheque su salida y quien lo quita se entera (A-151)', async () => {
+    await asignarTurno({ turnoId: 1, guardias: [{ usuarioId: 3, desde: '2026-10-01' }] });
+    await como(SUPERVISOR).patch('/sitios/1/guardias/1', { hasta: HOY });
+    sitios.abiertas = [{ id: 3, nombre: 'Gabriel' }];
+    avisos.length = 0;
+    expect((await como(ADMIN).delete('/sitios/1/guardias/1')).status).toBe(204);
+    expect(avisos).toHaveLength(2);
+    expect(avisos[0]).toMatchObject({ usuarioIds: [3], tipo: 'asignacion' });
+    expect(avisos[0].mensaje).toContain('Ya no estás asignado a Torre Norte');
+    expect(avisos[0].mensaje).toContain('checa tu salida para cerrar tu jornada');
+    expect(avisos[1]).toMatchObject({ usuarioIds: [1], tipo: 'asignacion' });
+    expect(avisos[1].mensaje).toContain('Gabriel tenía la jornada abierta en Torre Norte');
   });
 
   it('elegir un turno del catálogo para una asignación anterior copia su horario y avisa', async () => {

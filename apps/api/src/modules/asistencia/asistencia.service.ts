@@ -464,7 +464,8 @@ export class AsistenciaService extends BaseService {
     return {
       // La última jornada se muestra mientras siga dentro del límite de horas (resumen "Hoy").
       jornada: vigente ? (await this.jornadas(rows))[0] : null,
-      permitidas: await this.permitidasAhora(rows),
+      permitidas: await this.permitidasAhora(rows, sitios),
+      turnoQuitado: await this.turnoQuitado(rows, sitios),
       horaExtra: vigente ? await this.extras.paraGuardia(rows[0], rows.find((m) => m.tipo === 'salida') ?? null) : null,
       plan: vigente ? await this.extras.plan(rows[0].id) : null,
       sitios,
@@ -1893,8 +1894,26 @@ export class AsistenciaService extends BaseService {
     return completadas < comidasDelTurno(horas) ? ['inicio_comida'] : ['salida'];
   }
 
+  /**
+   * ¿Su jornada sigue abierta pero ya no tiene turno en ese sitio? (A-151) Pasa si se lo quitaron o terminaron su asignación
+   * mientras estaba trabajando: la jornada no se cierra sola, así que debe poder checar su salida.
+   */
+  private async turnoQuitado(jornada: MarcacionRow[], sitios?: SitioMarcable[]): Promise<boolean> {
+    if (jornada.length === 0 || !this.reciente(jornada[0])) return false;
+    const ultima = jornada[jornada.length - 1].tipo;
+    if (ultima === 'salida' || ultima === 'salida_extra') return false;
+    const sitioId = jornada[0].sitio?.id;
+    if (!sitioId) return false;
+    const asignados = sitios ?? (await this.sitiosMarcables(jornada[0].usuarioId));
+    return !asignados.some((s) => s.id === sitioId);
+  }
+
   /** Las marcas permitidas, con la salida final si extendió su horario después de marcar su salida (AS5). */
-  private async permitidasAhora(jornada: MarcacionRow[]): Promise<TipoMarcacion[]> {
+  private async permitidasAhora(jornada: MarcacionRow[], sitios?: SitioMarcable[]): Promise<TipoMarcacion[]> {
+    // Sin turno en el sitio: solo cierra su jornada (si está en su comida, primero la termina), sin pedir la comida (A-151).
+    if (await this.turnoQuitado(jornada, sitios)) {
+      return jornada[jornada.length - 1].tipo === 'inicio_comida' ? ['fin_comida'] : ['salida'];
+    }
     const base = this.permitidas(jornada);
     if (
       jornada.at(-1)?.tipo === 'salida' &&

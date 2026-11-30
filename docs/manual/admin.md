@@ -312,7 +312,7 @@ Los avisos llegan a la **campanita** (y como notificación del celular). **Todos
 | **"Solicitud de ausencia"** | Cuando un guardia o un supervisor pide una ausencia. |
 | **"Solicitud de cobertura"** y **"sin atender"** | Sección 14. |
 | **"Horas extra sin respuesta"** | Pasaron **más de 12 horas** y el supervisor no decidió. |
-| **"Incidencias sin atender más de 24 h"** | Retardos, faltas, etc. que el supervisor no ha decidido. Una vez al día. |
+| **"Incidencias sin atender"** | Un **solo aviso** que se actualiza (no se acumulan): a las 8:00 y a las 14:00 trae el total de retardos y faltas que nadie ha decidido y, si alguna lleva **más de 24 h**, también cuántas. Se resuelve solo cuando ya no hay pendientes. El celular suena una vez al día, a las 8:00. |
 | **"Sitio sin guardia"** | Un supervisor mandó a casa a un guardia y dejó el sitio solo. |
 | **"Guardia sin aceptar el aviso de privacidad"** | Un guardia intentó checar sin aceptarlo. |
 | **"Reporte URGENTE de un cliente"** | Una queja urgente (y las demás, si el sitio no tiene supervisor). |

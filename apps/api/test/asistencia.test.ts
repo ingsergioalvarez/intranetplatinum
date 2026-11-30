@@ -567,6 +567,39 @@ describe('asistencia: jornada completa', () => {
 });
 
 describe('asistencia: orden de las marcas', () => {
+  it('si le quitan el turno con la jornada abierta, solo puede checar su salida, sin pasar por la comida (A-151)', async () => {
+    const estado = async () => (await request(app).get('/api/asistencia/estado').set('Authorization', token(10))).body.data;
+    await marcar(10, marca('entrada'));
+    expect(await estado()).toMatchObject({ permitidas: ['inicio_comida'], turnoQuitado: false });
+    const asignado = ASIGNACIONES[10];
+    ASIGNACIONES[10] = [];
+    try {
+      expect(await estado()).toMatchObject({ permitidas: ['salida'], turnoQuitado: true });
+      expect((await marcar(10, marca('inicio_comida'))).status).toBe(409);
+      const salida = await marcar(10, marca('salida'));
+      expect(salida.status).toBe(201);
+      // Cerrada la jornada, ya no hay nada abierto ni aviso.
+      expect(await estado()).toMatchObject({ permitidas: ['entrada'], turnoQuitado: false });
+    } finally {
+      ASIGNACIONES[10] = asignado;
+    }
+  });
+
+  it('si le quitan el turno mientras está en su comida, primero la termina y luego sale (A-151)', async () => {
+    await marcar(10, marca('entrada'));
+    await marcar(10, marca('inicio_comida'));
+    const asignado = ASIGNACIONES[10];
+    ASIGNACIONES[10] = [];
+    try {
+      const e = (await request(app).get('/api/asistencia/estado').set('Authorization', token(10))).body.data;
+      expect(e).toMatchObject({ permitidas: ['fin_comida'], turnoQuitado: true });
+      expect((await marcar(10, marca('fin_comida'))).status).toBe(201);
+      expect((await marcar(10, marca('salida'))).status).toBe(201);
+    } finally {
+      ASIGNACIONES[10] = asignado;
+    }
+  });
+
   it('no permite marcas fuera de orden', async () => {
     const sinEntrada = await marcar(10, marca('salida'));
     expect(sinEntrada.status).toBe(409);

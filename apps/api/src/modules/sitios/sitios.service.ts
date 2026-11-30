@@ -1,4 +1,5 @@
 import {
+  JORNADA_MAX_HORAS,
   ROLES,
   TURNO_LABEL,
   calcularVigenteHasta,
@@ -597,12 +598,27 @@ export class SitiosService extends BaseService {
         `Se canceló la asignación de ${actual.grupo ? `el grupo ${actual.grupo.nombre}` : (actual.guardia?.nombre ?? 'un guardia')} en ${sitio.nombre} que empezaba el ${fechaCorta(actual.desde)}`,
       );
     } else if (actual.vigente) {
-      await this.avisar(quienes, {
-        tipo: 'asignacion',
+      // Quien ya checó su entrada tiene la jornada abierta: no se cierra sola, así que debe checar su salida (A-151).
+      const abiertas = await this.repo.jornadasAbiertas(quienes, sitioId, new Date(Date.now() - JORNADA_MAX_HORAS * 3_600_000));
+      const conJornada = new Set(abiertas.map((a) => a.id));
+      const sinJornada = quienes.filter((q) => !conJornada.has(q));
+      const aviso = {
+        tipo: 'asignacion' as const,
         titulo: actual.grupo ? 'Tu grupo ya no está en el sitio' : 'Ya no estás asignado a un sitio',
         mensaje: `Ya no estás asignado a ${sitio.nombre}${actual.grupo ? ` (grupo ${actual.grupo.nombre})` : ''}`,
         ruta: '/mis-sitios',
-      });
+      };
+      if (sinJornada.length > 0) await this.avisar(sinJornada, aviso);
+      if (abiertas.length > 0) {
+        await this.avisar([...conJornada], { ...aviso, mensaje: `${aviso.mensaje}. Si ya checaste tu entrada, checa tu salida para cerrar tu jornada`, ruta: '/marcar' });
+        // Quien lo quitó se entera de que tenía la jornada abierta.
+        await this.avisar([ctx.actorId], {
+          tipo: 'asignacion',
+          titulo: 'Tenía la jornada abierta',
+          mensaje: `${abiertas.map((a) => a.nombre).join(', ')} ${abiertas.length === 1 ? 'tenía' : 'tenían'} la jornada abierta en ${sitio.nombre}: ya no tiene turno ahí, así que solo podrá checar su salida para cerrarla`,
+          ruta: '/asistencia',
+        });
+      }
       await this.avisarCliente(
         sitio.clienteId,
         'Un guardia ya no está en tu sitio',

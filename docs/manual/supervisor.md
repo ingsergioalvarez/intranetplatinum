@@ -35,7 +35,7 @@ Arriba dice **"Hola, tu nombre"** y el día de hoy. Debajo hay seis tarjetas con
 | **Sin llegar** | Guardias que ya debieron entrar y no han checado. Se pone roja si hay alguno. |
 | **Sin salida** | Guardias que ya pasaron su hora de salida y siguen sin checar la salida. |
 | **Comidas sin cierre** | Guardias que salieron a comer y no regresan. |
-| **Incidencias sin atender** | Retardos, faltas y alertas de rostro del mes que aún no decides. |
+| **Incidencias sin atender** | Retardos, faltas y alertas de rostro del mes que aún no decides. Es **un solo aviso que se actualiza** (a las 8:00 y a las 14:00) con el total de ahora, y se resuelve solo cuando ya no tienes pendientes; no se acumulan. |
 | **Reportes abiertos** | Reportes que siguen abiertos. |
 | **Hoy en el C2** | Cuántas cosas registró el C2 hoy sobre tus sitios (notas, avisos, reportes y respuestas a SOS). Toca la tarjeta para abrir la **Bitácora C2**. |
 
