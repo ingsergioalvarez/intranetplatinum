@@ -2,36 +2,25 @@
 
 > Se sobrescribe al final de cada sesión. El historial completo está en [CHANGELOG.md](../CHANGELOG.md).
 
-**Última actualización:** 2026-11-20 (cierre de la sesión de Cobertura del sitio: A-104 a A-116).
-**Fase actual:** Platinum corre en el servidor de la oficina (Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`) con asistencia completa, reportes, portal del cliente, botón SOS, carteras de admin, reportes del cliente, C2, documentos membretados y roles y permisos. Estado: terminado y en mantenimiento; se hacen mejoras que el usuario pide.
+**Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
+**Fase actual:** Platinum corre en el servidor de la oficina (Docker, `platinum.grupocomunicalo.mx`). **Ya se está registrando el personal**: se repartió la Guía de inicio en PDF y la gente empezó a instalar la app, entrar y registrar su rostro. Estado: en producción y en mantenimiento.
 
-**Última tarea terminada:** A-116 (el calendario mensual cuenta los guardias a la vez: un turno que pide 2 con 1 guardia sale "A medias", "1 de 2"; con estado nuevo `a_medias` y dato `pide`; sin migración ni seed; 800 pruebas pasando, tipado y lint limpios). El usuario dijo que la subió el 2026-11-20; falta que la pruebe en producción.
+**Última tarea terminada:** A-154 (Guía de inicio en PDF: `docs/guia-inicio/Guia-de-inicio-Platinum.pdf`, con capturas y HTML fuente; el usuario ya la compartió).
 
-**Esta sesión (todo en la rama `Alexis-Cambios`, solo Platinum):**
+**Esta racha (rama `Alexis-Cambios`, solo Platinum):**
 
-- **A-104 a A-109:** el sitio se arma con **puestos** (lo que pide el cliente: horas, hora de entrada, días, guardias a la vez); paso 2 del alta como lista de puestos con atajos; barra de guardias por puesto con color; Cobertura reorganizada (semana por puesto, detalle del día, columna Guardias, ancho completo).
-- **A-110:** "Asignar guardia" en una sola ventana: el puesto manda el horario y se elige "Cómo trabaja"; el turno del catálogo se busca o se crea solo.
-- **A-111:** suplencias desde el día ("Cubrir este hueco"); se quitan las pestañas y "Ver terminadas".
-- **A-112:** pestaña **Bitácora** del sitio (quién está y quién estuvo + línea de cambios, armada con la auditoría).
-- **A-113 y A-116:** calendario con puestos y colores, y que cuente los guardias a la vez.
-- **A-114:** "a medias" en vez de rojo cuando hay guardias pero menos de los que pide el puesto; vista previa de la semana al asignar.
-- **A-115:** resumen "Personas que necesita este sitio", desglose Día A / Día B, línea de personas necesarias al elegir cómo trabaja y preguntas simples en lugar de "Otro horario…".
-- Lo que pide el cliente es "N a la vez"; las **personas** que hacen falta dependen de cómo trabaja cada guardia (2 a la vez con un día sí y uno no son 4 personas).
-
-**Migraciones de esta racha:** A-101 `20261118020000_contactos_con_acceso`, A-102 `20261119010000_puestos_del_sitio`, A-103 `20261119020000_direccion_del_sitio`. Las dos últimas ya están en uso en producción (el sitio ya trabaja con puestos y dirección); **confirmar que A-101 esté aplicada**. A-104 a A-116: sin migración ni seed.
-
-**Por probar en producción (el usuario ya subió todo):** A-114, A-115 y A-116 en el sitio de pruebas (Cobertura, ventana de asignar y calendario).
+- **A-140 a A-150:** carga de clientes, sitios y usuarios desde Excel; sin cartera para el administrador (todo les llega a todos los administradores); "Mis administradores" escondido; turno y horas extra del personal (A-135 en adelante según el PLAN).
+- **A-151:** jornada abierta sin turno (aviso al guardia y botón de salida). **A-152:** fotos de la campanita (refresco al abrir y ícono si falla). **A-153:** recordatorios de incidencias sin acumular (un aviso por persona que se actualiza). **Hechas en local; el usuario no ha confirmado que estén subidas** (sin migración).
+- **A-154:** guía de inicio en PDF (hecha y repartida).
+- 995 pruebas pasando, tipado y lint limpios.
 
 ## Siguiente paso
 
-El usuario traerá cambios pendientes; se registran en el [PLAN](PLAN.md) con ID antes de construirlos. Ya registrados:
-
-1. **Probar A-114 a A-116 en producción** y corregir lo que salga.
-2. **A-91 Documentos membretados:** resto de la etapa B (borrador desde asistencia/reporte/SOS/bitácora, bloques de datos del sistema, "Ver cambios", tablas) y etapas C y D. B3 (anexo del reporte de asistencia) lleva migración `20261117010000_documento_anexo` y `pdf-lib`; confirmar que esté subida.
-3. **A-88 Roles y permisos:** hecha en local el 2026-11-18 con migración `20261118010000_permisos_a88` y **seed**; confirmar que esté subida y probada.
-4. **A-68 Aviso de privacidad:** construido; falta que el abogado apruebe el texto y llenar sus datos entre corchetes (`packages/shared/src/constants/avisoPrivacidad.ts`, subir `AVISO_PRIVACIDAD_VERSION`, quitar `AVISO_PRIVACIDAD_ES_BORRADOR`).
-5. **A-76 Pantalla de auditoría** (solo lectura): el usuario la quiere, sin fecha. **A-41 Correos / SMTP:** falta que el usuario dé host, puerto, usuario y remitente.
-6. Pendiente menor de Cobertura: filas individuales por lugar y que el calendario mida traslapes parciales de horas entre guardias de horarios distintos (hoy compara por franja).
+1. **Seguir el registro del personal** y corregir lo que salga (rostros rechazados, gente que no entra, permisos bloqueados).
+2. **Confirmar que A-151, A-152 y A-153 estén subidas.**
+3. **Aviso de privacidad (A-68):** sigue como «Borrador» (`AVISO_PRIVACIDAD_ES_BORRADOR = true` en `packages/shared/src/constants/avisoPrivacidad.ts`) y el personal lo ve así. Falta el texto final del abogado.
+4. Pendientes del PLAN: rutas A-131 a A-134, roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129. Extras: pregunta «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
+5. **Despliegue desde fuera de la oficina (A-149):** hoy solo se puede desde la LAN; falta el arreglo de una sola vez en la oficina (DNS, Access, clon, cloudflared).
 
 ## Decisiones vigentes
 

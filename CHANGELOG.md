@@ -5,6 +5,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-11-30 #102 — Platinum se muda al servidor A (A-155)
+
+- Cambiado (A-155): Platinum corre ahora en el servidor **A** (`/opt/apps/platinum`, usuario `platinum` con llave, proyecto Docker `platinum`). Se movió el mismo túnel de Cloudflare, así que `platinum.grupocomunicalo.mx` y las apps instaladas siguen igual. Se hizo con respaldo (base: 103 usuarios y 57 tablas; 25 fotos), ensayo sin túnel ni notificaciones y corte con la app detenida. El servidor viejo quedó apagado, sin borrar.
+- Cambiado: `deploy/cloudflared.yml` y `docker-compose.yml` sin la ruta de SSH por el túnel (A-149 en esa parte se descartó, D-029); comentarios de `actualizar.sh` y `subir-produccion.cmd`; `docs/DESPLIEGUE.md` con el servidor nuevo.
+- Pendiente de A-155: clon de GitHub en A y atajo `ssh platinum` en la PC, respaldo diario automático (servidor de respaldos por definir), probar las notificaciones desde A, limpiar secretos y borrar el servidor viejo.
+- Tareas: A-155.
+
 ### Sesión 2026-11-27 #101 — Rol Recursos Humanos (A-143)
 
 - Añadido: rol **Recursos Humanos** (`rh`). Por ahora **solo checa en zonas** (como supervisores y administradores) y consulta el aviso de privacidad; entra directo a "Checar" y su menú tiene solo eso. Su pantalla propia llegará con los roles flexibles (A-135) y la vista de RH (A-139).
@@ -27,7 +34,8 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Corregido (A-151): si un guardia ya checó su entrada y después le **quitan el turno** (o el sitio), el Checador ya no sigue pidiendo la comida sin explicar: dice **"Tu turno ya no está asignado. Checa tu salida para cerrar tu jornada"** y solo habilita **Checar salida** (si está en su comida, primero la termina); la cierra él con su hora real. Al quitarle la asignación, el guardia recibe un aviso que se lo dice y quien la quitó se entera de que **tenía la jornada abierta**. `GET /asistencia/estado` trae `turnoQuitado`.
 - Corregido (A-152): en la campanita, las **fotos de los avisos** (sus ligas caducan a los 60 min) ya no se quedan rotas: se pide la lista otra vez al abrirla y, si una foto no carga, sale un ícono suave en lugar del icono roto del navegador (con un reintento).
 - Cambiado (A-153): los recordatorios de **"Incidencias sin atender"** ya no se acumulan. Es **un solo aviso por persona que se actualiza** (con el total de ahora, sube arriba la primera vez de cada hora de recordatorio y queda sin leer), **se resuelve solo** cuando ya no hay pendientes y el de "más de 24 h" para administradores va **dentro del mismo aviso**. El celular suena solo a las 8:00. Los avisos de "más de 24 h" que ya existían se resuelven. Sin migración.
-- Tareas: A-126, A-141, A-142, A-143, A-144, A-146, A-147, A-148, A-150, A-151, A-152, A-153.
+- Añadido (A-154): **Guía de inicio en PDF** (13 páginas, formato celular) en `docs/guia-inicio/` con sus capturas y el HTML fuente: instalar, entrar, contraseña, permisos, privacidad, rostro, checadas de guardias y de zonas, qué hacer si falla y contacto de ayuda.
+- Tareas: A-126, A-141, A-142, A-143, A-144, A-146, A-147, A-148, A-150, A-151, A-152, A-153, A-154.
 
 ### Sesión 2026-11-26 #100 — Mapa en Checadas de zonas (A-130)
 

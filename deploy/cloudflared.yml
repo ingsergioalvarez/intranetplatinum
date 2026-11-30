@@ -6,7 +6,4 @@ credentials-file: /etc/cloudflared/credentials.json
 ingress:
   - hostname: platinum.grupocomunicalo.mx
     service: http://web:80
-  # SSH para actualizar el servidor desde fuera de la oficina (A-149). Se protege con Cloudflare Access (ver docs/DESPLIEGUE.md).
-  - hostname: ssh-platinum.grupocomunicalo.mx
-    service: ssh://host.docker.internal:2255
   - service: http_status:404

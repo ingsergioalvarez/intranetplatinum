@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Actualiza Platinum en este servidor desde GitHub (A-149). Se corre en el servidor:
+# Actualiza Platinum en este servidor (A, desde A-155) desde GitHub. Se corre en el servidor:
 #
 #   bash ~/platinum/deploy/actualizar.sh            # sigue la rama Alexis-Cambios
 #   bash ~/platinum/deploy/actualizar.sh otra-rama  # o la que se indique

@@ -1,8 +1,23 @@
 # Despliegue de Platinum (F4-04)
 
-Platinum corre en el servidor de la oficina (`192.168.251.17`, SSH puerto 2255) como un proyecto de Docker
-Compose llamado `platinum`, con nombres y volúmenes propios: no toca el escáner ni los demás contenedores.
+Platinum corre en el **servidor A** (`72.60.175.105`, IP pública) desde el 2026-11-30 (A-155, D-029), como un proyecto de
+Docker Compose llamado `platinum` en `/opt/apps/platinum`, con nombres y volúmenes propios. Antes corría en el servidor de la
+oficina (`192.168.251.17`, SSH 2255): quedó **apagado, sin borrar**, como plan de regreso.
 Archivos en [deploy/](../deploy/). Decisión de la base de datos: D-008b.
+
+## Servidor A: reglas
+
+- Se entra como el usuario `platinum` (solo con llave): `ssh -i "%USERPROFILE%\.ssh\platinum_a" platinum@72.60.175.105`.
+  Ese usuario está en el grupo `docker`, así que técnicamente alcanza todos los contenedores de A: **solo se tocan los
+  `platinum-*`**.
+- En A también viven el ERP de respaldo (`/opt/apps/erpmodular`, contenedores detenidos a propósito: **no se levantan**, chocarían
+  con el servidor principal), `learning`, `keycloak`, `evaluacion_cxp` y `npm`. No se tocan, ni `/root/.ssh`, ni el crontab de
+  root. **Nunca** `docker system prune`, `docker container prune` ni `docker volume prune`.
+- Puertos que el ERP necesita libres: 3306 (local), 3002 y 8082. Platinum solo publica `127.0.0.1:5190`; el público entra por el túnel.
+- Carpetas: `/opt/apps/platinum` (código y `deploy/.env`), `secretos/` (credenciales del túnel), `respaldo/` (respaldos de la mudanza).
+- El `.env` de producción y las credenciales del túnel son secretos: no van a git ni al chat.
+- La zona horaria de A es UTC; Platinum fija `America/Mexico_City` dentro de sus contenedores, no se cambia la del servidor.
+- Un reinicio de A tumba unos minutos los demás servicios; no reiniciar sin avisar a quien lo administra.
 
 | Contenedor | Qué es | Se ve desde fuera |
 |---|---|---|
@@ -39,7 +54,7 @@ Repetir 1 y 2 (en la misma carpeta; el `.env` y los volúmenes se conservan: ext
 `cd ~/platinum/deploy && docker compose up -d --build`. Si hay migraciones nuevas:
 `docker compose exec api npm run db:deploy`.
 
-## Actualizar desde GitHub (A-149)
+## Actualizar desde GitHub (A-155)
 
 Reemplaza al `tar.gz` y al `scp`: la PC sube a GitHub y el servidor se actualiza solo con un comando.
 
@@ -61,7 +76,11 @@ Reemplaza al `tar.gz` y al `scp`: la PC sube a GitHub y el servidor se actualiza
 
 Si el script dice que hay archivos cambiados a mano en el servidor, no los borra: se revisan primero.
 
-## Entrar desde fuera de la oficina (A-149)
+## Entrar desde fuera de la oficina — DESCARTADO (D-029)
+
+> **Descartado el 2026-11-30:** Platinum ya está en A, que tiene IP pública; no hace falta SSH por el túnel ni el DNS `ssh-platinum`
+> ni Access (nunca se crearon). Se conserva el texto solo como historia. Ahora: `ssh -i "%USERPROFILE%\.ssh\platinum_a" platinum@72.60.175.105`
+> y, cuando esté el clon de GitHub, el atajo `ssh platinum` de la PC apunta ahí (ver abajo).
 
 El servidor está en una red privada (`192.168.251.x`) y ninguna otra máquina de la oficina llega a su puerto 2255, así que el
 SSH sale por el mismo túnel de Cloudflare que la web, con el nombre `ssh-platinum.grupocomunicalo.mx`. Ya está en
