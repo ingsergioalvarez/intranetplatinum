@@ -56,6 +56,7 @@ export const PERMISOS = {
   ASISTENCIA_CHECAR_ZONA: 'asistencia.checar_zona',
   ASISTENCIA_VER_CHECADAS_ZONA: 'asistencia.ver_checadas_zona',
   ASISTENCIA_HORAS_EXTRA_PERSONAL: 'asistencia.horas_extra_personal',
+  RUTAS_GESTIONAR: 'rutas.gestionar',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -113,6 +114,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
   'asistencia.checar_zona': 'Checar entrada, comida y salida en zonas (supervisores y administradores), sin sitio ni turno',
   'asistencia.horas_extra_personal': 'Ver y aprobar o rechazar las horas extra de supervisores, administradores y RH con turno (el administrador, las de su cartera; RH, todas)',
+  'rutas.gestionar': 'Planear las rutas de los supervisores: a qué sitios va cada uno y cada cuánto, y pasar un día a otro supervisor',
   'asistencia.ver_checadas_zona': 'Ver quién checó dónde (supervisores, administradores y guardias en las oficinas) y ajustar el horario base',
 };
 
@@ -263,6 +265,7 @@ export const MODULOS_PERMISOS = [
   'Documentos',
   'Catálogos y grupos',
   'Zonas',
+  'Rutas',
   'Sistema',
 ] as const;
 export type ModuloPermiso = (typeof MODULOS_PERMISOS)[number];
@@ -317,6 +320,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'auditoria.ver': { modulo: 'Sistema' },
   'inicio.ver': { modulo: 'Sistema' },
   'zonas.gestionar': { modulo: 'Zonas' },
+  'rutas.gestionar': { modulo: 'Rutas' },
   'asistencia.checar_zona': { modulo: 'Asistencia' },
   'asistencia.ver_checadas_zona': { modulo: 'Asistencia' },
   'asistencia.horas_extra_personal': { modulo: 'Asistencia' },

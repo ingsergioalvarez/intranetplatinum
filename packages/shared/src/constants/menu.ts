@@ -17,7 +17,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar'] },
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
-      { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/checadas-zona', '/horas-extra-personal'] },
+      { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/rutas', '/checadas-zona', '/horas-extra-personal'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/privacidad'] },
     ],
@@ -26,7 +26,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
     barra: ['/', '/asistencia', '/reportes', '/reportes-cliente'],
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar'] },
-      { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/catalogos/turnos'] },
+      { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/rutas', '/catalogos/turnos'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2', '/privacidad'] },
     ],

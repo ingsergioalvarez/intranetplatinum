@@ -17,6 +17,7 @@ import {
   FileUp,
   ListChecks,
   MapPinned,
+  Route,
   MonitorDot,
   Tags,
   Timer,
@@ -84,6 +85,8 @@ export const navItems: NavItem[] = [
   { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Dónde pueden checar supervisores y administradores (A-117).
   { label: 'Zonas', to: '/zonas', icon: MapPinned, permiso: PERMISOS.ZONAS_GESTIONAR },
+  // Qué sitios recorre cada supervisor y cada cuánto (A-131).
+  { label: 'Rutas', to: '/rutas', icon: Route, permiso: PERMISOS.RUTAS_GESTIONAR },
   // Quién checó dónde: supervisores, administradores y guardias en las oficinas (A-119c).
   { label: 'Checadas de zonas', to: '/checadas-zona', icon: ListChecks, permiso: PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA },
   // Horas extra de quienes checan en zonas con un turno (A-148).

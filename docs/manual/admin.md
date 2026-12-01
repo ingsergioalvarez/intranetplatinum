@@ -418,8 +418,8 @@ Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: *
 
 Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
 
-**Permisos de una sola persona (pestaña "Por persona").** Arriba de la pantalla hay dos pestañas: **"Por rol"** (lo de arriba) y **"Por persona"**. Ahí ves la lista de personas (con buscador y filtro por rol; los super administradores no aparecen). Al tocar a alguien ves sus permisos y puedes **agregarle** permisos que su rol no trae, o **quitarle** permisos opcionales, **sin tocar a los demás de su rol**.
-- Cada casilla dice **"del rol"** (lo trae su rol), **"agregado"** (solo a esa persona) o **"quitado"** (solo a esa persona). El **candado** es la base del rol y no se quita.
+**Permisos de una sola persona (pestaña "Por persona").** Arriba de la pantalla hay dos pestañas: **"Por rol"** (lo de arriba) y **"Por persona"**. Ahí ves la lista de personas (con buscador y filtro por rol; los super administradores no aparecen). Al tocar a alguien ves sus permisos y puedes **agregarle** permisos que su rol no trae, o **apagarle** cualquiera de los que su rol sí trae (todos salen encendidos y se pueden apagar y volver a prender), **sin tocar a los demás de su rol**. Cuidado: si apagas lo que sostiene su puesto (por ejemplo «marcar asistencia» a un guardia), esa persona ya no podrá hacerlo.
+- Cada casilla dice **"del rol"** (lo trae su rol), **"agregado"** (solo a esa persona) o **"quitado"** (apagado solo a esa persona). Ya no hay candados: todo lo del rol se puede apagar.
 - Quien tiene ajustes sale con la marca **"N personalizados"** en la lista. **"Volver a los del rol"** le quita todos sus ajustes.
 - Lo personal **manda sobre el rol**: si después cambias el permiso del rol, quien ya tiene su ajuste conserva el suyo.
 - Se aplica cuando la persona renueva su sesión (hasta 15 minutos) y queda en la auditoría.
@@ -499,6 +499,26 @@ Arriba dice qué filtros se aplicaron y el encabezado ya trae el filtro de Excel
 Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**, con sus nombres y el enlace **"Ver en Usuarios"**. Un administrador de cartera solo ve y asigna a los supervisores de su cartera.
 
 > **NOTA:** el mapa baja las calles de internet; sin conexión, las zonas se ven pero el fondo no carga. Un administrador que no es super administrador solo ve en el mapa los sitios de **sus clientes**.
+
+## 21 bis. Rutas: a qué sitios va cada supervisor
+
+**Quién la ve:** quien tenga el permiso **"Planear las rutas de los supervisores"**. No viene con ningún rol: el super administrador se lo da a una persona desde **Roles y permisos, Por persona**. Está en el menú como **Rutas**.
+
+**Cómo se arma la ruta**
+1. Elige al **supervisor** (o administrador que recorre sitios) arriba. Entre paréntesis ves cuántos sitios tiene asignados.
+2. El **calendario** muestra el mes. Cada día trae el número de sitios que le tocan; toca un día para ver cuáles son (los sitios se visitan **sin orden fijo**).
+3. Toca **"Agregar sitio"** (o un punto **gris** del mapa) y elige:
+   - **Solo esta fecha**: una visita extra o un cambio de un día.
+   - **Siempre, con una frecuencia**: **cada semana** (eliges el día), **cada 15 días** (cuenta desde el día que tienes elegido, que es la primera visita) o **una vez al mes** (eliges el día del mes; en un mes más corto toca el último día).
+4. En el mapa, los puntos **azules** son los sitios de ese día y los **grises**, los demás.
+
+**Cambiar o quitar**
+- El bote de basura de un sitio del día pregunta: **"Solo este día"** (la regla sigue igual y vuelve a tocar en su siguiente fecha) o **"Desde este día en adelante"** (la regla termina; lo anterior se conserva).
+- **"Reglas de su ruta"** lista las reglas vigentes; el bote de basura la termina desde el día que tengas elegido en el calendario.
+- **"Pasar este día a otro supervisor"** cubre una ausencia: los sitios de ese día pasan al supervisor que elijas, **solo ese día** (la semana siguiente sigue con quien los tenía).
+- Todo queda en la auditoría.
+
+**Todavía no hace:** que el supervisor vea **"Mi ruta"** y marque su llegada (viene después), ni el cumplimiento de las rutas.
 
 ## 22. Checadas de zonas: quién checó dónde
 

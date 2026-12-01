@@ -49,6 +49,8 @@ describe('catálogo de permisos (datos del seed)', () => {
         PERMISOS.QUEJAS_CREAR,
         PERMISOS.DATOS_ELIMINAR_DEFINITIVO,
         PERMISOS.DOCUMENTOS_ELIMINAR,
+        // Rutas (A-131): se da por persona desde Roles y permisos, Por persona (A-156).
+        PERMISOS.RUTAS_GESTIONAR,
       ].sort(),
     );
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.USUARIOS_CREAR);

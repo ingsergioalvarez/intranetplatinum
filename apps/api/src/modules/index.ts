@@ -31,6 +31,7 @@ import { pushModule } from './push';
 import { reportesModule } from './reportes';
 import { reportesClienteModule } from './reportes-cliente';
 import { rolesModule } from './roles';
+import { rutasModule } from './rutas';
 import { sitiosModule } from './sitios';
 import { turnosModule } from './turnos';
 import { usuariosModule } from './usuarios';
@@ -70,6 +71,7 @@ export const modules: AppModule[] = [
   c2Module,
   carterasModule,
   rolesModule,
+  rutasModule,
   correoModule,
   horasExtraModule,
   horasExtraPersonalModule,

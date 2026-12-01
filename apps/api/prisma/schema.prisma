@@ -131,6 +131,8 @@ model Usuario {
   incidenciasRostroDe    IncidenciaRostro[]          @relation("IncidenciaRostroDe")
   incidenciasRevisadas   IncidenciaRostro[]          @relation("IncidenciaRevisadaPor")
   sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
+  rutaReglas             RutaRegla[]                 @relation("RutaReglasDe")
+  rutaAjustes            RutaAjuste[]                @relation("RutaAjustesDe")
   /// Zonas donde checa un supervisor (A-118).
   zonas                  UsuarioZona[]
   /// Sus checadas en zonas, si es supervisor o administrador (A-119a).
@@ -330,6 +332,8 @@ model Sitio {
   deletedAt            DateTime?            @map("deleted_at")
   cliente              Cliente              @relation(fields: [clienteId], references: [id])
   supervisor           Usuario?             @relation("SitiosSupervisados", fields: [supervisorId], references: [id], onDelete: SetNull)
+  rutaReglas           RutaRegla[]
+  rutaAjustes          RutaAjuste[]
   asignaciones         SitioGuardia[]
   /// Guardias fijos que pertenecen a este sitio (A-127), tengan o no turno.
   guardias             Usuario[]            @relation("GuardiasDelSitio")
@@ -1786,4 +1790,47 @@ model Documento {
   @@index([anexoInformeId])
   @@index([createdAt])
   @@map("documentos")
+}
+
+/// Planeación de rutas (A-131): a qué sitio va un supervisor y cada cuánto (semanal, quincenal o mensual).
+model RutaRegla {
+  id           Int       @id @default(autoincrement())
+  supervisorId Int       @map("supervisor_id")
+  sitioId      Int       @map("sitio_id")
+  /// 'semanal' | 'quincenal' | 'mensual'
+  frecuencia   String    @db.VarChar(12)
+  /// 1 = lunes … 7 = domingo (semanal).
+  diaSemana    Int?      @map("dia_semana") @db.TinyInt
+  /// 1–31 (mensual); en un mes corto toca el último día.
+  diaMes       Int?      @map("dia_mes") @db.TinyInt
+  /// Primer día en que cuenta; en la quincenal es el día de la primera visita.
+  desde        DateTime  @db.Date
+  /// Último día en que cuenta; null = vigente. Las reglas terminadas se conservan.
+  hasta        DateTime? @db.Date
+  creadaPorId  Int?      @map("creada_por_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  supervisor   Usuario   @relation("RutaReglasDe", fields: [supervisorId], references: [id])
+  sitio        Sitio     @relation(fields: [sitioId], references: [id])
+
+  @@index([supervisorId, hasta])
+  @@index([sitioId])
+  @@map("ruta_reglas")
+}
+
+/// Ajuste de un solo día (A-131): agrega un sitio ese día o se lo quita al supervisor, sin tocar su regla.
+model RutaAjuste {
+  id           Int      @id @default(autoincrement())
+  fecha        DateTime @db.Date
+  supervisorId Int      @map("supervisor_id")
+  sitioId      Int      @map("sitio_id")
+  /// 'agregar' | 'quitar'
+  tipo         String   @db.VarChar(10)
+  creadoPorId  Int?     @map("creado_por_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  supervisor   Usuario  @relation("RutaAjustesDe", fields: [supervisorId], references: [id])
+  sitio        Sitio    @relation(fields: [sitioId], references: [id])
+
+  @@unique([fecha, supervisorId, sitioId])
+  @@index([supervisorId, fecha])
+  @@map("ruta_ajustes")
 }

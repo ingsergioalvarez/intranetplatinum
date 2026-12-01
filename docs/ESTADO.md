@@ -5,7 +5,7 @@
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** A-156 (permisos por persona), hecha en local y **por subir** (lleva migración: después de subir, `docker compose exec -T api npm run db:deploy`); antes, A-157 (sin internet para todos con PIN obligatorio), **subida a A y probada** en celular real con un guardia el 2026-12-01; antes, el corte a A (A-155).
+**Última tarea terminada:** A-131 (planeación de rutas), hecha en local y **por subir** (lleva migración y seed: después de subir, `docker compose exec -T api npm run db:deploy` y `npm run db:seed`); antes, A-156 (ya en producción) y A-157 (sin internet para todos con PIN obligatorio), **subida a A y probada** en celular real con un guardia el 2026-12-01; antes, el corte a A (A-155).
 
 **A-157 en uso:** el personal debe **entrar con internet una vez** (y crear su PIN); desde entonces entra sin internet. Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB; mejor con wifi). Falta probar con un supervisor real. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas (decisión pendiente del usuario).
 
