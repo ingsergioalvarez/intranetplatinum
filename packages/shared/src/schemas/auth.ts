@@ -70,9 +70,10 @@ export interface PendientesPerfiles {
 export const quitarPerfilSchema = z.object({ token: z.string().min(1).max(200) });
 
 /** Crear o cambiar el PIN: pide la contraseña actual. */
+/** La contraseña se pide al CAMBIAR un PIN; el primer PIN de un celular no la pide (A-157): la persona acaba de entrar. */
 export const definirPinSchema = z.object({
   pin: pinSchema,
-  password: z.string().min(1, 'Escribe tu contraseña').max(200),
+  password: z.string().min(1, 'Escribe tu contraseña').max(200).optional(),
 });
 export type DefinirPinInput = z.infer<typeof definirPinSchema>;
 

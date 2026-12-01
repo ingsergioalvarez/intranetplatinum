@@ -21,10 +21,13 @@ import {
 import { ApiError, mensajeDeError } from '../../core/api';
 import { authService } from '../../core/auth/AuthService';
 import { useAuthStore } from '../../core/auth/authStore';
-import { actualizarPerfil, perfilDeUsuario, quitarPerfil } from '../../core/auth/perfiles';
+import { actualizarPerfil, guardarVerificador, perfilDeUsuario, quitarPerfil } from '../../core/auth/perfiles';
 import { registrarEsteCelular } from '../../core/push/vincular';
 import { formatFechaHora } from '../../core/format/fechas';
 import { dispositivosService } from './dispositivos.service';
+
+/** "Quitar PIN" está oculto desde A-157: el PIN es obligatorio para todos menos el cliente. */
+const PERMITE_QUITAR_PIN = false;
 
 /**
  * Acceso rápido del guardia (A-40): PIN de 4 dígitos de este celular y celulares guardados.
@@ -89,13 +92,17 @@ export function AccesoRapidoPage() {
   const quitar = useMutation({
     mutationFn: (d: DispositivoUsuarioVista) => dispositivosService.quitarMio(d.id),
     onSuccess: (_r, d) => {
+      setQuitando(null);
       if (d.id === esteId) {
         quitarPerfil(user.id);
         // Sin su perfil, este celular solo recibe sus avisos mientras tenga la sesión abierta (A-77).
         void registrarEsteCelular().catch(() => undefined);
+        // Se cierra la sesión: si no, la app volvería a guardar el perfil de inmediato (el PIN es obligatorio, A-157).
+        toast.success('Este celular ya no recuerda tu perfil');
+        void authService.logout();
+        return;
       }
-      toast.success(d.id === esteId ? 'Este celular ya no recuerda tu perfil' : 'Celular quitado');
-      setQuitando(null);
+      toast.success('Celular quitado');
       refrescar();
     },
     onError: (e) => toast.error(mensajeDeError(e)),
@@ -145,14 +152,14 @@ export function AccesoRapidoPage() {
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button onClick={() => setPinAbierto(true)}>{perfil.tienePin ? 'Cambiar PIN' : 'Crear PIN'}</Button>
-                  {perfil.tienePin && (
+                  {PERMITE_QUITAR_PIN && perfil.tienePin && (
                     <Button variant="secondary" onClick={() => setQuitandoPin(true)}>
                       Quitar PIN
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-slate-500">
-                  El PIN solo funciona en este celular. Sin PIN, tu tarjeta pide la contraseña.
+                  El PIN solo funciona en este celular y te deja entrar también sin internet.
                 </p>
               </>
             )}
@@ -202,6 +209,7 @@ export function AccesoRapidoPage() {
 
       {pinAbierto && esteId && (
         <PinModal
+          usuarioId={user.id}
           dispositivoId={esteId}
           cambia={!!perfil?.tienePin}
           onClose={cerrarPin}
@@ -227,8 +235,8 @@ export function AccesoRapidoPage() {
         title="Quitar este celular"
         description={
           quitando?.id === esteId
-            ? 'Este celular dejará de recordar tu perfil. Para volver a entrar usarás tu correo y contraseña.'
-            : `Se quitará "${quitando?.etiqueta}". En ese celular tendrán que entrar con correo y contraseña.`
+            ? 'Este celular dejará de recordar tu perfil y se cerrará tu sesión. Sin el perfil no podrás entrar aquí sin internet: usarás tu correo y contraseña con internet, y se te pedirá crear tu PIN otra vez. Si lo vas a usar en otro teléfono, ahí también tendrás que crear tu PIN.'
+            : `Se quitará "${quitando?.etiqueta}". En ese celular tendrán que entrar con correo y contraseña con internet, y se les pedirá crear su PIN otra vez.`
         }
         confirmLabel="Quitar"
         variant="danger"
@@ -242,11 +250,13 @@ export function AccesoRapidoPage() {
 
 /** Crear o cambiar el PIN: 4 dígitos escritos dos veces y la contraseña. */
 export function PinModal({
+  usuarioId,
   dispositivoId,
   cambia,
   onClose,
   onGuardado,
 }: {
+  usuarioId: number;
   dispositivoId: number;
   cambia: boolean;
   onClose: () => void;
@@ -258,8 +268,11 @@ export function PinModal({
   const [errores, setErrores] = useState<Partial<Record<'pin' | 'repetir' | 'password', string>>>({});
 
   const guardar = useMutation({
-    mutationFn: () => dispositivosService.definirPin(dispositivoId, { pin, password }),
-    onSuccess: () => {
+    // Crear el primer PIN no pide la contraseña; cambiarlo sí (A-157).
+    mutationFn: () => dispositivosService.definirPin(dispositivoId, cambia ? { pin, password } : { pin }),
+    onSuccess: async () => {
+      // La copia para comprobar el PIN sin internet se guarda antes de dar el PIN por activo.
+      await guardarVerificador(usuarioId, pin);
       toast.success(cambia ? 'PIN cambiado' : 'PIN creado: ya puedes entrar con él');
       onGuardado();
     },
@@ -276,8 +289,11 @@ export function PinModal({
     const p = pinSchema.safeParse(pin);
     if (!p.success) nuevos.pin = p.error.issues[0].message;
     else if (repetir !== pin) nuevos.repetir = 'Los PIN no coinciden';
-    const d = definirPinSchema.safeParse({ pin, password });
-    if (!d.success && !nuevos.pin) nuevos.password = d.error.issues.find((i) => i.path[0] === 'password')?.message;
+    if (cambia) {
+      const d = definirPinSchema.safeParse({ pin, password });
+      if (!d.success && !nuevos.pin) nuevos.password = d.error.issues.find((i) => i.path[0] === 'password')?.message;
+      else if (!password) nuevos.password = 'Escribe tu contraseña';
+    }
     setErrores(nuevos);
     if (Object.values(nuevos).some(Boolean)) return;
     guardar.mutate();
@@ -315,9 +331,11 @@ export function PinModal({
           onChange={(e) => setRepetir(soloDigitos(e.target.value))}
         />
       </FormField>
-      <FormField label="Tu contraseña" required error={errores.password} hint="Para confirmar que eres tú.">
-        <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-      </FormField>
+      {cambia && (
+        <FormField label="Tu contraseña" required error={errores.password} hint="Para confirmar que eres tú.">
+          <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </FormField>
+      )}
     </FormModal>
   );
 }

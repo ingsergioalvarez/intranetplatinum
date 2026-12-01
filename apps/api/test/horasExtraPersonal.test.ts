@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, type EstadoHoraExtra, type Rol } from '@platinum/shared';
+import { PERMISOS_POR_ROL, ROLES, type Rol } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createHorasExtraPersonalModule, crearServicioHorasExtraPersonal } from '../src/modules/horas-extra-personal';

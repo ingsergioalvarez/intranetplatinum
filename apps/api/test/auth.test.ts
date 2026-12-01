@@ -537,6 +537,24 @@ describe('perfiles rápidos de guardias (A-40)', { timeout: 30_000 }, () => {
     expect((await entrar()).body.data.dispositivo.token).toBeDefined();
   });
 
+  it('el primer PIN de un celular no pide contraseña; cambiarlo sí (A-157)', async () => {
+    const r = await entrar();
+    const id = r.body.data.dispositivo.id;
+    const sinPassword = (pin: string) => request(app).put(`/api/auth/dispositivos/${id}/pin`).set(conToken(r)).send({ pin });
+    // Primer PIN: sin contraseña.
+    expect((await sinPassword('1234')).status).toBe(204);
+    expect(repo.dispositivos[0].pinHash).not.toBeNull();
+    // Cambiarlo: sin contraseña o con una incorrecta se rechaza, y el PIN no cambia.
+    const antes = repo.dispositivos[0].pinHash;
+    expect((await sinPassword('5678')).status).toBe(400);
+    expect((await definir(r, id, '5678', 'incorrecta1')).status).toBe(400);
+    expect(repo.dispositivos[0].pinHash).toBe(antes);
+    // Con su contraseña sí.
+    expect((await definir(r, id, '5678')).status).toBe(204);
+    expect(repo.dispositivos[0].pinHash).not.toBe(antes);
+    expect(audit.acciones()).toContain('auth.pin_cambiado');
+  });
+
   it('el PIN funciona igual para supervisor y admin (y se bloquea a los 5 intentos)', async () => {
     repo.usuarios.push(
       usuario({ id: 4, email: 'sup@platinum.local', rol: ROLES.SUPERVISOR, permisos: PERMISOS_POR_ROL[ROLES.SUPERVISOR] }),
@@ -551,11 +569,10 @@ describe('perfiles rápidos de guardias (A-40)', { timeout: 30_000 }, () => {
     expect((await pinPor(token, '1234')).body.error.code).toBe('PIN_BLOCKED');
   });
 
-  it('crear el PIN pide la contraseña y 4 dígitos; con él se entra con la tarjeta', async () => {
+  it('el PIN pide 4 dígitos; con él se entra con la tarjeta', async () => {
     const r = await entrar();
     const { id, token } = r.body.data.dispositivo;
     expect((await definir(r, id, '12', PASSWORD)).status).toBe(400);
-    expect((await definir(r, id, '1234', 'mala-contraseña')).status).toBe(400);
     expect((await definir(r, id)).status).toBe(204);
 
     const res = await pinPor(token, '1234');

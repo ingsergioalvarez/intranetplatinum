@@ -78,32 +78,37 @@ Hasta que cambies la contraseña temporal no podrás usar el resto de la app.
 
 ### Las siguientes veces
 
-- Si ya habías entrado en ese celular, verás **"¿Quién va a entrar?"** con tu nombre. **Toca tu nombre**:
-  - si tienes PIN, escribe tus **4 dígitos**;
-  - si no, escribe tu contraseña.
+- Si ya habías entrado en ese celular, verás **"¿Quién va a entrar?"** con tu nombre. **Toca tu nombre** y escribe tus **4 dígitos** (tu PIN).
 - Si quieres entrar con otra cuenta, toca **"Usar otro perfil"**.
 
 {{captura:C05-quien-va-a-entrar|Tarjetas de perfil en "¿Quién va a entrar?"}}
 
-## 5. Acceso rápido con PIN
+## 5. Tu PIN y entrar sin internet
 
-El PIN te deja entrar con tu nombre y **4 números**, sin escribir correo ni contraseña. **Solo funciona en ese celular.**
+El PIN son **4 números** que **tú eliges**. Con él entras tocando tu nombre, **sin escribir correo ni contraseña**, y **también cuando no tienes internet**. **Solo funciona en ese celular.** Es **obligatorio** para todos (menos el Portal de Cliente).
+
+**Tu perfil se guarda en el celular.** La primera vez que entras, la app guarda tu perfil en ese celular para que puedas entrar sin internet. Puedes quitarlo cuando quieras en **Acceso rápido, Celulares guardados**.
 
 **Crear tu PIN**
-1. Toca el icono de **usuario** (el muñequito) en la parte de arriba y elige **"Acceso rápido (PIN)"** (o toca el botón **"Crear PIN"** del aviso "Entra más rápido").
-2. En **"PIN de este celular"** toca **"Crear PIN"**.
-3. Escribe el **"PIN nuevo"**, repítelo en **"Repite el PIN"** y escribe **"Tu contraseña"** para confirmar que eres tú.
-4. Toca **"Guardar PIN"**. Verás "PIN creado: ya puedes entrar con él".
+- **Tu primera vez:** en la pantalla **"Crea tu contraseña"**, debajo de la contraseña nueva, escribe tu **PIN** y repítelo.
+- **Si ya entrabas antes y aún no tienes PIN:** al abrir la app aparece **"Crea tu PIN"**. No se puede cerrar: escribe tu PIN dos veces y toca **"Guardar PIN"**. No te pide la contraseña.
+- **Si ya tenías PIN:** una sola vez la app te pide **"Escribe tu PIN"** para que ese celular pueda dejarte entrar sin internet. Si lo olvidaste, toca **"Olvidé mi PIN"** y crea uno nuevo con tu contraseña.
 
-Si en la pantalla aparece "Este celular aún no tiene tu perfil guardado", toca primero **"Guardar este celular"**.
+**Cambiar tu PIN**: toca el icono de **usuario** (el muñequito) y elige **"Acceso rápido (PIN)"**; toca **"Cambiar PIN"**. Ahí sí se te pide tu contraseña. El PIN **no se puede quitar**.
 
-**Cambiar o quitar el PIN**: en la misma pantalla, toca **"Cambiar PIN"** o **"Quitar PIN"**. Si lo quitas, vuelves a entrar con tu contraseña.
+**Celulares guardados**: en la misma pantalla ves en qué celulares está guardado tu perfil. El tuyo dice **"Este celular"**. Con el icono del bote de basura quitas uno que ya no uses.
+- Si quitas **este** celular, se cierra tu sesión y, para volver a entrar, necesitarás tu correo y contraseña **con internet**, y se te pedirá crear tu PIN otra vez.
+- Si lo quitas de **otro** celular, ahí tendrás que entrar con correo y contraseña con internet y crear tu PIN de nuevo. Si vas a usar un teléfono nuevo, pasará lo mismo.
 
-**Celulares guardados**: más abajo ves en qué celulares está guardado tu perfil. El tuyo dice **"Este celular"**. Con el icono del bote de basura puedes quitar uno que ya no uses.
+**Entrar sin internet**
+- **Si no cerraste sesión:** abres la app y **entras directo**, aunque cierres la app de plano.
+- **Si cerraste sesión:** toca tu nombre y escribe tu **PIN**; se comprueba en el celular, sin internet.
+- Sin internet ves **Checar** (y **Mi ruta**, cuando exista). Lo demás dice **"Sin conexión"**. Todo lo que marques se guarda y **se envía solo** cuando vuelva la señal.
+- **Necesitas internet** la primera vez que entras en un celular, si quitaste tu perfil, o si pasaron **más de 7 días** sin abrir la app con señal (lo que hayas checado sigue guardado y se envía al entrar).
 
 **Si escribes mal el PIN**
 - Cada error te dice cuántos intentos te quedan: "PIN incorrecto. Te quedan N intentos".
-- Con **5 errores** el PIN se bloquea. La app te pide tu contraseña. Al entrar con ella, el PIN se libera solo.
+- Con **5 errores** el PIN se bloquea. La app te pide tu contraseña con internet. Al entrar con ella, el PIN se libera solo.
 
 {{captura:C06-acceso-rapido|Pantalla "Acceso rápido" con el estado del PIN}}
 {{captura:C07-crear-pin|Ventana "Crear PIN"}}

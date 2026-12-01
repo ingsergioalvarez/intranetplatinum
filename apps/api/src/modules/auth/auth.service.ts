@@ -276,12 +276,15 @@ export class AuthService extends BaseService {
     return d;
   }
 
-  /** El guardia crea o cambia el PIN de este celular; pide su contraseña. */
+  /** La persona crea o cambia el PIN de este celular; cambiarlo pide su contraseña, crearlo por primera vez no (A-157). */
   async definirPin(usuarioId: number, id: number, { pin, password }: DefinirPinInput, ctx: RequestContext) {
     const d = await this.propio(usuarioId, id);
-    const usuario = await this.repo.findUsuarioById(usuarioId);
-    if (!usuario || !(await verifyPassword(password, usuario.passwordHash))) {
-      throw new HttpError(400, 'VALIDATION_ERROR', 'Datos inválidos', [{ path: 'password', message: 'La contraseña no es correcta' }]);
+    // Cambiar un PIN pide la contraseña; el primer PIN de este celular (A-157) no: la sesión acaba de abrirse.
+    if (d.pinHash) {
+      const usuario = await this.repo.findUsuarioById(usuarioId);
+      if (!password || !usuario || !(await verifyPassword(password, usuario.passwordHash))) {
+        throw new HttpError(400, 'VALIDATION_ERROR', 'Datos inválidos', [{ path: 'password', message: password ? 'La contraseña no es correcta' : 'Escribe tu contraseña' }]);
+      }
     }
     await this.repo.guardarPin(d.id, await hashPassword(pin));
     await this.audit.registrar({ ...ctx, usuarioId, accion: d.pinHash ? 'auth.pin_cambiado' : 'auth.pin_creado', entidad: 'dispositivos_usuario', entidadId: d.id });

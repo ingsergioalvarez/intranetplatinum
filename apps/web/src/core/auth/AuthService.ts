@@ -1,23 +1,28 @@
-import type { AuthSession, CambiarPasswordInput, LoginInput } from '@platinum/shared';
+import { PIN_MAX_INTENTOS, type AuthSession, type CambiarPasswordInput, type LoginInput } from '@platinum/shared';
 import { ApiError, api, queryClient, type ApiClient } from '../api';
 import { useAuthStore } from './authStore';
 import { registrarEsteCelular, soltarEsteCelularSiNoEstaGuardada } from '../push/vincular';
-import { useOfertaPerfil } from './ofertaPerfil';
+import { verificarPin } from './pinLocal';
 import {
   actualizarPerfil,
   guardarPerfil as guardarTarjeta,
+  guardarVerificador,
+  perfilDeUsuario,
   perfilPorCorreo,
-  reiniciarAvisoPin,
+  registrarFalloLocal,
   type PerfilRapido,
 } from './perfiles';
 import { marcarEntradaSala } from './entradaSala';
 
 const PERFIL = 'offline.perfil';
 
-/** Perfil del guardia para abrir el Checador sin señal (AS2-01); las checadas se envían al volver la red. */
+/**
+ * Perfil de quien tiene la sesión abierta, para abrir Checar sin señal (AS2-01, A-157: todos los roles menos el cliente,
+ * que no lo necesita). Las checadas se envían al volver la red.
+ */
 const guardarPerfil = (user: AuthSession['user']) => {
   try {
-    if (user.rol === 'guardia') localStorage.setItem(PERFIL, JSON.stringify(user));
+    if (user.rol !== 'cliente') localStorage.setItem(PERFIL, JSON.stringify(user));
     else localStorage.removeItem(PERFIL);
   } catch {
     // Sin almacenamiento: sin modo sin señal.
@@ -39,6 +44,11 @@ export class AuthService {
   private refreshing: Promise<boolean> | null = null;
   /** El último intento de renovar falló por falta de red (no porque la sesión expiró). */
   private sinRed = false;
+  /**
+   * Quien entró sin internet con su PIN (sin sesión real): el PIN se guarda solo en memoria para abrir la sesión de verdad
+   * en cuanto vuelva la red y poder enviar lo que haya checado. Si se cierra la app, se vuelve a pedir.
+   */
+  private reautenticar: { perfil: PerfilRapido; pin: string } | null = null;
 
   constructor(private readonly http: ApiClient) {
     http.setRefreshSession(() => this.refresh());
@@ -54,14 +64,44 @@ export class AuthService {
     );
     this.recordarPerfil(sesion, previo);
     this.aplicar(sesion);
-    // Admin, supervisor y cliente deciden si guardan su perfil en este celular (A-40).
-    if (sesion.ofrecerPerfil) useOfertaPerfil.getState().ofrecer();
+    // El perfil se guarda solo en este celular (A-157); el aviso de que se guardó va en la pantalla de crear el PIN.
+    void this.asegurarPerfil();
     // La cuenta del C2 recibe el aviso de que su pantalla sonará con cada SOS (A-99).
     if (sesion.user.rol === 'c2') marcarEntradaSala();
     return sesion.user;
   }
 
-  /** Guarda este celular para el usuario en sesión (la respuesta a "¿Guardar tu perfil en este celular?"). */
+  private perfilEnCurso: Promise<void> | null = null;
+
+  /**
+   * Guarda este celular para la persona en sesión, si todavía no lo tiene (A-157): todos menos el cliente. Varias llamadas
+   * a la vez comparten una sola (si no, se crearían dos celulares).
+   */
+  asegurarPerfil(): Promise<void> {
+    this.perfilEnCurso ??= (async () => {
+      const user = useAuthStore.getState().user;
+      if (!user || user.rol === 'cliente' || user.debeCambiarPassword || perfilDeUsuario(user.id)) return;
+      await this.guardarPerfilEnEsteCelular().catch(() => undefined);
+    })().finally(() => {
+      this.perfilEnCurso = null;
+    });
+    return this.perfilEnCurso;
+  }
+
+  /** El primer PIN de este celular, justo al crear la contraseña (A-157): guarda el perfil si falta y no pide la contraseña. */
+  async crearPinInicial(pin: string) {
+    const user = useAuthStore.getState().user;
+    if (!user) return;
+    await this.asegurarPerfil();
+    const perfil = perfilDeUsuario(user.id);
+    if (!perfil) throw new Error('Este celular no pudo guardar tu perfil.');
+    await this.http.put<void>(`/auth/dispositivos/${perfil.dispositivoId}/pin`, { pin });
+    // Primero la copia para entrar sin internet; después el PIN queda activo.
+    await guardarVerificador(user.id, pin);
+    actualizarPerfil(user.id, { tienePin: true, bloqueado: false });
+  }
+
+  /** Guarda este celular para el usuario en sesión. */
   async guardarPerfilEnEsteCelular() {
     const user = useAuthStore.getState().user;
     if (!user) return;
@@ -76,6 +116,7 @@ export class AuthService {
       token: d.token,
       tienePin: false,
       bloqueado: false,
+      usuario: user,
     });
     // Con el perfil guardado, este celular sigue recibiendo sus avisos aunque cierre sesión (A-77).
     void registrarEsteCelular().catch(() => undefined);
@@ -83,18 +124,42 @@ export class AuthService {
 
   /** Entra con la tarjeta de un perfil guardado en este celular y su PIN (A-40). */
   async loginConPin(perfil: PerfilRapido, pin: string) {
-    const sesion = await this.http.post<AuthSession>(
-      '/auth/perfil-rapido',
-      { token: perfil.token, pin },
-      { skipAuthRefresh: true },
-    );
+    let sesion: AuthSession;
+    try {
+      sesion = await this.http.post<AuthSession>('/auth/perfil-rapido', { token: perfil.token, pin }, { skipAuthRefresh: true });
+    } catch (e) {
+      // Sin internet: el PIN se comprueba en el celular con la copia que guardó al escribirlo con señal (A-157).
+      if (e instanceof ApiError && e.code === 'NETWORK_ERROR') return this.entrarSinConexion(perfil, pin);
+      throw e;
+    }
+    this.reautenticar = null;
     actualizarPerfil(perfil.usuarioId, { tienePin: true, bloqueado: false, nombre: sesion.user.nombre, rol: sesion.user.rol });
+    // Con el PIN bien escrito y señal, el celular guarda su copia para la próxima vez sin internet.
+    await guardarVerificador(perfil.usuarioId, pin);
     this.aplicar(sesion);
     if (sesion.user.rol === 'c2') marcarEntradaSala();
     return sesion.user;
   }
 
-  /** El celular recuerda al guardia sin preguntar: guarda su tarjeta con el estado que dice el servidor. */
+  /** Entrada sin internet con el PIN de la tarjeta (A-157): sesión sin token, solo para Checar; se abre de verdad al volver la red. */
+  private async entrarSinConexion(perfil: PerfilRapido, pin: string) {
+    const { verificador, usuario } = perfil;
+    if (!verificador || !usuario) throw ApiError.network();
+    const bloqueo = 'Tu PIN se bloqueó. Entra con tu contraseña cuando tengas internet.';
+    if (perfil.bloqueado || (perfil.intentosLocales ?? 0) >= PIN_MAX_INTENTOS) throw new ApiError(423, 'PIN_BLOCKED', bloqueo);
+    if (!(await verificarPin(pin, verificador))) {
+      const restantes = registrarFalloLocal(perfil.usuarioId);
+      if (restantes === 0) throw new ApiError(423, 'PIN_BLOCKED', bloqueo);
+      throw new ApiError(401, 'PIN_INVALID', `PIN incorrecto. Te quedan ${restantes} ${restantes === 1 ? 'intento' : 'intentos'}.`);
+    }
+    actualizarPerfil(perfil.usuarioId, { intentosLocales: 0 });
+    this.reautenticar = { perfil, pin };
+    guardarPerfil(usuario);
+    useAuthStore.getState().setSession(usuario, '');
+    return usuario;
+  }
+
+  /** El celular recuerda a la persona sin preguntar: guarda su tarjeta con el estado que dice el servidor. */
   private recordarPerfil(sesion: AuthSession, previo: PerfilRapido | undefined) {
     const d = sesion.dispositivo;
     const token = d?.token ?? previo?.token;
@@ -108,6 +173,9 @@ export class AuthService {
       token,
       tienePin: d.tienePin,
       bloqueado: false,
+      usuario: sesion.user,
+      // La copia del PIN para entrar sin internet se conserva al volver a entrar con contraseña.
+      verificador: previo?.verificador,
     });
   }
 
@@ -115,6 +183,7 @@ export class AuthService {
   async cambiarPassword(input: CambiarPasswordInput) {
     const sesion = await this.http.post<AuthSession>('/auth/cambiar-password', input);
     this.aplicar(sesion);
+    void this.asegurarPerfil();
     return sesion.user;
   }
 
@@ -126,8 +195,20 @@ export class AuthService {
         this.aplicar(sesion);
         return true;
       })
-      .catch((e) => {
+      .catch(async (e) => {
         this.sinRed = e instanceof ApiError && e.code === 'NETWORK_ERROR';
+        // Entró sin internet con su PIN y no hay sesión que renovar: con la red de vuelta, abre la sesión de verdad con él.
+        if (!this.sinRed && this.reautenticar) {
+          const { perfil, pin } = this.reautenticar;
+          try {
+            const sesion = await this.http.post<AuthSession>('/auth/perfil-rapido', { token: perfil.token, pin }, { skipAuthRefresh: true });
+            this.reautenticar = null;
+            this.aplicar(sesion);
+            return true;
+          } catch {
+            return false;
+          }
+        }
         return false;
       })
       .finally(() => {
@@ -167,7 +248,7 @@ export class AuthService {
     } catch {
       // Nada que limpiar.
     }
-    reiniciarAvisoPin();
+    this.reautenticar = null;
     useAuthStore.getState().logout();
     queryClient.clear();
   }
@@ -188,13 +269,15 @@ export class AuthService {
     } catch {
       // Nada que limpiar.
     }
-    reiniciarAvisoPin();
+    this.reautenticar = null;
     useAuthStore.getState().clear();
     queryClient.clear();
   }
 
   private aplicar({ user, accessToken }: AuthSession) {
     guardarPerfil(user);
+    // La tarjeta lleva a la persona tal como la conoce la app (con sus permisos de ahora) para entrar sin internet.
+    if (perfilDeUsuario(user.id)) actualizarPerfil(user.id, { usuario: user });
     useAuthStore.getState().setSession(user, accessToken);
   }
 }

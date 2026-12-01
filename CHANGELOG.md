@@ -12,8 +12,13 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Se mantiene el flujo de subir de siempre (`git archive` + `scp` + `docker compose`), ahora hacia A; el flujo por GitHub no se usa.
 - Comprobado: las notificaciones push llegan al celular desde A. Secretos de la mudanza limpiados en la PC y en A.
 - Añadido (A-155): `deploy/respaldar.sh`, respaldo diario de la base y las fotos en A (3:00 a.m. de México, cron del usuario `platinum`, 14 días, verificado). Prueba manual: 57 tablas y 25 archivos.
+- Añadido (A-157): **funcionar sin internet para todos los roles (menos Cliente) con PIN obligatorio.** El perfil se guarda solo en el celular al entrar (con aviso claro). Con la sesión abierta se entra directo sin internet; si cerró sesión, toca su nombre y escribe su **PIN**, que ahora también se **comprueba en el celular** (copia codificada PBKDF2 con sal, `core/auth/pinLocal.ts`; 5 errores bloquean y piden la contraseña con internet). Sin internet solo se ve **Checar** (y Mi ruta cuando exista): lo demás dice «Sin conexión» (`SoloChecarSinConexion`). Al volver la red la sesión se abre sola con el PIN que escribió y se envía lo pendiente. El estado de Checar se guarda en el celular desde que entran con señal.
+- Cambiado (A-157): el **PIN es obligatorio**: se crea en la misma pantalla de «Crea tu contraseña» del primer ingreso; quien ya entró lo crea en una ventana que no se puede cerrar (sin pedir contraseña); quien ya tenía PIN lo escribe una vez para que el celular guarde su copia («Olvidé mi PIN» crea uno nuevo con contraseña). **El primer PIN de un celular ya no pide la contraseña** (API); cambiarlo sí. «Quitar PIN» se oculta; quitar **este** celular cierra la sesión y avisa que se pedirá el PIN otra vez. El reseteo del administrador ya revocaba los celulares guardados (y con ellos el PIN).
+- Quitado (A-157, a petición del usuario): la ventana «¿Guardar tu perfil en este celular?» (`OfertaPerfil`), el aviso «Crea un PIN» (`AvisoPin`) y `ofertaPerfil.ts`.
+- Pruebas: una nueva del primer PIN sin contraseña y otra ajustada (41 en `auth.test.ts`); prueba en navegador simulado de punta a punta (crear contraseña y PIN, entrar sin internet con sesión abierta, con PIN y con PIN incorrecto, «Sin conexión» en otras secciones, regreso de la señal). Falta probarlo en un celular real.
+- Manual: secciones de PIN y entrar sin internet reescritas (`comun.md`) y nota en `guardia.md`.
 - Pendiente de A-155: copia de los respaldos fuera de A (servidor por definir) y borrar el servidor viejo cuando todo siga bien.
-- Tareas: A-155.
+- Tareas: A-155, A-157.
 
 ### Sesión 2026-11-27 #101 — Rol Recursos Humanos (A-143)
 

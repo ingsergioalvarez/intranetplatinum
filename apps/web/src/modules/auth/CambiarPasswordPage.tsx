@@ -2,18 +2,20 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { Check, KeyRound } from 'lucide-react';
-import { cambiarPasswordSchema, type CambiarPasswordInput } from '@platinum/shared';
+import { ROLES, cambiarPasswordSchema, pinSchema, type CambiarPasswordInput } from '@platinum/shared';
 import { ApiError } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 import { authService } from '../../core/auth/AuthService';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
-import { Button, FormField, PasswordInput, toast } from '../../components/ui';
+import { Button, FormField, Input, PasswordInput, toast } from '../../components/ui';
 import { AuthLayout, FormAlert } from './AuthLayout';
 
 type Campos = {
   actual: string;
   nueva: string;
   confirmar: string;
+  pin: string;
+  repetirPin: string;
 };
 type FieldErrors = Partial<Record<keyof Campos, string>>;
 
@@ -24,12 +26,18 @@ type FieldErrors = Partial<Record<keyof Campos, string>>;
  */
 export function CambiarPasswordPage() {
   const obligatorio = useAuthStore((s) => s.user?.debeCambiarPassword ?? false);
+  // El PIN es obligatorio para todos menos el cliente (A-157): se crea aquí, junto con la contraseña nueva.
+  const pidePin = useAuthStore((s) => (s.user?.debeCambiarPassword ?? false) && s.user?.rol !== ROLES.CLIENTE);
   const navigate = useNavigate();
-  const [form, setForm] = useState<Campos>({ actual: '', nueva: '', confirmar: '' });
+  const [form, setForm] = useState<Campos>({ actual: '', nueva: '', confirmar: '', pin: '', repetirPin: '' });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const cambiar = useMutation({
-    mutationFn: (input: CambiarPasswordInput) => authService.cambiarPassword(input),
+    mutationFn: async (input: CambiarPasswordInput) => {
+      await authService.cambiarPassword(input);
+      // Si el PIN no se alcanza a guardar (sin red, por ejemplo), la app lo pedirá al entrar: no se puede saltar.
+      if (pidePin) await authService.crearPinInicial(form.pin).catch(() => undefined);
+    },
     onSuccess: () => {
       toast.success('Contraseña actualizada');
       navigate('/', { replace: true });
@@ -40,7 +48,8 @@ export function CambiarPasswordPage() {
   });
 
   const onChange = (campo: keyof Campos) => (e: React.ChangeEvent<HTMLInputElement>) => {
-    setForm((f) => ({ ...f, [campo]: e.target.value }));
+    const valor = campo === 'pin' || campo === 'repetirPin' ? e.target.value.replace(/\D/g, '').slice(0, 4) : e.target.value;
+    setForm((f) => ({ ...f, [campo]: valor }));
     setFieldErrors((errs) => ({ ...errs, [campo]: undefined }));
     if (cambiar.isError) cambiar.reset();
   };
@@ -60,6 +69,11 @@ export function CambiarPasswordPage() {
       errores.confirmar = 'Confirma tu nueva contraseña';
     } else if (form.confirmar !== form.nueva) {
       errores.confirmar = 'Las contraseñas no coinciden';
+    }
+    if (pidePin) {
+      const p = pinSchema.safeParse(form.pin);
+      if (!p.success) errores.pin = p.error.issues[0].message;
+      else if (form.repetirPin !== form.pin) errores.repetirPin = 'Los PIN no coinciden';
     }
     if (Object.keys(errores).length > 0) return setFieldErrors(errores);
     cambiar.mutate(input);
@@ -163,6 +177,37 @@ export function CambiarPasswordPage() {
             onChange={onChange('confirmar')}
           />
         </FormField>
+
+        {pidePin && (
+          <div className="space-y-4 rounded-xl bg-slate-50 p-3">
+            <p className="text-sm text-slate-700">
+              <strong>Crea tu PIN de 4 dígitos.</strong> Con él entrarás tocando tu nombre y también cuando no tengas
+              internet. Tu perfil se guardará en este celular; puedes quitarlo en Acceso rápido.
+            </p>
+            <FormField label="PIN (4 números)" error={fieldErrors.pin}>
+              <Input
+                name="pin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                value={form.pin}
+                onChange={onChange('pin')}
+              />
+            </FormField>
+            <FormField label="Repite el PIN" error={fieldErrors.repetirPin}>
+              <Input
+                name="repetirPin"
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={4}
+                value={form.repetirPin}
+                onChange={onChange('repetirPin')}
+              />
+            </FormField>
+          </div>
+        )}
 
         <Button
           type="submit"

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleHelp, CircleUser, Ellipsis, KeyRound, LockKeyhole, LogOut } from 'lucide-react';
 import { PERMISOS, ROL_DESCRIPCIONES } from '@platinum/shared';
 import { hasPermission, hasRole, useAuthStore } from '../../core/auth/authStore';
@@ -8,8 +9,10 @@ import { Modal, cn } from '../ui';
 import { useEnLinea } from '../../core/offline/enLinea';
 import { useSincronizacion } from '../../core/offline/sincronizar';
 import { useSincronizacionZona } from '../../core/offline/colaZona';
-import { AvisoPin } from '../../modules/auth/AvisoPin';
-import { OfertaPerfil } from '../../modules/auth/OfertaPerfil';
+import { ExigirPin } from '../../modules/auth/ExigirPin';
+import { SoloChecarSinConexion } from '../../modules/auth/SoloChecarSinConexion';
+import { asistenciaService } from '../../modules/asistencia/asistencia.service';
+import { checadasService } from '../../modules/checadas/checadas.service';
 import { BienvenidaRostro } from '../../modules/asistencia/BienvenidaRostro';
 import { AvisoPrivacidad } from '../../modules/privacidad/AvisoPrivacidad';
 import { VentanaComida, VentanaTurno } from '../../modules/asistencia/TurnoGuardia';
@@ -625,6 +628,22 @@ export function AppShell() {
   useSincronizacion(user?.rol === 'guardia' ? user.id : undefined);
   // Supervisores y administradores envían sus checadas en zonas guardadas sin conexión (A-119a).
   useSincronizacionZona(user && hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA) ? user.id : undefined);
+  // Sin internet (A-157): el estado de Checar (zonas, turno, rostro) se guarda en el celular desde que la persona entra con
+  // señal, para poder abrirlo después sin conexión aunque nunca haya entrado a esa pantalla.
+  const queryClient = useQueryClient();
+  const usuarioId = user?.id;
+  const conSesionReal = useAuthStore((s) => !!s.accessToken);
+  useEffect(() => {
+    if (!user || !conSesionReal) return;
+    if (hasPermission(user, PERMISOS.ASISTENCIA_MARCAR)) {
+      void queryClient.prefetchQuery({ queryKey: asistenciaService.keys.estado, queryFn: asistenciaService.estado });
+    }
+    if (hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA)) {
+      void queryClient.prefetchQuery({ queryKey: checadasService.keys.estado, queryFn: checadasService.estado });
+    }
+    // Una vez por persona y sesión abierta; los permisos no cambian mientras tanto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuarioId, conSesionReal]);
   const reducida = useBarraLateral((s) => s.reducida);
   // Pantallas con una tabla ancha (Cargar datos) usan todo el ancho disponible.
   const anchoCompleto = useLocation().pathname === '/cargar-datos';
@@ -637,10 +656,11 @@ export function AppShell() {
         <Topbar />
         <main className="flex-1 px-4 pb-24 pt-4 md:px-8 md:pb-8 md:pt-8">
           <div className={cn('mx-auto', anchoCompleto ? 'max-w-none' : 'max-w-6xl')}>
-            <AvisoPin />
             <FranjaAvisos rutas={rutasMenu} />
             {user?.rol === 'c2' && <EstadoSala />}
-            <Outlet />
+            <SoloChecarSinConexion>
+              <Outlet />
+            </SoloChecarSinConexion>
           </div>
         </main>
       </div>
@@ -651,7 +671,7 @@ export function AppShell() {
       <BienvenidaRostro />
       <VentanaTurno />
       <VentanaComida />
-      <OfertaPerfil />
+      <ExigirPin />
       {hasPermission(user, PERMISOS.EMERGENCIAS_LANZAR) && <BotonSOS />}
       {/* La alerta a pantalla completa es de quien recibe emergencias en su celular o compu; el C2 tiene su propia sala. */}
       {hasPermission(user, PERMISOS.EMERGENCIAS_ATENDER) && user?.rol !== 'c2' && <AlertaEmergencia />}

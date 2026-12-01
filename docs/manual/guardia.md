@@ -141,6 +141,7 @@ Si el supervisor deja un plan, verás la tarjeta **"Plan de hoy"** con lo que de
 
 Lo que conviene saber:
 - **Abre la app una vez con señal antes de entrar a una zona sin cobertura.** Así queda lista para funcionar sin conexión.
+- **Entrar a la app sin internet:** si no cerraste sesión, entras directo. Si cerraste sesión, toca tu nombre y escribe tu **PIN** (se comprueba en el celular). No cierres sesión sin necesidad. Ver la sección de tu PIN en la guía común.
 - No borres los datos de la app ni la desinstales mientras tengas checadas pendientes: se perderían. Cerrarla sin más no pasa nada.
 - Lo dudoso (por ejemplo, un rostro que no se pudo confirmar) **no se rechaza**: queda con una alerta para tu supervisor.
 - Si pasan **más de 72 horas** sin enviarse, o la hora de tu celular está muy distinta a la real, la checada lleva una alerta de hora.

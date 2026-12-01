@@ -1,4 +1,5 @@
-import type { Rol } from '@platinum/shared';
+import { PIN_MAX_INTENTOS, type Rol, type SessionUser } from '@platinum/shared';
+import { crearVerificador, type VerificadorPin } from './pinLocal';
 
 /**
  * Perfiles rápidos (A-40): el celular recuerda a quienes han entrado en él para mostrar sus
@@ -17,10 +18,15 @@ export interface PerfilRapido {
   tienePin: boolean;
   /** Bloqueado por PIN incorrecto: pide la contraseña (al entrar con ella se libera). */
   bloqueado: boolean;
+  /** Copia codificada del PIN para comprobarlo sin internet (A-157). Falta hasta que se escribe el PIN con señal. */
+  verificador?: VerificadorPin;
+  /** La persona tal como la conoce la app, para abrir Checar sin internet con su PIN (A-157). */
+  usuario?: SessionUser;
+  /** Errores de PIN comprobados en el celular (sin internet); a los 5 se bloquea y pide la contraseña con internet. */
+  intentosLocales?: number;
 }
 
 const CLAVE = 'auth.perfiles';
-const AVISO_PIN = 'auth.avisoPinOculto';
 const EVENTO = 'auth:perfiles';
 
 /** Las pantallas que muestran algo de las tarjetas (como el aviso "Crea un PIN") se actualizan al cambiar. */
@@ -70,31 +76,16 @@ export function quitarPerfil(usuarioId: number) {
   escribir(leer().filter((p) => p.usuarioId !== usuarioId));
 }
 
-/** El aviso "Crea un PIN" se oculta con "Ahora no" hasta que la persona cierre su sesión. */
-export function avisoPinOculto(usuarioId: number) {
-  try {
-    return (JSON.parse(localStorage.getItem(AVISO_PIN) ?? '[]') as number[]).includes(usuarioId);
-  } catch {
-    return false;
-  }
+/** Guarda en la tarjeta la copia codificada del PIN para poder comprobarlo sin internet (A-157). */
+export async function guardarVerificador(usuarioId: number, pin: string) {
+  const verificador = await crearVerificador(pin);
+  if (verificador) actualizarPerfil(usuarioId, { verificador, intentosLocales: 0 });
 }
 
-export function ocultarAvisoPin(usuarioId: number) {
-  try {
-    const ids = new Set(JSON.parse(localStorage.getItem(AVISO_PIN) ?? '[]') as number[]);
-    ids.add(usuarioId);
-    localStorage.setItem(AVISO_PIN, JSON.stringify([...ids]));
-  } catch {
-    // Sin almacenamiento: el aviso volverá a salir.
-  }
-  notificar();
-}
-
-/** Al cerrar sesión, "Ahora no" se olvida: quien siga sin PIN lo vuelve a ver al entrar. */
-export function reiniciarAvisoPin() {
-  try {
-    localStorage.removeItem(AVISO_PIN);
-  } catch {
-    // Sin almacenamiento: nada que reiniciar.
-  }
+/** Un PIN mal escrito sin internet: devuelve cuántos intentos quedan (0 = bloqueado, pide la contraseña con internet). */
+export function registrarFalloLocal(usuarioId: number): number {
+  const intentos = (perfilDeUsuario(usuarioId)?.intentosLocales ?? 0) + 1;
+  const restantes = Math.max(0, PIN_MAX_INTENTOS - intentos);
+  actualizarPerfil(usuarioId, { intentosLocales: intentos, ...(restantes === 0 && { bloqueado: true }) });
+  return restantes;
 }

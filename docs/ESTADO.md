@@ -5,7 +5,9 @@
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** corte a A (A-155): respaldo, ensayo, túnel movido y servidor viejo apagado.
+**Última tarea terminada:** A-157 (sin internet para todos con PIN obligatorio), hecha en local y **por subir**; antes, el corte a A (A-155).
+
+**Para subir A-157** (`git add apps packages docs deploy CHANGELOG.md`, `git archive`, `scp`, `docker compose up -d --build api web`): sin migración ni seed. Después, **probar con un celular real y el usuario de pruebas:** crear contraseña y PIN, cerrar la app, quitar el internet y entrar (con sesión abierta y tras cerrar sesión con el PIN). Si el login fallara, volver a subir el commit anterior. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas.
 
 ## Siguiente paso (A-155)
 
