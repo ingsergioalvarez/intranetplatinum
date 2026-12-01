@@ -137,6 +137,8 @@ export interface Usuario {
   /** Turno del catálogo con el que checa en zonas (A-144); null = horario base. */
   turnoId?: number | null;
   turno?: { id: number; nombre: string } | null;
+  /** Cuántos permisos tiene distintos a los de su rol (A-156); se borran si le cambian el rol. */
+  permisosPersonalizados?: number;
   /** Super admin (A-65). */
   esSuperAdmin: boolean;
   /** Admin dueño (A-65); null = sin asignar. */

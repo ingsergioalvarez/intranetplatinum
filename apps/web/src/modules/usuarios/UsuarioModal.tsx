@@ -134,6 +134,9 @@ export function UsuarioModal({
   const zonaIds = zonasElegidas ?? zonasActuales;
   const zonasCambiadas = esSupervisor && zonasElegidas !== null && (zonasElegidas.length !== zonasActuales.length || zonasElegidas.some((id) => !zonasActuales.includes(id)));
   const pasaASupervisor = esSupervisor && !esNuevo && usuario?.rol !== ROLES.SUPERVISOR;
+  // Al cambiarle el rol se borran sus permisos personalizados (A-156): se avisa antes de guardar.
+  const personalizados = usuario?.permisosPersonalizados ?? 0;
+  const perderaAjustes = !esNuevo && !!usuario && !!form.rol && form.rol !== usuario.rol && personalizados > 0;
 
   // Turno de quien checa en zonas (A-144): se elige del mismo catálogo que usan los guardias.
   const llevaTurno = !deCliente && ROLES_CON_TURNO_DE_ZONA.includes(form.rol as Rol);
@@ -407,7 +410,13 @@ export function UsuarioModal({
               label="Rol"
               required
               error={fieldErrors.rol}
-              hint={esYo && puedeEditar ? 'No puedes cambiar tu propio rol.' : undefined}
+              hint={
+                esYo && puedeEditar
+                  ? 'No puedes cambiar tu propio rol.'
+                  : perderaAjustes
+                    ? `Al cambiarle el rol se borrarán sus ${personalizados} permiso${personalizados === 1 ? '' : 's'} personalizado${personalizados === 1 ? '' : 's'} (los de Roles y permisos, Por persona). Quedará con los del nuevo rol.`
+                    : undefined
+              }
             >
               <Select
                 options={rolOptions}

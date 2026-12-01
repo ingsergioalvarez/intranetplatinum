@@ -1,4 +1,4 @@
-import type { Permiso, Rol } from '@platinum/shared';
+import { permisosEfectivos, type Permiso, type Rol } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 
 /** Usuario con lo necesario para autenticar (incluye hash y estado de bloqueo). */
@@ -88,6 +88,8 @@ export abstract class AuthRepository {
 
 const usuarioAuthInclude = {
   rol: { include: { permisos: { include: { permiso: true } } } },
+  // Ajustes de permisos de esta persona sobre los de su rol (A-156).
+  permisosPersonales: { include: { permiso: true } },
   cliente: { select: { id: true, nombreComercial: true } },
 } as const;
 
@@ -218,6 +220,7 @@ export class PrismaAuthRepository extends AuthRepository {
     intentosFallidos: number;
     bloqueadoHasta: Date | null;
     rol: { clave: string; permisos: { permiso: { clave: string } }[] };
+    permisosPersonales?: { concedido: boolean; permiso: { clave: string } }[];
     clienteId?: number | null;
     cliente?: { id: number; nombreComercial: string } | null;
     esSuperAdmin?: boolean;
@@ -234,7 +237,12 @@ export class PrismaAuthRepository extends AuthRepository {
       intentosFallidos: u.intentosFallidos,
       bloqueadoHasta: u.bloqueadoHasta,
       rol: u.rol.clave as Rol,
-      permisos: u.rol.permisos.map((rp) => rp.permiso.clave as Permiso),
+      // Los del rol, más los que se le agregaron a la persona, menos los que se le quitaron (A-156).
+      permisos: permisosEfectivos(
+        u.rol.permisos.map((rp) => rp.permiso.clave),
+        (u.permisosPersonales ?? []).filter((x) => x.concedido).map((x) => x.permiso.clave),
+        (u.permisosPersonales ?? []).filter((x) => !x.concedido).map((x) => x.permiso.clave),
+      ) as Permiso[],
       clienteId: u.clienteId ?? u.cliente?.id ?? null,
       clienteNombre: u.cliente?.nombreComercial ?? null,
       esSuperAdmin: u.esSuperAdmin ?? false,

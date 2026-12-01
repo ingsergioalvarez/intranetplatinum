@@ -280,6 +280,10 @@ export class UsuariosService extends BaseService {
 
     const usuario = await this.repo.update(id, { ...despues, ...(plan && plan.ubicacion) });
     if (hayCambios) await this.auditar(ctx, 'usuarios.editar', id, { antes, despues });
+    // Al cambiarle el rol se borran sus permisos personalizados (A-156); queda anotado.
+    if (data.rol && data.rol !== actual.rol && (actual.permisosPersonalizados ?? 0) > 0) {
+      await this.auditar(ctx, 'usuarios.permisos_personalizados_borrados', id, { persona: actual.nombre, rolAnterior: actual.rol, rolNuevo: data.rol, borrados: actual.permisosPersonalizados });
+    }
     if (plan) {
       await this.auditar(ctx, 'usuarios.cambiar_sitio', id, {
         persona: actual.nombre,

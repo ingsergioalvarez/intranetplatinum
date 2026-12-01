@@ -1,14 +1,18 @@
 import {
+  PERMISOS_AGREGABLES,
   PERMISOS_BASE_POR_ROL,
   PERMISOS_OPCIONALES_POR_ROL,
   PERMISOS_POR_ROL,
   ROLES_EDITABLES,
+  permisosEfectivos,
   type Permiso,
+  type PersonaPermisos,
+  type PersonaPermisosFila,
   type Rol,
   type RolConPermisos,
 } from '@platinum/shared';
 import { AuditLogger, BaseService, HttpError, type AccionCtx } from '../../core';
-import type { RolesRepository } from './roles.repository';
+import type { PersonaFila, RolesRepository } from './roles.repository';
 
 const ordenar = (a: readonly string[]) => [...a].sort();
 
@@ -51,6 +55,80 @@ export class RolesService extends BaseService {
   async restablecer(clave: Rol, ctx: AccionCtx): Promise<RolConPermisos> {
     this.rolEditable(clave);
     return this.aplicar(clave, PERMISOS_POR_ROL[clave], ctx, 'roles.permisos_restablecer');
+  }
+
+  // ---------- Permisos por persona (A-156) ----------
+
+  private vistaPersona(p: PersonaFila): PersonaPermisos {
+    return {
+      id: p.id,
+      nombre: p.nombre,
+      rol: p.rol,
+      rolNombre: p.rolNombre,
+      delRol: ordenar(p.delRol) as Permiso[],
+      base: ordenar(PERMISOS_BASE_POR_ROL[p.rol]) as Permiso[],
+      concedidos: ordenar(p.concedidos) as Permiso[],
+      quitados: ordenar(p.quitados) as Permiso[],
+      efectivos: ordenar(permisosEfectivos(p.delRol, p.concedidos, p.quitados)) as Permiso[],
+    };
+  }
+
+  /** Las personas, con cuántos permisos distintos a su rol tiene cada una. */
+  async personas(): Promise<PersonaPermisosFila[]> {
+    return (await this.repo.personas()).map((p) => ({
+      id: p.id,
+      nombre: p.nombre,
+      rol: p.rol,
+      activo: p.activo,
+      personalizados: p.concedidos.length + p.quitados.length,
+    }));
+  }
+
+  private async personaOError(id: number): Promise<PersonaFila> {
+    const p = await this.repo.persona(id);
+    if (!p) throw HttpError.notFound('Persona no encontrada');
+    return p;
+  }
+
+  async persona(id: number): Promise<PersonaPermisos> {
+    return this.vistaPersona(await this.personaOError(id));
+  }
+
+  /**
+   * Deja a la persona con estos ajustes sobre su rol. Se le puede AGREGAR cualquier permiso que su rol no traiga (menos los
+   * de los puestos de guardia y cliente) y QUITAR solo los opcionales de su rol: la base no se quita. Lo que ya trae el rol
+   * al agregar, o lo que no trae al quitar, no se guarda.
+   */
+  async guardarPersona(id: number, concedidosPedidos: string[], quitadosPedidos: string[], ctx: AccionCtx): Promise<PersonaPermisos> {
+    const actual = await this.personaOError(id);
+    const delRol = new Set(actual.delRol);
+    const opcionales = new Set<string>(PERMISOS_OPCIONALES_POR_ROL[actual.rol]);
+    const agregables = new Set<string>(PERMISOS_AGREGABLES);
+
+    const noAgregables = concedidosPedidos.filter((p) => !agregables.has(p));
+    if (noAgregables.length > 0) {
+      throw HttpError.badRequest(`No se puede agregar: ${noAgregables.join(', ')}`, [{ path: 'concedidos', message: 'Permiso no disponible' }]);
+    }
+    const noQuitables = quitadosPedidos.filter((p) => delRol.has(p) && !opcionales.has(p));
+    if (noQuitables.length > 0) {
+      throw HttpError.badRequest(`Es base de su rol y no se puede quitar: ${noQuitables.join(', ')}`, [{ path: 'quitados', message: 'Permiso base del rol' }]);
+    }
+    const concedidos = ordenar([...new Set(concedidosPedidos)].filter((p) => !delRol.has(p)));
+    const quitados = ordenar([...new Set(quitadosPedidos)].filter((p) => delRol.has(p) && opcionales.has(p)));
+
+    const antes = { concedidos: actual.concedidos, quitados: actual.quitados };
+    const cambio =
+      JSON.stringify(ordenar(antes.concedidos)) !== JSON.stringify(concedidos) || JSON.stringify(ordenar(antes.quitados)) !== JSON.stringify(quitados);
+    if (cambio) {
+      await this.repo.reemplazarAjustes(id, concedidos, quitados);
+      await this.audit.registrarAccion(ctx, 'roles.permisos_persona', 'usuarios', id, {
+        persona: actual.nombre,
+        rol: actual.rol,
+        antes: { concedidos: ordenar(antes.concedidos), quitados: ordenar(antes.quitados) },
+        despues: { concedidos, quitados },
+      });
+    }
+    return this.persona(id);
   }
 
   private async aplicar(clave: Rol, nuevos: Permiso[], ctx: AccionCtx, accion: string): Promise<RolConPermisos> {

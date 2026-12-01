@@ -29,10 +29,11 @@ model Rol {
 }
 
 model Permiso {
-  id          Int          @id @default(autoincrement())
-  clave       String       @unique @db.VarChar(60)
-  descripcion String       @db.VarChar(255)
+  id          Int              @id @default(autoincrement())
+  clave       String           @unique @db.VarChar(60)
+  descripcion String           @db.VarChar(255)
   roles       RolPermiso[]
+  personas    UsuarioPermiso[]
 
   @@map("permisos")
 }
@@ -46,6 +47,21 @@ model RolPermiso {
   @@id([rolId, permisoId])
   @@index([permisoId])
   @@map("rol_permiso")
+}
+
+/// Ajuste de permisos de una persona (A-156) sobre los de su rol: `concedido` = lo recibe además; false = se le quita (solo
+/// opcionales del rol). Lo personal manda sobre el rol. Al cambiarle el rol se borran.
+model UsuarioPermiso {
+  usuarioId Int      @map("usuario_id")
+  permisoId Int      @map("permiso_id")
+  concedido Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  permiso   Permiso  @relation(fields: [permisoId], references: [id], onDelete: Cascade)
+
+  @@id([usuarioId, permisoId])
+  @@index([permisoId])
+  @@map("usuario_permiso")
 }
 
 model Usuario {
@@ -160,6 +176,7 @@ model Usuario {
   @@index([sitioId])
   @@index([supervisorId])
   @@index([turnoId])
+  permisosPersonales     UsuarioPermiso[]
   @@map("usuarios")
 }
 

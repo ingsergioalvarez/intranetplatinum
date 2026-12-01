@@ -418,6 +418,14 @@ Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: *
 
 Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
 
+**Permisos de una sola persona (pestaña "Por persona").** Arriba de la pantalla hay dos pestañas: **"Por rol"** (lo de arriba) y **"Por persona"**. Ahí ves la lista de personas (con buscador y filtro por rol; los super administradores no aparecen). Al tocar a alguien ves sus permisos y puedes **agregarle** permisos que su rol no trae, o **quitarle** permisos opcionales, **sin tocar a los demás de su rol**.
+- Cada casilla dice **"del rol"** (lo trae su rol), **"agregado"** (solo a esa persona) o **"quitado"** (solo a esa persona). El **candado** es la base del rol y no se quita.
+- Quien tiene ajustes sale con la marca **"N personalizados"** en la lista. **"Volver a los del rol"** le quita todos sus ajustes.
+- Lo personal **manda sobre el rol**: si después cambias el permiso del rol, quien ya tiene su ajuste conserva el suyo.
+- Se aplica cuando la persona renueva su sesión (hasta 15 minutos) y queda en la auditoría.
+- **Si le cambias el rol a alguien** (en Usuarios), **se borran sus permisos personalizados**: la app lo avisa antes de guardar.
+- No se pueden agregar los permisos de los puestos de guardia y cliente (marcar asistencia, portal y quejas): son herramientas de ese puesto, no un nivel de acceso.
+
 **Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado.
 
 ### Cargar datos desde el Excel

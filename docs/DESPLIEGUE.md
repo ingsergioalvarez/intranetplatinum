@@ -64,7 +64,7 @@ Repetir 1 y 2 (en la misma carpeta; el `.env` y los volúmenes se conservan: ext
 
 **EN A, como `platinum`:**
 
-4. `cd /opt/apps/platinum && tar xzf platinum-codigo.tar.gz && rm platinum-codigo.tar.gz && cd deploy`
+4. `cd /opt/apps/platinum && rm -rf apps packages docs && tar xzf platinum-codigo.tar.gz && rm platinum-codigo.tar.gz && cd deploy` (el `rm -rf apps packages docs` es necesario: si no, los archivos que se borraron del código se quedan en A y pueden romper la construcción; `deploy/.env`, `secretos/`, `respaldo/` y `respaldos-auto/` no se tocan)
 5. `docker compose up -d --build api web` (solo si cambió el túnel o el compose: `docker compose up -d --build`)
 6. Si hay migraciones nuevas: `docker compose exec -T api npm run db:deploy` y `docker compose exec -T api npm run db:seed`
 7. `docker compose ps`; `curl -s http://127.0.0.1:5190/api/` (debe contestar `en línea`).

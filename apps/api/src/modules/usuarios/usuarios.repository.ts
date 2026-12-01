@@ -69,6 +69,7 @@ export abstract class UsuariosRepository extends BaseRepository<
 
 const select = {
   id: true,
+  _count: { select: { permisosPersonales: true } },
   nombre: true,
   email: true,
   telefono: true,
@@ -100,6 +101,7 @@ function toUsuario(u: UsuarioRow): Usuario {
     telefono: u.telefono,
     telefonoPersonal: u.telefonoPersonal,
     rol: u.rol.clave as Rol,
+    permisosPersonalizados: u._count.permisosPersonales,
     esSuperAdmin: u.esSuperAdmin,
     propietario: u.propietario,
     cliente: u.cliente ? { id: u.cliente.id, nombre: u.cliente.nombreComercial } : null,
@@ -225,6 +227,11 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
   }
 
   async update(id: number, { rol, sitioId, supervisorId, turnoId, ...data }: UsuarioUpdateData) {
+    // Al cambiarle el rol, sus permisos personalizados dejan de tener sentido (eran respecto al rol anterior): se borran (A-156).
+    if (rol) {
+      const actual = await getPrisma().usuario.findUnique({ where: { id }, select: { rol: { select: { clave: true } } } });
+      if (actual && actual.rol.clave !== rol) await getPrisma().usuarioPermiso.deleteMany({ where: { usuarioId: id } });
+    }
     const u = await getPrisma().usuario.update({
       where: { id },
       data: {

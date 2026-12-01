@@ -380,3 +380,50 @@ export interface RolConPermisos {
   /** Todos los permisos que tiene hoy (base y opcionales encendidos). */
   activos: Permiso[];
 }
+
+// ---------- Permisos por persona (A-156) ----------
+
+/**
+ * Permisos que se le pueden AGREGAR a una persona sobre los de su rol: todos menos los de los puestos de guardia y cliente
+ * (marcar asistencia, portal y quejas), que no son un nivel de acceso sino herramientas de ese puesto.
+ */
+export const PERMISOS_AGREGABLES: readonly Permiso[] = (Object.values(PERMISOS) as Permiso[]).filter(
+  (p) => !(PERMISOS_DE_OTROS_ROLES as readonly string[]).includes(p),
+);
+
+/**
+ * Permisos finales de una persona: los de su rol, más los que se le agregaron, menos los que se le quitaron. Lo personal
+ * manda sobre el rol (si algo está en las dos listas, gana quitarlo).
+ */
+export function permisosEfectivos(delRol: readonly string[], concedidos: readonly string[], quitados: readonly string[]): string[] {
+  const quitar = new Set(quitados);
+  return [...new Set([...delRol, ...concedidos])].filter((p) => !quitar.has(p));
+}
+
+/** Una persona en la lista de «Por persona»: cuántos permisos distintos a su rol tiene. */
+export interface PersonaPermisosFila {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  activo: boolean;
+  /** Agregados más quitados. */
+  personalizados: number;
+}
+
+/** Los permisos de una persona: lo de su rol y lo que se le ajustó. */
+export interface PersonaPermisos {
+  id: number;
+  nombre: string;
+  rol: Rol;
+  rolNombre: string;
+  /** Permisos que trae su rol hoy (base y opcionales encendidos). */
+  delRol: Permiso[];
+  /** La parte del rol que no se le puede quitar a nadie de ese rol. */
+  base: Permiso[];
+  /** Agregados a esta persona (no los trae su rol). */
+  concedidos: Permiso[];
+  /** Quitados a esta persona (los trae su rol y son opcionales). */
+  quitados: Permiso[];
+  /** Los que tiene en total. */
+  efectivos: Permiso[];
+}

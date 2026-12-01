@@ -316,6 +316,18 @@ describe('POST /api/usuarios (F1-08)', () => {
     expect((await como(ADMIN).patch(`/${g.body.data.usuario.id}`, { turnoId: 4 })).status).toBe(400);
   });
 
+  it('al cambiarle el rol a alguien con permisos personalizados, queda anotado en la auditoría (A-156)', async () => {
+    const sup = await como(ADMIN).post('/', { nombre: 'Edgar Noche', email: 'edgar.noche@platinumagency.com.mx', telefono: '5559990000', rol: 'supervisor' });
+    const id = sup.body.data.usuario.id;
+    // Cambiar algo que no es el rol no anota nada.
+    repo.filas.find((f) => f.id === id)!.permisosPersonalizados = 2;
+    expect((await como(ADMIN).patch(`/${id}`, { nombre: 'Edgar de Noche' })).status).toBe(200);
+    expect(audit.acciones()).not.toContain('usuarios.permisos_personalizados_borrados');
+    // Cambiarle el rol sí: se anota cuántos se borraron.
+    expect((await como(ADMIN).patch(`/${id}`, { rol: 'rh' })).status).toBe(200);
+    expect(audit.acciones()).toContain('usuarios.permisos_personalizados_borrados');
+  });
+
   it('rechaza correo duplicado (incluye usuarios de baja) con error en el campo y propone el siguiente libre', async () => {
     repo.filas.push(semilla(9, ROLES.GUARDIA, { email: 'dup@platinumagency.com.mx', deletedAt: new Date().toISOString(), activo: false }));
     const res = await como(ADMIN).post('/', {

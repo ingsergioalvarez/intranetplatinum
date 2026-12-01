@@ -13,6 +13,7 @@ import {
 import { PageHeader } from '../../components/layout/AppShell';
 import { Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, Spinner, cn, toast } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
+import { PermisosPorPersona } from './PermisosPorPersona';
 import { rolesService } from './roles.service';
 
 const ORDEN_PERMISOS = Object.keys(PERMISOS_META) as Permiso[];
@@ -166,18 +167,50 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
   );
 }
 
-/** Roles y permisos (A-88): qué puede hacer cada rol. Solo el super administrador. */
+/** Roles y permisos (A-88, A-156): qué puede hacer cada rol y, por persona, qué se le agregó o quitó. Solo el super administrador. */
 export function RolesPage() {
+  const [vista, setVista] = useState<'rol' | 'persona'>('rol');
+  return (
+    <>
+      <PageHeader
+        title="Roles y permisos"
+        subtitle="Qué puede hacer cada rol en la plataforma y, si hace falta, cada persona. El super administrador tiene todo y no se edita: se asigna desde Usuarios."
+      />
+      <div role="tablist" aria-label="Vista" className="mb-4 inline-flex rounded-lg bg-slate-100 p-1">
+        {(
+          [
+            ['rol', 'Por rol'],
+            ['persona', 'Por persona'],
+          ] as const
+        ).map(([clave, texto]) => (
+          <button
+            key={clave}
+            type="button"
+            role="tab"
+            aria-selected={vista === clave}
+            onClick={() => setVista(clave)}
+            className={cn(
+              'rounded-md px-4 py-1.5 text-sm font-medium transition-colors',
+              vista === clave ? 'bg-white text-brand-700 shadow-xs' : 'text-slate-600 hover:text-slate-900',
+            )}
+          >
+            {texto}
+          </button>
+        ))}
+      </div>
+      {vista === 'rol' ? <PorRol /> : <PermisosPorPersona />}
+    </>
+  );
+}
+
+/** Pestaña «Por rol» (A-88): los permisos de cada rol. */
+function PorRol() {
   const roles = useQuery({ queryKey: rolesService.keys.todos, queryFn: rolesService.listar });
   const [elegido, setElegido] = useState<string>('supervisor');
   const rol = roles.data?.find((r) => r.clave === elegido) ?? roles.data?.[0];
 
   return (
     <>
-      <PageHeader
-        title="Roles y permisos"
-        subtitle="Qué puede hacer cada rol en la plataforma. El super administrador tiene todo y no se edita: se asigna desde Usuarios."
-      />
       {roles.isPending ? (
         <div className="flex justify-center py-12 text-brand-600">
           <Spinner className="size-7" />
