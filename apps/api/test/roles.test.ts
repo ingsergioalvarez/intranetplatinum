@@ -175,11 +175,18 @@ describe('permisos por persona (A-156)', () => {
     expect(lista.body.data.find((x: { id: number }) => x.id === 10).personalizados).toBe(2);
   });
 
-  it('la base de su rol no se quita; lo que su rol ya trae no se guarda como agregado', async () => {
+  it('se puede quitar también un permiso base de su rol; lo que su rol ya trae no se guarda como agregado', async () => {
     const base = PERMISOS_BASE_POR_ROL[ROLES.SUPERVISOR][0];
     const r = await guardar(10, [], [base]);
-    expect(r.status).toBe(400);
-    expect(repo.ajustes.size).toBe(0);
+    expect(r.status).toBe(200);
+    expect(r.body.data.quitados).toContain(base);
+    expect(r.body.data.efectivos).not.toContain(base);
+    // Un permiso que el rol no trae no se puede "quitar": no queda guardado.
+    const noTrae = PERMISOS.DATOS_ELIMINAR_DEFINITIVO;
+    const r2 = await guardar(10, [], [base, noTrae]);
+    expect(r2.body.data.quitados).not.toContain(noTrae);
+    const vuelve = await guardar(10, [], []);
+    expect(vuelve.body.data.quitados).toEqual([]);
     // Agregar lo que el rol ya trae es no hacer nada: no queda ajuste.
     const yaTrae = PERMISOS_POR_ROL[ROLES.SUPERVISOR][0];
     const ok = await guardar(10, [yaTrae], []);

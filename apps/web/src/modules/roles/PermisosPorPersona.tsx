@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Lock, RotateCcw, Search, TriangleAlert, UserRound } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Search, TriangleAlert, UserRound } from 'lucide-react';
 import {
   MODULOS_PERMISOS,
   PERMISOS_AGREGABLES,
   PERMISOS_META,
-  PERMISOS_OPCIONALES_POR_ROL,
   PERMISO_DESCRIPCIONES,
   ROL_DESCRIPCIONES,
   ROLES,
@@ -138,7 +137,6 @@ function PanelPersona({ id, onVolver }: { id: number; onVolver: () => void }) {
 
 function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: () => void }) {
   const qc = useQueryClient();
-  const opcionales = PERMISOS_OPCIONALES_POR_ROL[persona.rol];
   const agregables = useMemo(() => new Set<Permiso>(PERMISOS_AGREGABLES), []);
 
   const [concedidos, setConcedidos] = useState<Set<Permiso>>(new Set(persona.concedidos));
@@ -208,9 +206,6 @@ function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: ()
           )}
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
-          <li className="inline-flex items-center gap-1">
-            <Lock className="size-3.5 text-slate-400" aria-hidden /> Base del rol: no se quita
-          </li>
           <li>
             <Badge tone="neutral">del rol</Badge> lo trae su rol
           </li>
@@ -230,18 +225,6 @@ function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: ()
             {permisos.map((p) => {
               const delicado = PERMISOS_META[p].delicado;
               const delRol = persona.delRol.includes(p);
-              const esBase = persona.base.includes(p);
-              const puedeQuitarse = delRol && opcionales.includes(p);
-              if (esBase || (delRol && !puedeQuitarse)) {
-                return (
-                  <li key={p}>
-                    <div className="flex items-start gap-3 py-2">
-                      <Lock className="mt-0.5 size-5 shrink-0 text-slate-400" aria-label="Base del rol: no se puede quitar" />
-                      <span className="text-sm text-slate-700">{PERMISO_DESCRIPCIONES[p]}</span>
-                    </div>
-                  </li>
-                );
-              }
               const quitado = quitados.has(p);
               const agregado = concedidos.has(p);
               return (

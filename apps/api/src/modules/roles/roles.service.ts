@@ -96,25 +96,20 @@ export class RolesService extends BaseService {
 
   /**
    * Deja a la persona con estos ajustes sobre su rol. Se le puede AGREGAR cualquier permiso que su rol no traiga (menos los
-   * de los puestos de guardia y cliente) y QUITAR solo los opcionales de su rol: la base no se quita. Lo que ya trae el rol
+   * de los puestos de guardia y cliente) y QUITAR cualquiera de los que trae su rol (base u opcional). Lo que ya trae el rol
    * al agregar, o lo que no trae al quitar, no se guarda.
    */
   async guardarPersona(id: number, concedidosPedidos: string[], quitadosPedidos: string[], ctx: AccionCtx): Promise<PersonaPermisos> {
     const actual = await this.personaOError(id);
     const delRol = new Set(actual.delRol);
-    const opcionales = new Set<string>(PERMISOS_OPCIONALES_POR_ROL[actual.rol]);
     const agregables = new Set<string>(PERMISOS_AGREGABLES);
 
     const noAgregables = concedidosPedidos.filter((p) => !agregables.has(p));
     if (noAgregables.length > 0) {
       throw HttpError.badRequest(`No se puede agregar: ${noAgregables.join(', ')}`, [{ path: 'concedidos', message: 'Permiso no disponible' }]);
     }
-    const noQuitables = quitadosPedidos.filter((p) => delRol.has(p) && !opcionales.has(p));
-    if (noQuitables.length > 0) {
-      throw HttpError.badRequest(`Es base de su rol y no se puede quitar: ${noQuitables.join(', ')}`, [{ path: 'quitados', message: 'Permiso base del rol' }]);
-    }
     const concedidos = ordenar([...new Set(concedidosPedidos)].filter((p) => !delRol.has(p)));
-    const quitados = ordenar([...new Set(quitadosPedidos)].filter((p) => delRol.has(p) && opcionales.has(p)));
+    const quitados = ordenar([...new Set(quitadosPedidos)].filter((p) => delRol.has(p)));
 
     const antes = { concedidos: actual.concedidos, quitados: actual.quitados };
     const cambio =
