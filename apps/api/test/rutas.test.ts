@@ -4,7 +4,7 @@ import { PERMISOS, ROLES, diaSemanaDe, sitiosDelDia, sumarDias, type AjusteRuta,
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createRutasModule } from '../src/modules/rutas';
-import { RutasRepository, type NuevoSitioDePlan, type PersonaDeRuta } from '../src/modules/rutas/rutas.repository';
+import { RutasRepository, recorreSitios, type NuevoSitioDePlan, type PersonaDeRuta } from '../src/modules/rutas/rutas.repository';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
 class Memoria extends RutasRepository {
@@ -102,6 +102,30 @@ describe('semana tipo (A-131)', () => {
       [3, 'ajuste'],
     ]);
     expect(sitiosDelDia('2026-12-08', 20, plan, [quitar, agregar]).map((s) => s.sitioId)).toEqual([1]);
+  });
+});
+
+describe('quién recorre sitios (A-131)', () => {
+  const base = { esSuperAdmin: false, delRol: [] as string[], concedidos: [] as string[], quitados: [] as string[], sitiosEnPlan: 0 };
+
+  it('un supervisor sí (su rol trae el permiso) y un administrador común no, hasta que se le agrega', () => {
+    expect(recorreSitios({ ...base, delRol: [PERMISOS.RUTAS_HACER] })).toBe(true);
+    expect(recorreSitios({ ...base, delRol: [PERMISOS.USUARIOS_VER] })).toBe(false);
+    expect(recorreSitios({ ...base, delRol: [PERMISOS.USUARIOS_VER], concedidos: [PERMISOS.RUTAS_HACER] })).toBe(true);
+  });
+
+  it('a un supervisor se le puede quitar', () => {
+    expect(recorreSitios({ ...base, delRol: [PERMISOS.RUTAS_HACER], quitados: [PERMISOS.RUTAS_HACER] })).toBe(false);
+  });
+
+  it('un super administrador sale solo, salvo que se le haya apagado', () => {
+    expect(recorreSitios({ ...base, esSuperAdmin: true })).toBe(true);
+    expect(recorreSitios({ ...base, esSuperAdmin: true, quitados: [PERMISOS.RUTAS_HACER] })).toBe(false);
+    expect(recorreSitios({ ...base, esSuperAdmin: true, quitados: [PERMISOS.USUARIOS_VER] })).toBe(true);
+  });
+
+  it('quien ya tiene ruta armada sigue saliendo aunque pierda el permiso', () => {
+    expect(recorreSitios({ ...base, delRol: [PERMISOS.RUTAS_HACER], quitados: [PERMISOS.RUTAS_HACER], sitiosEnPlan: 3 })).toBe(true);
   });
 });
 

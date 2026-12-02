@@ -61,10 +61,22 @@ const aSitio = (s: { id: number; nombre: string; lat: unknown; lng: unknown; cli
 
 const SELECCION_SITIO = { id: true, nombre: true, lat: true, lng: true, cliente: { select: { nombreComercial: true } } } as const;
 
+/**
+ * ¿Recorre sitios? Tiene `rutas.hacer` por su rol o porque se le agregó, y no se le quitó. Un super administrador lo tiene por
+ * ser super (A-158) mientras no se le haya apagado. Quien ya tiene ruta armada sigue saliendo aunque pierda el permiso, para
+ * que su ruta no se pierda de vista.
+ */
+export function recorreSitios(u: { esSuperAdmin: boolean; delRol: string[]; concedidos: string[]; quitados: string[]; sitiosEnPlan: number }): boolean {
+  if (u.sitiosEnPlan > 0) return true;
+  if (u.esSuperAdmin) return !u.quitados.includes(PERMISOS.RUTAS_HACER);
+  return permisosEfectivos(u.delRol, u.concedidos, u.quitados).includes(PERMISOS.RUTAS_HACER);
+}
+
 /** Del usuario solo hace falta saber si tiene `rutas.hacer`: por su rol, agregado o quitado a la persona. */
 const SELECCION_PERSONA = {
   id: true,
   nombre: true,
+  esSuperAdmin: true,
   rol: { select: { clave: true, permisos: { where: { permiso: { clave: PERMISOS.RUTAS_HACER } }, select: { permiso: { select: { clave: true } } } } } },
   permisosPersonales: { where: { permiso: { clave: PERMISOS.RUTAS_HACER } }, select: { concedido: true, permiso: { select: { clave: true } } } },
   _count: { select: { rutaSitios: true } },
@@ -74,17 +86,19 @@ export class PrismaRutasRepository extends RutasRepository {
   private static aPersona(u: {
     id: number;
     nombre: string;
+    esSuperAdmin: boolean;
     rol: { clave: string; permisos: { permiso: { clave: string } }[] };
     permisosPersonales: { concedido: boolean; permiso: { clave: string } }[];
     _count: { rutaSitios: number };
   }): PersonaDeRuta | null {
-    const efectivos = permisosEfectivos(
-      u.rol.permisos.map((p) => p.permiso.clave),
-      u.permisosPersonales.filter((x) => x.concedido).map((x) => x.permiso.clave),
-      u.permisosPersonales.filter((x) => !x.concedido).map((x) => x.permiso.clave),
-    );
-    // Quien ya tiene ruta armada sigue saliendo aunque le quiten el permiso, para que su ruta no se pierda de vista.
-    if (!efectivos.includes(PERMISOS.RUTAS_HACER) && u._count.rutaSitios === 0) return null;
+    const sale = recorreSitios({
+      esSuperAdmin: u.esSuperAdmin,
+      delRol: u.rol.permisos.map((p) => p.permiso.clave),
+      concedidos: u.permisosPersonales.filter((x) => x.concedido).map((x) => x.permiso.clave),
+      quitados: u.permisosPersonales.filter((x) => !x.concedido).map((x) => x.permiso.clave),
+      sitiosEnPlan: u._count.rutaSitios,
+    });
+    if (!sale) return null;
     return { id: u.id, nombre: u.nombre, rol: u.rol.clave };
   }
 
@@ -94,6 +108,7 @@ export class PrismaRutasRepository extends RutasRepository {
         deletedAt: null,
         activo: true,
         OR: [
+          { esSuperAdmin: true },
           { rol: { permisos: { some: { permiso: { clave: PERMISOS.RUTAS_HACER } } } } },
           { permisosPersonales: { some: { concedido: true, permiso: { clave: PERMISOS.RUTAS_HACER } } } },
           { rutaSitios: { some: {} } },

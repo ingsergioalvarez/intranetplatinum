@@ -506,7 +506,7 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 
 **Quién la ve:** quien tenga el permiso **"Planear las rutas"**. No viene con ningún rol: el super administrador se lo da a una persona desde **Roles y permisos, Por persona**. Está en el menú como **Rutas**.
 
-**Quién puede tener ruta.** Los **supervisores** aparecen solos (su rol trae el permiso **"Recorrer una ruta de sitios"**). A un **administrador** que también recorre sitios, como el director de operaciones, dale ese permiso en **Roles y permisos, Por persona** y aparecerá en la lista.
+**Quién puede tener ruta.** Los **supervisores** aparecen solos (su rol trae el permiso **"Recorrer una ruta de sitios"**), y los **super administradores** también, a menos que les apagues ese permiso en **Roles y permisos, Por persona**. A un **administrador común** que también recorre sitios, dale ese permiso en **Por persona** (casilla encendida, marcada «agregado») y aparecerá en la lista.
 
 **El panel (pantalla Rutas).** Tiene dos pestañas:
 - **Hoy:** una **tarjeta por persona** que tiene ruta ese día, con su avance («4 de 6 sitios») y el último sitio donde marcó llegada. Cambia de día con las flechas. «**N personas sin ruta**» se abre al tocarlo y cada nombre lleva a su ruta. El botón **«Ver y editar ruta»** de la tarjeta abre la ruta de esa persona.
