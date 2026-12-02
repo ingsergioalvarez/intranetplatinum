@@ -21,6 +21,7 @@ import { enviarLlegadasPendientes, encolarLlegada, formularioDeLlegada, llegadaC
 import { useEnLinea } from '../../core/offline/enLinea';
 import { horaEstimada, ultimoContacto } from '../../core/offline/reloj';
 import { MENSAJES_SIN_UBICACION, SinUbicacionError, nuevoIdMarca, obtenerUbicacion, type MotivoSinUbicacion, type Ubicacion } from '../asistencia/ubicacion';
+import { CamaraRuta, type FotoOrigen } from './CamaraRuta';
 import { tituloDia } from './fechasRuta';
 import { rutasService, sitiosVisitaGuardados } from './rutas.service';
 
@@ -136,13 +137,13 @@ export function MiRutaPage() {
   const ruta = useQuery({ queryKey: rutasService.keys.miRuta, queryFn: rutasService.miRuta, refetchInterval: 60_000 });
   const cola = useColaRuta(user?.id);
 
-  const entrada = useRef<HTMLInputElement>(null);
   const [elegido, setElegido] = useState<SitioMiRuta | null>(null);
+  const [camara, setCamara] = useState(false);
   const [confirmar, setConfirmar] = useState<SitioMiRuta | null>(null);
   /** ¿Se está marcando sin verificar? (la ubicación de ese momento se toma al hacer la foto). */
   const sinVerificar = useRef(false);
   const ubicacionDeMarca = useRef<Promise<UbicacionDeMarca> | null>(null);
-  const [captura, setCaptura] = useState<{ sitio: SitioMiRuta; foto: File; url: string; sinVerificar: boolean } | null>(null);
+  const [captura, setCaptura] = useState<{ sitio: SitioMiRuta; foto: File; url: string; sinVerificar: boolean; fotoOrigen: FotoOrigen } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [extra, setExtra] = useState(false);
   const [verFoto, setVerFoto] = useState<string | null>(null);
@@ -161,16 +162,15 @@ export function MiRutaPage() {
   const elegirFoto = (s: SitioMiRuta, sin: boolean) => {
     setElegido(s);
     sinVerificar.current = sin;
-    entrada.current?.click();
+    setCamara(true);
   };
 
-  const alTomarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
-    e.target.value = '';
-    if (!f || !elegido) return;
+  const alTomarFoto = (f: File, fotoOrigen: FotoOrigen) => {
+    setCamara(false);
+    if (!elegido) return;
     // Marcando sin verificar, la ubicación se toma ahora, que es cuando se hace la foto en el sitio.
     ubicacionDeMarca.current = sinVerificar.current ? ubicacionParaMarcar(ubicacion.ultima()) : null;
-    setCaptura({ sitio: elegido, foto: f, url: URL.createObjectURL(f), sinVerificar: sinVerificar.current });
+    setCaptura({ sitio: elegido, foto: f, url: URL.createObjectURL(f), sinVerificar: sinVerificar.current, fotoOrigen });
   };
 
   const enviarLlegada = async () => {
@@ -192,6 +192,7 @@ export function MiRutaPage() {
           tipo: 'ruta',
           sitioNombre: sitio.nombre,
           sinVerificar: true,
+          fotoOrigen: captura.fotoOrigen,
           lat: loc.ubic?.lat,
           lng: loc.ubic?.lng,
           precisionM: loc.ubic?.precisionM,
@@ -208,7 +209,7 @@ export function MiRutaPage() {
 
       const ubic = ubicacion.ubic;
       if (!ubic) throw new Error('No hay ubicación: espera a que el GPS te ubique');
-      const base = { idCliente, sitioId: sitio.sitioId, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM, foto };
+      const base = { idCliente, sitioId: sitio.sitioId, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM, foto, fotoOrigen: captura.fotoOrigen };
       const guardarSinConexion = async () => {
         await encolarLlegada({ ...base, usuarioId: user.id, capturadaEn: horaEstimada().toISOString(), tipo: 'ruta', sitioNombre: sitio.nombre });
         toast.info('Sin conexión: tu llegada quedó guardada y se envía sola cuando haya señal.');
@@ -401,7 +402,14 @@ export function MiRutaPage() {
         <p className="mt-1 text-center text-xs text-slate-500">Para un sitio donde estás y no te tocaba hoy.</p>
       </div>
 
-      <input ref={entrada} type="file" accept="image/*" capture="environment" className="hidden" onChange={alTomarFoto} aria-hidden tabIndex={-1} />
+      {camara && elegido && (
+        <CamaraRuta
+          sitio={elegido.nombre}
+          ubicacion={ubicacion.ubic ?? ubicacion.ultima()}
+          onFoto={alTomarFoto}
+          onCerrar={() => setCamara(false)}
+        />
+      )}
 
       {confirmar && (
         <Modal
@@ -506,7 +514,8 @@ function VisitaExtraModal({
     enabled: enLinea && !!ubic,
   });
   const guardados = useMemo(() => sitiosVisitaGuardados(), []);
-  const entrada = useRef<HTMLInputElement>(null);
+  const [camara, setCamara] = useState(false);
+  const [fotoOrigen, setFotoOrigen] = useState<FotoOrigen>('app');
   const [buscar, setBuscar] = useState('');
   const [sitioId, setSitioId] = useState('');
   const [motivo, setMotivo] = useState<MotivoVisitaExtra | ''>('');
@@ -543,6 +552,7 @@ function VisitaExtraModal({
         idCliente: nuevoIdMarca(),
         sitioId: Number(sitioId),
         foto: comprimida,
+        fotoOrigen,
         motivo,
         motivoTexto: motivo === 'otro' ? motivoTexto.trim() : undefined,
         nota: nota.trim() || undefined,
@@ -650,23 +660,22 @@ function VisitaExtraModal({
               Foto del sitio <span className="text-red-600">*</span>
             </p>
             {url && <img src={url} alt="Foto de la visita" className="mb-2 max-h-48 w-full rounded-lg object-contain" />}
-            <Button type="button" variant="secondary" icon={<Camera className="size-4" />} onClick={() => entrada.current?.click()}>
+            <Button type="button" variant="secondary" icon={<Camera className="size-4" />} onClick={() => (sitioId ? setCamara(true) : setErrores((e) => ({ ...e, sitioId: 'Elige primero el sitio: se imprime en la foto' })))}>
               {foto ? 'Repetir foto' : 'Tomar foto del sitio'}
             </Button>
             {errores.foto && <p className="mt-1 text-xs text-red-600">{errores.foto}</p>}
-            <input
-              ref={entrada}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              aria-hidden
-              tabIndex={-1}
-              onChange={(e) => {
-                setFoto(e.target.files?.[0] ?? null);
-                e.target.value = '';
-              }}
-            />
+            {camara && (
+              <CamaraRuta
+                sitio={guardados.find((x) => x.id === Number(sitioId))?.nombre ?? cercanos.data?.find((x) => x.id === Number(sitioId))?.nombre ?? 'el sitio'}
+                ubicacion={ubic ?? ultima()}
+                onFoto={(f, origen) => {
+                  setFoto(f);
+                  setFotoOrigen(origen);
+                  setCamara(false);
+                }}
+                onCerrar={() => setCamara(false)}
+              />
+            )}
           </div>
         </>
       )}

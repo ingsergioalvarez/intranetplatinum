@@ -29,6 +29,7 @@ export interface LlegadaFila {
   distanciaM: number | null;
   fotoClave: string | null;
   fotoHash: string | null;
+  fotoOrigen: string | null;
   motivo: string | null;
   motivoTexto: string | null;
   nota: string | null;
@@ -66,6 +67,7 @@ export interface NuevaLlegada {
   revision: 'pendiente' | null;
   fotoClave: string | null;
   fotoHash?: string;
+  fotoOrigen?: string;
   motivo?: string;
   motivoTexto?: string;
   nota?: string;
@@ -272,6 +274,7 @@ export class PrismaRutasRepository extends RutasRepository {
     distanciaM: number | null;
     fotoClave: string | null;
     fotoHash: string | null;
+    fotoOrigen: string | null;
     motivo: string | null;
     motivoTexto: string | null;
     nota: string | null;
@@ -300,6 +303,7 @@ export class PrismaRutasRepository extends RutasRepository {
       distanciaM: r.distanciaM,
       fotoClave: r.fotoClave,
       fotoHash: r.fotoHash,
+      fotoOrigen: r.fotoOrigen,
       motivo: r.motivo,
       motivoTexto: r.motivoTexto,
       nota: r.nota,
@@ -352,6 +356,7 @@ export class PrismaRutasRepository extends RutasRepository {
         revision: d.revision,
         fotoClave: d.fotoClave,
         fotoHash: d.fotoHash ?? null,
+        fotoOrigen: d.fotoOrigen ?? null,
         motivo: d.motivo ?? null,
         motivoTexto: d.motivoTexto ?? null,
         nota: d.nota ?? null,

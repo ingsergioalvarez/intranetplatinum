@@ -20,6 +20,8 @@ export interface LlegadaPendiente extends Pendiente {
   /** La persona confirmó que llegó aunque el GPS no lo pudo confirmar (A-160): el jefe lo revisa. */
   sinVerificar?: boolean;
   ubicacionOrigen?: 'gps' | 'ultima';
+  /** De dónde salió la foto: cámara en vivo de la app o la del celular (respaldo, A-162). */
+  fotoOrigen?: 'app' | 'sistema';
   ubicacionEn?: string;
   /** Desde cuándo el celular no hablaba con el servidor. */
   sinConexionDesde?: string;
@@ -38,7 +40,7 @@ export const useColaRuta = cola.useCola;
 
 /** Cuerpo de la llegada tal como lo recibe el servidor. */
 export function formularioDeLlegada(
-  m: Pick<LlegadaPendiente, 'idCliente' | 'sitioId' | 'lat' | 'lng' | 'precisionM' | 'foto' | 'motivo' | 'motivoTexto' | 'nota' | 'sinVerificar' | 'ubicacionOrigen' | 'ubicacionEn' | 'sinConexionDesde'> & { capturadaEn?: string },
+  m: Pick<LlegadaPendiente, 'idCliente' | 'sitioId' | 'lat' | 'lng' | 'precisionM' | 'foto' | 'motivo' | 'motivoTexto' | 'nota' | 'sinVerificar' | 'fotoOrigen' | 'ubicacionOrigen' | 'ubicacionEn' | 'sinConexionDesde'> & { capturadaEn?: string },
 ) {
   const form = new FormData();
   const campos: Record<string, string | number | undefined> = {
@@ -52,6 +54,7 @@ export function formularioDeLlegada(
     motivoTexto: m.motivoTexto,
     nota: m.nota,
     sinVerificar: m.sinVerificar ? 'true' : undefined,
+    fotoOrigen: m.fotoOrigen,
     ubicacionOrigen: m.ubicacionOrigen,
     ubicacionEn: m.ubicacionEn,
     sinConexionDesde: m.sinConexionDesde,

@@ -1855,6 +1855,8 @@ model RutaLlegada {
   fotoClave    String?  @map("foto_clave") @db.VarChar(255)
   /// Huella SHA-256 de la foto, para avisar si la misma foto se usa en otra llegada (A-161).
   fotoHash     String?  @map("foto_hash") @db.Char(64)
+  /// 'app' (cámara en vivo de la app, A-162) | 'sistema' (cámara o galería del celular, respaldo). Null: llegadas anteriores.
+  fotoOrigen   String?  @map("foto_origen") @db.VarChar(8)
   /// Solo en visitas extra.
   motivo       String?  @db.VarChar(30)
   motivoTexto  String?  @map("motivo_texto") @db.VarChar(150)

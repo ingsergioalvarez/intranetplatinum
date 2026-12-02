@@ -147,7 +147,7 @@ export const MOTIVO_RECHAZO_LLEGADA_LABEL: Record<MotivoRechazoLlegada, string> 
 };
 
 /** Advertencias automáticas (A-161): solo muestran y avisan, no bloquean a nadie. */
-export const TIPOS_ADVERTENCIA = ['imposible', 'coordenadas_repetidas', 'misma_foto', 'muchas_sin_verificar'] as const;
+export const TIPOS_ADVERTENCIA = ['imposible', 'coordenadas_repetidas', 'misma_foto', 'muchas_sin_verificar', 'foto_sin_camara'] as const;
 export type TipoAdvertencia = (typeof TIPOS_ADVERTENCIA)[number];
 
 export const TITULO_ADVERTENCIA: Record<TipoAdvertencia, string> = {
@@ -155,6 +155,7 @@ export const TITULO_ADVERTENCIA: Record<TipoAdvertencia, string> = {
   coordenadas_repetidas: 'Coordenadas repetidas',
   misma_foto: 'Misma foto',
   muchas_sin_verificar: 'Muchas sin verificar',
+  foto_sin_camara: 'Foto sin cámara de la app',
 };
 
 export interface AdvertenciaLlegada {
@@ -404,6 +405,8 @@ const sinConexion = {
   ubicacionOrigen: z.enum(['gps', 'ultima']).optional(),
   ubicacionEn: iso.optional(),
   sinConexionDesde: iso.optional(),
+  /** De dónde salió la foto: 'app' = cámara en vivo de la app (con sitio, hora y coordenadas impresos); 'sistema' = la cámara o galería del celular (respaldo, A-162). */
+  fotoOrigen: z.enum(['app', 'sistema']).optional(),
   /** Hora estimada de la marca si se hizo sin conexión (nunca en el futuro ni más de 72 h atrás; el servidor lo verifica). */
   capturadaEn: iso.optional(),
 };

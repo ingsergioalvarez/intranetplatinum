@@ -5,7 +5,7 @@
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** A-161 (advertencias automáticas de las llegadas; 2026-12-02), en local, **por subir**; migración `20261206000000_rutas_advertencias` (sin seed). A-160 ya subida y probada sin señal por el usuario. Siguiente: A-133 (cumplimiento de las rutas, solo cuenta lo verificado o aceptado); la cámara dentro de la app queda por decidir.
+**Última tarea terminada:** A-162 (cámara dentro de la app con sitio, hora y coordenadas impresos; 2026-12-02), en local, **por subir** junto con A-161; migraciones `20261206000000_rutas_advertencias` y `20261207000000_rutas_foto_origen` (sin seed). Falta probar la cámara en un celular real. Siguiente: A-133 (cumplimiento de las rutas, solo cuenta lo verificado o aceptado).
 
 **A-157 en uso:** el personal debe **entrar con internet una vez** (y crear su PIN); desde entonces entra sin internet. Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB; mejor con wifi). Falta probar con un supervisor real. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas (decisión pendiente del usuario).
 

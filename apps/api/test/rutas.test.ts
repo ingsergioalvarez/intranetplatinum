@@ -87,6 +87,7 @@ class Memoria extends RutasRepository {
       distanciaM: d.distanciaM,
       fotoClave: d.fotoClave,
       fotoHash: d.fotoHash ?? null,
+      fotoOrigen: d.fotoOrigen ?? null,
       motivo: d.motivo ?? null,
       motivoTexto: d.motivoTexto ?? null,
       nota: d.nota ?? null,
@@ -1023,6 +1024,20 @@ describe('Advertencias automáticas (A-161)', () => {
     expect(lista.body.data[0].llegada.advertencias).toMatchObject([{ tipo: 'muchas_sin_verificar' }]); // el aviso es de la persona, no de una sola llegada
     const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
     expect(panel.body.data.tarjetas.find((t: { supervisorId: number }) => t.supervisorId === 20)).toMatchObject({ sinVerificar30: 5 });
+  });
+
+  it('foto de la cámara de la app: sin advertencia; foto del sistema: advierte y se guarda el origen', async () => {
+    const app1 = await marca({ fotoOrigen: 'app' });
+    expect(app1.status).toBe(201);
+    expect(repo.llegadasLista[0]!.fotoOrigen).toBe('app');
+    expect(avisos.filter((x) => x.aviso.titulo === 'Llegada con advertencia')).toHaveLength(0);
+    despues(60);
+    await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2, fotoOrigen: 'sistema' });
+    expect(repo.llegadasLista[1]!.fotoOrigen).toBe('sistema');
+    const aviso = avisos.find((x) => x.aviso.titulo === 'Llegada con advertencia');
+    expect(aviso!.aviso.mensaje).toMatch(/no se tomó con la cámara de la app/);
+    expect((await dia()).sitios[1].llegada.advertencias).toMatchObject([{ tipo: 'foto_sin_camara' }]);
+    expect((await marca({ idCliente: UUID(3), fotoOrigen: 'otra' })).status).toBe(400);
   });
 
   it('el supervisor no ve las advertencias en Mi ruta', async () => {

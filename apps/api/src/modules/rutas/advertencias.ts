@@ -66,6 +66,9 @@ export function advertenciasDe(l: LlegadaFila, c: Contexto): AdvertenciaLlegada[
     }
   }
 
+  // 5) La foto no salió de la cámara de la app (respaldo del celular o galería).
+  if (l.fotoOrigen === 'sistema') out.push({ tipo: 'foto_sin_camara', texto: 'La foto no se tomó con la cámara de la app (el celular no la dejó abrir): puede ser una foto de la galería.' });
+
   // 4) Demasiadas sin verificar en 30 días.
   if (l.verificacion === 'sin_verificar') {
     const n = sinVerificar30(c.universo, l.usuarioId, c.desde30);
