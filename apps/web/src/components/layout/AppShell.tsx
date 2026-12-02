@@ -647,6 +647,8 @@ export function AppShell() {
     // Mi ruta de hoy (A-132): se guarda para poder marcar llegadas sin conexión.
     if (hasPermission(user, PERMISOS.RUTAS_HACER)) {
       void queryClient.prefetchQuery({ queryKey: rutasService.keys.miRuta, queryFn: rutasService.miRuta });
+      // Y la lista de sitios, para poder hacer una visita extra sin internet (A-160).
+      void queryClient.prefetchQuery({ queryKey: rutasService.keys.sitiosVisita, queryFn: rutasService.sitiosVisita });
     }
     // Una vez por persona y sesión abierta; los permisos no cambian mientras tanto.
     // eslint-disable-next-line react-hooks/exhaustive-deps

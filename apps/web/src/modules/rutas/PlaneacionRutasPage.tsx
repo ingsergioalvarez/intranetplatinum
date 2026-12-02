@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, Copy, MapPinPlus, Pencil, Shuffle, X } from 'lucide-react';
-import { MOTIVO_VISITA_EXTRA_LABEL, diaSemanaDe, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CircleX, Copy, MapPinPlus, Pencil, Shuffle, TriangleAlert, X } from 'lucide-react';
+import { MOTIVO_SIN_VERIFICAR_LABEL, MOTIVO_VISITA_EXTRA_LABEL, diaSemanaDe, type LlegadaDetalle, type LlegadaPorRevisar, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
 import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, VisorFotos, cn, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { formatFechaHora, hoyLocal } from '../../core/format/fechas';
 import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
 import { nombreDiaSemana, tituloDia } from './fechasRuta';
-import { MapaRuta, type PuntoMapa } from './MapaRuta';
+import { MapaRuta, type MarcaMapa, type PuntoMapa } from './MapaRuta';
+import { RevisarLlegadaModal } from './RevisarLlegadaModal';
 import { rutasService } from './rutas.service';
 
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -26,6 +27,26 @@ function Accion({ etiqueta, icono, onClick, disabled }: { etiqueta: string; icon
     >
       {icono}
     </button>
+  );
+}
+
+/** Lo que el jefe debe saber de una llegada sin verificar: por qué, y en qué va su revisión. */
+function EstadoDeLlegada({ ll }: { ll: LlegadaDetalle }) {
+  if (ll.verificacion === 'verificada') return null;
+  const motivo = ll.motivoSinVerificar ? MOTIVO_SIN_VERIFICAR_LABEL[ll.motivoSinVerificar] : 'Sin verificar';
+  const distancia = ll.distanciaM !== null ? ` (a ${ll.distanciaM} m)` : '';
+  return (
+    <p className="text-xs text-amber-800">
+      Sin verificar: {motivo}
+      {distancia} ·{' '}
+      {ll.revision === 'pendiente' ? (
+        <span className="font-semibold">por revisar</span>
+      ) : ll.revision === 'aceptada' ? (
+        <span className="text-green-700">aceptada{ll.revisadaPor ? ` por ${ll.revisadaPor}` : ''}</span>
+      ) : (
+        <span className="text-red-700">rechazada: {ll.revisionMotivo}</span>
+      )}
+    </p>
   );
 }
 
@@ -49,6 +70,7 @@ export function PlaneacionRutasPage() {
   const [copiando, setCopiando] = useState(false);
   const [pasando, setPasando] = useState(false);
   const [verFoto, setVerFoto] = useState<string | null>(null);
+  const [revisando, setRevisando] = useState<LlegadaPorRevisar | null>(null);
 
   const personas = useQuery({ queryKey: rutasService.keys.personas, queryFn: rutasService.personas });
 
@@ -67,6 +89,8 @@ export function PlaneacionRutasPage() {
     refetchInterval: 60_000,
   });
   const persona = personas.data?.find((p) => p.id === supervisorId);
+  const porRevisar = useQuery({ queryKey: rutasService.keys.porRevisar, queryFn: rutasService.porRevisar, refetchInterval: 60_000 });
+  const paraRevisar = (llegadaId: number) => porRevisar.data?.find((x) => x.llegada.id === llegadaId) ?? null;
 
   const alCambiar = (nuevo: PlanSemana) => {
     qc.setQueryData(rutasService.keys.plan(nuevo.supervisorId), nuevo);
@@ -114,12 +138,30 @@ export function PlaneacionRutasPage() {
         id: s.sitioId,
         lat: s.lat,
         lng: s.lng,
-        titulo: `${s.nombre} · ${s.cliente}${s.visitado ? ' (visitado)' : ''}`,
-        visitado: s.visitado,
+        titulo: `${s.nombre} · ${s.cliente}${s.llegada?.revision === 'pendiente' ? ' (por revisar)' : s.visitado ? ' (visitado)' : ''}`,
+        estado: s.llegada?.revision === 'pendiente' ? ('por_revisar' as const) : s.visitado ? ('visitado' as const) : ('pendiente' as const),
       }));
     }
     return plan.data.dias[diaElegido - 1]!.map((s) => ({ id: s.sitioId, lat: s.lat, lng: s.lng, titulo: `${s.nombre} · ${s.cliente}` }));
   }, [plan.data, mapaSemana, diaElegido, diaHoy, delDiaDeHoy.data]);
+
+  // Dónde marcaron realmente las llegadas sin verificar de hoy (A-160).
+  const marcas = useMemo<MarcaMapa[]>(() => {
+    if (mapaSemana || diaElegido !== diaHoy || !delDiaDeHoy.data) return [];
+    return delDiaDeHoy.data.sitios.flatMap((s) => {
+      const ll = s.llegada;
+      if (!ll || ll.verificacion !== 'sin_verificar' || ll.revision === 'rechazada' || ll.lat === null || ll.lng === null) return [];
+      return [
+        {
+          lat: ll.lat,
+          lng: ll.lng,
+          precisionM: ll.precisionM,
+          titulo: `${s.nombre}: marcó aquí${ll.distanciaM !== null ? `, a ${ll.distanciaM} m del sitio` : ''}, ${formatFechaHora(ll.llegadaEn)}`,
+          hacia: s.lat !== null && s.lng !== null ? { lat: s.lat, lng: s.lng } : undefined,
+        },
+      ];
+    });
+  }, [mapaSemana, diaElegido, diaHoy, delDiaDeHoy.data]);
 
   if (personas.isPending) {
     return (
@@ -131,7 +173,8 @@ export function PlaneacionRutasPage() {
   if (personas.isError) return <EmptyState title="No se pudo cargar" description="Revisa tu conexión e intenta de nuevo." />;
 
   const hoyTotal = delDiaDeHoy.data?.sitios.length ?? 0;
-  const hoyHechos = delDiaDeHoy.data?.sitios.filter((s) => s.visitado).length ?? 0;
+  const hoyHechos = delDiaDeHoy.data?.sitios.filter((s) => s.llegada && s.llegada.revision !== 'rechazada' && (s.llegada.verificacion === 'verificada' || s.llegada.revision === 'aceptada')).length ?? 0;
+  const hoyPorRevisar = delDiaDeHoy.data?.sitios.filter((s) => s.llegada?.revision === 'pendiente').length ?? 0;
   const totalSemana = plan.data?.dias.reduce((a, d) => a + d.length, 0) ?? 0;
 
   return (
@@ -175,6 +218,7 @@ export function PlaneacionRutasPage() {
                           {hoyHechos} de {hoyTotal}
                         </span>{' '}
                         {hoyTotal === 1 ? 'sitio' : 'sitios'}
+                        {hoyPorRevisar > 0 && <span className="ml-2 text-xs font-semibold text-amber-700">· {hoyPorRevisar} por revisar</span>}
                       </>
                     )
                   ) : (
@@ -296,56 +340,81 @@ export function PlaneacionRutasPage() {
                   <p className="p-6 text-center text-sm text-slate-500">Todavía no tiene sitios. Usa «Agregar sitio» en cualquier día.</p>
                 ) : (
                   <ErrorDelMapa className="h-[320px] lg:h-[420px]">
-                    <MapaRuta puntos={puntos} className="h-[320px] w-full lg:h-[420px]" />
+                    <MapaRuta puntos={puntos} marcas={marcas} className="h-[320px] w-full lg:h-[420px]" />
                   </ErrorDelMapa>
                 )}
                 <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
                   {mapaSemana ? 'Todos los sitios de la semana; al pasar el cursor ves en qué días va.' : `Sitios del ${nombreDiaSemana(diaElegido).toLowerCase()}.`}{' '}
-                  <span className="font-medium text-green-700">Verde</span>: ya visitado con evidencia. <span className="font-medium text-blue-700">Azul</span>: pendiente.
+                  <span className="font-medium text-green-700">Verde</span>: ya visitado con evidencia. <span className="font-medium text-amber-700">Ámbar</span>: llegada sin verificar (el círculo es dónde marcó). <span className="font-medium text-blue-700">Azul</span>: pendiente.
                 </p>
               </Card>
 
-              {delDiaDeHoy.data && (delDiaDeHoy.data.sitios.some((s) => s.visitado) || delDiaDeHoy.data.extras.length > 0) && (
+              {delDiaDeHoy.data && (delDiaDeHoy.data.sitios.some((s) => s.llegada) || delDiaDeHoy.data.extras.length > 0) && (
                 <Card className="mt-4 p-4">
                   <h2 className="mb-2 text-base font-semibold text-slate-900">Lo que lleva hoy</h2>
                   <ul className="grid grid-cols-1 divide-y divide-slate-100">
                     {delDiaDeHoy.data.sitios
-                      .filter((s) => s.visitado)
-                      .map((s) => (
-                        <li key={s.sitioId} className="flex items-center gap-3 py-2">
-                          <CircleCheck className="size-5 shrink-0 text-green-600" aria-label="Visitado" />
+                      .filter((s) => s.llegada)
+                      .map((s) => {
+                        const ll = s.llegada!;
+                        const item = ll.revision === 'pendiente' ? paraRevisar(ll.id) : null;
+                        return (
+                          <li key={s.sitioId} className="flex items-center gap-3 py-2">
+                            {ll.revision === 'rechazada' ? (
+                              <CircleX className="size-5 shrink-0 text-red-600" aria-label="Rechazada" />
+                            ) : ll.revision === 'pendiente' ? (
+                              <TriangleAlert className="size-5 shrink-0 text-amber-600" aria-label="Por revisar" />
+                            ) : (
+                              <CircleCheck className="size-5 shrink-0 text-green-600" aria-label="Visitado" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-slate-900">{s.nombre}</p>
+                              <p className="truncate text-xs text-slate-500">
+                                {s.cliente} · llegó {formatFechaHora(ll.llegadaEn)}
+                              </p>
+                              <EstadoDeLlegada ll={ll} />
+                            </div>
+                            {item && (
+                              <Button size="sm" variant="secondary" onClick={() => setRevisando(item)}>
+                                Revisar
+                              </Button>
+                            )}
+                            {s.foto && (
+                              <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de ${s.nombre}`} onClick={() => setVerFoto(s.foto)}>
+                                <img src={s.foto} alt="" className="size-12 object-cover" />
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    {delDiaDeHoy.data.extras.map((x) => {
+                      const item = x.llegada.revision === 'pendiente' ? paraRevisar(x.llegada.id) : null;
+                      return (
+                        <li key={`e${x.id}`} className="flex items-center gap-3 py-2">
+                          <MapPinPlus className="size-5 shrink-0 text-amber-600" aria-label="Visita extra" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-slate-900">{s.nombre}</p>
-                            <p className="truncate text-xs text-slate-500">
-                              {s.cliente} · llegó {formatFechaHora(s.llegadaEn)}
+                            <p className="truncate text-sm font-medium text-slate-900">
+                              {x.sitio} <span className="text-xs font-normal text-amber-700">visita extra</span>
                             </p>
+                            <p className="truncate text-xs text-slate-500">
+                              {x.motivo === 'otro' ? (x.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[x.motivo]}
+                              {x.nota ? ` · ${x.nota}` : ''} · {formatFechaHora(x.registradaEn)}
+                            </p>
+                            <EstadoDeLlegada ll={x.llegada} />
                           </div>
-                          {s.foto && (
-                            <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de ${s.nombre}`} onClick={() => setVerFoto(s.foto)}>
-                              <img src={s.foto} alt="" className="size-12 object-cover" />
+                          {item && (
+                            <Button size="sm" variant="secondary" onClick={() => setRevisando(item)}>
+                              Revisar
+                            </Button>
+                          )}
+                          {x.foto && (
+                            <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de la visita a ${x.sitio}`} onClick={() => setVerFoto(x.foto)}>
+                              <img src={x.foto} alt="" className="size-12 object-cover" />
                             </button>
                           )}
                         </li>
-                      ))}
-                    {delDiaDeHoy.data.extras.map((x) => (
-                      <li key={`e${x.id}`} className="flex items-center gap-3 py-2">
-                        <MapPinPlus className="size-5 shrink-0 text-amber-600" aria-label="Visita extra" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-slate-900">
-                            {x.sitio} <span className="text-xs font-normal text-amber-700">visita extra</span>
-                          </p>
-                          <p className="truncate text-xs text-slate-500">
-                            {x.motivo === 'otro' ? (x.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[x.motivo]}
-                            {x.nota ? ` · ${x.nota}` : ''} · {formatFechaHora(x.registradaEn)}
-                          </p>
-                        </div>
-                        {x.foto && (
-                          <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de la visita a ${x.sitio}`} onClick={() => setVerFoto(x.foto)}>
-                            <img src={x.foto} alt="" className="size-12 object-cover" />
-                          </button>
-                        )}
-                      </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 </Card>
               )}
@@ -353,6 +422,8 @@ export function PlaneacionRutasPage() {
           )}
         </>
       )}
+
+      {revisando && <RevisarLlegadaModal item={revisando} onClose={() => setRevisando(null)} />}
 
       <VisorFotos fotos={verFoto ? [{ url: verFoto }] : []} indice={verFoto ? 0 : null} onClose={() => setVerFoto(null)} />
 

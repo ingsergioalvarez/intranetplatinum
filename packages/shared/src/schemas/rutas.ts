@@ -118,6 +118,77 @@ export interface PlanSemana {
   dias: SitioPlan[][];
 }
 
+
+/** Por qué una llegada quedó sin verificar. */
+export const MOTIVOS_SIN_VERIFICAR = ['fuera_de_radio', 'sin_ubicacion', 'gps_impreciso', 'sitio_sin_ubicacion', 'ubicacion_antigua'] as const;
+export type MotivoSinVerificar = (typeof MOTIVOS_SIN_VERIFICAR)[number];
+
+export const MOTIVO_SIN_VERIFICAR_LABEL: Record<MotivoSinVerificar, string> = {
+  fuera_de_radio: 'Estaba fuera del radio del sitio',
+  sin_ubicacion: 'No había ubicación',
+  gps_impreciso: 'El GPS era impreciso',
+  sitio_sin_ubicacion: 'El sitio no tiene ubicación registrada',
+  ubicacion_antigua: 'La ubicación era la última conocida, no una lectura al marcar',
+};
+
+export type Verificacion = 'verificada' | 'sin_verificar';
+/** La revisión del jefe de una llegada sin verificar. */
+export type RevisionLlegada = 'pendiente' | 'aceptada' | 'rechazada';
+
+/** Por qué el jefe rechaza una llegada. */
+export const MOTIVOS_RECHAZO_LLEGADA = ['no_estaba_en_el_sitio', 'foto_no_corresponde', 'sin_evidencia', 'otro'] as const;
+export type MotivoRechazoLlegada = (typeof MOTIVOS_RECHAZO_LLEGADA)[number];
+
+export const MOTIVO_RECHAZO_LLEGADA_LABEL: Record<MotivoRechazoLlegada, string> = {
+  no_estaba_en_el_sitio: 'No estaba en el sitio',
+  foto_no_corresponde: 'La foto no corresponde al sitio',
+  sin_evidencia: 'No hay evidencia suficiente',
+  otro: 'Otro',
+};
+
+/** Una llegada (o visita extra) con lo que sabe el jefe: dónde marcó, cómo y qué se decidió. */
+export interface LlegadaDetalle {
+  id: number;
+  sitioId: number;
+  /** Cuándo marcó (ISO). */
+  llegadaEn: string;
+  /** Foto del sitio (URL firmada). */
+  foto: string | null;
+  verificacion: Verificacion;
+  motivoSinVerificar: MotivoSinVerificar | null;
+  /** Distancia al sitio al marcar, en metros (null si no había ubicación). */
+  distanciaM: number | null;
+  /** Dónde marcó realmente. */
+  lat: number | null;
+  lng: number | null;
+  precisionM: number | null;
+  /** 'gps' = lectura al momento de marcar; 'ultima' = la última conocida (con su hora en `ubicacionEn`). */
+  ubicacionOrigen: 'gps' | 'ultima' | null;
+  ubicacionEn: string | null;
+  /** Desde cuándo no hablaba con el servidor (si marcó sin conexión). */
+  sinConexionDesde: string | null;
+  revision: RevisionLlegada | null;
+  revisadaPor: string | null;
+  revisadaEn: string | null;
+  /** Motivo del rechazo, ya en texto. */
+  revisionMotivo: string | null;
+}
+
+/** Una llegada que espera la decisión del jefe, con quién es y de qué sitio. */
+export interface LlegadaPorRevisar {
+  llegada: LlegadaDetalle;
+  fecha: string;
+  supervisorId: number;
+  persona: string;
+  sitio: string;
+  cliente: string;
+  sitioLat: number | null;
+  sitioLng: number | null;
+  radioM: number;
+  /** Visita extra (no era de su ruta). */
+  extra: boolean;
+}
+
 export interface SitioDelDiaDetalle extends SitioDelDia {
   nombre: string;
   cliente: string;
@@ -129,6 +200,8 @@ export interface SitioDelDiaDetalle extends SitioDelDia {
   llegadaEn: string | null;
   /** Foto de la llegada (URL firmada). */
   foto: string | null;
+  /** Cómo y desde dónde marcó, y la decisión del jefe si no estaba verificada. */
+  llegada: LlegadaDetalle | null;
 }
 
 export interface DiaDeRuta {
@@ -156,7 +229,10 @@ export interface TarjetaRuta {
   nombre: string;
   rol: string;
   total: number;
+  /** Llegadas que cuentan: verificadas o aceptadas por el jefe. */
   visitados: number;
+  /** Llegadas sin verificar que esperan la decisión del jefe. */
+  porRevisar: number;
   /** Último sitio donde marcó llegada (nombre), si hay. */
   ultimo: string | null;
 }
@@ -245,6 +321,12 @@ export interface SitioMiRuta {
   llegadaEn: string | null;
   /** Foto de la llegada (URL firmada). */
   foto: string | null;
+  /** La llegada quedó sin verificar (marcada sin conexión sin poder confirmar la ubicación). */
+  sinVerificar: boolean;
+  /** Decisión del jefe sobre una llegada sin verificar. */
+  revision: RevisionLlegada | null;
+  /** Si el jefe la rechazó, el motivo (y se puede volver a marcar). */
+  rechazo: string | null;
 }
 
 /** Una visita extra: un sitio que no le tocaba hoy. */
@@ -258,6 +340,8 @@ export interface VisitaExtraDetalle {
   nota: string | null;
   registradaEn: string;
   foto: string | null;
+  /** Cómo y desde dónde la hizo, y la decisión del jefe si no estaba verificada. */
+  llegada: LlegadaDetalle;
   /** Quién la hizo (solo en la ruta de otra persona que ve el jefe). */
   persona?: string;
 }
@@ -279,21 +363,44 @@ export interface SitioCercano {
 }
 
 const idCliente = z.uuid('Identificador inválido');
-const coordenadas = {
-  lat: z.coerce.number().min(-90).max(90),
-  lng: z.coerce.number().min(-180).max(180),
-  precisionM: z.coerce.number().min(0).max(1_000_000),
+const iso = z.iso.datetime({ offset: true });
+/** La ubicación es opcional solo en lo hecho sin conexión: ahí puede no haber GPS. */
+const ubicacion = {
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
+  precisionM: z.coerce.number().min(0).max(1_000_000).optional(),
 };
-/** Hora estimada de la llegada si se marcó sin conexión (nunca en el futuro ni más de 72 h atrás; el servidor lo verifica). */
-const capturadaEn = z.iso.datetime({ offset: true }).optional();
+/**
+ * Lo que dice el celular de una marca hecha sin conexión (A-160): que la persona confirmó que llegó aunque el GPS no lo pudo
+ * confirmar, de dónde salió la ubicación y desde cuándo no hablaba con el servidor.
+ */
+const sinConexion = {
+  /** La persona confirmó que llegó sin que el GPS lo verificara (solo sin conexión). */
+  sinVerificar: z.stringbool().optional(),
+  ubicacionOrigen: z.enum(['gps', 'ultima']).optional(),
+  ubicacionEn: iso.optional(),
+  sinConexionDesde: iso.optional(),
+  /** Hora estimada de la marca si se hizo sin conexión (nunca en el futuro ni más de 72 h atrás; el servidor lo verifica). */
+  capturadaEn: iso.optional(),
+};
+
+function revisarUbicacion(v: { lat?: number; lng?: number; precisionM?: number; sinVerificar?: boolean; capturadaEn?: string }, ctx: z.RefinementCtx) {
+  if ((v.lat === undefined) !== (v.lng === undefined)) ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Faltan las dos coordenadas' });
+  if (!v.sinVerificar && (v.lat === undefined || v.lng === undefined || v.precisionM === undefined)) {
+    ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Falta tu ubicación' });
+  }
+  if (v.sinVerificar && !v.capturadaEn) ctx.addIssue({ code: 'custom', path: ['capturadaEn'], message: 'Falta la hora de la marca' });
+}
 
 /** Marcar la llegada a un sitio de la ruta de hoy: llega como multipart con `foto`, por eso los números se convierten. */
-export const llegadaCreateSchema = z.object({
-  idCliente,
-  sitioId: z.coerce.number().int().positive(),
-  ...coordenadas,
-  capturadaEn,
-});
+export const llegadaCreateSchema = z
+  .object({
+    idCliente,
+    sitioId: z.coerce.number().int().positive(),
+    ...ubicacion,
+    ...sinConexion,
+  })
+  .superRefine(revisarUbicacion);
 export type LlegadaCreateData = z.output<typeof llegadaCreateSchema>;
 
 /** Visita extra: un sitio donde está y no le tocaba hoy. Motivo de la lista; «otro» pide el texto. */
@@ -301,7 +408,8 @@ export const visitaExtraCreateSchema = z
   .object({
     idCliente,
     sitioId: z.coerce.number().int().positive(),
-    ...coordenadas,
+    ...ubicacion,
+    ...sinConexion,
     motivo: z.enum(MOTIVOS_VISITA_EXTRA, 'Elige el motivo'),
     motivoTexto: z
       .string()
@@ -315,12 +423,36 @@ export const visitaExtraCreateSchema = z
       .max(200, 'Máximo 200 caracteres')
       .optional()
       .transform((v) => v || undefined),
-    capturadaEn,
   })
   .superRefine((v, ctx) => {
+    revisarUbicacion(v, ctx);
     if (v.motivo === 'otro' && (v.motivoTexto?.length ?? 0) < 3) ctx.addIssue({ code: 'custom', path: ['motivoTexto'], message: 'Escribe el motivo' });
   });
 export type VisitaExtraCreateData = z.output<typeof visitaExtraCreateSchema>;
+
+/** El jefe acepta o rechaza una llegada sin verificar. Rechazar pide el motivo (y «otro», el texto). */
+export const revisarLlegadaSchema = z
+  .object({
+    decision: z.enum(['aceptar', 'rechazar'], 'Elige aceptar o rechazar'),
+    motivo: z.enum(MOTIVOS_RECHAZO_LLEGADA).optional(),
+    motivoTexto: z
+      .string()
+      .trim()
+      .max(200, 'Máximo 200 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+  })
+  .superRefine((v, ctx) => {
+    if (v.decision !== 'rechazar') return;
+    if (!v.motivo) ctx.addIssue({ code: 'custom', path: ['motivo'], message: 'Elige el motivo' });
+    else if (v.motivo === 'otro' && (v.motivoTexto?.length ?? 0) < 3) ctx.addIssue({ code: 'custom', path: ['motivoTexto'], message: 'Escribe el motivo' });
+  });
+export type RevisarLlegadaData = z.output<typeof revisarLlegadaSchema>;
+/** Lo que manda la pantalla (sin los campos que el esquema completa). */
+export type RevisarLlegadaInput = z.input<typeof revisarLlegadaSchema>;
+
+/** Sitio de la lista que el celular guarda para la visita extra sin internet. */
+export type SitioVisita = Pick<SitioRuta, 'id' | 'nombre' | 'cliente' | 'lat' | 'lng' | 'radioM'>;
 
 export const cercanosQuerySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
 export type CercanosQuery = z.output<typeof cercanosQuerySchema>;

@@ -2,18 +2,50 @@ import type {
   CopiarPlanData,
   DiaDeRuta,
   FilaSemana,
+  LlegadaDetalle,
+  LlegadaPorRevisar,
   MiRuta,
   PanelRutas,
   PasarDiaData,
   PersonaRuta,
   PlanSemana,
   PlanSitioData,
+  RevisarLlegadaInput,
   SitioCercano,
   SitioRuta,
+  SitioVisita,
 } from '@platinum/shared';
 import { ApiError, api } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 import { hoyLocal } from '../../core/format/fechas';
+
+const CLAVE_SITIOS = 'offline.sitiosVisita';
+
+/** Los sitios guardados en el celular para poder hacer una visita extra sin internet (A-160). */
+export function sitiosVisitaGuardados(): SitioVisita[] {
+  try {
+    return JSON.parse(localStorage.getItem(CLAVE_SITIOS) ?? '[]') as SitioVisita[];
+  } catch {
+    return [];
+  }
+}
+
+/** La lista de sitios; se guarda cada vez que se pide con señal y, sin señal, se usa la guardada. */
+async function sitiosVisitaConRespaldo() {
+  try {
+    const sitios = await api.get<SitioVisita[]>('/rutas/sitios-visita');
+    try {
+      localStorage.setItem(CLAVE_SITIOS, JSON.stringify(sitios));
+    } catch {
+      // Sin almacenamiento: la visita extra sin internet no estará disponible.
+    }
+    return sitios;
+  } catch (err) {
+    const guardados = sitiosVisitaGuardados();
+    if (err instanceof ApiError && err.code === 'NETWORK_ERROR' && guardados.length > 0) return guardados;
+    throw err;
+  }
+}
 
 const claveMiRuta = () => `offline.miRuta.${useAuthStore.getState().user?.id ?? 0}`;
 
@@ -54,6 +86,8 @@ export const rutasService = {
     panel: (fecha: string) => ['rutas', 'panel', fecha] as const,
     semana: ['rutas', 'semana'] as const,
     miRuta: ['rutas', 'mi-ruta'] as const,
+    sitiosVisita: ['rutas', 'sitios-visita'] as const,
+    porRevisar: ['rutas', 'por-revisar'] as const,
   },
   personas: () => api.get<PersonaRuta[]>('/rutas/personas'),
   sitios: () => api.get<SitioRuta[]>('/rutas/sitios'),
@@ -67,6 +101,12 @@ export const rutasService = {
   semana: () => api.get<FilaSemana[]>('/rutas/semana'),
   /** Mi ruta de hoy (A-132). */
   miRuta: miRutaConRespaldo,
+  /** Sitios guardados para la visita extra sin internet (A-160). */
+  sitiosVisita: sitiosVisitaConRespaldo,
+  /** Llegadas sin verificar que esperan la decisión del jefe. */
+  porRevisar: () => api.get<LlegadaPorRevisar[]>('/rutas/por-revisar'),
+  /** El jefe acepta o rechaza una llegada sin verificar. */
+  revisar: (id: number, data: RevisarLlegadaInput) => api.post<LlegadaDetalle>(`/rutas/llegadas/${id}/revision`, data),
   cercanos: (lat: number, lng: number) => api.get<SitioCercano[]>('/rutas/cercanos', { query: { lat, lng } }),
   /** Marcar la llegada a un sitio de mi ruta: multipart con `foto`. */
   llegada: (form: FormData) => api.upload<MiRuta>('/rutas/llegadas', form),

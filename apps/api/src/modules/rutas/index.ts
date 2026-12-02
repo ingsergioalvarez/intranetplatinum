@@ -12,6 +12,7 @@ import {
   pasarDiaSchema,
   planQuerySchema,
   planSitioSchema,
+  revisarLlegadaSchema,
   visitaExtraCreateSchema,
   type CercanosQuery,
   type CopiarPlanData,
@@ -23,6 +24,7 @@ import {
   type PanelQuery,
   type PasarDiaData,
   type PlanSitioData,
+  type RevisarLlegadaData,
   type VisitaExtraCreateData,
 } from '@platinum/shared';
 import {
@@ -80,6 +82,13 @@ class RutasController extends BaseController {
   // Mi ruta y marcar llegada (A-132): quien recorre sitios.
   miRuta = async (req: Request, res: Response) => this.ok(res, await this.service.miRuta(this.currentUser(req).id));
 
+  sitiosVisita = async (_req: Request, res: Response) => this.ok(res, await this.service.sitiosVisita());
+
+  porRevisar = async (_req: Request, res: Response) => this.ok(res, await this.service.porRevisar());
+
+  revisarLlegada = async (req: Request, res: Response) =>
+    this.ok(res, await this.service.revisarLlegada(this.params<IdParam>(req).id, this.body<RevisarLlegadaData>(req), this.accionCtx(req)));
+
   cercanos = async (req: Request, res: Response) => {
     const q = this.query<CercanosQuery>(req);
     return this.ok(res, await this.service.cercanos(q.lat, q.lng));
@@ -127,6 +136,7 @@ export function createRutasModule({
   // Quien recorre sitios (A-132).
   router.get('/mi-ruta', hacer, c.miRuta);
   router.get('/cercanos', hacer, validate({ query: cercanosQuerySchema }), c.cercanos);
+  router.get('/sitios-visita', hacer, c.sitiosVisita);
   router.post('/llegadas', hacer, foto, validate({ body: llegadaCreateSchema }), c.marcarLlegada);
   router.post('/visitas-extra', hacer, foto, validate({ body: visitaExtraCreateSchema }), c.visitaExtra);
   // Quien planea (A-131).
@@ -134,6 +144,8 @@ export function createRutasModule({
   router.get('/personas', c.personas);
   router.get('/sitios', c.sitios);
   router.get('/semana', c.semana);
+  router.get('/por-revisar', c.porRevisar);
+  router.post('/llegadas/:id/revision', validate({ params: idParamSchema, body: revisarLlegadaSchema }), c.revisarLlegada);
   router.get('/panel', validate({ query: panelQuerySchema }), c.panel);
   router.get('/dia', validate({ query: diaQuerySchema }), c.dia);
   router.get('/plan', validate({ query: planQuerySchema }), c.plan);

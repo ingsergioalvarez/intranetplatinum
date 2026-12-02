@@ -719,11 +719,12 @@ Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **
 - Si un sitio dice **"Cubres a …"**, ese día lo cubres en lugar de esa persona y también lo marcas tú.
 - Si dice **«Ubicación poco precisa»** o no encuentra tu ubicación, toca **"Reintentar ubicación"** o sal a un lugar más despejado, y revisa que el GPS esté prendido.
 - **Sin internet** también puedes marcar: la llegada queda guardada en tu celular («por enviar») y se manda sola cuando vuelva la señal. Abre «Mi ruta» una vez con internet cada día para que el celular guarde tus sitios.
+- **Sin internet y el GPS no te ubica:** el botón dice **"Llegué (sin verificar)"**. Al tocarlo te pregunta **«¿Ya llegaste?»**; con «Sí, ya llegué» tomas la foto (obligatoria) y se guarda la ubicación que haya. Cuando vuelva la señal, **el jefe ve dónde marcaste** y la **acepta o la rechaza**; hasta entonces dice «Pendiente de revisión del jefe». Si la rechaza, te llega un aviso con el motivo y **vuelves a marcarla** desde el sitio. Úsalo solo cuando de verdad llegaste: el jefe ve el mapa, la hora y desde cuándo no tenías señal.
 - Junto a «Llegué» está **"Cómo llegar"**: abre **Google Maps** con la ruta desde donde estás hasta el sitio.
 - Te llega un aviso en la campanita cuando **te asignan una ruta**, **te agregan o te quitan un sitio**, o cuando **te toca cubrir un día** de otra persona. Si te hacen varios cambios seguidos, te llegan juntos en un solo aviso.
 - Al terminar tu ruta te llega un aviso: **«Ruta completa»**.
 
-**Visita extra.** Si estás en un sitio que **no te tocaba hoy**, toca **"Visita extra"**: elige el sitio donde estás, el **motivo** (si es «Otro», escríbelo), una nota si quieres y toma la **foto**. No cuenta para tu avance y **les avisa a los administradores**. La visita extra necesita internet.
+**Visita extra.** Si estás en un sitio que **no te tocaba hoy**, toca **"Visita extra"**: elige el sitio donde estás, el **motivo** (si es «Otro», escríbelo), una nota si quieres y toma la **foto**. No cuenta para tu avance y **les avisa a los administradores**. **Sin internet** también funciona: eliges el sitio de la **lista guardada en tu celular** (con buscador), pones motivo y foto, y se envía sola al volver la señal; el jefe la revisa igual que una llegada sin verificar. Para que la lista esté en tu celular, abre la app una vez con internet.
 
 ## 24. Qué no puedes hacer y a quién pedirlo
 

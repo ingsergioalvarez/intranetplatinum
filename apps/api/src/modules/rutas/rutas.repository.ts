@@ -31,6 +31,19 @@ export interface LlegadaFila {
   motivo: string | null;
   motivoTexto: string | null;
   nota: string | null;
+  lat: number | null;
+  lng: number | null;
+  precisionM: number | null;
+  verificacion: 'verificada' | 'sin_verificar';
+  motivoSinVerificar: string | null;
+  ubicacionOrigen: string | null;
+  ubicacionEn: Date | null;
+  sinConexionDesde: Date | null;
+  revision: string | null;
+  revisadaPorId: number | null;
+  revisadaEn: Date | null;
+  revisionMotivo: string | null;
+  revisionTexto: string | null;
 }
 
 export interface NuevaLlegada {
@@ -39,10 +52,17 @@ export interface NuevaLlegada {
   sitioId: number;
   fecha: string;
   tipo: 'ruta' | 'extra';
-  lat: number;
-  lng: number;
-  precisionM: number;
+  lat?: number;
+  lng?: number;
+  precisionM?: number;
   distanciaM: number | null;
+  verificacion: 'verificada' | 'sin_verificar';
+  motivoSinVerificar?: string;
+  ubicacionOrigen?: string;
+  ubicacionEn?: Date;
+  sinConexionDesde?: Date;
+  /** 'pendiente' si quedó sin verificar; null si estaba verificada. */
+  revision: 'pendiente' | null;
   fotoClave: string | null;
   motivo?: string;
   motivoTexto?: string;
@@ -79,6 +99,11 @@ export abstract class RutasRepository {
   abstract crearLlegada(data: NuevaLlegada): Promise<LlegadaFila>;
   /** Nombres de personas (para decir a quién cubre alguien, o quién hizo una visita extra). */
   abstract nombres(ids: number[]): Promise<Map<number, string>>;
+  abstract llegadaPorId(id: number): Promise<LlegadaFila | null>;
+  /** Las llegadas sin verificar que esperan la decisión del jefe, de cualquier día. */
+  abstract llegadasPorRevisar(): Promise<LlegadaFila[]>;
+  /** El jefe acepta o rechaza una llegada sin verificar. */
+  abstract revisarLlegada(id: number, datos: { revision: 'aceptada' | 'rechazada'; porId: number | null; en: Date; motivo?: string; texto?: string }): Promise<void>;
 }
 
 type FilaPlan = { id: number; supervisorId: number; diaSemana: number; sitioId: number; orden: number; nota: string | null };
@@ -245,6 +270,19 @@ export class PrismaRutasRepository extends RutasRepository {
     motivo: string | null;
     motivoTexto: string | null;
     nota: string | null;
+    lat: unknown;
+    lng: unknown;
+    precisionM: number | null;
+    verificacion: string;
+    motivoSinVerificar: string | null;
+    ubicacionOrigen: string | null;
+    ubicacionEn: Date | null;
+    sinConexionDesde: Date | null;
+    revision: string | null;
+    revisadaPorId: number | null;
+    revisadaEn: Date | null;
+    revisionMotivo: string | null;
+    revisionTexto: string | null;
   }): LlegadaFila {
     return {
       id: r.id,
@@ -259,6 +297,19 @@ export class PrismaRutasRepository extends RutasRepository {
       motivo: r.motivo,
       motivoTexto: r.motivoTexto,
       nota: r.nota,
+      lat: r.lat === null || r.lat === undefined ? null : Number(r.lat),
+      lng: r.lng === null || r.lng === undefined ? null : Number(r.lng),
+      precisionM: r.precisionM,
+      verificacion: r.verificacion === 'sin_verificar' ? 'sin_verificar' : 'verificada',
+      motivoSinVerificar: r.motivoSinVerificar,
+      ubicacionOrigen: r.ubicacionOrigen,
+      ubicacionEn: r.ubicacionEn,
+      sinConexionDesde: r.sinConexionDesde,
+      revision: r.revision,
+      revisadaPorId: r.revisadaPorId,
+      revisadaEn: r.revisadaEn,
+      revisionMotivo: r.revisionMotivo,
+      revisionTexto: r.revisionTexto,
     };
   }
 
@@ -283,10 +334,16 @@ export class PrismaRutasRepository extends RutasRepository {
         sitioId: d.sitioId,
         fecha: fechaADate(d.fecha),
         tipo: d.tipo,
-        lat: d.lat,
-        lng: d.lng,
-        precisionM: Math.round(d.precisionM),
+        lat: d.lat ?? null,
+        lng: d.lng ?? null,
+        precisionM: d.precisionM === undefined ? null : Math.round(d.precisionM),
         distanciaM: d.distanciaM,
+        verificacion: d.verificacion,
+        motivoSinVerificar: d.motivoSinVerificar ?? null,
+        ubicacionOrigen: d.ubicacionOrigen ?? null,
+        ubicacionEn: d.ubicacionEn ?? null,
+        sinConexionDesde: d.sinConexionDesde ?? null,
+        revision: d.revision,
         fotoClave: d.fotoClave,
         motivo: d.motivo ?? null,
         motivoTexto: d.motivoTexto ?? null,
@@ -297,6 +354,23 @@ export class PrismaRutasRepository extends RutasRepository {
       },
     });
     return PrismaRutasRepository.aLlegada(r);
+  }
+
+  async llegadaPorId(id: number) {
+    const r = await getPrisma().rutaLlegada.findUnique({ where: { id } });
+    return r ? PrismaRutasRepository.aLlegada(r) : null;
+  }
+
+  async llegadasPorRevisar() {
+    const filas = await getPrisma().rutaLlegada.findMany({ where: { revision: 'pendiente' }, orderBy: [{ registradaEn: 'asc' }, { id: 'asc' }] });
+    return filas.map(PrismaRutasRepository.aLlegada);
+  }
+
+  async revisarLlegada(id: number, datos: { revision: 'aceptada' | 'rechazada'; porId: number | null; en: Date; motivo?: string; texto?: string }) {
+    await getPrisma().rutaLlegada.update({
+      where: { id },
+      data: { revision: datos.revision, revisadaPorId: datos.porId, revisadaEn: datos.en, revisionMotivo: datos.motivo ?? null, revisionTexto: datos.texto ?? null },
+    });
   }
 
   async nombres(ids: number[]) {

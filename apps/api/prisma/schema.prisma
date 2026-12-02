@@ -133,6 +133,7 @@ model Usuario {
   sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
   rutaSitios             RutaSitio[]                 @relation("RutaSitiosDe")
   rutaLlegadas           RutaLlegada[]               @relation("RutaLlegadasDe")
+  rutaLlegadasRevisadas  RutaLlegada[]               @relation("RutaLlegadasRevisadas")
   rutaAjustes            RutaAjuste[]                @relation("RutaAjustesDe")
   /// Zonas donde checa un supervisor (A-118).
   zonas                  UsuarioZona[]
@@ -1828,11 +1829,28 @@ model RutaLlegada {
   fecha        DateTime @db.Date
   /// 'ruta' (le tocaba ese día) | 'extra' (visita extra).
   tipo         String   @db.VarChar(8)
-  lat          Decimal  @db.Decimal(10, 7)
-  lng          Decimal  @db.Decimal(10, 7)
-  precisionM   Int      @map("precision_m")
+  /// Dónde marcó. Null solo en una llegada sin verificar hecha sin conexión y sin ubicación.
+  lat          Decimal? @db.Decimal(10, 7)
+  lng          Decimal? @db.Decimal(10, 7)
+  precisionM   Int?     @map("precision_m")
   /// Distancia al sitio en metros al marcar.
   distanciaM   Int?     @map("distancia_m")
+  /// 'verificada' (el GPS confirmó que estaba en el sitio) | 'sin_verificar' (marcada sin conexión sin poder confirmarlo, A-160).
+  verificacion String   @default("verificada") @db.VarChar(14)
+  /// Por qué quedó sin verificar: fuera_de_radio | sin_ubicacion | gps_impreciso | sitio_sin_ubicacion.
+  motivoSinVerificar String? @map("motivo_sin_verificar") @db.VarChar(20)
+  /// De dónde salió la ubicación: 'gps' (al marcar) | 'ultima' (la última conocida, con su hora en ubicacion_en).
+  ubicacionOrigen String? @map("ubicacion_origen") @db.VarChar(8)
+  ubicacionEn  DateTime? @map("ubicacion_en")
+  /// Desde cuándo el celular no hablaba con el servidor al marcar sin conexión.
+  sinConexionDesde DateTime? @map("sin_conexion_desde")
+  /// Revisión del jefe de una llegada sin verificar: 'pendiente' | 'aceptada' | 'rechazada'; null si estaba verificada.
+  revision     String?  @db.VarChar(10)
+  revisadaPorId Int?    @map("revisada_por_id")
+  revisadaEn   DateTime? @map("revisada_en")
+  /// Motivo del rechazo (clave de la lista) y el texto si fue «otro».
+  revisionMotivo String? @map("revision_motivo") @db.VarChar(30)
+  revisionTexto String? @map("revision_texto") @db.VarChar(200)
   /// Foto del sitio (clave en el almacenamiento, se sirve con URL firmada).
   fotoClave    String?  @map("foto_clave") @db.VarChar(255)
   /// Solo en visitas extra.
@@ -1846,9 +1864,11 @@ model RutaLlegada {
   userAgent    String?  @map("user_agent") @db.VarChar(255)
   usuario      Usuario  @relation("RutaLlegadasDe", fields: [usuarioId], references: [id])
   sitio        Sitio    @relation(fields: [sitioId], references: [id])
+  revisadaPor  Usuario? @relation("RutaLlegadasRevisadas", fields: [revisadaPorId], references: [id], onDelete: SetNull)
 
   @@index([fecha, usuarioId])
   @@index([sitioId])
+  @@index([revision])
   @@map("ruta_llegadas")
 }
 

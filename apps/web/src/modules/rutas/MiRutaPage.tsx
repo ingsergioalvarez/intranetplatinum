@@ -9,6 +9,7 @@ import {
   type MiRuta,
   type MotivoVisitaExtra,
   type SitioMiRuta,
+  type SitioVisita,
 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Button, Card, EmptyState, FormField, FormModal, Input, Modal, Select, Spinner, VisorFotos, cn, toast } from '../../components/ui';
@@ -16,24 +17,29 @@ import { ApiError, mensajeDeError } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 import { comprimirImagen } from '../../core/files/comprimirImagen';
 import { formatFechaHora } from '../../core/format/fechas';
+import { enviarLlegadasPendientes, encolarLlegada, formularioDeLlegada, llegadaConError, quitarLlegada, useColaRuta } from '../../core/offline/colaRuta';
 import { useEnLinea } from '../../core/offline/enLinea';
-import { encolarLlegada, formularioDeLlegada, llegadaConError, quitarLlegada, useColaRuta } from '../../core/offline/colaRuta';
-import { horaEstimada } from '../../core/offline/reloj';
+import { horaEstimada, ultimoContacto } from '../../core/offline/reloj';
 import { MENSAJES_SIN_UBICACION, SinUbicacionError, nuevoIdMarca, obtenerUbicacion, type MotivoSinUbicacion, type Ubicacion } from '../asistencia/ubicacion';
 import { tituloDia } from './fechasRuta';
-import { rutasService } from './rutas.service';
+import { rutasService, sitiosVisitaGuardados } from './rutas.service';
 
 const LEER_CADA_MS = 15_000;
+
+/** Una lectura del GPS y cuándo se hizo (para usarla como «última ubicación conocida» si después falla). */
+type LecturaGps = Ubicacion & { en: Date };
 
 /** La ubicación del celular, leída al abrir y cada 15 segundos mientras la pantalla está a la vista. */
 function useUbicacionViva() {
   const [estado, setEstado] = useState<{ ubic: Ubicacion | null; error: MotivoSinUbicacion | null; leyendo: boolean }>({ ubic: null, error: null, leyendo: true });
   const viva = useRef(true);
+  const ultima = useRef<LecturaGps | null>(null);
 
   const leer = useCallback(async () => {
     setEstado((e) => ({ ...e, leyendo: true }));
     try {
       const ubic = await obtenerUbicacion({ fresca: true });
+      ultima.current = { ...ubic, en: new Date() };
       if (viva.current) setEstado({ ubic, error: null, leyendo: false });
     } catch (err) {
       if (viva.current) setEstado({ ubic: null, error: err instanceof SinUbicacionError ? err.motivo : 'no_disponible', leyendo: false });
@@ -52,12 +58,34 @@ function useUbicacionViva() {
     };
   }, [leer]);
 
-  return { ...estado, reintentar: leer };
+  return { ...estado, reintentar: leer, ultima: () => ultima.current };
 }
 
-type EstadoBoton = { tipo: 'listo'; distanciaM: number } | { tipo: 'lejos'; distanciaM: number } | { tipo: 'impreciso'; precisionM: number } | { tipo: 'sin_gps'; motivo: MotivoSinUbicacion | null } | { tipo: 'sin_ubicacion_del_sitio' };
+/** Lo que se sabe de la ubicación al marcar sin verificar: una lectura nueva, o la última conocida, o nada. */
+interface UbicacionDeMarca {
+  ubic?: Ubicacion;
+  origen?: 'gps' | 'ultima';
+  en?: string;
+}
 
-function estadoDelBoton(s: SitioMiRuta, ubic: Ubicacion | null, error: MotivoSinUbicacion | null): EstadoBoton {
+async function ubicacionParaMarcar(ultima: LecturaGps | null): Promise<UbicacionDeMarca> {
+  try {
+    return { ubic: await obtenerUbicacion({ fresca: true }), origen: 'gps' };
+  } catch {
+    return ultima ? { ubic: ultima, origen: 'ultima', en: ultima.en.toISOString() } : {};
+  }
+}
+
+type EstadoNormal =
+  | { tipo: 'listo'; distanciaM: number }
+  | { tipo: 'lejos'; distanciaM: number }
+  | { tipo: 'impreciso'; precisionM: number }
+  | { tipo: 'sin_gps'; motivo: MotivoSinUbicacion | null }
+  | { tipo: 'sin_ubicacion_del_sitio' };
+/** Sin internet y sin poder confirmar la ubicación: se puede marcar «sin verificar» (A-160). */
+type EstadoBoton = EstadoNormal | { tipo: 'sin_verificar'; razon: EstadoNormal };
+
+function estadoNormal(s: SitioMiRuta, ubic: Ubicacion | null, error: MotivoSinUbicacion | null): EstadoNormal {
   if (s.lat === null || s.lng === null) return { tipo: 'sin_ubicacion_del_sitio' };
   if (!ubic) return { tipo: 'sin_gps', motivo: error };
   if (ubic.precisionM > PRECISION_GPS_MAX_M) return { tipo: 'impreciso', precisionM: ubic.precisionM };
@@ -65,12 +93,18 @@ function estadoDelBoton(s: SitioMiRuta, ubic: Ubicacion | null, error: MotivoSin
   return distanciaM <= s.radioM ? { tipo: 'listo', distanciaM } : { tipo: 'lejos', distanciaM };
 }
 
+/** Con internet el GPS tiene que validar; sin internet, si no valida, se ofrece marcar sin verificar. */
+function estadoDelBoton(s: SitioMiRuta, ubic: Ubicacion | null, error: MotivoSinUbicacion | null, enLinea: boolean): EstadoBoton {
+  const e = estadoNormal(s, ubic, error);
+  return !enLinea && e.tipo !== 'listo' ? { tipo: 'sin_verificar', razon: e } : e;
+}
+
 /** Abre Google Maps con la ruta desde donde está hasta el sitio. */
 const urlComoLlegar = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 
 const metros = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
 
-function textoDelBoton(e: EstadoBoton, radioM: number): string {
+function textoNormal(e: EstadoNormal, radioM: number): string {
   switch (e.tipo) {
     case 'listo':
       return `Estás en el sitio (${metros(e.distanciaM)})`;
@@ -85,10 +119,14 @@ function textoDelBoton(e: EstadoBoton, radioM: number): string {
   }
 }
 
+function textoDelBoton(e: EstadoBoton, radioM: number): string {
+  return e.tipo === 'sin_verificar' ? `No pudimos confirmar tu ubicación sin internet. ${textoNormal(e.razon, radioM)}` : textoNormal(e, radioM);
+}
+
 /**
  * Mi ruta (A-132): los sitios que me tocan hoy. El botón «Llegué» de cada uno se habilita solo dentro de su radio; al marcarlo
- * se toma la foto del sitio. Funciona sin internet: la llegada queda guardada en el celular y se envía sola. Solo quien tiene
- * `rutas.hacer`.
+ * se toma la foto del sitio. Sin internet (A-160), si el GPS no logra confirmar, se puede marcar «sin verificar»: se pregunta
+ * si ya llegó, se pide la foto y se guarda la mejor ubicación disponible para que el jefe lo revise. Solo quien tiene `rutas.hacer`.
  */
 export function MiRutaPage() {
   const qc = useQueryClient();
@@ -100,7 +138,11 @@ export function MiRutaPage() {
 
   const entrada = useRef<HTMLInputElement>(null);
   const [elegido, setElegido] = useState<SitioMiRuta | null>(null);
-  const [captura, setCaptura] = useState<{ sitio: SitioMiRuta; foto: File; url: string } | null>(null);
+  const [confirmar, setConfirmar] = useState<SitioMiRuta | null>(null);
+  /** ¿Se está marcando sin verificar? (la ubicación de ese momento se toma al hacer la foto). */
+  const sinVerificar = useRef(false);
+  const ubicacionDeMarca = useRef<Promise<UbicacionDeMarca> | null>(null);
+  const [captura, setCaptura] = useState<{ sitio: SitioMiRuta; foto: File; url: string; sinVerificar: boolean } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [extra, setExtra] = useState(false);
   const [verFoto, setVerFoto] = useState<string | null>(null);
@@ -109,14 +151,16 @@ export function MiRutaPage() {
 
   // Lo guardado sin conexión cuenta como marcado (con su aviso de «por enviar»).
   const porEnviar = useMemo(() => new Map(cola.filter((m) => m.tipo === 'ruta' && !m.error).map((m) => [m.sitioId, m])), [cola]);
+  const extrasPorEnviar = useMemo(() => cola.filter((m) => m.tipo === 'extra' && !m.error), [cola]);
   const conError = cola.filter((m) => m.error);
 
   const sitios = ruta.data?.sitios ?? [];
   const hechos = sitios.filter((s) => s.visitado || porEnviar.has(s.sitioId)).length;
   const total = sitios.length;
 
-  const elegirFoto = (s: SitioMiRuta) => {
+  const elegirFoto = (s: SitioMiRuta, sin: boolean) => {
     setElegido(s);
+    sinVerificar.current = sin;
     entrada.current?.click();
   };
 
@@ -124,17 +168,47 @@ export function MiRutaPage() {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f || !elegido) return;
-    setCaptura({ sitio: elegido, foto: f, url: URL.createObjectURL(f) });
+    // Marcando sin verificar, la ubicación se toma ahora, que es cuando se hace la foto en el sitio.
+    ubicacionDeMarca.current = sinVerificar.current ? ubicacionParaMarcar(ubicacion.ultima()) : null;
+    setCaptura({ sitio: elegido, foto: f, url: URL.createObjectURL(f), sinVerificar: sinVerificar.current });
   };
 
   const enviarLlegada = async () => {
-    if (!captura || !user || !ubicacion.ubic) return;
+    if (!captura || !user) return;
     const { sitio } = captura;
-    const ubic = ubicacion.ubic;
     setEnviando(true);
     try {
       const foto = await comprimirImagen(captura.foto);
-      const base = { idCliente: nuevoIdMarca(), sitioId: sitio.sitioId, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM, foto };
+      const idCliente = nuevoIdMarca();
+
+      if (captura.sinVerificar) {
+        const loc = (await ubicacionDeMarca.current) ?? {};
+        await encolarLlegada({
+          idCliente,
+          sitioId: sitio.sitioId,
+          foto,
+          usuarioId: user.id,
+          capturadaEn: horaEstimada().toISOString(),
+          tipo: 'ruta',
+          sitioNombre: sitio.nombre,
+          sinVerificar: true,
+          lat: loc.ubic?.lat,
+          lng: loc.ubic?.lng,
+          precisionM: loc.ubic?.precisionM,
+          ubicacionOrigen: loc.origen,
+          ubicacionEn: loc.en,
+          sinConexionDesde: ultimoContacto()?.toISOString(),
+        });
+        toast.info('Llegada guardada sin verificar: el jefe la revisará cuando haya señal.');
+        // Si ya volvió la señal, se manda de una vez.
+        if (navigator.onLine) void enviarLlegadasPendientes(user.id).then(() => qc.invalidateQueries({ queryKey: rutasService.keys.todos }));
+        setCaptura(null);
+        return;
+      }
+
+      const ubic = ubicacion.ubic;
+      if (!ubic) throw new Error('No hay ubicación: espera a que el GPS te ubique');
+      const base = { idCliente, sitioId: sitio.sitioId, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM, foto };
       const guardarSinConexion = async () => {
         await encolarLlegada({ ...base, usuarioId: user.id, capturadaEn: horaEstimada().toISOString(), tipo: 'ruta', sitioNombre: sitio.nombre });
         toast.info('Sin conexión: tu llegada quedó guardada y se envía sola cuando haya señal.');
@@ -199,7 +273,7 @@ export function MiRutaPage() {
 
       {conError.map((m) => (
         <div key={m.idCliente} className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">
-          <p className="font-medium">No se pudo enviar tu llegada a {m.sitioNombre}</p>
+          <p className="font-medium">No se pudo enviar tu {m.tipo === 'extra' ? 'visita extra' : 'llegada'} a {m.sitioNombre}</p>
           <p className="mt-0.5 text-xs">{m.error}</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => void llegadaConError(m.idCliente, '').then(() => quitarLlegada(m.idCliente))}>
@@ -212,9 +286,10 @@ export function MiRutaPage() {
       {total > 0 && (
         <ul className="grid grid-cols-1 gap-3">
           {sitios.map((s) => {
-            const pendiente = porEnviar.has(s.sitioId);
-            const marcado = s.visitado || pendiente;
-            const estado = estadoDelBoton(s, ubicacion.ubic, ubicacion.error);
+            const pendiente = porEnviar.get(s.sitioId);
+            const marcado = s.visitado || !!pendiente;
+            const estado = estadoDelBoton(s, ubicacion.ubic, ubicacion.error, enLinea);
+            const sinVer = estado.tipo === 'sin_verificar';
             return (
               <li key={s.sitioId}>
                 <Card className={cn('p-4', marcado && 'border-green-200 bg-green-50/50')}>
@@ -230,15 +305,22 @@ export function MiRutaPage() {
                     </div>
                   </div>
 
+                  {s.revision === 'rechazada' && !marcado && (
+                    <p className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 pl-3 text-xs text-red-800" role="alert">
+                      El jefe rechazó tu llegada: {s.rechazo}. Vuelve a marcarla desde el sitio.
+                    </p>
+                  )}
+
                   {marcado ? (
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-8 text-sm text-green-800">
                       {pendiente ? (
                         <span className="inline-flex items-center gap-1 font-medium text-amber-700">
-                          <Clock className="size-4" aria-hidden /> Llegada guardada: por enviar
+                          <Clock className="size-4" aria-hidden /> Llegada guardada: por enviar{pendiente.sinVerificar ? ' · sin verificar' : ''}
                         </span>
                       ) : (
                         <span>Llegué {formatFechaHora(s.llegadaEn)}</span>
                       )}
+                      {s.sinVerificar && s.revision === 'pendiente' && <span className="text-xs font-medium text-amber-700">Pendiente de revisión del jefe</span>}
                       {s.foto && (
                         <button type="button" className="text-xs font-medium text-brand-700 underline" onClick={() => setVerFoto(s.foto)}>
                           Ver foto
@@ -249,9 +331,15 @@ export function MiRutaPage() {
                     <div className="mt-3 pl-8">
                       <p className={cn('mb-2 text-xs', estado.tipo === 'listo' ? 'font-medium text-green-700' : 'text-slate-600')}>{textoDelBoton(estado, s.radioM)}</p>
                       <div className="flex flex-wrap gap-2">
-                        <Button icon={<Camera className="size-4" />} disabled={estado.tipo !== 'listo'} onClick={() => elegirFoto(s)}>
-                          Llegué
-                        </Button>
+                        {sinVer ? (
+                          <Button className="bg-amber-600! hover:bg-amber-700! active:bg-amber-800!" icon={<Camera className="size-4" />} onClick={() => setConfirmar(s)}>
+                            Llegué (sin verificar)
+                          </Button>
+                        ) : (
+                          <Button icon={<Camera className="size-4" />} disabled={estado.tipo !== 'listo'} onClick={() => elegirFoto(s, false)}>
+                            Llegué
+                          </Button>
+                        )}
                         {s.lat !== null && s.lng !== null && (
                           <a
                             href={urlComoLlegar(s.lat, s.lng)}
@@ -263,7 +351,7 @@ export function MiRutaPage() {
                             <Navigation className="size-4" aria-hidden /> Cómo llegar
                           </a>
                         )}
-                        {(estado.tipo === 'impreciso' || estado.tipo === 'sin_gps') && (
+                        {(estado.tipo === 'impreciso' || estado.tipo === 'sin_gps' || (sinVer && (estado.razon.tipo === 'impreciso' || estado.razon.tipo === 'sin_gps'))) && (
                           <Button variant="secondary" icon={<RefreshCw className={cn('size-4', ubicacion.leyendo && 'animate-spin')} />} onClick={() => void ubicacion.reintentar()}>
                             Reintentar ubicación
                           </Button>
@@ -280,15 +368,25 @@ export function MiRutaPage() {
 
       {total === 0 && <EmptyState title="Hoy no tienes sitios" description="Si visitas un sitio que no te tocaba, regístralo como visita extra." />}
 
-      {ruta.data.extras.length > 0 && (
+      {(ruta.data.extras.length > 0 || extrasPorEnviar.length > 0) && (
         <Card className="mt-4 p-4">
           <h2 className="mb-1 text-sm font-semibold text-slate-900">Visitas extra de hoy</h2>
           <ul className="divide-y divide-slate-100">
+            {extrasPorEnviar.map((m) => (
+              <li key={m.idCliente} className="py-2 text-sm">
+                <p className="font-medium text-slate-900">{m.sitioNombre}</p>
+                <p className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
+                  <Clock className="size-3.5" aria-hidden /> Guardada: por enviar{m.sinVerificar ? ' · sin verificar' : ''}
+                </p>
+              </li>
+            ))}
             {ruta.data.extras.map((x) => (
               <li key={x.id} className="py-2 text-sm">
                 <p className="font-medium text-slate-900">{x.sitio}</p>
                 <p className="text-xs text-slate-500">
                   {x.motivo === 'otro' ? (x.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[x.motivo]} · {formatFechaHora(x.registradaEn)}
+                  {x.llegada.revision === 'pendiente' && <span className="font-medium text-amber-700"> · Pendiente de revisión del jefe</span>}
+                  {x.llegada.revision === 'rechazada' && <span className="font-medium text-red-700"> · Rechazada: {x.llegada.revisionMotivo}</span>}
                 </p>
               </li>
             ))}
@@ -300,32 +398,61 @@ export function MiRutaPage() {
         <Button variant="secondary" className="w-full" icon={<MapPinPlus className="size-4" />} onClick={() => setExtra(true)}>
           Visita extra
         </Button>
-        <p className="mt-1 text-center text-xs text-slate-500">Para un sitio donde estás y no te tocaba hoy. Necesita internet.</p>
+        <p className="mt-1 text-center text-xs text-slate-500">Para un sitio donde estás y no te tocaba hoy.</p>
       </div>
 
       <input ref={entrada} type="file" accept="image/*" capture="environment" className="hidden" onChange={alTomarFoto} aria-hidden tabIndex={-1} />
+
+      {confirmar && (
+        <Modal
+          open
+          onClose={() => setConfirmar(null)}
+          title="¿Ya llegaste?"
+          description={confirmar.nombre}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmar(null)}>
+                No
+              </Button>
+              <Button
+                onClick={() => {
+                  const s = confirmar;
+                  setConfirmar(null);
+                  elegirFoto(s, true);
+                }}
+              >
+                Sí, ya llegué
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-slate-700">
+            No pudimos confirmar tu ubicación sin internet. Se guardará la ubicación que tengamos y el jefe la revisará cuando haya señal. Después te pedimos la foto del sitio.
+          </p>
+        </Modal>
+      )}
 
       {captura && (
         <Modal
           open
           onClose={() => !enviando && setCaptura(null)}
           title="¿Se ve bien la foto?"
-          description={`${captura.sitio.nombre}. Debe verse el sitio, sin rostros.`}
+          description={`${captura.sitio.nombre}. Debe verse el sitio, sin rostros.${captura.sinVerificar ? ' Se guardará sin verificar.' : ''}`}
           footer={
             <>
               <Button
                 variant="secondary"
                 disabled={enviando}
                 onClick={() => {
-                  const sitio = captura.sitio;
+                  const { sitio, sinVerificar: sin } = captura;
                   setCaptura(null);
-                  elegirFoto(sitio);
+                  elegirFoto(sitio, sin);
                 }}
               >
                 Repetir
               </Button>
               <Button loading={enviando} onClick={() => void enviarLlegada()}>
-                Enviar
+                {captura.sinVerificar ? 'Guardar' : 'Enviar'}
               </Button>
             </>
           }
@@ -338,12 +465,13 @@ export function MiRutaPage() {
         <VisitaExtraModal
           ubic={ubicacion.ubic}
           errorUbic={ubicacion.error}
+          ultima={ubicacion.ultima}
           enLinea={enLinea}
+          usuarioId={user?.id}
           onClose={() => setExtra(false)}
           onListo={(nueva) => {
-            qc.setQueryData<MiRuta>(rutasService.keys.miRuta, nueva);
+            if (nueva) qc.setQueryData<MiRuta>(rutasService.keys.miRuta, nueva);
             setExtra(false);
-            toast.success('Visita extra registrada. Se avisó al administrador.');
           }}
         />
       )}
@@ -356,22 +484,30 @@ export function MiRutaPage() {
 function VisitaExtraModal({
   ubic,
   errorUbic,
+  ultima,
   enLinea,
+  usuarioId,
   onClose,
   onListo,
 }: {
   ubic: Ubicacion | null;
   errorUbic: MotivoSinUbicacion | null;
+  ultima: () => LecturaGps | null;
   enLinea: boolean;
+  usuarioId: number | undefined;
   onClose: () => void;
-  onListo: (ruta: MiRuta) => void;
+  /** Con la ruta nueva si se envió; sin ella si quedó guardada para enviarse sola. */
+  onListo: (ruta: MiRuta | null) => void;
 }) {
+  // Con internet, el servidor dice qué sitios hay cerca (y el GPS debe confirmarlo). Sin internet, se elige de la lista guardada.
   const cercanos = useQuery({
     queryKey: ['rutas', 'cercanos', ubic?.lat, ubic?.lng],
     queryFn: () => rutasService.cercanos(ubic!.lat, ubic!.lng),
     enabled: enLinea && !!ubic,
   });
+  const guardados = useMemo(() => sitiosVisitaGuardados(), []);
   const entrada = useRef<HTMLInputElement>(null);
+  const [buscar, setBuscar] = useState('');
   const [sitioId, setSitioId] = useState('');
   const [motivo, setMotivo] = useState<MotivoVisitaExtra | ''>('');
   const [motivoTexto, setMotivoTexto] = useState('');
@@ -382,29 +518,63 @@ function VisitaExtraModal({
   const url = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
+  // Los sitios de la lista guardada, por cercanía si hay ubicación y, si no, por nombre.
+  const lista = useMemo(() => {
+    const q = buscar.trim().toLowerCase();
+    return guardados
+      .filter((s) => !q || `${s.cliente} ${s.nombre}`.toLowerCase().includes(q))
+      .map((s) => ({ s, d: ubic && s.lat !== null && s.lng !== null ? distanciaMetros({ lat: s.lat, lng: s.lng }, ubic) : null }))
+      .sort((a, b) => (a.d !== null && b.d !== null ? a.d - b.d : a.d !== null ? -1 : b.d !== null ? 1 : `${a.s.cliente}${a.s.nombre}`.localeCompare(`${b.s.cliente}${b.s.nombre}`, 'es')))
+      .slice(0, 60);
+  }, [guardados, buscar, ubic]);
+
   const enviar = async () => {
     const nuevo: Record<string, string> = {};
-    if (!sitioId) nuevo.sitioId = 'Elige el sitio donde estás';
+    if (!sitioId) nuevo.sitioId = enLinea ? 'Elige el sitio donde estás' : 'Elige el sitio';
     if (!motivo) nuevo.motivo = 'Elige el motivo';
     if (motivo === 'otro' && motivoTexto.trim().length < 3) nuevo.motivoTexto = 'Escribe el motivo';
     if (!foto) nuevo.foto = 'Toma la foto del sitio';
     setErrores(nuevo);
-    if (Object.keys(nuevo).length > 0 || !ubic || !foto || !motivo) return;
+    if (Object.keys(nuevo).length > 0 || !foto || !motivo) return;
     setEnviando(true);
     try {
       const comprimida = await comprimirImagen(foto);
-      const form = formularioDeLlegada({
+      const comunes = {
         idCliente: nuevoIdMarca(),
         sitioId: Number(sitioId),
-        lat: ubic.lat,
-        lng: ubic.lng,
-        precisionM: ubic.precisionM,
         foto: comprimida,
         motivo,
         motivoTexto: motivo === 'otro' ? motivoTexto.trim() : undefined,
         nota: nota.trim() || undefined,
-      });
-      onListo(await rutasService.visitaExtra(form));
+      };
+      if (enLinea) {
+        if (!ubic) throw new Error('No hay ubicación: espera a que el GPS te ubique');
+        const nueva = await rutasService.visitaExtra(formularioDeLlegada({ ...comunes, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM }));
+        toast.success('Visita extra registrada. Se avisó al administrador.');
+        onListo(nueva);
+      } else {
+        // Sin internet: se guarda con la mejor ubicación que haya y el jefe la revisa cuando llegue.
+        if (usuarioId === undefined) throw new Error('No se pudo identificar tu sesión');
+        const sitio = guardados.find((s) => s.id === Number(sitioId));
+        const loc = ubic ? ({ ubic, origen: 'gps' } as UbicacionDeMarca) : await ubicacionParaMarcar(ultima());
+        await encolarLlegada({
+          ...comunes,
+          usuarioId,
+          capturadaEn: horaEstimada().toISOString(),
+          tipo: 'extra',
+          sitioNombre: sitio?.nombre ?? 'Sitio',
+          sinVerificar: true,
+          lat: loc.ubic?.lat,
+          lng: loc.ubic?.lng,
+          precisionM: loc.ubic?.precisionM,
+          ubicacionOrigen: loc.origen,
+          ubicacionEn: loc.en,
+          sinConexionDesde: ultimoContacto()?.toISOString(),
+        });
+        toast.info('Visita extra guardada: se envía sola cuando haya señal y el jefe la revisará.');
+        if (navigator.onLine) void enviarLlegadasPendientes(usuarioId);
+        onListo(null);
+      }
     } catch (err) {
       toast.error(mensajeDeError(err));
     } finally {
@@ -412,24 +582,51 @@ function VisitaExtraModal({
     }
   };
 
+  const opciones = enLinea
+    ? (cercanos.data ?? []).map((s) => ({ value: s.id, label: `${s.cliente} · ${s.nombre} (a ${metros(s.distanciaM)})` }))
+    : lista.map(({ s, d }: { s: SitioVisita; d: number | null }) => ({ value: s.id, label: `${s.cliente} · ${s.nombre}${d !== null ? ` (a ${metros(d)})` : ''}` }));
+  const sinLista = !enLinea && guardados.length === 0;
+
   return (
-    <FormModal title="Visita extra" description="Un sitio donde estás y no te tocaba hoy. No cuenta para tu avance." onClose={onClose} onSubmit={() => void enviar()} submitLabel="Enviar" loading={enviando}>
-      {!enLinea ? (
+    <FormModal
+      title="Visita extra"
+      description="Un sitio donde estás y no te tocaba hoy. No cuenta para tu avance."
+      onClose={onClose}
+      onSubmit={() => void enviar()}
+      submitLabel={enLinea ? 'Enviar' : 'Guardar'}
+      loading={enviando}
+    >
+      {sinLista ? (
         <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          <WifiOff className="size-4 shrink-0" aria-hidden /> La visita extra necesita internet. Inténtalo cuando tengas señal.
+          <WifiOff className="size-4 shrink-0" aria-hidden /> Sin internet y sin la lista de sitios guardada en este celular. Ábrela una vez con señal para poder hacer visitas extra sin conexión.
         </p>
-      ) : !ubic ? (
+      ) : enLinea && !ubic ? (
         <p className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
           <TriangleAlert className="size-4 shrink-0" aria-hidden /> {errorUbic ? MENSAJES_SIN_UBICACION[errorUbic] : 'Buscando tu ubicación…'}
         </p>
       ) : (
         <>
-          <FormField label="Sitio donde estás" required error={errores.sitioId} hint={cercanos.isSuccess && cercanos.data.length === 0 ? 'No hay ningún sitio cerca de ti: acércate al sitio.' : undefined}>
+          {!enLinea && (
+            <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden /> Sin conexión: elige el sitio de la lista guardada. Se guarda la ubicación que haya y el jefe la revisa cuando haya señal.
+            </p>
+          )}
+          {!enLinea && (
+            <FormField label="Buscar sitio">
+              <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre del sitio o del cliente" />
+            </FormField>
+          )}
+          <FormField
+            label={enLinea ? 'Sitio donde estás' : 'Sitio'}
+            required
+            error={errores.sitioId}
+            hint={enLinea && cercanos.isSuccess && cercanos.data.length === 0 ? 'No hay ningún sitio cerca de ti: acércate al sitio.' : undefined}
+          >
             <Select
               value={sitioId}
               onChange={(e) => setSitioId(e.target.value)}
-              options={(cercanos.data ?? []).map((s) => ({ value: s.id, label: `${s.cliente} · ${s.nombre} (a ${metros(s.distanciaM)})` }))}
-              placeholder={cercanos.isPending ? 'Buscando sitios cerca…' : 'Elige el sitio'}
+              options={opciones}
+              placeholder={enLinea && cercanos.isPending ? 'Buscando sitios cerca…' : 'Elige el sitio'}
             />
           </FormField>
           <FormField label="Motivo" required error={errores.motivo}>

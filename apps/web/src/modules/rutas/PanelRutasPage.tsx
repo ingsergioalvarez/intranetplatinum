@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarCheck, ChevronLeft, ChevronRight, Pencil, Route, TriangleAlert } from 'lucide-react';
-import { diaSemanaDe, sumarDias, type FilaSemana, type TarjetaRuta } from '@platinum/shared';
+import { MOTIVO_SIN_VERIFICAR_LABEL, diaSemanaDe, sumarDias, type FilaSemana, type LlegadaPorRevisar, type TarjetaRuta } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Button, Card, EmptyState, Spinner, cn } from '../../components/ui';
-import { hoyLocal } from '../../core/format/fechas';
+import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import { tituloDia } from './fechasRuta';
+import { RevisarLlegadaModal } from './RevisarLlegadaModal';
 import { rutasService } from './rutas.service';
 
 const DIAS_CORTOS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -73,12 +74,51 @@ export function PanelRutasPage() {
   );
 }
 
+/** Las llegadas sin verificar que esperan la decisión del jefe, de cualquier día (A-160). */
+function PorRevisar() {
+  const lista = useQuery({ queryKey: rutasService.keys.porRevisar, queryFn: rutasService.porRevisar, refetchInterval: 60_000 });
+  const [revisando, setRevisando] = useState<LlegadaPorRevisar | null>(null);
+  if (!lista.data || lista.data.length === 0) return null;
+  return (
+    <>
+      <Card className="mb-4 border-amber-300 bg-amber-50/60 p-4">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <TriangleAlert className="size-5 text-amber-600" aria-hidden /> Llegadas por revisar ({lista.data.length})
+        </h2>
+        <p className="mb-2 text-xs text-slate-600">Marcadas sin poder confirmar la ubicación. Solo cuentan para el cumplimiento si las aceptas.</p>
+        <ul className="grid grid-cols-1 divide-y divide-amber-100">
+          {lista.data.map((x) => (
+            <li key={x.llegada.id} className="flex items-center gap-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-900">
+                  {x.persona} · {x.sitio}
+                  {x.extra && <span className="text-xs font-normal text-amber-700"> (visita extra)</span>}
+                </p>
+                <p className="truncate text-xs text-slate-600">
+                  {formatFecha(x.fecha)} ·{' '}
+                  {x.llegada.motivoSinVerificar ? MOTIVO_SIN_VERIFICAR_LABEL[x.llegada.motivoSinVerificar] : 'Sin verificar'}
+                  {x.llegada.distanciaM !== null && ` (a ${x.llegada.distanciaM} m)`}
+                </p>
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => setRevisando(x)}>
+                Revisar
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {revisando && <RevisarLlegadaModal item={revisando} onClose={() => setRevisando(null)} />}
+    </>
+  );
+}
+
 function PestanaHoy() {
   const [fecha, setFecha] = useState(hoyLocal());
   const panel = useQuery({ queryKey: rutasService.keys.panel(fecha), queryFn: () => rutasService.panel(fecha), refetchInterval: 60_000 });
 
   return (
     <>
+      <PorRevisar />
       <div className="mb-4">
         <CambiarDia fecha={fecha} onCambiar={setFecha} />
       </div>
@@ -138,6 +178,11 @@ function TarjetaPersona({ tarjeta: t, fecha }: { tarjeta: TarjetaRuta; fecha: st
         {completa && ' ✔'}
       </p>
       <p className="truncate text-xs text-slate-500">{t.ultimo ? `Último: ${t.ultimo}` : 'Aún no marca ninguna llegada'}</p>
+      {t.porRevisar > 0 && (
+        <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+          <TriangleAlert className="size-3.5" aria-hidden /> {t.porRevisar} {t.porRevisar === 1 ? 'por revisar' : 'por revisar'}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
           to={`/rutas/persona/${t.supervisorId}?dia=${dia}`}

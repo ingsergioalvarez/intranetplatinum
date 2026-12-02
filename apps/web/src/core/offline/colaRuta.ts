@@ -11,11 +11,18 @@ export interface LlegadaPendiente extends Pendiente {
   sitioId: number;
   /** Solo para mostrarla mientras espera. */
   sitioNombre: string;
-  lat: number;
-  lng: number;
-  precisionM: number;
+  /** Sin ubicación no hay coordenadas: solo en lo marcado «sin verificar» sin conexión. */
+  lat?: number;
+  lng?: number;
+  precisionM?: number;
   /** Foto del sitio. */
   foto: Blob;
+  /** La persona confirmó que llegó aunque el GPS no lo pudo confirmar (A-160): el jefe lo revisa. */
+  sinVerificar?: boolean;
+  ubicacionOrigen?: 'gps' | 'ultima';
+  ubicacionEn?: string;
+  /** Desde cuándo el celular no hablaba con el servidor. */
+  sinConexionDesde?: string;
   motivo?: string;
   motivoTexto?: string;
   nota?: string;
@@ -30,7 +37,9 @@ export const llegadasPendientesDe = cola.pendientesDe;
 export const useColaRuta = cola.useCola;
 
 /** Cuerpo de la llegada tal como lo recibe el servidor. */
-export function formularioDeLlegada(m: Pick<LlegadaPendiente, 'idCliente' | 'sitioId' | 'lat' | 'lng' | 'precisionM' | 'foto' | 'motivo' | 'motivoTexto' | 'nota'> & { capturadaEn?: string }) {
+export function formularioDeLlegada(
+  m: Pick<LlegadaPendiente, 'idCliente' | 'sitioId' | 'lat' | 'lng' | 'precisionM' | 'foto' | 'motivo' | 'motivoTexto' | 'nota' | 'sinVerificar' | 'ubicacionOrigen' | 'ubicacionEn' | 'sinConexionDesde'> & { capturadaEn?: string },
+) {
   const form = new FormData();
   const campos: Record<string, string | number | undefined> = {
     idCliente: m.idCliente,
@@ -42,6 +51,10 @@ export function formularioDeLlegada(m: Pick<LlegadaPendiente, 'idCliente' | 'sit
     motivo: m.motivo,
     motivoTexto: m.motivoTexto,
     nota: m.nota,
+    sinVerificar: m.sinVerificar ? 'true' : undefined,
+    ubicacionOrigen: m.ubicacionOrigen,
+    ubicacionEn: m.ubicacionEn,
+    sinConexionDesde: m.sinConexionDesde,
   };
   for (const [k, v] of Object.entries(campos)) if (v !== undefined && v !== '') form.append(k, String(v));
   form.append('foto', m.foto, 'sitio.jpg');

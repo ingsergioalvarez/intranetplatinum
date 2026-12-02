@@ -26,5 +26,15 @@ function offsetMs() {
   }
 }
 
+/** Cuándo habló el celular con el servidor por última vez (hora del servidor estimada); null si no hay registro (A-160). */
+export function ultimoContacto(): Date | null {
+  try {
+    const g = JSON.parse(localStorage.getItem(CLAVE) ?? 'null') as { offsetMs: number; en: number } | null;
+    return g ? new Date(g.en + g.offsetMs) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Hora actual según el último contacto con el servidor. */
 export const horaEstimada = () => new Date(Date.now() + offsetMs());

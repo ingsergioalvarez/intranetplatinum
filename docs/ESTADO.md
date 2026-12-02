@@ -5,7 +5,7 @@
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** A-159 (ajustes de Mi ruta tras probarla: avisos de cambios de ruta, «Lo que lleva hoy» debajo del mapa y «Cómo llegar»; 2026-12-02), en local, **por subir** y sin migración. Antes, A-132 (Mi ruta y marcar llegada; ya subida y probada en celular real). Siguiente: A-133 (cumplimiento de las rutas) y A-134 (cargar las 5 rutas del documento, casando los nombres con el catálogo).
+**Última tarea terminada:** A-160 (marcar sin internet de forma confiable y revisión del jefe, entrega 1; 2026-12-02), en local, **por subir**; lleva migración `20261205000000_rutas_verificacion` (sin seed). Antes, A-159 y A-132 (ya subidas). Siguiente: probar en un celular real sin internet; luego A-161 (advertencias automáticas: imposible, coordenadas repetidas, misma foto, demasiados sin verificar; la cámara dentro de la app queda por decidir) y A-133 (cumplimiento de las rutas, que solo cuenta lo verificado o aceptado).
 
 **A-157 en uso:** el personal debe **entrar con internet una vez** (y crear su PIN); desde entonces entra sin internet. Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB; mejor con wifi). Falta probar con un supervisor real. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas (decisión pendiente del usuario).
 
@@ -23,7 +23,7 @@
 ## Otros pendientes
 
 - **Aviso de privacidad (A-68):** sigue como «Borrador» (`AVISO_PRIVACIDAD_ES_BORRADOR = true`); falta el texto final.
-- Rutas A-131 a A-134, roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129; «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
+- Rutas A-131 a A-133 (A-134 descartada, D-031), roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129; «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
 - 995 pruebas pasando.
 
 ## Decisiones vigentes

@@ -89,9 +89,33 @@ class Memoria extends RutasRepository {
       motivo: d.motivo ?? null,
       motivoTexto: d.motivoTexto ?? null,
       nota: d.nota ?? null,
+      lat: d.lat ?? null,
+      lng: d.lng ?? null,
+      precisionM: d.precisionM ?? null,
+      verificacion: d.verificacion,
+      motivoSinVerificar: d.motivoSinVerificar ?? null,
+      ubicacionOrigen: d.ubicacionOrigen ?? null,
+      ubicacionEn: d.ubicacionEn ?? null,
+      sinConexionDesde: d.sinConexionDesde ?? null,
+      revision: d.revision,
+      revisadaPorId: null,
+      revisadaEn: null,
+      revisionMotivo: null,
+      revisionTexto: null,
     };
     this.llegadasLista.push(l);
     return { ...l };
+  }
+  async llegadaPorId(id: number) {
+    const l = this.llegadasLista.find((x) => x.id === id);
+    return l ? { ...l } : null;
+  }
+  async llegadasPorRevisar() {
+    return this.llegadasLista.filter((l) => l.revision === 'pendiente').map((l) => ({ ...l }));
+  }
+  async revisarLlegada(id: number, d: { revision: 'aceptada' | 'rechazada'; porId: number | null; en: Date; motivo?: string; texto?: string }) {
+    const l = this.llegadasLista.find((x) => x.id === id)!;
+    Object.assign(l, { revision: d.revision, revisadaPorId: d.porId, revisadaEn: d.en, revisionMotivo: d.motivo ?? null, revisionTexto: d.texto ?? null });
   }
   async nombres(ids: number[]) {
     return new Map(this.personasLista.filter((p) => ids.includes(p.id)).map((p) => [p.id, p.nombre]));
@@ -309,7 +333,7 @@ describe('API de rutas (A-131)', () => {
     const r = await get(`/panel?fecha=${MARTES}`);
     expect(r.status).toBe(200);
     expect(r.body.data.fecha).toBe(MARTES);
-    expect(r.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 0, ultimo: null }]);
+    expect(r.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 0, porRevisar: 0, ultimo: null }]);
     expect(r.body.data.sinRuta.map((p: { nombre: string }) => p.nombre)).toEqual(['Ana Soto', 'Zamora']);
     // Sin fecha, es hoy.
     expect((await get('/panel')).body.data.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -546,7 +570,7 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
     expect(dia.body.data.sitios[0].foto).toBeTruthy();
     expect(dia.body.data.sitios[1]).toMatchObject({ visitado: false, foto: null });
     const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', GESTOR);
-    expect(panel.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 1, ultimo: 'VW Tepepan' }]);
+    expect(panel.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 1, porRevisar: 0, ultimo: 'VW Tepepan' }]);
   });
 
   it('lista los sitios donde estoy, para una visita extra', async () => {
@@ -678,5 +702,215 @@ describe('avisos de la ruta (A-159)', () => {
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ ids: [20], aviso: { titulo: 'Te asignaron una ruta' } });
     expect(avisos[0]!.aviso.mensaje).toMatch(/3 sitios/);
+  });
+});
+
+describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
+  let repo: Memoria;
+  let avisos: { ids: number[]; aviso: AvisoUsuario }[];
+  let app: ReturnType<typeof createApp>;
+  const REVISOR = tokenDe(90, [PERMISOS.RUTAS_GESTIONAR]);
+
+  beforeEach(() => {
+    repo = new Memoria();
+    avisos = [];
+    app = createApp([
+      createRutasModule({
+        repo,
+        audit: new MemoryAuditLogger(),
+        storage: new MemoryStorage(),
+        avisar: async (ids, aviso) => void avisos.push({ ids, aviso }),
+        admins: async () => [90, 91],
+        ahora: () => AHORA,
+        ventanaAvisoMs: 0,
+      }),
+    ]);
+    repo.planLista.push(fila({ id: 1, sitioId: 1, orden: 1 }), fila({ id: 2, sitioId: 2, orden: 2 }));
+  });
+
+  const CAPTURADA = '2026-12-01T15:50:00.000Z';
+  /** Una marca hecha sin conexión: el celular confirma que llegó aunque el GPS no lo verificó. */
+  const sinConexion = (campos: Record<string, string | number> = {}, conFoto = true, auth = LUIS) => {
+    const r = request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', auth)
+      .field({ idCliente: UUID(1), sitioId: 1, sinVerificar: 'true', capturadaEn: CAPTURADA, sinConexionDesde: '2026-12-01T15:20:00.000Z', ...campos });
+    return conFoto ? r.attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
+  };
+  const revisar = (id: number, cuerpo: object, auth = REVISOR) => request(app).post(`/api/rutas/llegadas/${id}/revision`).set('Authorization', auth).send(cuerpo);
+
+  it('sin conexión y sin ubicación se acepta, queda sin verificar y por revisar, y avisa a los administradores', async () => {
+    const r = await sinConexion();
+    expect(r.status).toBe(201);
+    expect(r.body.data.sitios[0]).toMatchObject({ sitioId: 1, visitado: true, sinVerificar: true, revision: 'pendiente', rechazo: null });
+    expect(repo.llegadasLista[0]).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'sin_ubicacion', revision: 'pendiente', lat: null, lng: null, distanciaM: null });
+    expect(repo.llegadasLista[0]!.sinConexionDesde?.toISOString()).toBe('2026-12-01T15:20:00.000Z');
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ ids: [90, 91], aviso: { tipo: 'ruta', titulo: 'Llegada sin verificar', ruta: '/rutas' } });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/Luis Reyes.*VW Tepepan.*no había ubicación/);
+  });
+
+  it('sin conexión y lejos del sitio: queda sin verificar con la distancia', async () => {
+    await sinConexion({ lat: 19.201, lng: -99.1, precisionM: 10, ubicacionOrigen: 'gps' });
+    expect(repo.llegadasLista[0]).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'fuera_de_radio', distanciaM: 111, ubicacionOrigen: 'gps' });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/estaba a 111 m/);
+  });
+
+  it('sin conexión con GPS impreciso o con la última ubicación conocida: sin verificar', async () => {
+    await sinConexion({ lat: 19.2, lng: -99.1, precisionM: 400, ubicacionOrigen: 'gps' });
+    expect(repo.llegadasLista[0]).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'gps_impreciso', distanciaM: 0 });
+    await sinConexion({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2, precisionM: 10, ubicacionOrigen: 'ultima', ubicacionEn: '2026-12-01T15:40:00.000Z' });
+    expect(repo.llegadasLista[1]).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'ubicacion_antigua', ubicacionOrigen: 'ultima' });
+    expect(repo.llegadasLista[1]!.ubicacionEn?.toISOString()).toBe('2026-12-01T15:40:00.000Z');
+  });
+
+  it('sin conexión pero con una buena lectura dentro del radio: queda verificada, sin revisión ni aviso', async () => {
+    const r = await sinConexion({ lat: 19.2, lng: -99.1, precisionM: 12, ubicacionOrigen: 'gps' });
+    expect(r.status).toBe(201);
+    expect(repo.llegadasLista[0]).toMatchObject({ verificacion: 'verificada', motivoSinVerificar: null, revision: null });
+    expect(avisos).toHaveLength(0);
+    expect(r.body.data.sitios[0]).toMatchObject({ sinVerificar: false, revision: null });
+  });
+
+  it('un sitio sin ubicación registrada también se acepta sin verificar (sin conexión)', async () => {
+    repo.planLista.push(fila({ id: 3, sitioId: 3, orden: 3 }));
+    await sinConexion({ sitioId: 3 });
+    expect(repo.llegadasLista[0]).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'sitio_sin_ubicacion' });
+  });
+
+  it('con conexión sigue estricto: sin ubicación o lejos se rechaza; sinVerificar pide la hora de la marca', async () => {
+    const sinHora = await request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(1), sitioId: 1, sinVerificar: 'true' })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(sinHora.status).toBe(400);
+    const sinGps = await request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(1), sitioId: 1 })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(sinGps.status).toBe(400);
+    expect(repo.llegadasLista).toHaveLength(0);
+  });
+
+  it('la foto sigue siendo obligatoria sin conexión', async () => {
+    expect((await sinConexion({}, false)).status).toBe(400);
+    expect(repo.llegadasLista).toHaveLength(0);
+  });
+
+  it('el jefe ve dónde marcó, y el panel cuenta las que esperan su decisión', async () => {
+    await sinConexion({ lat: 19.201, lng: -99.1, precisionM: 10, ubicacionOrigen: 'gps' });
+    const dia = await request(app).get('/api/rutas/dia?supervisorId=20&fecha=2026-12-01').set('Authorization', REVISOR);
+    expect(dia.body.data.sitios[0].llegada).toMatchObject({
+      verificacion: 'sin_verificar',
+      motivoSinVerificar: 'fuera_de_radio',
+      distanciaM: 111,
+      lat: 19.201,
+      lng: -99.1,
+      precisionM: 10,
+      ubicacionOrigen: 'gps',
+      sinConexionDesde: '2026-12-01T15:20:00.000Z',
+      revision: 'pendiente',
+    });
+    const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
+    // Una llegada sin verificar todavía no cuenta: espera la decisión del jefe.
+    expect(panel.body.data.tarjetas[0]).toMatchObject({ visitados: 0, porRevisar: 1, total: 2, ultimo: null });
+  });
+
+  it('lista lo que espera revisión, de cualquier día, con persona y sitio', async () => {
+    await sinConexion();
+    await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(7), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'incidente' })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    const r = await request(app).get('/api/rutas/por-revisar').set('Authorization', REVISOR);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toHaveLength(2);
+    expect(r.body.data[0]).toMatchObject({ persona: 'Luis Reyes', sitio: 'VW Tepepan', cliente: 'Volkswagen', fecha: '2026-12-01', extra: false, sitioLat: 19.2, radioM: 100 });
+    expect(r.body.data[1]).toMatchObject({ sitio: 'Hyundai', extra: true });
+    expect((await request(app).get('/api/rutas/por-revisar').set('Authorization', LUIS)).status).toBe(403);
+  });
+
+  it('el jefe acepta: cuenta para el avance y el supervisor recibe el aviso', async () => {
+    await sinConexion();
+    avisos.length = 0;
+    const r = await revisar(1, { decision: 'aceptar' });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ revision: 'aceptada' });
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ ids: [20], aviso: { titulo: 'Llegada aceptada', ruta: '/mi-ruta' } });
+    const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
+    expect(panel.body.data.tarjetas[0]).toMatchObject({ visitados: 1, porRevisar: 0, ultimo: 'VW Tepepan' });
+    // Ya no espera revisión.
+    expect((await revisar(1, { decision: 'aceptar' })).status).toBe(409);
+    expect((await request(app).get('/api/rutas/por-revisar').set('Authorization', REVISOR)).body.data).toHaveLength(0);
+  });
+
+  it('el jefe rechaza: pide el motivo, el supervisor lo sabe y puede volver a marcar el sitio', async () => {
+    await sinConexion();
+    avisos.length = 0;
+    expect((await revisar(1, { decision: 'rechazar' })).status).toBe(400);
+    expect((await revisar(1, { decision: 'rechazar', motivo: 'otro' })).status).toBe(400);
+    const r = await revisar(1, { decision: 'rechazar', motivo: 'no_estaba_en_el_sitio' });
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ revision: 'rechazada', revisionMotivo: 'No estaba en el sitio', revisadaPor: null });
+    expect(avisos[0]).toMatchObject({ ids: [20], aviso: { titulo: 'Llegada rechazada' } });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/rechazada: No estaba en el sitio\. Puedes volver a marcarla\./);
+    // Para ella, el sitio vuelve a estar pendiente y con el motivo.
+    const mi = await request(app).get('/api/rutas/mi-ruta').set('Authorization', LUIS);
+    expect(mi.body.data.sitios[0]).toMatchObject({ visitado: false, revision: 'rechazada', rechazo: 'No estaba en el sitio', sinVerificar: false });
+    expect(mi.body.data.visitados).toBe(0);
+    // Y lo puede marcar otra vez, ya con el GPS en el sitio.
+    const otra = await request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(9), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 10 })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(otra.status).toBe(201);
+    expect(otra.body.data.sitios[0]).toMatchObject({ visitado: true, sinVerificar: false });
+    const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
+    expect(panel.body.data.tarjetas[0]).toMatchObject({ visitados: 1, porRevisar: 0 });
+  });
+
+  it('rechazar con «otro» lleva su texto; una verificada no se revisa; solo quien planea revisa', async () => {
+    await sinConexion();
+    const r = await revisar(1, { decision: 'rechazar', motivo: 'otro', motivoTexto: 'La foto es de otro día' });
+    expect(r.body.data.revisionMotivo).toBe('La foto es de otro día');
+    await request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2, precisionM: 10 })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect((await revisar(2, { decision: 'aceptar' })).status).toBe(409);
+    expect((await revisar(99, { decision: 'aceptar' })).status).toBe(404);
+    expect((await revisar(1, { decision: 'aceptar' }, LUIS)).status).toBe(403);
+  });
+
+  it('la lista de sitios para la visita extra sin internet', async () => {
+    const r = await request(app).get('/api/rutas/sitios-visita').set('Authorization', LUIS);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toHaveLength(3);
+    expect(r.body.data[0]).toEqual({ id: 1, nombre: 'VW Tepepan', cliente: 'Volkswagen', lat: 19.2, lng: -99.1, radioM: 100 });
+    expect((await request(app).get('/api/rutas/sitios-visita')).status).toBe(401);
+  });
+
+  it('visita extra sin conexión: se elige el sitio, queda sin verificar y avisa; la visita extra verificada se queda como antes', async () => {
+    const r = await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(7), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'otro', motivoTexto: 'Me pidió el cliente', lat: 19.31, lng: -99.2, precisionM: 10, ubicacionOrigen: 'gps' })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(r.status).toBe(201);
+    expect(r.body.data.extras[0]).toMatchObject({ sitio: 'Hyundai', llegada: { verificacion: 'sin_verificar', motivoSinVerificar: 'fuera_de_radio', revision: 'pendiente' } });
+    expect(avisos[0]).toMatchObject({ ids: [90, 91], aviso: { titulo: 'Visita extra sin verificar' } });
+    // «Otro» sigue pidiendo el texto.
+    const sinTexto = await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(8), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'otro' })
+      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(sinTexto.status).toBe(400);
   });
 });

@@ -526,6 +526,8 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 
 **Lo que lleva hoy.** En la ruta de una persona, **debajo del mapa**, aparece **«Lo que lleva hoy»**: cada sitio donde ya marcó su llegada, con la hora y su **foto** (tócala para verla grande), y sus **visitas extra** con el motivo. En el mapa, esos sitios salen en **verde**. Las tarjetas del panel muestran el avance real («4 de 6»).
 
+**Llegadas por revisar.** Si un supervisor marcó **sin internet** y su GPS no pudo confirmar que estaba en el sitio, su llegada queda **«sin verificar»** y aparece arriba del panel en **«Llegadas por revisar»** (de cualquier día; también en «Lo que lleva hoy» de su ruta y con un aviso en la campanita). Toca **Revisar** para ver **dónde marcó** (punto en el mapa con el círculo de la precisión del GPS y una línea al sitio), a cuántos metros estaba, la hora, **desde cuándo estaba sin conexión** y la foto. Luego **Aceptar** o **Rechazar** (con motivo: de la lista, o «Otro» escrito). **Solo cuenta si la aceptas**; al supervisor le llega el aviso con tu decisión y, si rechazas una de hoy, puede volver a marcarla. Lo mismo vale para una **visita extra** hecha sin internet.
+
 **Cómo marca el supervisor.** Ve **"Mi ruta"** en su celular (ver la guía del supervisor). Solo puede marcar su llegada **dentro del sitio** (el radio de cada sitio, 100 m de partida) y con la **foto del sitio**. Si alguien visita un sitio que no le tocaba, lo registra como **visita extra** y a los administradores les llega un aviso en la campanita.
 
 **Todavía no hace:** el cumplimiento de las rutas (cuántos sitios se cumplieron en el periodo), que viene después.

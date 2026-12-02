@@ -1,5 +1,6 @@
 import {
   DIAS_SEMANA_RUTA,
+  MOTIVO_RECHAZO_LLEGADA_LABEL,
   MOTIVO_VISITA_EXTRA_LABEL,
   PRECISION_GPS_MAX_M,
   distanciaMetros,
@@ -9,16 +10,23 @@ import {
   type DiaDeRuta,
   type FilaSemana,
   type LlegadaCreateData,
+  type LlegadaDetalle,
+  type LlegadaPorRevisar,
   type MiRuta,
+  type MotivoRechazoLlegada,
+  type MotivoSinVerificar,
   type MotivoVisitaExtra,
   type PanelRutas,
   type PasarDiaData,
   type PersonaRuta,
   type PlanSemana,
   type PlanSitioData,
+  type RevisarLlegadaData,
+  type RevisionLlegada,
   type SitioCercano,
   type SitioPlan,
   type SitioRuta,
+  type SitioVisita,
   type VisitaExtraCreateData,
   type VisitaExtraDetalle,
 } from '@platinum/shared';
@@ -42,6 +50,72 @@ interface CambiosDeRuta {
   agregados: string[];
   quitados: string[];
   timer?: ReturnType<typeof setTimeout>;
+}
+
+const iso = (d: Date | null) => (d ? d.toISOString() : null);
+
+/** El motivo del rechazo, ya en texto. */
+function textoRechazo(l: LlegadaFila): string | null {
+  if (l.revision !== 'rechazada' || !l.revisionMotivo) return null;
+  if (l.revisionMotivo === 'otro') return l.revisionTexto ?? 'Otro';
+  return MOTIVO_RECHAZO_LLEGADA_LABEL[l.revisionMotivo as MotivoRechazoLlegada] ?? l.revisionMotivo;
+}
+
+/** Una llegada con lo que necesita ver el jefe: dónde marcó, cómo y qué se decidió. */
+function detalleDe(l: LlegadaFila, nombres: Map<number, string>): LlegadaDetalle {
+  return {
+    id: l.id,
+    sitioId: l.sitioId,
+    llegadaEn: l.registradaEn.toISOString(),
+    foto: l.fotoClave ? firmarArchivo(l.fotoClave) : null,
+    verificacion: l.verificacion,
+    motivoSinVerificar: l.motivoSinVerificar as MotivoSinVerificar | null,
+    distanciaM: l.distanciaM,
+    lat: l.lat,
+    lng: l.lng,
+    precisionM: l.precisionM,
+    ubicacionOrigen: l.ubicacionOrigen === 'gps' || l.ubicacionOrigen === 'ultima' ? l.ubicacionOrigen : null,
+    ubicacionEn: iso(l.ubicacionEn),
+    sinConexionDesde: iso(l.sinConexionDesde),
+    revision: l.revision as RevisionLlegada | null,
+    revisadaPor: l.revisadaPorId ? (nombres.get(l.revisadaPorId) ?? null) : null,
+    revisadaEn: iso(l.revisadaEn),
+    revisionMotivo: textoRechazo(l),
+  };
+}
+
+/** La llegada vigente de cada sitio: la más reciente (una rechazada puede marcarse otra vez). */
+function vigentePorSitio(llegadas: LlegadaFila[]): Map<number, LlegadaFila> {
+  const m = new Map<number, LlegadaFila>();
+  const ordenadas = llegadas.filter((l) => l.tipo === 'ruta').sort((a, b) => a.registradaEn.getTime() - b.registradaEn.getTime() || a.id - b.id);
+  for (const l of ordenadas) m.set(l.sitioId, l);
+  return m;
+}
+
+/** Qué se encontró al comparar la marca con el sitio. */
+interface Veredicto {
+  verificacion: 'verificada' | 'sin_verificar';
+  motivo: MotivoSinVerificar | null;
+  distanciaM: number | null;
+}
+
+/** Cómo se dice en un aviso lo que pasó con la ubicación. */
+function textoDelVeredicto(v: Veredicto): string {
+  const d = v.distanciaM;
+  switch (v.motivo) {
+    case 'fuera_de_radio':
+      return `estaba a ${d} m del sitio`;
+    case 'sin_ubicacion':
+      return 'no había ubicación';
+    case 'gps_impreciso':
+      return `GPS impreciso, a ${d} m`;
+    case 'ubicacion_antigua':
+      return `con la última ubicación conocida, a ${d} m`;
+    case 'sitio_sin_ubicacion':
+      return 'el sitio no tiene ubicación registrada';
+    default:
+      return '';
+  }
 }
 
 /** Los cambios seguidos a la ruta de alguien (por ejemplo, armarla sitio por sitio) llegan como un solo aviso. */
@@ -284,7 +358,13 @@ export class RutasService extends BaseService {
       this.repo.sitios(),
       this.repo.llegadas(fecha, supervisorId),
     ]);
-    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])), llegadas);
+    const nombres = await this.nombresDe(llegadas);
+    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])), llegadas, nombres);
+  }
+
+  /** Quién revisó cada llegada (para decirlo al jefe). */
+  private nombresDe(llegadas: LlegadaFila[], extra: number[] = []) {
+    return this.repo.nombres([...llegadas.flatMap((l) => (l.revisadaPorId ? [l.revisadaPorId] : [])), ...extra]);
   }
 
   private armarDia(
@@ -295,9 +375,10 @@ export class RutasService extends BaseService {
     ajustes: AjusteRuta[],
     porId: Map<number, SitioRuta>,
     llegadas: LlegadaFila[],
+    nombres: Map<number, string>,
   ): DiaDeRuta {
     const mias = llegadas.filter((l) => l.usuarioId === supervisorId);
-    const hechas = new Map(mias.filter((l) => l.tipo === 'ruta').map((l) => [l.sitioId, l]));
+    const hechas = vigentePorSitio(mias);
     const sitios = sitiosDelDia(fecha, supervisorId, plan, ajustes).flatMap((d) => {
       const s = porId.get(d.sitioId);
       if (!s) return []; // sitio dado de baja: ya no se recorre
@@ -309,16 +390,17 @@ export class RutasService extends BaseService {
           cliente: s.cliente,
           lat: s.lat,
           lng: s.lng,
-          visitado: !!l,
+          visitado: !!l && l.revision !== 'rechazada',
           llegadaEn: l ? l.registradaEn.toISOString() : null,
           foto: l?.fotoClave ? firmarArchivo(l.fotoClave) : null,
+          llegada: l ? detalleDe(l, nombres) : null,
         },
       ];
     });
-    return { fecha, supervisorId, nombre, sitios, extras: this.extrasDe(mias, porId) };
+    return { fecha, supervisorId, nombre, sitios, extras: this.extrasDe(mias, porId, nombres) };
   }
 
-  private extrasDe(llegadas: LlegadaFila[], porId: Map<number, SitioRuta>): VisitaExtraDetalle[] {
+  private extrasDe(llegadas: LlegadaFila[], porId: Map<number, SitioRuta>, nombres: Map<number, string>): VisitaExtraDetalle[] {
     return llegadas
       .filter((l) => l.tipo === 'extra')
       .map((l) => ({
@@ -331,6 +413,7 @@ export class RutasService extends BaseService {
         nota: l.nota,
         registradaEn: l.registradaEn.toISOString(),
         foto: l.fotoClave ? firmarArchivo(l.fotoClave) : null,
+        llegada: detalleDe(l, nombres),
       }));
   }
 
@@ -344,15 +427,20 @@ export class RutasService extends BaseService {
       this.repo.sitios(),
       this.repo.llegadas(dia),
     ]);
+    const nombres = await this.nombresDe(llegadas);
     const porId = new Map(sitios.map((s) => [s.id, s]));
     const tarjetas: PanelRutas['tarjetas'] = [];
     const sinRuta: PanelRutas['sinRuta'] = [];
     for (const p of personas) {
-      const d = this.armarDia(p.nombre, p.id, dia, plan, ajustes, porId, llegadas);
+      const d = this.armarDia(p.nombre, p.id, dia, plan, ajustes, porId, llegadas, nombres);
       if (d.sitios.length === 0) sinRuta.push({ id: p.id, nombre: p.nombre });
       else {
-        const hechos = d.sitios.filter((s) => s.visitado).sort((a, b) => (a.llegadaEn ?? '').localeCompare(b.llegadaEn ?? ''));
-        tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, ultimo: hechos.at(-1)?.nombre ?? null });
+        // Cuentan las verificadas y las aceptadas por el jefe; las sin verificar esperan su decisión.
+        const hechos = d.sitios
+          .filter((s) => s.llegada && s.llegada.revision !== 'rechazada' && (s.llegada.verificacion === 'verificada' || s.llegada.revision === 'aceptada'))
+          .sort((a, b) => (a.llegadaEn ?? '').localeCompare(b.llegadaEn ?? ''));
+        const porRevisar = d.sitios.filter((s) => s.llegada?.revision === 'pendiente').length + d.extras.filter((x) => x.llegada.revision === 'pendiente').length;
+        tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, porRevisar, ultimo: hechos.at(-1)?.nombre ?? null });
       }
     }
     return { fecha: dia, tarjetas, sinRuta };
@@ -422,7 +510,7 @@ export class RutasService extends BaseService {
       this.repo.llegadas(fecha, usuarioId),
     ]);
     const porId = new Map(sitios.map((s) => [s.id, s]));
-    const hechas = new Map(llegadas.filter((l) => l.tipo === 'ruta').map((l) => [l.sitioId, l]));
+    const hechas = vigentePorSitio(llegadas);
     const delDia = sitiosDelDia(fecha, usuarioId, plan, ajustes).filter((d) => porId.has(d.sitioId));
     // A quién cubre: quien tenía ese sitio hoy y se lo pasó (su «quitar» de ese día).
     const cubiertos = delDia.filter((d) => d.origen === 'ajuste');
@@ -431,11 +519,12 @@ export class RutasService extends BaseService {
       const de = ajustesTodos.find((a) => a.tipo === 'quitar' && a.sitioId === d.sitioId && a.supervisorId !== usuarioId);
       if (de) origenes.set(d.sitioId, de.supervisorId);
     }
-    const nombres = await this.repo.nombres([...origenes.values()]);
+    const nombres = await this.nombresDe(llegadas, [...origenes.values()]);
     const lista = delDia.map((d) => {
       const s = porId.get(d.sitioId)!;
       const l = hechas.get(d.sitioId);
       const de = origenes.get(d.sitioId);
+      const rechazada = l?.revision === 'rechazada';
       return {
         sitioId: d.sitioId,
         nombre: s.nombre,
@@ -445,12 +534,15 @@ export class RutasService extends BaseService {
         radioM: s.radioM,
         nota: d.nota,
         cubreA: de !== undefined ? (nombres.get(de) ?? null) : null,
-        visitado: !!l,
-        llegadaEn: l ? l.registradaEn.toISOString() : null,
-        foto: l?.fotoClave ? firmarArchivo(l.fotoClave) : null,
+        visitado: !!l && !rechazada,
+        llegadaEn: l && !rechazada ? l.registradaEn.toISOString() : null,
+        foto: l && !rechazada && l.fotoClave ? firmarArchivo(l.fotoClave) : null,
+        sinVerificar: !!l && !rechazada && l.verificacion === 'sin_verificar',
+        revision: (l?.revision ?? null) as RevisionLlegada | null,
+        rechazo: l ? textoRechazo(l) : null,
       };
     });
-    return { fecha, sitios: lista, extras: this.extrasDe(llegadas, porId), visitados: lista.filter((s) => s.visitado).length, total: lista.length };
+    return { fecha, sitios: lista, extras: this.extrasDe(llegadas, porId, nombres), visitados: lista.filter((x) => x.visitado).length, total: lista.length };
   }
 
   /** Revisa que esté dentro del sitio y que el GPS sirva. Devuelve la distancia en metros. */
@@ -474,6 +566,41 @@ export class RutasService extends BaseService {
     return this.storage.guardar(foto.buffer, mime, 'rutas');
   }
 
+  /** Compara lo marcado sin conexión con el sitio: ¿estaba dentro del radio, con una lectura buena y al momento? */
+  private evaluarSinConexion(sitio: SitioRuta, punto: { lat?: number; lng?: number; precisionM?: number }, origen?: 'gps' | 'ultima'): Veredicto {
+    if (sitio.lat === null || sitio.lng === null) return { verificacion: 'sin_verificar', motivo: 'sitio_sin_ubicacion', distanciaM: null };
+    if (punto.lat === undefined || punto.lng === undefined) return { verificacion: 'sin_verificar', motivo: 'sin_ubicacion', distanciaM: null };
+    const distanciaM = distanciaMetros({ lat: sitio.lat, lng: sitio.lng }, { lat: punto.lat, lng: punto.lng });
+    if (origen === 'ultima') return { verificacion: 'sin_verificar', motivo: 'ubicacion_antigua', distanciaM };
+    if (punto.precisionM !== undefined && punto.precisionM > PRECISION_GPS_MAX_M) return { verificacion: 'sin_verificar', motivo: 'gps_impreciso', distanciaM };
+    if (distanciaM > sitio.radioM) return { verificacion: 'sin_verificar', motivo: 'fuera_de_radio', distanciaM };
+    return { verificacion: 'verificada', motivo: null, distanciaM };
+  }
+
+  /**
+   * Qué hacer con la ubicación de una marca. Con conexión, el GPS tiene que confirmar que está en el sitio (si no, se rechaza).
+   * Sin conexión (la persona confirmó que llegó aunque el GPS no lo confirmó, A-160) se acepta y queda verificada o «sin
+   * verificar», con lo que se encontró, para que el jefe la revise.
+   */
+  private veredicto(sitio: SitioRuta, data: LlegadaCreateData | VisitaExtraCreateData): Veredicto {
+    if (data.sinVerificar) return this.evaluarSinConexion(sitio, data, data.ubicacionOrigen);
+    const distanciaM = this.distanciaAlSitio(sitio, { lat: data.lat!, lng: data.lng!, precisionM: data.precisionM! });
+    return { verificacion: 'verificada', motivo: null, distanciaM };
+  }
+
+  /** Avisa a los administradores que una marca quedó sin verificar y espera su decisión. */
+  private async avisarSinVerificar(usuarioId: number, sitio: SitioRuta, v: Veredicto, fotoClave: string, extra: boolean) {
+    const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
+    const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
+    await this.avisar(destinatarios, {
+      tipo: 'ruta',
+      titulo: extra ? 'Visita extra sin verificar' : 'Llegada sin verificar',
+      mensaje: `${quien} ${extra ? 'hizo una visita extra a' : 'marcó llegada a'} ${sitio.nombre} sin poder confirmar su ubicación (${textoDelVeredicto(v)}). Revísala.`,
+      ruta: '/rutas',
+      fotoClave,
+    });
+  }
+
   /** Marca la llegada a un sitio de mi ruta de hoy. Una sola llegada por sitio al día; reenviar la misma no la duplica. */
   async marcarLlegada(usuarioId: number, data: LlegadaCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<MiRuta> {
     const previa = await this.repo.llegadaPorIdCliente(data.idCliente);
@@ -490,9 +617,12 @@ export class RutasService extends BaseService {
     if (!sitiosDelDia(fecha, usuarioId, plan, ajustes).some((s) => s.sitioId === sitio.id)) {
       throw new HttpError(409, 'NO_ES_DE_TU_RUTA', 'Ese sitio no está en tu ruta de ese día');
     }
-    if (delDia.some((l) => l.tipo === 'ruta' && l.sitioId === sitio.id)) throw new HttpError(409, 'YA_MARCADO', 'Ya marcaste tu llegada a este sitio hoy');
+    // Una llegada rechazada por el jefe no cuenta: se puede volver a marcar.
+    if (delDia.some((l) => l.tipo === 'ruta' && l.sitioId === sitio.id && l.revision !== 'rechazada')) {
+      throw new HttpError(409, 'YA_MARCADO', 'Ya marcaste tu llegada a este sitio hoy');
+    }
 
-    const distanciaM = this.distanciaAlSitio(sitio, data);
+    const v = this.veredicto(sitio, data);
     const fotoClave = await this.guardarFoto(foto);
     try {
       await this.repo.crearLlegada({
@@ -504,7 +634,13 @@ export class RutasService extends BaseService {
         lat: data.lat,
         lng: data.lng,
         precisionM: data.precisionM,
-        distanciaM,
+        distanciaM: v.distanciaM,
+        verificacion: v.verificacion,
+        motivoSinVerificar: v.motivo ?? undefined,
+        ubicacionOrigen: data.ubicacionOrigen,
+        ubicacionEn: data.ubicacionEn ? new Date(data.ubicacionEn) : undefined,
+        sinConexionDesde: data.sinConexionDesde ? new Date(data.sinConexionDesde) : undefined,
+        revision: v.verificacion === 'sin_verificar' ? 'pendiente' : null,
         fotoClave,
         registradaEn: registrada,
         ip: ctx.ip,
@@ -514,6 +650,7 @@ export class RutasService extends BaseService {
       await this.storage.eliminar(fotoClave).catch(() => undefined);
       throw err;
     }
+    if (v.verificacion === 'sin_verificar') await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, false);
 
     const ruta = await this.miRutaDe(usuarioId, fecha);
     // La que completa la ruta avisa una sola vez (cada sitio solo se marca una vez).
@@ -541,6 +678,11 @@ export class RutasService extends BaseService {
       .slice(0, 10);
   }
 
+  /** La lista de sitios que el celular guarda para poder hacer una visita extra sin internet (A-160). */
+  async sitiosVisita(): Promise<SitioVisita[]> {
+    return (await this.repo.sitios()).map((s) => ({ id: s.id, nombre: s.nombre, cliente: s.cliente, lat: s.lat, lng: s.lng, radioM: s.radioM }));
+  }
+
   /** Visita extra: un sitio donde estoy y no me tocaba hoy. No cuenta para el avance y avisa a los administradores. */
   async visitaExtra(usuarioId: number, data: VisitaExtraCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<MiRuta> {
     const previa = await this.repo.llegadaPorIdCliente(data.idCliente);
@@ -552,7 +694,7 @@ export class RutasService extends BaseService {
     const registrada = this.horaDeMarca(data.capturadaEn, recibida);
     const fecha = hoyISO(undefined, registrada);
     const sitio = await this.sitioOError(data.sitioId);
-    const distanciaM = this.distanciaAlSitio(sitio, data);
+    const v = this.veredicto(sitio, data);
     const fotoClave = await this.guardarFoto(foto);
     try {
       await this.repo.crearLlegada({
@@ -564,7 +706,13 @@ export class RutasService extends BaseService {
         lat: data.lat,
         lng: data.lng,
         precisionM: data.precisionM,
-        distanciaM,
+        distanciaM: v.distanciaM,
+        verificacion: v.verificacion,
+        motivoSinVerificar: v.motivo ?? undefined,
+        ubicacionOrigen: data.ubicacionOrigen,
+        ubicacionEn: data.ubicacionEn ? new Date(data.ubicacionEn) : undefined,
+        sinConexionDesde: data.sinConexionDesde ? new Date(data.sinConexionDesde) : undefined,
+        revision: v.verificacion === 'sin_verificar' ? 'pendiente' : null,
         fotoClave,
         motivo: data.motivo,
         motivoTexto: data.motivoTexto,
@@ -578,16 +726,83 @@ export class RutasService extends BaseService {
       throw err;
     }
 
-    const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
-    const motivo = data.motivo === 'otro' ? (data.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[data.motivo];
-    const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
-    await this.avisar(destinatarios, {
-      tipo: 'ruta',
-      titulo: 'Visita extra',
-      mensaje: `${quien} hizo una visita extra a ${sitio.nombre} (${motivo}).`,
-      ruta: '/rutas',
-      fotoClave,
-    });
+    if (v.verificacion === 'sin_verificar') {
+      await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, true);
+    } else {
+      const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
+      const motivo = data.motivo === 'otro' ? (data.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[data.motivo];
+      const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
+      await this.avisar(destinatarios, {
+        tipo: 'ruta',
+        titulo: 'Visita extra',
+        mensaje: `${quien} hizo una visita extra a ${sitio.nombre} (${motivo}).`,
+        ruta: '/rutas',
+        fotoClave,
+      });
+    }
     return this.miRutaDe(usuarioId, fecha);
+  }
+
+  // ---------- Revisión del jefe (A-160) ----------
+
+  /** Las llegadas sin verificar que esperan la decisión del jefe, de cualquier día. */
+  async porRevisar(): Promise<LlegadaPorRevisar[]> {
+    const filas = await this.repo.llegadasPorRevisar();
+    const [sitios, nombres] = await Promise.all([this.repo.sitios(), this.nombresDe(filas, filas.map((l) => l.usuarioId))]);
+    const porId = new Map(sitios.map((s) => [s.id, s]));
+    return filas.map((l) => {
+      const s = porId.get(l.sitioId);
+      return {
+        llegada: detalleDe(l, nombres),
+        fecha: l.fecha,
+        supervisorId: l.usuarioId,
+        persona: nombres.get(l.usuarioId) ?? 'Persona dada de baja',
+        sitio: s?.nombre ?? 'Sitio dado de baja',
+        cliente: s?.cliente ?? '',
+        sitioLat: s?.lat ?? null,
+        sitioLng: s?.lng ?? null,
+        radioM: s?.radioM ?? 100,
+        extra: l.tipo === 'extra',
+      };
+    });
+  }
+
+  /** El jefe acepta o rechaza una llegada sin verificar. Rechazar pide el motivo; al supervisor le llega el aviso con la decisión. */
+  async revisarLlegada(id: number, data: RevisarLlegadaData, ctx: AccionCtx): Promise<LlegadaDetalle> {
+    const l = await this.repo.llegadaPorId(id);
+    if (!l) throw HttpError.notFound('Llegada no encontrada');
+    if (l.verificacion !== 'sin_verificar' || l.revision !== 'pendiente') throw HttpError.conflict('Esa llegada ya no espera revisión');
+    const acepta = data.decision === 'aceptar';
+    const en = this.ahora();
+    await this.repo.revisarLlegada(id, {
+      revision: acepta ? 'aceptada' : 'rechazada',
+      porId: ctx.actorId ?? null,
+      en,
+      motivo: acepta ? undefined : data.motivo,
+      texto: acepta ? undefined : data.motivoTexto,
+    });
+    const sitio = await this.repo.sitio(l.sitioId);
+    const nombres = await this.repo.nombres([l.usuarioId, ...(ctx.actorId ? [ctx.actorId] : [])]);
+    const motivoTexto = acepta ? null : data.motivo === 'otro' ? (data.motivoTexto ?? 'Otro') : MOTIVO_RECHAZO_LLEGADA_LABEL[data.motivo!];
+    await this.audit.registrarAccion(ctx, acepta ? 'rutas.llegada_aceptar' : 'rutas.llegada_rechazar', 'ruta_llegadas', id, {
+      persona: nombres.get(l.usuarioId),
+      sitio: sitio?.nombre,
+      fecha: l.fecha,
+      distanciaM: l.distanciaM,
+      motivoSinVerificar: l.motivoSinVerificar,
+      motivo: motivoTexto,
+    });
+    const nombreSitio = sitio?.nombre ?? 'el sitio';
+    const esHoy = l.tipo === 'ruta' && l.fecha === hoyISO(undefined, en);
+    await this.avisar([l.usuarioId], {
+      tipo: 'ruta',
+      titulo: acepta ? 'Llegada aceptada' : 'Llegada rechazada',
+      mensaje: acepta
+        ? `Tu ${l.tipo === 'extra' ? 'visita extra' : 'llegada'} a ${nombreSitio} fue aceptada.`
+        : `Tu ${l.tipo === 'extra' ? 'visita extra' : 'llegada'} a ${nombreSitio} fue rechazada: ${motivoTexto}.${esHoy ? ' Puedes volver a marcarla.' : ''}`,
+      ruta: '/mi-ruta',
+    });
+    const actualizada = await this.repo.llegadaPorId(id);
+    return detalleDe(actualizada!, await this.nombresDe([actualizada!]));
   }
 }
