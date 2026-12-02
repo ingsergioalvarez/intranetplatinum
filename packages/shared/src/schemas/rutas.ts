@@ -146,6 +146,26 @@ export const MOTIVO_RECHAZO_LLEGADA_LABEL: Record<MotivoRechazoLlegada, string> 
   otro: 'Otro',
 };
 
+/** Advertencias automáticas (A-161): solo muestran y avisan, no bloquean a nadie. */
+export const TIPOS_ADVERTENCIA = ['imposible', 'coordenadas_repetidas', 'misma_foto', 'muchas_sin_verificar'] as const;
+export type TipoAdvertencia = (typeof TIPOS_ADVERTENCIA)[number];
+
+export const TITULO_ADVERTENCIA: Record<TipoAdvertencia, string> = {
+  imposible: 'Imposible llegar a tiempo',
+  coordenadas_repetidas: 'Coordenadas repetidas',
+  misma_foto: 'Misma foto',
+  muchas_sin_verificar: 'Muchas sin verificar',
+};
+
+export interface AdvertenciaLlegada {
+  tipo: TipoAdvertencia;
+  /** Qué se encontró, en una frase. */
+  texto: string;
+}
+
+/** Desde cuántas llegadas sin verificar en 30 días se advierte. */
+export const MUCHAS_SIN_VERIFICAR = 5;
+
 /** Una llegada (o visita extra) con lo que sabe el jefe: dónde marcó, cómo y qué se decidió. */
 export interface LlegadaDetalle {
   id: number;
@@ -172,6 +192,8 @@ export interface LlegadaDetalle {
   revisadaEn: string | null;
   /** Motivo del rechazo, ya en texto. */
   revisionMotivo: string | null;
+  /** Advertencias automáticas (solo las ve el jefe; puede faltar en respuestas viejas). */
+  advertencias?: AdvertenciaLlegada[];
 }
 
 /** Una llegada que espera la decisión del jefe, con quién es y de qué sitio. */
@@ -233,6 +255,8 @@ export interface TarjetaRuta {
   visitados: number;
   /** Llegadas sin verificar que esperan la decisión del jefe. */
   porRevisar: number;
+  /** Llegadas sin verificar de esa persona en los últimos 30 días (A-161). */
+  sinVerificar30: number;
   /** Último sitio donde marcó llegada (nombre), si hay. */
   ultimo: string | null;
 }

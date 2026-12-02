@@ -12,6 +12,7 @@ import { Button, FormField, Input, Modal, Select, toast } from '../../components
 import { mensajeDeError } from '../../core/api';
 import { formatFecha, formatFechaHora } from '../../core/format/fechas';
 import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
+import { AdvertenciasLlegada } from './AdvertenciasLlegada';
 import { MapaRuta, type MarcaMapa, type PuntoMapa } from './MapaRuta';
 import { rutasService } from './rutas.service';
 
@@ -102,6 +103,7 @@ export function RevisarLlegadaModal({ item, onClose }: { item: LlegadaPorRevisar
       }
     >
       <div className="space-y-3">
+        <AdvertenciasLlegada lista={l.advertencias} />
         <dl className="grid grid-cols-1 gap-1 text-sm">
           <div>
             <dt className="inline text-slate-500">Marcó: </dt>

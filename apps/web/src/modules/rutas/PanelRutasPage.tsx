@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarCheck, ChevronLeft, ChevronRight, Pencil, Route, TriangleAlert } from 'lucide-react';
-import { MOTIVO_SIN_VERIFICAR_LABEL, diaSemanaDe, sumarDias, type FilaSemana, type LlegadaPorRevisar, type TarjetaRuta } from '@platinum/shared';
+import { MOTIVO_SIN_VERIFICAR_LABEL, MUCHAS_SIN_VERIFICAR, diaSemanaDe, sumarDias, type FilaSemana, type LlegadaPorRevisar, type TarjetaRuta } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Button, Card, EmptyState, Spinner, cn } from '../../components/ui';
 import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import { tituloDia } from './fechasRuta';
+import { AdvertenciasLlegada } from './AdvertenciasLlegada';
 import { RevisarLlegadaModal } from './RevisarLlegadaModal';
 import { rutasService } from './rutas.service';
 
@@ -99,6 +100,7 @@ function PorRevisar() {
                   {x.llegada.motivoSinVerificar ? MOTIVO_SIN_VERIFICAR_LABEL[x.llegada.motivoSinVerificar] : 'Sin verificar'}
                   {x.llegada.distanciaM !== null && ` (a ${x.llegada.distanciaM} m)`}
                 </p>
+                <AdvertenciasLlegada lista={x.llegada.advertencias} compacto />
               </div>
               <Button size="sm" variant="secondary" onClick={() => setRevisando(x)}>
                 Revisar
@@ -181,6 +183,11 @@ function TarjetaPersona({ tarjeta: t, fecha }: { tarjeta: TarjetaRuta; fecha: st
       {t.porRevisar > 0 && (
         <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
           <TriangleAlert className="size-3.5" aria-hidden /> {t.porRevisar} {t.porRevisar === 1 ? 'por revisar' : 'por revisar'}
+        </p>
+      )}
+      {t.sinVerificar30 >= 3 && (
+        <p className={cn('mt-1 text-xs', t.sinVerificar30 >= MUCHAS_SIN_VERIFICAR ? 'font-semibold text-red-700' : 'text-slate-600')}>
+          {t.sinVerificar30} sin verificar en 30 días
         </p>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

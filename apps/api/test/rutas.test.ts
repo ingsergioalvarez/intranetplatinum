@@ -86,6 +86,7 @@ class Memoria extends RutasRepository {
       registradaEn: d.registradaEn,
       distanciaM: d.distanciaM,
       fotoClave: d.fotoClave,
+      fotoHash: d.fotoHash ?? null,
       motivo: d.motivo ?? null,
       motivoTexto: d.motivoTexto ?? null,
       nota: d.nota ?? null,
@@ -109,6 +110,9 @@ class Memoria extends RutasRepository {
   async llegadaPorId(id: number) {
     const l = this.llegadasLista.find((x) => x.id === id);
     return l ? { ...l } : null;
+  }
+  async llegadasDesde(desde: string) {
+    return this.llegadasLista.filter((l) => l.fecha >= desde).map((l) => ({ ...l }));
   }
   async llegadasPorRevisar() {
     return this.llegadasLista.filter((l) => l.revision === 'pendiente').map((l) => ({ ...l }));
@@ -333,7 +337,7 @@ describe('API de rutas (A-131)', () => {
     const r = await get(`/panel?fecha=${MARTES}`);
     expect(r.status).toBe(200);
     expect(r.body.data.fecha).toBe(MARTES);
-    expect(r.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 0, porRevisar: 0, ultimo: null }]);
+    expect(r.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 0, porRevisar: 0, sinVerificar30: 0, ultimo: null }]);
     expect(r.body.data.sinRuta.map((p: { nombre: string }) => p.nombre)).toEqual(['Ana Soto', 'Zamora']);
     // Sin fecha, es hoy.
     expect((await get('/panel')).body.data.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -395,6 +399,9 @@ describe('API de rutas (A-131)', () => {
 });
 
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20)]);
+let fotoSeq = 0;
+/** Una foto distinta cada vez (la misma foto repetida activa una advertencia, A-161). */
+const fotoNueva = () => Buffer.concat([JPEG, Buffer.from(String(++fotoSeq))]);
 const tokenDe = (id: number, permisos: string[]) => `Bearer ${signAccessToken({ id, email: 'x@x.mx', rol: 'supervisor' as never, permisos, esSuperAdmin: false })}`;
 const LUIS = tokenDe(20, [PERMISOS.RUTAS_HACER]);
 const ANA = tokenDe(21, [PERMISOS.RUTAS_HACER]);
@@ -406,12 +413,14 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
   let avisos: { ids: number[]; aviso: AvisoUsuario }[];
   let admins: number[];
   let app: ReturnType<typeof createApp>;
+  let reloj: Date;
 
   beforeEach(() => {
     repo = new Memoria();
     storage = new MemoryStorage();
     avisos = [];
     admins = [90, 91];
+    reloj = AHORA;
     app = createApp([
       createRutasModule({
         repo,
@@ -419,7 +428,7 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
         storage,
         avisar: async (ids, aviso) => void avisos.push({ ids, aviso }),
         admins: async () => admins,
-        ahora: () => AHORA,
+        ahora: () => reloj,
       }),
     ]);
     // Luis: el martes va a VW Tepepan y a Hyundai.
@@ -433,14 +442,14 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
       .post('/api/rutas/llegadas')
       .set('Authorization', auth)
       .field({ idCliente: UUID(1), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 12, ...campos });
-    return conFoto ? r.attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
+    return conFoto ? r.attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
   };
   const extra = (campos: Record<string, string | number> = {}, conFoto = true) => {
     const r = request(app)
       .post('/api/rutas/visitas-extra')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(50), sitioId: 2, lat: 19.3, lng: -99.2, precisionM: 10, motivo: 'incidente', ...campos });
-    return conFoto ? r.attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
+    return conFoto ? r.attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
   };
 
   it('Mi ruta es de quien tiene rutas.hacer: pide sesión y el permiso', async () => {
@@ -544,6 +553,7 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
   it('al completar la ruta avisa una sola vez al supervisor', async () => {
     await llegada();
     expect(avisos).toHaveLength(0);
+    reloj = new Date(AHORA.getTime() + 3600_000); // una hora después: da tiempo de ir de un sitio al otro
     await llegada({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 });
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ ids: [20], aviso: { tipo: 'ruta', titulo: 'Ruta completa', ruta: '/mi-ruta' } });
@@ -570,7 +580,7 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
     expect(dia.body.data.sitios[0].foto).toBeTruthy();
     expect(dia.body.data.sitios[1]).toMatchObject({ visitado: false, foto: null });
     const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', GESTOR);
-    expect(panel.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 1, porRevisar: 0, ultimo: 'VW Tepepan' }]);
+    expect(panel.body.data.tarjetas).toEqual([{ supervisorId: 20, nombre: 'Luis Reyes', rol: 'supervisor', total: 2, visitados: 1, porRevisar: 0, sinVerificar30: 0, ultimo: 'VW Tepepan' }]);
   });
 
   it('lista los sitios donde estoy, para una visita extra', async () => {
@@ -735,7 +745,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/llegadas')
       .set('Authorization', auth)
       .field({ idCliente: UUID(1), sitioId: 1, sinVerificar: 'true', capturadaEn: CAPTURADA, sinConexionDesde: '2026-12-01T15:20:00.000Z', ...campos });
-    return conFoto ? r.attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
+    return conFoto ? r.attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' }) : r;
   };
   const revisar = (id: number, cuerpo: object, auth = REVISOR) => request(app).post(`/api/rutas/llegadas/${id}/revision`).set('Authorization', auth).send(cuerpo);
 
@@ -783,13 +793,13 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/llegadas')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(1), sitioId: 1, sinVerificar: 'true' })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect(sinHora.status).toBe(400);
     const sinGps = await request(app)
       .post('/api/rutas/llegadas')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(1), sitioId: 1 })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect(sinGps.status).toBe(400);
     expect(repo.llegadasLista).toHaveLength(0);
   });
@@ -824,7 +834,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/visitas-extra')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(7), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'incidente' })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     const r = await request(app).get('/api/rutas/por-revisar').set('Authorization', REVISOR);
     expect(r.status).toBe(200);
     expect(r.body.data).toHaveLength(2);
@@ -842,7 +852,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ ids: [20], aviso: { titulo: 'Llegada aceptada', ruta: '/mi-ruta' } });
     const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
-    expect(panel.body.data.tarjetas[0]).toMatchObject({ visitados: 1, porRevisar: 0, ultimo: 'VW Tepepan' });
+    expect(panel.body.data.tarjetas[0]).toMatchObject({ visitados: 1, porRevisar: 0, sinVerificar30: 1, ultimo: 'VW Tepepan' });
     // Ya no espera revisión.
     expect((await revisar(1, { decision: 'aceptar' })).status).toBe(409);
     expect((await request(app).get('/api/rutas/por-revisar').set('Authorization', REVISOR)).body.data).toHaveLength(0);
@@ -867,7 +877,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/llegadas')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(9), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 10 })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect(otra.status).toBe(201);
     expect(otra.body.data.sitios[0]).toMatchObject({ visitado: true, sinVerificar: false });
     const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
@@ -882,7 +892,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/llegadas')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2, precisionM: 10 })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect((await revisar(2, { decision: 'aceptar' })).status).toBe(409);
     expect((await revisar(99, { decision: 'aceptar' })).status).toBe(404);
     expect((await revisar(1, { decision: 'aceptar' }, LUIS)).status).toBe(403);
@@ -901,7 +911,7 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/visitas-extra')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(7), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'otro', motivoTexto: 'Me pidió el cliente', lat: 19.31, lng: -99.2, precisionM: 10, ubicacionOrigen: 'gps' })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect(r.status).toBe(201);
     expect(r.body.data.extras[0]).toMatchObject({ sitio: 'Hyundai', llegada: { verificacion: 'sin_verificar', motivoSinVerificar: 'fuera_de_radio', revision: 'pendiente' } });
     expect(avisos[0]).toMatchObject({ ids: [90, 91], aviso: { titulo: 'Visita extra sin verificar' } });
@@ -910,7 +920,116 @@ describe('Llegadas sin verificar y revisión del jefe (A-160)', () => {
       .post('/api/rutas/visitas-extra')
       .set('Authorization', LUIS)
       .field({ idCliente: UUID(8), sitioId: 2, sinVerificar: 'true', capturadaEn: CAPTURADA, motivo: 'otro' })
-      .attach('foto', JPEG, { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
     expect(sinTexto.status).toBe(400);
+  });
+});
+
+describe('Advertencias automáticas (A-161)', () => {
+  let repo: Memoria;
+  let avisos: { ids: number[]; aviso: AvisoUsuario }[];
+  let app: ReturnType<typeof createApp>;
+  let reloj: Date;
+  const REVISOR = tokenDe(90, [PERMISOS.RUTAS_GESTIONAR]);
+  const ANA = tokenDe(21, [PERMISOS.RUTAS_HACER]);
+
+  beforeEach(() => {
+    repo = new Memoria();
+    avisos = [];
+    reloj = AHORA;
+    app = createApp([
+      createRutasModule({
+        repo,
+        audit: new MemoryAuditLogger(),
+        storage: new MemoryStorage(),
+        avisar: async (ids, aviso) => void avisos.push({ ids, aviso }),
+        admins: async () => [90, 91],
+        ahora: () => reloj,
+        ventanaAvisoMs: 0,
+      }),
+    ]);
+    repo.planLista.push(fila({ id: 1, sitioId: 1, orden: 1 }), fila({ id: 2, sitioId: 2, orden: 2 }), fila({ id: 3, supervisorId: 21, sitioId: 2, orden: 1 }));
+  });
+
+  const despues = (min: number) => {
+    reloj = new Date(AHORA.getTime() + min * 60_000);
+  };
+  const marca = (campos: Record<string, string | number>, foto: Buffer = fotoNueva(), auth = LUIS) =>
+    request(app).post('/api/rutas/llegadas').set('Authorization', auth).field({ idCliente: UUID(1), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 12, ...campos }).attach('foto', foto, { filename: 's.jpg', contentType: 'image/jpeg' });
+  const extraEn = (campos: Record<string, string | number>) =>
+    request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(60), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 12, motivo: 'incidente', ...campos })
+      .attach('foto', fotoNueva(), { filename: 's.jpg', contentType: 'image/jpeg' });
+  const dia = async () => (await request(app).get('/api/rutas/dia?supervisorId=20&fecha=2026-12-01').set('Authorization', REVISOR)).body.data;
+
+  it('sin nada raro no hay advertencias ni avisos de más', async () => {
+    await marca({});
+    despues(60);
+    await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 });
+    expect(avisos.filter((a) => a.aviso.titulo === 'Llegada con advertencia')).toHaveLength(0);
+    expect((await dia()).sitios.map((s: { llegada: { advertencias: unknown[] } }) => s.llegada.advertencias)).toEqual([[], []]);
+  });
+
+  it('imposible físicamente: dos sitios lejanos con pocos minutos de diferencia', async () => {
+    await marca({});
+    despues(5); // ~15 km en 5 minutos
+    const r = await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 });
+    expect(r.status).toBe(201); // no frena a nadie
+    const aviso = avisos.find((a) => a.aviso.titulo === 'Llegada con advertencia');
+    expect(aviso).toMatchObject({ ids: [90, 91] });
+    expect(aviso!.aviso.mensaje).toMatch(/Luis Reyes.*Hyundai.*VW Tepepan.*no alcanzaba a llegar/);
+    const d = await dia();
+    expect(d.sitios[1].llegada.advertencias).toMatchObject([{ tipo: 'imposible' }]);
+    expect(d.sitios[0].llegada.advertencias).toMatchObject([{ tipo: 'imposible' }]); // también se ve en la otra
+  });
+
+  it('misma foto en otra llegada (aunque sea de otra persona)', async () => {
+    const igual = fotoNueva();
+    await marca({}, igual);
+    const r = await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 }, igual, ANA);
+    expect(r.status).toBe(201);
+    const aviso = avisos.find((a) => a.aviso.titulo === 'Llegada con advertencia');
+    expect(aviso!.aviso.mensaje).toMatch(/La misma foto se usó en la llegada del 1 de diciembre a VW Tepepan \(Luis Reyes\)/);
+  });
+
+  it('coordenadas repetidas al metro en otra llegada de la misma persona', async () => {
+    await marca({});
+    despues(5);
+    await extraEn({});
+    const aviso = avisos.find((a) => a.aviso.titulo === 'Llegada con advertencia');
+    expect(aviso!.aviso.mensaje).toMatch(/Mismas coordenadas, al metro.*VW Tepepan/);
+    const otra = await extraEn({ idCliente: UUID(61), lat: 19.2003, lng: -99.1002 });
+    expect(otra.status).toBe(201);
+  });
+
+  it('muchas sin verificar en 30 días: avisa y la tarjeta del panel las cuenta', async () => {
+    for (let i = 1; i <= 5; i += 1) {
+      despues(i * 5);
+      const r = await request(app)
+        .post('/api/rutas/visitas-extra')
+        .set('Authorization', LUIS)
+        .field({ idCliente: UUID(70 + i), sitioId: 1, sinVerificar: 'true', capturadaEn: reloj.toISOString(), motivo: 'incidente' })
+        .attach('foto', fotoNueva(), { filename: 's.jpg', contentType: 'image/jpeg' });
+      expect(r.status).toBe(201);
+    }
+    const ultimo = avisos.at(-1)!;
+    expect(ultimo.aviso.titulo).toBe('Visita extra sin verificar');
+    expect(ultimo.aviso.mensaje).toMatch(/Lleva 5 llegadas sin verificar en los últimos 30 días/);
+    const lista = await request(app).get('/api/rutas/por-revisar').set('Authorization', REVISOR);
+    expect(lista.body.data).toHaveLength(5);
+    expect(lista.body.data.at(-1).llegada.advertencias).toMatchObject([{ tipo: 'muchas_sin_verificar' }]);
+    expect(lista.body.data[0].llegada.advertencias).toMatchObject([{ tipo: 'muchas_sin_verificar' }]); // el aviso es de la persona, no de una sola llegada
+    const panel = await request(app).get('/api/rutas/panel?fecha=2026-12-01').set('Authorization', REVISOR);
+    expect(panel.body.data.tarjetas.find((t: { supervisorId: number }) => t.supervisorId === 20)).toMatchObject({ sinVerificar30: 5 });
+  });
+
+  it('el supervisor no ve las advertencias en Mi ruta', async () => {
+    const igual = fotoNueva();
+    await marca({}, igual);
+    await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 }, igual, ANA);
+    const mi = await request(app).get('/api/rutas/mi-ruta').set('Authorization', LUIS);
+    expect(JSON.stringify(mi.body.data)).not.toMatch(/advertencias/);
   });
 });

@@ -28,6 +28,7 @@ export interface LlegadaFila {
   registradaEn: Date;
   distanciaM: number | null;
   fotoClave: string | null;
+  fotoHash: string | null;
   motivo: string | null;
   motivoTexto: string | null;
   nota: string | null;
@@ -64,6 +65,7 @@ export interface NuevaLlegada {
   /** 'pendiente' si quedó sin verificar; null si estaba verificada. */
   revision: 'pendiente' | null;
   fotoClave: string | null;
+  fotoHash?: string;
   motivo?: string;
   motivoTexto?: string;
   nota?: string;
@@ -100,6 +102,8 @@ export abstract class RutasRepository {
   /** Nombres de personas (para decir a quién cubre alguien, o quién hizo una visita extra). */
   abstract nombres(ids: number[]): Promise<Map<number, string>>;
   abstract llegadaPorId(id: number): Promise<LlegadaFila | null>;
+  /** Todas las llegadas desde un día (de todas las personas), para buscar advertencias (A-161). */
+  abstract llegadasDesde(desde: string): Promise<LlegadaFila[]>;
   /** Las llegadas sin verificar que esperan la decisión del jefe, de cualquier día. */
   abstract llegadasPorRevisar(): Promise<LlegadaFila[]>;
   /** El jefe acepta o rechaza una llegada sin verificar. */
@@ -267,6 +271,7 @@ export class PrismaRutasRepository extends RutasRepository {
     registradaEn: Date;
     distanciaM: number | null;
     fotoClave: string | null;
+    fotoHash: string | null;
     motivo: string | null;
     motivoTexto: string | null;
     nota: string | null;
@@ -294,6 +299,7 @@ export class PrismaRutasRepository extends RutasRepository {
       registradaEn: r.registradaEn,
       distanciaM: r.distanciaM,
       fotoClave: r.fotoClave,
+      fotoHash: r.fotoHash,
       motivo: r.motivo,
       motivoTexto: r.motivoTexto,
       nota: r.nota,
@@ -345,6 +351,7 @@ export class PrismaRutasRepository extends RutasRepository {
         sinConexionDesde: d.sinConexionDesde ?? null,
         revision: d.revision,
         fotoClave: d.fotoClave,
+        fotoHash: d.fotoHash ?? null,
         motivo: d.motivo ?? null,
         motivoTexto: d.motivoTexto ?? null,
         nota: d.nota ?? null,
@@ -359,6 +366,11 @@ export class PrismaRutasRepository extends RutasRepository {
   async llegadaPorId(id: number) {
     const r = await getPrisma().rutaLlegada.findUnique({ where: { id } });
     return r ? PrismaRutasRepository.aLlegada(r) : null;
+  }
+
+  async llegadasDesde(desde: string) {
+    const filas = await getPrisma().rutaLlegada.findMany({ where: { fecha: { gte: fechaADate(desde) } }, orderBy: [{ registradaEn: 'asc' }, { id: 'asc' }] });
+    return filas.map(PrismaRutasRepository.aLlegada);
   }
 
   async llegadasPorRevisar() {

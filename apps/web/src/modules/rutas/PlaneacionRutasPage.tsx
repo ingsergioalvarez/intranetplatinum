@@ -10,6 +10,7 @@ import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
 import { nombreDiaSemana, tituloDia } from './fechasRuta';
 import { MapaRuta, type MarcaMapa, type PuntoMapa } from './MapaRuta';
 import { RevisarLlegadaModal } from './RevisarLlegadaModal';
+import { AdvertenciasLlegada } from './AdvertenciasLlegada';
 import { rutasService } from './rutas.service';
 
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -32,11 +33,12 @@ function Accion({ etiqueta, icono, onClick, disabled }: { etiqueta: string; icon
 
 /** Lo que el jefe debe saber de una llegada sin verificar: por qué, y en qué va su revisión. */
 function EstadoDeLlegada({ ll }: { ll: LlegadaDetalle }) {
-  if (ll.verificacion === 'verificada') return null;
+  if (ll.verificacion === 'verificada') return <AdvertenciasLlegada lista={ll.advertencias} compacto />;
   const motivo = ll.motivoSinVerificar ? MOTIVO_SIN_VERIFICAR_LABEL[ll.motivoSinVerificar] : 'Sin verificar';
   const distancia = ll.distanciaM !== null ? ` (a ${ll.distanciaM} m)` : '';
   return (
-    <p className="text-xs text-amber-800">
+    <>
+      <p className="text-xs text-amber-800">
       Sin verificar: {motivo}
       {distancia} ·{' '}
       {ll.revision === 'pendiente' ? (
@@ -46,7 +48,9 @@ function EstadoDeLlegada({ ll }: { ll: LlegadaDetalle }) {
       ) : (
         <span className="text-red-700">rechazada: {ll.revisionMotivo}</span>
       )}
-    </p>
+      </p>
+      <AdvertenciasLlegada lista={ll.advertencias} compacto />
+    </>
   );
 }
 

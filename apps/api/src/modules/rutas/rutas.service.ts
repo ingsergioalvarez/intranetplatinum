@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   DIAS_SEMANA_RUTA,
   MOTIVO_RECHAZO_LLEGADA_LABEL,
@@ -5,6 +6,8 @@ import {
   PRECISION_GPS_MAX_M,
   distanciaMetros,
   sitiosDelDia,
+  sumarDias,
+  type AdvertenciaLlegada,
   type AjusteRuta,
   type CopiarPlanData,
   type DiaDeRuta,
@@ -32,6 +35,7 @@ import {
 } from '@platinum/shared';
 import { AuditLogger, BaseService, HttpError, detectarImagen, firmarArchivo, hoyISO, type AccionCtx, type RequestContext, type StorageService } from '../../core';
 import type { AvisarUsuarios } from '../avisos/avisar';
+import { advertenciasDe, sinVerificar30 } from './advertencias';
 import type { LlegadaFila, RutasRepository } from './rutas.repository';
 
 const nombreDia = (n: number) => DIAS_SEMANA_RUTA[n] ?? '';
@@ -62,7 +66,7 @@ function textoRechazo(l: LlegadaFila): string | null {
 }
 
 /** Una llegada con lo que necesita ver el jefe: dónde marcó, cómo y qué se decidió. */
-function detalleDe(l: LlegadaFila, nombres: Map<number, string>): LlegadaDetalle {
+function detalleDe(l: LlegadaFila, nombres: Map<number, string>, advertencias?: Map<number, AdvertenciaLlegada[]>): LlegadaDetalle {
   return {
     id: l.id,
     sitioId: l.sitioId,
@@ -81,6 +85,7 @@ function detalleDe(l: LlegadaFila, nombres: Map<number, string>): LlegadaDetalle
     revisadaPor: l.revisadaPorId ? (nombres.get(l.revisadaPorId) ?? null) : null,
     revisadaEn: iso(l.revisadaEn),
     revisionMotivo: textoRechazo(l),
+    ...(advertencias ? { advertencias: advertencias.get(l.id) ?? [] } : {}),
   };
 }
 
@@ -359,12 +364,25 @@ export class RutasService extends BaseService {
       this.repo.llegadas(fecha, supervisorId),
     ]);
     const nombres = await this.nombresDe(llegadas);
-    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])), llegadas, nombres);
+    const adv = await this.advertenciasPara(llegadas);
+    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])), llegadas, nombres, adv);
   }
 
   /** Quién revisó cada llegada (para decirlo al jefe). */
   private nombresDe(llegadas: LlegadaFila[], extra: number[] = []) {
     return this.repo.nombres([...llegadas.flatMap((l) => (l.revisadaPorId ? [l.revisadaPorId] : [])), ...extra]);
+  }
+
+  /** Las advertencias automáticas de cada llegada, comparando con lo de los últimos 30 días de todos (A-161). */
+  private async advertenciasPara(llegadas: LlegadaFila[]): Promise<Map<number, AdvertenciaLlegada[]>> {
+    const m = new Map<number, AdvertenciaLlegada[]>();
+    if (llegadas.length === 0) return m;
+    const masAntigua = llegadas.reduce((a, l) => (l.fecha < a ? l.fecha : a), llegadas[0]!.fecha);
+    const [universo, sitios] = await Promise.all([this.repo.llegadasDesde(sumarDias(masAntigua, -30)), this.repo.sitios()]);
+    const nombres = await this.repo.nombres(universo.map((l) => l.usuarioId));
+    const c = { universo, sitios: new Map(sitios.map((s) => [s.id, s])), nombres, desde30: sumarDias(hoyISO(undefined, this.ahora()), -30) };
+    for (const l of llegadas) m.set(l.id, advertenciasDe(l, c));
+    return m;
   }
 
   private armarDia(
@@ -376,6 +394,7 @@ export class RutasService extends BaseService {
     porId: Map<number, SitioRuta>,
     llegadas: LlegadaFila[],
     nombres: Map<number, string>,
+    adv?: Map<number, AdvertenciaLlegada[]>,
   ): DiaDeRuta {
     const mias = llegadas.filter((l) => l.usuarioId === supervisorId);
     const hechas = vigentePorSitio(mias);
@@ -393,14 +412,14 @@ export class RutasService extends BaseService {
           visitado: !!l && l.revision !== 'rechazada',
           llegadaEn: l ? l.registradaEn.toISOString() : null,
           foto: l?.fotoClave ? firmarArchivo(l.fotoClave) : null,
-          llegada: l ? detalleDe(l, nombres) : null,
+          llegada: l ? detalleDe(l, nombres, adv) : null,
         },
       ];
     });
-    return { fecha, supervisorId, nombre, sitios, extras: this.extrasDe(mias, porId, nombres) };
+    return { fecha, supervisorId, nombre, sitios, extras: this.extrasDe(mias, porId, nombres, adv) };
   }
 
-  private extrasDe(llegadas: LlegadaFila[], porId: Map<number, SitioRuta>, nombres: Map<number, string>): VisitaExtraDetalle[] {
+  private extrasDe(llegadas: LlegadaFila[], porId: Map<number, SitioRuta>, nombres: Map<number, string>, adv?: Map<number, AdvertenciaLlegada[]>): VisitaExtraDetalle[] {
     return llegadas
       .filter((l) => l.tipo === 'extra')
       .map((l) => ({
@@ -413,7 +432,7 @@ export class RutasService extends BaseService {
         nota: l.nota,
         registradaEn: l.registradaEn.toISOString(),
         foto: l.fotoClave ? firmarArchivo(l.fotoClave) : null,
-        llegada: detalleDe(l, nombres),
+        llegada: detalleDe(l, nombres, adv),
       }));
   }
 
@@ -427,6 +446,8 @@ export class RutasService extends BaseService {
       this.repo.sitios(),
       this.repo.llegadas(dia),
     ]);
+    const recientes = await this.repo.llegadasDesde(sumarDias(hoyISO(undefined, this.ahora()), -30));
+    const desde30 = sumarDias(hoyISO(undefined, this.ahora()), -30);
     const nombres = await this.nombresDe(llegadas);
     const porId = new Map(sitios.map((s) => [s.id, s]));
     const tarjetas: PanelRutas['tarjetas'] = [];
@@ -440,7 +461,7 @@ export class RutasService extends BaseService {
           .filter((s) => s.llegada && s.llegada.revision !== 'rechazada' && (s.llegada.verificacion === 'verificada' || s.llegada.revision === 'aceptada'))
           .sort((a, b) => (a.llegadaEn ?? '').localeCompare(b.llegadaEn ?? ''));
         const porRevisar = d.sitios.filter((s) => s.llegada?.revision === 'pendiente').length + d.extras.filter((x) => x.llegada.revision === 'pendiente').length;
-        tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, porRevisar, ultimo: hechos.at(-1)?.nombre ?? null });
+        tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, porRevisar, sinVerificar30: sinVerificar30(recientes, p.id, desde30), ultimo: hechos.at(-1)?.nombre ?? null });
       }
     }
     return { fecha: dia, tarjetas, sinRuta };
@@ -563,7 +584,8 @@ export class RutasService extends BaseService {
   private async guardarFoto(foto: ArchivoSubido | undefined) {
     const mime = foto && detectarImagen(foto.buffer);
     if (!foto || !mime) throw HttpError.badRequest('Toma la foto del sitio para continuar');
-    return this.storage.guardar(foto.buffer, mime, 'rutas');
+    const clave = await this.storage.guardar(foto.buffer, mime, 'rutas');
+    return { clave, hash: createHash('sha256').update(foto.buffer).digest('hex') };
   }
 
   /** Compara lo marcado sin conexión con el sitio: ¿estaba dentro del radio, con una lectura buena y al momento? */
@@ -589,13 +611,27 @@ export class RutasService extends BaseService {
   }
 
   /** Avisa a los administradores que una marca quedó sin verificar y espera su decisión. */
-  private async avisarSinVerificar(usuarioId: number, sitio: SitioRuta, v: Veredicto, fotoClave: string, extra: boolean) {
+  private async avisarSinVerificar(usuarioId: number, sitio: SitioRuta, v: Veredicto, fotoClave: string, extra: boolean, adv: AdvertenciaLlegada[] = []) {
     const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
     const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
     await this.avisar(destinatarios, {
       tipo: 'ruta',
       titulo: extra ? 'Visita extra sin verificar' : 'Llegada sin verificar',
-      mensaje: `${quien} ${extra ? 'hizo una visita extra a' : 'marcó llegada a'} ${sitio.nombre} sin poder confirmar su ubicación (${textoDelVeredicto(v)}). Revísala.`,
+      mensaje: `${quien} ${extra ? 'hizo una visita extra a' : 'marcó llegada a'} ${sitio.nombre} sin poder confirmar su ubicación (${textoDelVeredicto(v)}).${adv.map((a) => ` ⚠ ${a.texto}`).join('')} Revísala.`,
+      ruta: '/rutas',
+      fotoClave,
+    });
+  }
+
+  /** Avisa a los administradores de una llegada verificada que trae advertencias (A-161). Solo avisa; no frena a nadie. */
+  private async avisarAdvertencias(usuarioId: number, sitio: SitioRuta, fotoClave: string, adv: AdvertenciaLlegada[], extra: boolean) {
+    if (adv.length === 0) return;
+    const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
+    const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
+    await this.avisar(destinatarios, {
+      tipo: 'ruta',
+      titulo: 'Llegada con advertencia',
+      mensaje: `${quien} ${extra ? 'hizo una visita extra a' : 'marcó llegada a'} ${sitio.nombre}. ${adv.map((a) => `⚠ ${a.texto}`).join(' ')}`,
       ruta: '/rutas',
       fotoClave,
     });
@@ -623,9 +659,10 @@ export class RutasService extends BaseService {
     }
 
     const v = this.veredicto(sitio, data);
-    const fotoClave = await this.guardarFoto(foto);
+    const { clave: fotoClave, hash: fotoHash } = await this.guardarFoto(foto);
+    let creada: LlegadaFila;
     try {
-      await this.repo.crearLlegada({
+      creada = await this.repo.crearLlegada({
         idCliente: data.idCliente,
         usuarioId,
         sitioId: sitio.id,
@@ -642,6 +679,7 @@ export class RutasService extends BaseService {
         sinConexionDesde: data.sinConexionDesde ? new Date(data.sinConexionDesde) : undefined,
         revision: v.verificacion === 'sin_verificar' ? 'pendiente' : null,
         fotoClave,
+        fotoHash,
         registradaEn: registrada,
         ip: ctx.ip,
         userAgent: ctx.userAgent,
@@ -650,7 +688,9 @@ export class RutasService extends BaseService {
       await this.storage.eliminar(fotoClave).catch(() => undefined);
       throw err;
     }
-    if (v.verificacion === 'sin_verificar') await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, false);
+    const adv = (await this.advertenciasPara([creada])).get(creada.id) ?? [];
+    if (v.verificacion === 'sin_verificar') await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, false, adv);
+    else await this.avisarAdvertencias(usuarioId, sitio, fotoClave, adv, false);
 
     const ruta = await this.miRutaDe(usuarioId, fecha);
     // La que completa la ruta avisa una sola vez (cada sitio solo se marca una vez).
@@ -695,9 +735,10 @@ export class RutasService extends BaseService {
     const fecha = hoyISO(undefined, registrada);
     const sitio = await this.sitioOError(data.sitioId);
     const v = this.veredicto(sitio, data);
-    const fotoClave = await this.guardarFoto(foto);
+    const { clave: fotoClave, hash: fotoHash } = await this.guardarFoto(foto);
+    let creada: LlegadaFila;
     try {
-      await this.repo.crearLlegada({
+      creada = await this.repo.crearLlegada({
         idCliente: data.idCliente,
         usuarioId,
         sitioId: sitio.id,
@@ -714,6 +755,7 @@ export class RutasService extends BaseService {
         sinConexionDesde: data.sinConexionDesde ? new Date(data.sinConexionDesde) : undefined,
         revision: v.verificacion === 'sin_verificar' ? 'pendiente' : null,
         fotoClave,
+        fotoHash,
         motivo: data.motivo,
         motivoTexto: data.motivoTexto,
         nota: data.nota,
@@ -726,8 +768,9 @@ export class RutasService extends BaseService {
       throw err;
     }
 
+    const adv = (await this.advertenciasPara([creada])).get(creada.id) ?? [];
     if (v.verificacion === 'sin_verificar') {
-      await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, true);
+      await this.avisarSinVerificar(usuarioId, sitio, v, fotoClave, true, adv);
     } else {
       const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
       const motivo = data.motivo === 'otro' ? (data.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[data.motivo];
@@ -739,6 +782,7 @@ export class RutasService extends BaseService {
         ruta: '/rutas',
         fotoClave,
       });
+      await this.avisarAdvertencias(usuarioId, sitio, fotoClave, adv, true);
     }
     return this.miRutaDe(usuarioId, fecha);
   }
@@ -748,12 +792,12 @@ export class RutasService extends BaseService {
   /** Las llegadas sin verificar que esperan la decisión del jefe, de cualquier día. */
   async porRevisar(): Promise<LlegadaPorRevisar[]> {
     const filas = await this.repo.llegadasPorRevisar();
-    const [sitios, nombres] = await Promise.all([this.repo.sitios(), this.nombresDe(filas, filas.map((l) => l.usuarioId))]);
+    const [sitios, nombres, adv] = await Promise.all([this.repo.sitios(), this.nombresDe(filas, filas.map((l) => l.usuarioId)), this.advertenciasPara(filas)]);
     const porId = new Map(sitios.map((s) => [s.id, s]));
     return filas.map((l) => {
       const s = porId.get(l.sitioId);
       return {
-        llegada: detalleDe(l, nombres),
+        llegada: detalleDe(l, nombres, adv),
         fecha: l.fecha,
         supervisorId: l.usuarioId,
         persona: nombres.get(l.usuarioId) ?? 'Persona dada de baja',
@@ -803,6 +847,6 @@ export class RutasService extends BaseService {
       ruta: '/mi-ruta',
     });
     const actualizada = await this.repo.llegadaPorId(id);
-    return detalleDe(actualizada!, await this.nombresDe([actualizada!]));
+    return detalleDe(actualizada!, await this.nombresDe([actualizada!]), await this.advertenciasPara([actualizada!]));
   }
 }

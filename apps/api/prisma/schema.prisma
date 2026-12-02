@@ -1853,6 +1853,8 @@ model RutaLlegada {
   revisionTexto String? @map("revision_texto") @db.VarChar(200)
   /// Foto del sitio (clave en el almacenamiento, se sirve con URL firmada).
   fotoClave    String?  @map("foto_clave") @db.VarChar(255)
+  /// Huella SHA-256 de la foto, para avisar si la misma foto se usa en otra llegada (A-161).
+  fotoHash     String?  @map("foto_hash") @db.Char(64)
   /// Solo en visitas extra.
   motivo       String?  @db.VarChar(30)
   motivoTexto  String?  @map("motivo_texto") @db.VarChar(150)
@@ -1869,6 +1871,7 @@ model RutaLlegada {
   @@index([fecha, usuarioId])
   @@index([sitioId])
   @@index([revision])
+  @@index([fotoHash])
   @@map("ruta_llegadas")
 }
 
