@@ -65,6 +65,8 @@ export const TIPOS_AVISO = [
   'emergencia',
   // Monitoreo del C2 (A-61): un sitio se quedó sin guardia o ya tiene uno.
   'c2_sitio',
+  // Rutas de supervisión (A-132): ruta completa y visitas extra.
+  'ruta',
 ] as const;
 export type TipoAviso = (typeof TIPOS_AVISO)[number];
 
@@ -116,6 +118,7 @@ export const TITULO_AVISO: Record<TipoAviso, string> = {
   cobertura: 'Turno sin cubrir',
   emergencia: 'Emergencia',
   c2_sitio: 'Sitio del C2',
+  ruta: 'Ruta de supervisión',
 };
 
 // ---------- Notificaciones push (A-20) ----------

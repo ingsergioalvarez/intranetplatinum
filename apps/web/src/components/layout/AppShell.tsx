@@ -8,6 +8,8 @@ import { authService } from '../../core/auth/AuthService';
 import { Modal, cn } from '../ui';
 import { useEnLinea } from '../../core/offline/enLinea';
 import { useSincronizacion } from '../../core/offline/sincronizar';
+import { useSincronizacionRuta } from '../../core/offline/colaRuta';
+import { rutasService } from '../../modules/rutas/rutas.service';
 import { useSincronizacionZona } from '../../core/offline/colaZona';
 import { ExigirPin } from '../../modules/auth/ExigirPin';
 import { SoloChecarSinConexion } from '../../modules/auth/SoloChecarSinConexion';
@@ -628,6 +630,7 @@ export function AppShell() {
   useSincronizacion(user?.rol === 'guardia' ? user.id : undefined);
   // Supervisores y administradores envían sus checadas en zonas guardadas sin conexión (A-119a).
   useSincronizacionZona(user && hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA) ? user.id : undefined);
+  useSincronizacionRuta(user && hasPermission(user, PERMISOS.RUTAS_HACER) ? user.id : undefined);
   // Sin internet (A-157): el estado de Checar (zonas, turno, rostro) se guarda en el celular desde que la persona entra con
   // señal, para poder abrirlo después sin conexión aunque nunca haya entrado a esa pantalla.
   const queryClient = useQueryClient();
@@ -640,6 +643,10 @@ export function AppShell() {
     }
     if (hasPermission(user, PERMISOS.ASISTENCIA_CHECAR_ZONA)) {
       void queryClient.prefetchQuery({ queryKey: checadasService.keys.estado, queryFn: checadasService.estado });
+    }
+    // Mi ruta de hoy (A-132): se guarda para poder marcar llegadas sin conexión.
+    if (hasPermission(user, PERMISOS.RUTAS_HACER)) {
+      void queryClient.prefetchQuery({ queryKey: rutasService.keys.miRuta, queryFn: rutasService.miRuta });
     }
     // Una vez por persona y sesión abierta; los permisos no cambian mientras tanto.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -14,6 +14,7 @@ import { ClientesPage } from '../modules/clientes/ClientesPage';
 import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { ZonasPage } from '../modules/zonas/ZonasPage';
+import { MiRutaPage } from '../modules/rutas/MiRutaPage';
 import { PanelRutasPage } from '../modules/rutas/PanelRutasPage';
 import { PlaneacionRutasPage } from '../modules/rutas/PlaneacionRutasPage';
 import { TableroChecadasPage } from '../modules/checadas/TableroChecadasPage';
@@ -333,6 +334,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.RUTAS_GESTIONAR}>
             <PanelRutasPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'mi-ruta',
+        element: (
+          <ProtectedRoute permiso={PERMISOS.RUTAS_HACER}>
+            <MiRutaPage />
           </ProtectedRoute>
         ),
       },

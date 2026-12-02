@@ -1,31 +1,54 @@
 import {
   DIAS_SEMANA_RUTA,
+  MOTIVO_VISITA_EXTRA_LABEL,
+  PRECISION_GPS_MAX_M,
+  distanciaMetros,
   sitiosDelDia,
   type AjusteRuta,
   type CopiarPlanData,
   type DiaDeRuta,
   type FilaSemana,
+  type LlegadaCreateData,
+  type MiRuta,
+  type MotivoVisitaExtra,
   type PanelRutas,
   type PasarDiaData,
   type PersonaRuta,
   type PlanSemana,
   type PlanSitioData,
+  type SitioCercano,
   type SitioPlan,
   type SitioRuta,
+  type VisitaExtraCreateData,
+  type VisitaExtraDetalle,
 } from '@platinum/shared';
-import { AuditLogger, BaseService, HttpError, hoyISO, type AccionCtx } from '../../core';
-import type { RutasRepository } from './rutas.repository';
+import { AuditLogger, BaseService, HttpError, detectarImagen, firmarArchivo, hoyISO, type AccionCtx, type RequestContext, type StorageService } from '../../core';
+import type { AvisarUsuarios } from '../avisos/avisar';
+import type { LlegadaFila, RutasRepository } from './rutas.repository';
 
 const nombreDia = (n: number) => DIAS_SEMANA_RUTA[n] ?? '';
 
+/** Una foto subida (multer en memoria). */
+interface ArchivoSubido {
+  buffer: Buffer;
+}
+
+/** Una marca hecha sin conexión se acepta si su hora estimada no es futura ni de hace más de 72 horas. */
+const HORAS_MAX_SIN_CONEXION = 72;
+
 /**
  * Planeación de rutas (A-131): la semana tipo de cada persona que recorre sitios (qué sitios le tocan cada día de la
- * semana), el panel del día y «pasar un día a otro». Solo quien tiene `rutas.gestionar` llega aquí.
+ * semana), el panel del día y «pasar un día a otro». Y las llegadas (A-132): «Mi ruta» de hoy, marcar la llegada a cada
+ * sitio con foto y la visita extra. Quien planea tiene `rutas.gestionar`; quien recorre, `rutas.hacer`.
  */
 export class RutasService extends BaseService {
   constructor(
     private readonly repo: RutasRepository,
     private readonly audit: AuditLogger,
+    private readonly storage: StorageService,
+    private readonly avisar: AvisarUsuarios,
+    private readonly admins: () => Promise<number[]>,
+    private readonly ahora: () => Date = () => new Date(),
   ) {
     super();
   }
@@ -171,11 +194,16 @@ export class RutasService extends BaseService {
     return { agregados, plan: await this.plan(data.haciaSupervisorId) };
   }
 
-  /** Los sitios que le tocan a alguien en una fecha. */
+  /** Los sitios que le tocan a alguien en una fecha, con lo que ya visitó. */
   async dia(supervisorId: number, fecha: string): Promise<DiaDeRuta> {
     const persona = await this.personaOError(supervisorId);
-    const [plan, ajustes, sitios] = await Promise.all([this.repo.plan(supervisorId), this.repo.ajustes(fecha, fecha, supervisorId), this.repo.sitios()]);
-    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])));
+    const [plan, ajustes, sitios, llegadas] = await Promise.all([
+      this.repo.plan(supervisorId),
+      this.repo.ajustes(fecha, fecha, supervisorId),
+      this.repo.sitios(),
+      this.repo.llegadas(fecha, supervisorId),
+    ]);
+    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])), llegadas);
   }
 
   private armarDia(
@@ -185,28 +213,64 @@ export class RutasService extends BaseService {
     plan: Parameters<typeof sitiosDelDia>[2],
     ajustes: AjusteRuta[],
     porId: Map<number, SitioRuta>,
+    llegadas: LlegadaFila[],
   ): DiaDeRuta {
+    const mias = llegadas.filter((l) => l.usuarioId === supervisorId);
+    const hechas = new Map(mias.filter((l) => l.tipo === 'ruta').map((l) => [l.sitioId, l]));
     const sitios = sitiosDelDia(fecha, supervisorId, plan, ajustes).flatMap((d) => {
       const s = porId.get(d.sitioId);
       if (!s) return []; // sitio dado de baja: ya no se recorre
-      // Las llegadas se marcan desde A-132; mientras tanto todo está pendiente.
-      return [{ ...d, nombre: s.nombre, cliente: s.cliente, lat: s.lat, lng: s.lng, visitado: false, llegadaEn: null }];
+      const l = hechas.get(d.sitioId);
+      return [
+        {
+          ...d,
+          nombre: s.nombre,
+          cliente: s.cliente,
+          lat: s.lat,
+          lng: s.lng,
+          visitado: !!l,
+          llegadaEn: l ? l.registradaEn.toISOString() : null,
+          foto: l?.fotoClave ? firmarArchivo(l.fotoClave) : null,
+        },
+      ];
     });
-    return { fecha, supervisorId, nombre, sitios };
+    return { fecha, supervisorId, nombre, sitios, extras: this.extrasDe(mias, porId) };
+  }
+
+  private extrasDe(llegadas: LlegadaFila[], porId: Map<number, SitioRuta>): VisitaExtraDetalle[] {
+    return llegadas
+      .filter((l) => l.tipo === 'extra')
+      .map((l) => ({
+        id: l.id,
+        sitioId: l.sitioId,
+        sitio: porId.get(l.sitioId)?.nombre ?? 'Sitio dado de baja',
+        cliente: porId.get(l.sitioId)?.cliente ?? '',
+        motivo: (l.motivo ?? 'otro') as MotivoVisitaExtra,
+        motivoTexto: l.motivoTexto,
+        nota: l.nota,
+        registradaEn: l.registradaEn.toISOString(),
+        foto: l.fotoClave ? firmarArchivo(l.fotoClave) : null,
+      }));
   }
 
   /** El panel general: quién tiene ruta ese día (hoy, si no se dice otro) y cuánto lleva. */
   async panel(fecha?: string): Promise<PanelRutas> {
-    const dia = fecha ?? hoyISO();
-    const [personas, plan, ajustes, sitios] = await Promise.all([this.repo.personas(), this.repo.plan(), this.repo.ajustes(dia, dia), this.repo.sitios()]);
+    const dia = fecha ?? hoyISO(undefined, this.ahora());
+    const [personas, plan, ajustes, sitios, llegadas] = await Promise.all([
+      this.repo.personas(),
+      this.repo.plan(),
+      this.repo.ajustes(dia, dia),
+      this.repo.sitios(),
+      this.repo.llegadas(dia),
+    ]);
     const porId = new Map(sitios.map((s) => [s.id, s]));
     const tarjetas: PanelRutas['tarjetas'] = [];
     const sinRuta: PanelRutas['sinRuta'] = [];
     for (const p of personas) {
-      const d = this.armarDia(p.nombre, p.id, dia, plan, ajustes, porId);
+      const d = this.armarDia(p.nombre, p.id, dia, plan, ajustes, porId, llegadas);
       if (d.sitios.length === 0) sinRuta.push({ id: p.id, nombre: p.nombre });
       else {
-        const hechos = d.sitios.filter((s) => s.visitado);
+        const hechos = d.sitios.filter((s) => s.visitado).sort((a, b) => (a.llegadaEn ?? '').localeCompare(b.llegadaEn ?? ''));
         tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, ultimo: hechos.at(-1)?.nombre ?? null });
       }
     }
@@ -243,5 +307,199 @@ export class RutasService extends BaseService {
       sitios: origen.sitios.map((s) => s.nombre),
     });
     return { de: await this.dia(data.deSupervisorId, data.fecha), a: await this.dia(data.aSupervisorId, data.fecha) };
+  }
+
+  // ---------- Mi ruta y marcar llegada (A-132) ----------
+
+  /** La hora de una marca: la del servidor, o la estimada por el celular si fue sin conexión (nunca futura ni de hace más de 72 h). */
+  private horaDeMarca(capturadaEn: string | undefined, recibida: Date): Date {
+    if (!capturadaEn) return recibida;
+    const c = new Date(capturadaEn);
+    if (Number.isNaN(c.getTime()) || c > recibida || recibida.getTime() - c.getTime() > HORAS_MAX_SIN_CONEXION * 3_600_000) return recibida;
+    return c;
+  }
+
+  /** «Mi ruta» de hoy: los sitios que me tocan (incluidos los que cubro), con lo que ya marqué y mis visitas extra. */
+  async miRuta(usuarioId: number): Promise<MiRuta> {
+    const fecha = hoyISO(undefined, this.ahora());
+    return this.miRutaDe(usuarioId, fecha);
+  }
+
+  private async miRutaDe(usuarioId: number, fecha: string): Promise<MiRuta> {
+    const [plan, ajustes, ajustesTodos, sitios, llegadas] = await Promise.all([
+      this.repo.plan(usuarioId),
+      this.repo.ajustes(fecha, fecha, usuarioId),
+      this.repo.ajustes(fecha, fecha),
+      this.repo.sitios(),
+      this.repo.llegadas(fecha, usuarioId),
+    ]);
+    const porId = new Map(sitios.map((s) => [s.id, s]));
+    const hechas = new Map(llegadas.filter((l) => l.tipo === 'ruta').map((l) => [l.sitioId, l]));
+    const delDia = sitiosDelDia(fecha, usuarioId, plan, ajustes).filter((d) => porId.has(d.sitioId));
+    // A quién cubre: quien tenía ese sitio hoy y se lo pasó (su «quitar» de ese día).
+    const cubiertos = delDia.filter((d) => d.origen === 'ajuste');
+    const origenes = new Map<number, number>();
+    for (const d of cubiertos) {
+      const de = ajustesTodos.find((a) => a.tipo === 'quitar' && a.sitioId === d.sitioId && a.supervisorId !== usuarioId);
+      if (de) origenes.set(d.sitioId, de.supervisorId);
+    }
+    const nombres = await this.repo.nombres([...origenes.values()]);
+    const lista = delDia.map((d) => {
+      const s = porId.get(d.sitioId)!;
+      const l = hechas.get(d.sitioId);
+      const de = origenes.get(d.sitioId);
+      return {
+        sitioId: d.sitioId,
+        nombre: s.nombre,
+        cliente: s.cliente,
+        lat: s.lat,
+        lng: s.lng,
+        radioM: s.radioM,
+        nota: d.nota,
+        cubreA: de !== undefined ? (nombres.get(de) ?? null) : null,
+        visitado: !!l,
+        llegadaEn: l ? l.registradaEn.toISOString() : null,
+        foto: l?.fotoClave ? firmarArchivo(l.fotoClave) : null,
+      };
+    });
+    return { fecha, sitios: lista, extras: this.extrasDe(llegadas, porId), visitados: lista.filter((s) => s.visitado).length, total: lista.length };
+  }
+
+  /** Revisa que esté dentro del sitio y que el GPS sirva. Devuelve la distancia en metros. */
+  private distanciaAlSitio(sitio: SitioRuta, punto: { lat: number; lng: number; precisionM: number }): number {
+    if (sitio.lat === null || sitio.lng === null) {
+      throw new HttpError(409, 'SITIO_SIN_UBICACION', 'Este sitio no tiene ubicación registrada: avisa a tu administrador');
+    }
+    if (punto.precisionM > PRECISION_GPS_MAX_M) {
+      throw new HttpError(422, 'GPS_IMPRECISO', `Tu ubicación no es precisa (±${Math.round(punto.precisionM)} m). Reintenta en un lugar más despejado`);
+    }
+    const distancia = distanciaMetros({ lat: sitio.lat, lng: sitio.lng }, punto);
+    if (distancia > sitio.radioM) {
+      throw new HttpError(422, 'FUERA_DE_RADIO', `Estás a ${distancia} m del sitio: acércate a menos de ${sitio.radioM} m para marcar`);
+    }
+    return distancia;
+  }
+
+  private async guardarFoto(foto: ArchivoSubido | undefined) {
+    const mime = foto && detectarImagen(foto.buffer);
+    if (!foto || !mime) throw HttpError.badRequest('Toma la foto del sitio para continuar');
+    return this.storage.guardar(foto.buffer, mime, 'rutas');
+  }
+
+  /** Marca la llegada a un sitio de mi ruta de hoy. Una sola llegada por sitio al día; reenviar la misma no la duplica. */
+  async marcarLlegada(usuarioId: number, data: LlegadaCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<MiRuta> {
+    const previa = await this.repo.llegadaPorIdCliente(data.idCliente);
+    if (previa) {
+      if (previa.usuarioId !== usuarioId) throw HttpError.conflict('Identificador de llegada repetido');
+      return this.miRutaDe(usuarioId, previa.fecha);
+    }
+    const recibida = this.ahora();
+    const registrada = this.horaDeMarca(data.capturadaEn, recibida);
+    const fecha = hoyISO(undefined, registrada);
+    const sitio = await this.sitioOError(data.sitioId);
+
+    const [plan, ajustes, delDia] = await Promise.all([this.repo.plan(usuarioId), this.repo.ajustes(fecha, fecha, usuarioId), this.repo.llegadas(fecha, usuarioId)]);
+    if (!sitiosDelDia(fecha, usuarioId, plan, ajustes).some((s) => s.sitioId === sitio.id)) {
+      throw new HttpError(409, 'NO_ES_DE_TU_RUTA', 'Ese sitio no está en tu ruta de ese día');
+    }
+    if (delDia.some((l) => l.tipo === 'ruta' && l.sitioId === sitio.id)) throw new HttpError(409, 'YA_MARCADO', 'Ya marcaste tu llegada a este sitio hoy');
+
+    const distanciaM = this.distanciaAlSitio(sitio, data);
+    const fotoClave = await this.guardarFoto(foto);
+    try {
+      await this.repo.crearLlegada({
+        idCliente: data.idCliente,
+        usuarioId,
+        sitioId: sitio.id,
+        fecha,
+        tipo: 'ruta',
+        lat: data.lat,
+        lng: data.lng,
+        precisionM: data.precisionM,
+        distanciaM,
+        fotoClave,
+        registradaEn: registrada,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      });
+    } catch (err) {
+      await this.storage.eliminar(fotoClave).catch(() => undefined);
+      throw err;
+    }
+
+    const ruta = await this.miRutaDe(usuarioId, fecha);
+    // La que completa la ruta avisa una sola vez (cada sitio solo se marca una vez).
+    if (ruta.total > 0 && ruta.visitados === ruta.total) {
+      await this.avisar([usuarioId], {
+        tipo: 'ruta',
+        titulo: 'Ruta completa',
+        mensaje: `Terminaste tu ruta de hoy: ${ruta.total} de ${ruta.total} ${ruta.total === 1 ? 'sitio' : 'sitios'}.`,
+        ruta: '/mi-ruta',
+      });
+    }
+    return ruta;
+  }
+
+  /** Sitios donde estoy (dentro de su radio), para una visita extra. */
+  async cercanos(lat: number, lng: number): Promise<SitioCercano[]> {
+    const sitios = await this.repo.sitios();
+    return sitios
+      .flatMap((s) => {
+        if (s.lat === null || s.lng === null) return [];
+        const d = distanciaMetros({ lat: s.lat, lng: s.lng }, { lat, lng });
+        return d <= s.radioM ? [{ id: s.id, nombre: s.nombre, cliente: s.cliente, distanciaM: d }] : [];
+      })
+      .sort((a, b) => a.distanciaM - b.distanciaM)
+      .slice(0, 10);
+  }
+
+  /** Visita extra: un sitio donde estoy y no me tocaba hoy. No cuenta para el avance y avisa a los administradores. */
+  async visitaExtra(usuarioId: number, data: VisitaExtraCreateData, foto: ArchivoSubido | undefined, ctx: RequestContext): Promise<MiRuta> {
+    const previa = await this.repo.llegadaPorIdCliente(data.idCliente);
+    if (previa) {
+      if (previa.usuarioId !== usuarioId) throw HttpError.conflict('Identificador de visita repetido');
+      return this.miRutaDe(usuarioId, previa.fecha);
+    }
+    const recibida = this.ahora();
+    const registrada = this.horaDeMarca(data.capturadaEn, recibida);
+    const fecha = hoyISO(undefined, registrada);
+    const sitio = await this.sitioOError(data.sitioId);
+    const distanciaM = this.distanciaAlSitio(sitio, data);
+    const fotoClave = await this.guardarFoto(foto);
+    try {
+      await this.repo.crearLlegada({
+        idCliente: data.idCliente,
+        usuarioId,
+        sitioId: sitio.id,
+        fecha,
+        tipo: 'extra',
+        lat: data.lat,
+        lng: data.lng,
+        precisionM: data.precisionM,
+        distanciaM,
+        fotoClave,
+        motivo: data.motivo,
+        motivoTexto: data.motivoTexto,
+        nota: data.nota,
+        registradaEn: registrada,
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      });
+    } catch (err) {
+      await this.storage.eliminar(fotoClave).catch(() => undefined);
+      throw err;
+    }
+
+    const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
+    const motivo = data.motivo === 'otro' ? (data.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[data.motivo];
+    const destinatarios = (await this.admins()).filter((id) => id !== usuarioId);
+    await this.avisar(destinatarios, {
+      tipo: 'ruta',
+      titulo: 'Visita extra',
+      mensaje: `${quien} hizo una visita extra a ${sitio.nombre} (${motivo}).`,
+      ruta: '/rutas',
+      fotoClave,
+    });
+    return this.miRutaDe(usuarioId, fecha);
   }
 }

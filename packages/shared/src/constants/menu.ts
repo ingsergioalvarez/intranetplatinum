@@ -15,7 +15,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.ADMIN]: {
     barra: ['/', '/asistencia', '/reportes', '/clientes'],
     mas: [
-      { titulo: 'Mi jornada', rutas: ['/checar'] },
+      { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
       { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/rutas', '/checadas-zona', '/horas-extra-personal'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
@@ -25,7 +25,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.SUPERVISOR]: {
     barra: ['/', '/asistencia', '/reportes', '/reportes-cliente'],
     mas: [
-      { titulo: 'Mi jornada', rutas: ['/checar'] },
+      { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/rutas', '/catalogos/turnos'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2', '/privacidad'] },

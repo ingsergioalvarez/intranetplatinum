@@ -96,6 +96,8 @@ export interface SitioRuta {
   cliente: string;
   lat: number | null;
   lng: number | null;
+  /** Qué tan cerca debe estar quien recorre para poder marcar su llegada (A-132). */
+  radioM: number;
 }
 
 /** Un sitio de un día de la semana tipo, ya con sus nombres. */
@@ -121,10 +123,12 @@ export interface SitioDelDiaDetalle extends SitioDelDia {
   cliente: string;
   lat: number | null;
   lng: number | null;
-  /** ¿Ya llegó y dejó evidencia? Las llegadas se marcan desde A-132. */
+  /** ¿Ya llegó y dejó evidencia? */
   visitado: boolean;
   /** Hora de la llegada (ISO), si ya la marcó. */
   llegadaEn: string | null;
+  /** Foto de la llegada (URL firmada). */
+  foto: string | null;
 }
 
 export interface DiaDeRuta {
@@ -132,6 +136,8 @@ export interface DiaDeRuta {
   supervisorId: number;
   nombre: string;
   sitios: SitioDelDiaDetalle[];
+  /** Visitas extra de ese día (sitios que no le tocaban). */
+  extras: VisitaExtraDetalle[];
 }
 
 /** Una fila de la tabla «Semana» del panel: cuántos sitios tiene cada día. */
@@ -202,3 +208,119 @@ export const diaQuerySchema = z.object({ supervisorId: idCoerce(), fecha: fechaS
 export type DiaQuery = z.infer<typeof diaQuerySchema>;
 export const panelQuerySchema = z.object({ fecha: fechaSchema.optional() });
 export type PanelQuery = z.infer<typeof panelQuerySchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mi ruta y marcar llegada (A-132)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Por qué visitó un sitio que no le tocaba (visita extra). */
+export const MOTIVOS_VISITA_EXTRA = ['supervision_adicional', 'incidente', 'apoyo_guardia', 'solicitud_cliente', 'otro'] as const;
+export type MotivoVisitaExtra = (typeof MOTIVOS_VISITA_EXTRA)[number];
+
+export const MOTIVO_VISITA_EXTRA_LABEL: Record<MotivoVisitaExtra, string> = {
+  supervision_adicional: 'Supervisión adicional',
+  incidente: 'Incidente en el sitio',
+  apoyo_guardia: 'Apoyo a un guardia',
+  solicitud_cliente: 'Solicitud del cliente',
+  otro: 'Otro',
+};
+
+/** Con una precisión peor que esta (en metros) el GPS no sirve para marcar: se pide reintentar. */
+export const PRECISION_GPS_MAX_M = 150;
+
+/** Un sitio de «Mi ruta» de hoy. */
+export interface SitioMiRuta {
+  sitioId: number;
+  nombre: string;
+  cliente: string;
+  lat: number | null;
+  lng: number | null;
+  /** Qué tan cerca debe estar para poder marcar su llegada. */
+  radioM: number;
+  nota: string | null;
+  /** Si hoy lo cubre en lugar de otra persona (pasar un día), el nombre de esa persona. */
+  cubreA: string | null;
+  visitado: boolean;
+  /** Hora de su llegada (ISO). */
+  llegadaEn: string | null;
+  /** Foto de la llegada (URL firmada). */
+  foto: string | null;
+}
+
+/** Una visita extra: un sitio que no le tocaba hoy. */
+export interface VisitaExtraDetalle {
+  id: number;
+  sitioId: number;
+  sitio: string;
+  cliente: string;
+  motivo: MotivoVisitaExtra;
+  motivoTexto: string | null;
+  nota: string | null;
+  registradaEn: string;
+  foto: string | null;
+  /** Quién la hizo (solo en la ruta de otra persona que ve el jefe). */
+  persona?: string;
+}
+
+export interface MiRuta {
+  fecha: string;
+  sitios: SitioMiRuta[];
+  extras: VisitaExtraDetalle[];
+  visitados: number;
+  total: number;
+}
+
+/** Un sitio cercano al que se puede hacer una visita extra. */
+export interface SitioCercano {
+  id: number;
+  nombre: string;
+  cliente: string;
+  distanciaM: number;
+}
+
+const idCliente = z.uuid('Identificador inválido');
+const coordenadas = {
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  precisionM: z.coerce.number().min(0).max(1_000_000),
+};
+/** Hora estimada de la llegada si se marcó sin conexión (nunca en el futuro ni más de 72 h atrás; el servidor lo verifica). */
+const capturadaEn = z.iso.datetime({ offset: true }).optional();
+
+/** Marcar la llegada a un sitio de la ruta de hoy: llega como multipart con `foto`, por eso los números se convierten. */
+export const llegadaCreateSchema = z.object({
+  idCliente,
+  sitioId: z.coerce.number().int().positive(),
+  ...coordenadas,
+  capturadaEn,
+});
+export type LlegadaCreateData = z.output<typeof llegadaCreateSchema>;
+
+/** Visita extra: un sitio donde está y no le tocaba hoy. Motivo de la lista; «otro» pide el texto. */
+export const visitaExtraCreateSchema = z
+  .object({
+    idCliente,
+    sitioId: z.coerce.number().int().positive(),
+    ...coordenadas,
+    motivo: z.enum(MOTIVOS_VISITA_EXTRA, 'Elige el motivo'),
+    motivoTexto: z
+      .string()
+      .trim()
+      .max(150, 'Máximo 150 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+    nota: z
+      .string()
+      .trim()
+      .max(200, 'Máximo 200 caracteres')
+      .optional()
+      .transform((v) => v || undefined),
+    capturadaEn,
+  })
+  .superRefine((v, ctx) => {
+    if (v.motivo === 'otro' && (v.motivoTexto?.length ?? 0) < 3) ctx.addIssue({ code: 'custom', path: ['motivoTexto'], message: 'Escribe el motivo' });
+  });
+export type VisitaExtraCreateData = z.output<typeof visitaExtraCreateSchema>;
+
+export const cercanosQuerySchema = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.coerce.number().min(-180).max(180) });
+export type CercanosQuery = z.output<typeof cercanosQuerySchema>;

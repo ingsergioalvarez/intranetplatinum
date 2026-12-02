@@ -17,7 +17,42 @@ export interface NuevoSitioDePlan {
   creadoPorId: number | null;
 }
 
-/** Acceso a la planeación de rutas (A-131). */
+/** Una llegada a un sitio de la ruta, o una visita extra (A-132). */
+export interface LlegadaFila {
+  id: number;
+  idCliente: string;
+  usuarioId: number;
+  sitioId: number;
+  fecha: string;
+  tipo: 'ruta' | 'extra';
+  registradaEn: Date;
+  distanciaM: number | null;
+  fotoClave: string | null;
+  motivo: string | null;
+  motivoTexto: string | null;
+  nota: string | null;
+}
+
+export interface NuevaLlegada {
+  idCliente: string;
+  usuarioId: number;
+  sitioId: number;
+  fecha: string;
+  tipo: 'ruta' | 'extra';
+  lat: number;
+  lng: number;
+  precisionM: number;
+  distanciaM: number | null;
+  fotoClave: string | null;
+  motivo?: string;
+  motivoTexto?: string;
+  nota?: string;
+  registradaEn: Date;
+  ip?: string;
+  userAgent?: string;
+}
+
+/** Acceso a la planeación de rutas (A-131) y a las llegadas (A-132). */
 export abstract class RutasRepository {
   /** Quienes recorren sitios: tienen el permiso `rutas.hacer` (por su rol o por persona) o ya tienen ruta armada. Solo activos. */
   abstract personas(): Promise<PersonaDeRuta[]>;
@@ -38,6 +73,12 @@ export abstract class RutasRepository {
   abstract ponerAjuste(a: AjusteRuta, porId: number | null): Promise<void>;
   /** Quita el ajuste de ese día y deja al sitio como lo dice la semana tipo. */
   abstract borrarAjuste(fecha: string, supervisorId: number, sitioId: number): Promise<void>;
+  /** Llegadas y visitas extra de un día, de una persona o de todas. */
+  abstract llegadas(fecha: string, usuarioId?: number): Promise<LlegadaFila[]>;
+  abstract llegadaPorIdCliente(idCliente: string): Promise<LlegadaFila | null>;
+  abstract crearLlegada(data: NuevaLlegada): Promise<LlegadaFila>;
+  /** Nombres de personas (para decir a quién cubre alguien, o quién hizo una visita extra). */
+  abstract nombres(ids: number[]): Promise<Map<number, string>>;
 }
 
 type FilaPlan = { id: number; supervisorId: number; diaSemana: number; sitioId: number; orden: number; nota: string | null };
@@ -51,15 +92,16 @@ const aPlan = (r: FilaPlan): PlanRutaFila => ({
   nota: r.nota,
 });
 
-const aSitio = (s: { id: number; nombre: string; lat: unknown; lng: unknown; cliente: { nombreComercial: string } }): SitioRuta => ({
+const aSitio = (s: { id: number; nombre: string; lat: unknown; lng: unknown; radioM: number; cliente: { nombreComercial: string } }): SitioRuta => ({
   id: s.id,
   nombre: s.nombre,
   cliente: s.cliente.nombreComercial,
   lat: s.lat === null || s.lat === undefined ? null : Number(s.lat),
   lng: s.lng === null || s.lng === undefined ? null : Number(s.lng),
+  radioM: s.radioM,
 });
 
-const SELECCION_SITIO = { id: true, nombre: true, lat: true, lng: true, cliente: { select: { nombreComercial: true } } } as const;
+const SELECCION_SITIO = { id: true, nombre: true, lat: true, lng: true, radioM: true, cliente: { select: { nombreComercial: true } } } as const;
 
 /**
  * ¿Recorre sitios? Tiene `rutas.hacer` por su rol o porque se le agregó, y no se le quitó. Un super administrador lo tiene por
@@ -188,5 +230,78 @@ export class PrismaRutasRepository extends RutasRepository {
 
   async borrarAjuste(fecha: string, supervisorId: number, sitioId: number) {
     await getPrisma().rutaAjuste.deleteMany({ where: { fecha: fechaADate(fecha), supervisorId, sitioId } });
+  }
+
+  private static aLlegada(r: {
+    id: number;
+    idCliente: string;
+    usuarioId: number;
+    sitioId: number;
+    fecha: Date;
+    tipo: string;
+    registradaEn: Date;
+    distanciaM: number | null;
+    fotoClave: string | null;
+    motivo: string | null;
+    motivoTexto: string | null;
+    nota: string | null;
+  }): LlegadaFila {
+    return {
+      id: r.id,
+      idCliente: r.idCliente,
+      usuarioId: r.usuarioId,
+      sitioId: r.sitioId,
+      fecha: dateAFecha(r.fecha),
+      tipo: r.tipo === 'extra' ? 'extra' : 'ruta',
+      registradaEn: r.registradaEn,
+      distanciaM: r.distanciaM,
+      fotoClave: r.fotoClave,
+      motivo: r.motivo,
+      motivoTexto: r.motivoTexto,
+      nota: r.nota,
+    };
+  }
+
+  async llegadas(fecha: string, usuarioId?: number) {
+    const filas = await getPrisma().rutaLlegada.findMany({
+      where: { fecha: fechaADate(fecha), ...(usuarioId ? { usuarioId } : {}) },
+      orderBy: [{ registradaEn: 'asc' }, { id: 'asc' }],
+    });
+    return filas.map(PrismaRutasRepository.aLlegada);
+  }
+
+  async llegadaPorIdCliente(idCliente: string) {
+    const r = await getPrisma().rutaLlegada.findUnique({ where: { idCliente } });
+    return r ? PrismaRutasRepository.aLlegada(r) : null;
+  }
+
+  async crearLlegada(d: NuevaLlegada) {
+    const r = await getPrisma().rutaLlegada.create({
+      data: {
+        idCliente: d.idCliente,
+        usuarioId: d.usuarioId,
+        sitioId: d.sitioId,
+        fecha: fechaADate(d.fecha),
+        tipo: d.tipo,
+        lat: d.lat,
+        lng: d.lng,
+        precisionM: Math.round(d.precisionM),
+        distanciaM: d.distanciaM,
+        fotoClave: d.fotoClave,
+        motivo: d.motivo ?? null,
+        motivoTexto: d.motivoTexto ?? null,
+        nota: d.nota ?? null,
+        registradaEn: d.registradaEn,
+        ip: d.ip ?? null,
+        userAgent: d.userAgent?.slice(0, 255) ?? null,
+      },
+    });
+    return PrismaRutasRepository.aLlegada(r);
+  }
+
+  async nombres(ids: number[]) {
+    if (ids.length === 0) return new Map<number, string>();
+    const filas = await getPrisma().usuario.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, nombre: true } });
+    return new Map(filas.map((u) => [u.id, u.nombre]));
   }
 }

@@ -53,6 +53,8 @@ const TIPO: Record<TipoAviso, { icono: typeof Bell; tono: Tono }> = {
   emergencia: { icono: Siren, tono: 'rojo' },
   // Monitoreo del C2 (A-61)
   c2_sitio: { icono: MonitorDot, tono: 'rojo' },
+  // Rutas de supervisión (A-132)
+  ruta: { icono: MapPin, tono: 'verde' },
   // Para el guardia (DA-34)
   rostro_aprobado: { icono: UserCheck, tono: 'verde' },
   rostro_rechazado: { icono: UserX, tono: 'rojo' },

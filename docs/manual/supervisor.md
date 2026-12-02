@@ -703,6 +703,26 @@ Tú también checas tu entrada, tu comida y tu salida, como un guardia, pero **s
 
 **Lo que esta pantalla todavía no hace:** no calcula retardos, faltas ni horas; solo registra **dónde y a qué hora** checaste.
 
+## 23 bis. Mi ruta: marcar tu llegada a cada sitio
+
+Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **"Mi jornada"**). Ahí ves los sitios que te tocan **hoy** y cuántos llevas («2 de 6»).
+
+**Marcar tu llegada**
+1. Cada sitio trae un botón **"Llegué"** en **gris**. El celular lee tu ubicación (cada pocos segundos) y debajo del nombre dice **a qué distancia estás**.
+2. Cuando llegas **dentro del sitio** (a menos de 100 m, o lo que tenga ese sitio), el botón se **enciende** y dice «Estás en el sitio». Fuera de ahí **no se puede marcar**.
+3. Toca **"Llegué"**: se abre la cámara. Toma una **foto del sitio** (que no salgan rostros).
+4. Revisa la foto: **"Enviar"** o **"Repetir"**. Al enviar, el sitio queda en **verde** con tu hora.
+
+**Reglas**
+- Se marca **solo la llegada** (no la salida) y **una vez por sitio al día**.
+- Vas **en el orden que quieras**: la lista es solo una guía.
+- Si un sitio dice **"Cubres a …"**, ese día lo cubres en lugar de esa persona y también lo marcas tú.
+- Si dice **«Ubicación poco precisa»** o no encuentra tu ubicación, toca **"Reintentar ubicación"** o sal a un lugar más despejado, y revisa que el GPS esté prendido.
+- **Sin internet** también puedes marcar: la llegada queda guardada en tu celular («por enviar») y se manda sola cuando vuelva la señal. Abre «Mi ruta» una vez con internet cada día para que el celular guarde tus sitios.
+- Al terminar tu ruta te llega un aviso: **«Ruta completa»**.
+
+**Visita extra.** Si estás en un sitio que **no te tocaba hoy**, toca **"Visita extra"**: elige el sitio donde estás, el **motivo** (si es «Otro», escríbelo), una nota si quieres y toma la **foto**. No cuenta para tu avance y **les avisa a los administradores**. La visita extra necesita internet.
+
 ## 24. Qué no puedes hacer y a quién pedirlo
 
 | Si necesitas… | Pídeselo a… |

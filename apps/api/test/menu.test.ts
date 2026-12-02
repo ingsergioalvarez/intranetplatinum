@@ -39,7 +39,7 @@ describe('menú por rol (A-83)', () => {
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Quejas']);
     // "Mi jornada": el Checador en zonas de quien se mueve (A-119a).
     expect(m.grupos.map((g) => g.titulo)).toEqual(['Mi jornada', 'Operación', 'Administración', 'Consulta']);
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador']);
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador', 'Mi ruta']);
     expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Clientes', 'Grupos', 'Turnos']);
     expect(m.grupos[3].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2', 'Privacidad']);
   });

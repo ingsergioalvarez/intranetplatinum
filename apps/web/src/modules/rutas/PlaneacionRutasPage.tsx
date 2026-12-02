@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, MapPinPlus, Pencil, Shuffle, X } from 'lucide-react';
-import { diaSemanaDe, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
-import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, cn, toast } from '../../components/ui';
+import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, Copy, MapPinPlus, Pencil, Shuffle, X } from 'lucide-react';
+import { MOTIVO_VISITA_EXTRA_LABEL, diaSemanaDe, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
+import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, VisorFotos, cn, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
-import { hoyLocal } from '../../core/format/fechas';
+import { formatFechaHora, hoyLocal } from '../../core/format/fechas';
 import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
 import { nombreDiaSemana, tituloDia } from './fechasRuta';
 import { MapaRuta, type PuntoMapa } from './MapaRuta';
@@ -48,6 +48,7 @@ export function PlaneacionRutasPage() {
   const [editando, setEditando] = useState<SitioPlan | null>(null);
   const [copiando, setCopiando] = useState(false);
   const [pasando, setPasando] = useState(false);
+  const [verFoto, setVerFoto] = useState<string | null>(null);
 
   const personas = useQuery({ queryKey: rutasService.keys.personas, queryFn: rutasService.personas });
 
@@ -194,6 +195,51 @@ export function PlaneacionRutasPage() {
             </div>
           </Card>
 
+          {delDiaDeHoy.data && (delDiaDeHoy.data.sitios.some((s) => s.visitado) || delDiaDeHoy.data.extras.length > 0) && (
+            <Card className="mb-4 p-4">
+              <h2 className="mb-2 text-base font-semibold text-slate-900">Lo que lleva hoy</h2>
+              <ul className="grid grid-cols-1 divide-y divide-slate-100">
+                {delDiaDeHoy.data.sitios
+                  .filter((s) => s.visitado)
+                  .map((s) => (
+                    <li key={s.sitioId} className="flex items-center gap-3 py-2">
+                      <CircleCheck className="size-5 shrink-0 text-green-600" aria-label="Visitado" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-slate-900">{s.nombre}</p>
+                        <p className="truncate text-xs text-slate-500">
+                          {s.cliente} · llegó {formatFechaHora(s.llegadaEn)}
+                        </p>
+                      </div>
+                      {s.foto && (
+                        <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de ${s.nombre}`} onClick={() => setVerFoto(s.foto)}>
+                          <img src={s.foto} alt="" className="size-12 object-cover" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                {delDiaDeHoy.data.extras.map((x) => (
+                  <li key={`e${x.id}`} className="flex items-center gap-3 py-2">
+                    <MapPinPlus className="size-5 shrink-0 text-amber-600" aria-label="Visita extra" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-900">
+                        {x.sitio} <span className="text-xs font-normal text-amber-700">visita extra</span>
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {x.motivo === 'otro' ? (x.motivoTexto ?? 'Otro') : MOTIVO_VISITA_EXTRA_LABEL[x.motivo]}
+                        {x.nota ? ` · ${x.nota}` : ''} · {formatFechaHora(x.registradaEn)}
+                      </p>
+                    </div>
+                    {x.foto && (
+                      <button type="button" className="shrink-0 overflow-hidden rounded-md border border-slate-200" aria-label={`Ver la foto de la visita a ${x.sitio}`} onClick={() => setVerFoto(x.foto)}>
+                        <img src={x.foto} alt="" className="size-12 object-cover" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           {plan.isPending ? (
             <div className="flex justify-center py-12 text-brand-600">
               <Spinner className="size-7" />
@@ -307,6 +353,8 @@ export function PlaneacionRutasPage() {
           )}
         </>
       )}
+
+      <VisorFotos fotos={verFoto ? [{ url: verFoto }] : []} indice={verFoto ? 0 : null} onClose={() => setVerFoto(null)} />
 
       {agregandoEn !== null && supervisorId !== null && plan.data && (
         <AgregarSitioModal

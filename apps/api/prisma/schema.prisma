@@ -132,6 +132,7 @@ model Usuario {
   incidenciasRevisadas   IncidenciaRostro[]          @relation("IncidenciaRevisadaPor")
   sitiosSupervisados     Sitio[]                     @relation("SitiosSupervisados")
   rutaSitios             RutaSitio[]                 @relation("RutaSitiosDe")
+  rutaLlegadas           RutaLlegada[]               @relation("RutaLlegadasDe")
   rutaAjustes            RutaAjuste[]                @relation("RutaAjustesDe")
   /// Zonas donde checa un supervisor (A-118).
   zonas                  UsuarioZona[]
@@ -333,6 +334,7 @@ model Sitio {
   cliente              Cliente              @relation(fields: [clienteId], references: [id])
   supervisor           Usuario?             @relation("SitiosSupervisados", fields: [supervisorId], references: [id], onDelete: SetNull)
   rutaSitios           RutaSitio[]
+  rutaLlegadas         RutaLlegada[]
   rutaAjustes          RutaAjuste[]
   asignaciones         SitioGuardia[]
   /// Guardias fijos que pertenecen a este sitio (A-127), tengan o no turno.
@@ -846,6 +848,8 @@ enum TipoAviso {
   emergencia
   // Monitoreo del C2 (A-61): un sitio se quedó sin guardia o ya tiene uno.
   c2_sitio
+  // Rutas de supervisión (A-132): ruta completa y visitas extra.
+  ruta
 }
 
 /// Aviso dentro de la app (campanita) para un usuario.
@@ -1811,6 +1815,41 @@ model RutaSitio {
   @@unique([supervisorId, diaSemana, sitioId])
   @@index([sitioId])
   @@map("ruta_sitios")
+}
+
+/// Llegada a un sitio de la ruta (A-132), o visita extra a uno que no tocaba. Se marca solo la llegada, con foto del sitio.
+model RutaLlegada {
+  id           Int      @id @default(autoincrement())
+  /// Generado en el celular; evita duplicados si la llegada se reenvía (se marca sin conexión).
+  idCliente    String   @unique @map("id_cliente") @db.Char(36)
+  usuarioId    Int      @map("usuario_id")
+  sitioId      Int      @map("sitio_id")
+  /// Día de la llegada en la zona horaria de la app.
+  fecha        DateTime @db.Date
+  /// 'ruta' (le tocaba ese día) | 'extra' (visita extra).
+  tipo         String   @db.VarChar(8)
+  lat          Decimal  @db.Decimal(10, 7)
+  lng          Decimal  @db.Decimal(10, 7)
+  precisionM   Int      @map("precision_m")
+  /// Distancia al sitio en metros al marcar.
+  distanciaM   Int?     @map("distancia_m")
+  /// Foto del sitio (clave en el almacenamiento, se sirve con URL firmada).
+  fotoClave    String?  @map("foto_clave") @db.VarChar(255)
+  /// Solo en visitas extra.
+  motivo       String?  @db.VarChar(30)
+  motivoTexto  String?  @map("motivo_texto") @db.VarChar(150)
+  nota         String?  @db.VarChar(200)
+  /// Cuándo se marcó (la hora estimada del celular si fue sin conexión, acotada); cuándo llegó al servidor.
+  registradaEn DateTime @map("registrada_en")
+  recibidaEn   DateTime @default(now()) @map("recibida_en")
+  ip           String?  @db.VarChar(45)
+  userAgent    String?  @map("user_agent") @db.VarChar(255)
+  usuario      Usuario  @relation("RutaLlegadasDe", fields: [usuarioId], references: [id])
+  sitio        Sitio    @relation(fields: [sitioId], references: [id])
+
+  @@index([fecha, usuarioId])
+  @@index([sitioId])
+  @@map("ruta_llegadas")
 }
 
 /// Ajuste de un solo día (A-131): agrega un sitio ese día o se lo quita a quien lo recorre, sin tocar su semana tipo (cubrir ausencias).

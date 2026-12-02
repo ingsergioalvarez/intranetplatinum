@@ -522,7 +522,11 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 - En el celular los días son **pestañas** y se ve uno a la vez.
 - Todo queda en la auditoría.
 
-**Todavía no hace:** que el supervisor vea **"Mi ruta"** y marque su llegada con foto (viene después), ni el cumplimiento de las rutas.
+**Lo que lleva hoy.** En la ruta de una persona, arriba, aparece **«Lo que lleva hoy»**: cada sitio donde ya marcó su llegada, con la hora y su **foto** (tócala para verla grande), y sus **visitas extra** con el motivo. En el mapa, esos sitios salen en **verde**. Las tarjetas del panel muestran el avance real («4 de 6»).
+
+**Cómo marca el supervisor.** Ve **"Mi ruta"** en su celular (ver la guía del supervisor). Solo puede marcar su llegada **dentro del sitio** (el radio de cada sitio, 100 m de partida) y con la **foto del sitio**. Si alguien visita un sitio que no le tocaba, lo registra como **visita extra** y a los administradores les llega un aviso en la campanita.
+
+**Todavía no hace:** el cumplimiento de las rutas (cuántos sitios se cumplieron en el periodo), que viene después.
 
 ## 22. Checadas de zonas: quién checó dónde
 

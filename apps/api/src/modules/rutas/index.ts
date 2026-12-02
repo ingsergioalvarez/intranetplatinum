@@ -1,25 +1,45 @@
 import { Router, type Request, type Response } from 'express';
 import {
   PERMISOS,
+  cercanosQuerySchema,
   copiarPlanSchema,
   diaQuerySchema,
   idParamSchema,
+  llegadaCreateSchema,
   moverPlanSchema,
   notaPlanSchema,
   panelQuerySchema,
   pasarDiaSchema,
   planQuerySchema,
   planSitioSchema,
+  visitaExtraCreateSchema,
+  type CercanosQuery,
   type CopiarPlanData,
   type DiaQuery,
   type IdParam,
+  type LlegadaCreateData,
   type MoverPlanData,
   type NotaPlanData,
   type PanelQuery,
   type PasarDiaData,
   type PlanSitioData,
+  type VisitaExtraCreateData,
 } from '@platinum/shared';
-import { AuditLogger, BaseController, PrismaAuditLogger, authenticate, requirePermission, validate, type AppModule } from '../../core';
+import {
+  AuditLogger,
+  BaseController,
+  LocalStorageService,
+  PrismaAuditLogger,
+  StorageService,
+  authenticate,
+  requestContext,
+  requirePermission,
+  uploadImages,
+  validate,
+  type AppModule,
+} from '../../core';
+import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
+import { adminsDe } from '../avisos/duenos';
 import { PrismaRutasRepository, RutasRepository } from './rutas.repository';
 import { RutasService } from './rutas.service';
 
@@ -56,20 +76,58 @@ class RutasController extends BaseController {
   panel = async (req: Request, res: Response) => this.ok(res, await this.service.panel(this.query<PanelQuery>(req).fecha));
 
   pasarDia = async (req: Request, res: Response) => this.ok(res, await this.service.pasarDia(this.body<PasarDiaData>(req), this.accionCtx(req)));
+
+  // Mi ruta y marcar llegada (A-132): quien recorre sitios.
+  miRuta = async (req: Request, res: Response) => this.ok(res, await this.service.miRuta(this.currentUser(req).id));
+
+  cercanos = async (req: Request, res: Response) => {
+    const q = this.query<CercanosQuery>(req);
+    return this.ok(res, await this.service.cercanos(q.lat, q.lng));
+  };
+
+  marcarLlegada = async (req: Request, res: Response) =>
+    this.created(res, await this.service.marcarLlegada(this.currentUser(req).id, this.body<LlegadaCreateData>(req), req.file, requestContext(req)));
+
+  visitaExtra = async (req: Request, res: Response) =>
+    this.created(res, await this.service.visitaExtra(this.currentUser(req).id, this.body<VisitaExtraCreateData>(req), req.file, requestContext(req)));
 }
 
 interface RutasModuleDeps {
   repo?: RutasRepository;
   audit?: AuditLogger;
+  storage?: StorageService;
+  avisar?: AvisarUsuarios;
+  /** Administradores a quienes avisar de una visita extra (en pruebas, los que se indiquen). */
+  admins?: () => Promise<number[]>;
+  ahora?: () => Date;
 }
 
-/** Planeación de rutas (A-131): solo quien tiene `rutas.gestionar`. */
-export function createRutasModule({ repo = new PrismaRutasRepository(), audit = new PrismaAuditLogger() }: RutasModuleDeps = {}): AppModule {
-  const c = new RutasController(new RutasService(repo, audit));
+/**
+ * Rutas de supervisión: la planeación (A-131) es de quien tiene `rutas.gestionar`; «Mi ruta», marcar la llegada y la visita
+ * extra (A-132), de quien tiene `rutas.hacer`.
+ */
+export function createRutasModule({
+  repo = new PrismaRutasRepository(),
+  audit = new PrismaAuditLogger(),
+  storage = new LocalStorageService(),
+  avisar = avisarConPrisma,
+  admins = adminsDe,
+  ahora,
+}: RutasModuleDeps = {}): AppModule {
+  const c = new RutasController(new RutasService(repo, audit, storage, avisar, admins, ahora));
   const gestionar = requirePermission(PERMISOS.RUTAS_GESTIONAR);
+  const hacer = requirePermission(PERMISOS.RUTAS_HACER);
+  const foto = uploadImages.single('foto');
 
   const router = Router();
-  router.use(authenticate, gestionar);
+  router.use(authenticate);
+  // Quien recorre sitios (A-132).
+  router.get('/mi-ruta', hacer, c.miRuta);
+  router.get('/cercanos', hacer, validate({ query: cercanosQuerySchema }), c.cercanos);
+  router.post('/llegadas', hacer, foto, validate({ body: llegadaCreateSchema }), c.marcarLlegada);
+  router.post('/visitas-extra', hacer, foto, validate({ body: visitaExtraCreateSchema }), c.visitaExtra);
+  // Quien planea (A-131).
+  router.use(gestionar);
   router.get('/personas', c.personas);
   router.get('/sitios', c.sitios);
   router.get('/semana', c.semana);

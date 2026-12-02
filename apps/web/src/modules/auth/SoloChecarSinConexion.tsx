@@ -6,7 +6,7 @@ import { EmptyState } from '../../components/ui';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 
 /**
- * Quien entró sin internet (sesión sin token, A-157) solo tiene Checar: la pantalla de su rol (Marcar para el guardia, Checar
+ * Quien entró sin internet (sesión sin token, A-157) solo tiene Checar (y Mi ruta, A-132): la pantalla de su rol (Marcar para el guardia, Checar
  * en zonas para supervisores, administradores y RH). Lo demás necesita datos en vivo y dice "Sin conexión". Al volver la red la
  * sesión se abre sola y todo vuelve a verse.
  */
@@ -23,6 +23,8 @@ export function SoloChecarSinConexion({ children }: { children: ReactNode }) {
       : null;
   if (pathname === '/' && checador) return <Navigate to={checador} replace />;
   if (checador && pathname === checador) return <>{children}</>;
+  // Mi ruta (A-132) también funciona sin internet: las llegadas se guardan en el celular.
+  if (pathname === '/mi-ruta' && hasPermission(user, PERMISOS.RUTAS_HACER)) return <>{children}</>;
 
   return (
     <EmptyState
