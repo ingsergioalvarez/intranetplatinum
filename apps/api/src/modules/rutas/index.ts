@@ -100,6 +100,8 @@ interface RutasModuleDeps {
   /** Administradores a quienes avisar de una visita extra (en pruebas, los que se indiquen). */
   admins?: () => Promise<number[]>;
   ahora?: () => Date;
+  /** Cuánto se juntan los cambios de ruta en un aviso (60 s; 0 = de inmediato). */
+  ventanaAvisoMs?: number;
 }
 
 /**
@@ -113,8 +115,9 @@ export function createRutasModule({
   avisar = avisarConPrisma,
   admins = adminsDe,
   ahora,
+  ventanaAvisoMs,
 }: RutasModuleDeps = {}): AppModule {
-  const c = new RutasController(new RutasService(repo, audit, storage, avisar, admins, ahora));
+  const c = new RutasController(new RutasService(repo, audit, storage, avisar, admins, ahora, ventanaAvisoMs));
   const gestionar = requirePermission(PERMISOS.RUTAS_GESTIONAR);
   const hacer = requirePermission(PERMISOS.RUTAS_HACER);
   const foto = uploadImages.single('foto');

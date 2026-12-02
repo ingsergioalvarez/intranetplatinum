@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Camera, CircleCheck, Circle, Clock, MapPinPlus, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
+import { Camera, CircleCheck, Circle, Clock, MapPinPlus, Navigation, RefreshCw, TriangleAlert, WifiOff } from 'lucide-react';
 import {
   MOTIVOS_VISITA_EXTRA,
   MOTIVO_VISITA_EXTRA_LABEL,
@@ -64,6 +64,9 @@ function estadoDelBoton(s: SitioMiRuta, ubic: Ubicacion | null, error: MotivoSin
   const distanciaM = distanciaMetros({ lat: s.lat, lng: s.lng }, ubic);
   return distanciaM <= s.radioM ? { tipo: 'listo', distanciaM } : { tipo: 'lejos', distanciaM };
 }
+
+/** Abre Google Maps con la ruta desde donde está hasta el sitio. */
+const urlComoLlegar = (lat: number, lng: number) => `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 
 const metros = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
 
@@ -249,6 +252,17 @@ export function MiRutaPage() {
                         <Button icon={<Camera className="size-4" />} disabled={estado.tipo !== 'listo'} onClick={() => elegirFoto(s)}>
                           Llegué
                         </Button>
+                        {s.lat !== null && s.lng !== null && (
+                          <a
+                            href={urlComoLlegar(s.lat, s.lng)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-11 select-none items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300 transition-colors hover:bg-slate-50 active:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+                            aria-label={`Cómo llegar a ${s.nombre} (abre Google Maps)`}
+                          >
+                            <Navigation className="size-4" aria-hidden /> Cómo llegar
+                          </a>
+                        )}
                         {(estado.tipo === 'impreciso' || estado.tipo === 'sin_gps') && (
                           <Button variant="secondary" icon={<RefreshCw className={cn('size-4', ubicacion.leyendo && 'animate-spin')} />} onClick={() => void ubicacion.reintentar()}>
                             Reintentar ubicación

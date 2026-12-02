@@ -588,3 +588,95 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
     expect(avisos).toHaveLength(1);
   });
 });
+
+describe('avisos de la ruta (A-159)', () => {
+  let repo: Memoria;
+  let avisos: { ids: number[]; aviso: AvisoUsuario }[];
+
+  const montar = (ventanaAvisoMs: number) => {
+    repo = new Memoria();
+    avisos = [];
+    return createApp([
+      createRutasModule({
+        repo,
+        audit: new MemoryAuditLogger(),
+        storage: new MemoryStorage(),
+        avisar: async (ids, aviso) => void avisos.push({ ids, aviso }),
+        admins: async () => [],
+        ahora: () => AHORA,
+        ventanaAvisoMs,
+      }),
+    ]);
+  };
+  const agregar = (app: ReturnType<typeof createApp>, supervisorId: number, diaSemana: number, sitioId: number, auth = GESTOR) =>
+    request(app).post('/api/rutas/plan').set('Authorization', auth).send({ supervisorId, diaSemana, sitioId });
+
+  it('al darle su primer sitio le avisa que le asignaron una ruta', async () => {
+    const app = montar(0);
+    await agregar(app, 20, 2, 1);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ ids: [20], aviso: { tipo: 'ruta', titulo: 'Te asignaron una ruta', ruta: '/mi-ruta' } });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/1 sitio.*VW Tepepan \(martes\)/);
+  });
+
+  it('si ya tenía ruta, le avisa que le agregaron un sitio', async () => {
+    const app = montar(0);
+    await agregar(app, 20, 2, 1);
+    await agregar(app, 20, 3, 2);
+    expect(avisos).toHaveLength(2);
+    expect(avisos[1]!.aviso.titulo).toBe('Te agregaron un sitio');
+    expect(avisos[1]!.aviso.mensaje).toMatch(/Hyundai \(miércoles\)/);
+  });
+
+  it('al quitarle un sitio le avisa, y al quitarle el último le avisa que ya no tiene ruta', async () => {
+    const app = montar(0);
+    const r1 = await agregar(app, 20, 2, 1);
+    const r2 = await agregar(app, 20, 3, 2);
+    avisos.length = 0;
+    const quitar = (id: number) => request(app).delete(`/api/rutas/plan/${id}`).set('Authorization', GESTOR);
+    await quitar(r2.body.data.dias[2][0].id);
+    expect(avisos.at(-1)!.aviso).toMatchObject({ titulo: 'Te quitaron un sitio' });
+    expect(avisos.at(-1)!.aviso.mensaje).toMatch(/Hyundai \(miércoles\)/);
+    await quitar(r1.body.data.dias[1][0].id);
+    expect(avisos.at(-1)!.aviso).toMatchObject({ titulo: 'Te quitaron tu ruta', mensaje: 'Ya no tienes sitios en tu ruta.' });
+  });
+
+  it('al copiarle una ruta le avisa una sola vez', async () => {
+    const app = montar(0);
+    repo.planLista.push(fila({ id: 1, sitioId: 1, diaSemana: 1 }), fila({ id: 2, sitioId: 2, diaSemana: 2 }));
+    await request(app).post('/api/rutas/plan/copiar').set('Authorization', GESTOR).send({ desdeSupervisorId: 20, haciaSupervisorId: 21 });
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ ids: [21], aviso: { titulo: 'Te asignaron una ruta' } });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/2 sitios/);
+  });
+
+  it('al pasar un día avisa a quien lo cubre y a quien lo deja', async () => {
+    const app = montar(0);
+    repo.planLista.push(fila({ id: 1, sitioId: 1, diaSemana: 2 }), fila({ id: 2, sitioId: 2, diaSemana: 2 }));
+    await request(app).post('/api/rutas/pasar-dia').set('Authorization', GESTOR).send({ fecha: '2026-12-01', deSupervisorId: 20, aSupervisorId: 21 });
+    expect(avisos).toHaveLength(2);
+    expect(avisos[0]).toMatchObject({ ids: [21], aviso: { titulo: 'Cubres un día' } });
+    expect(avisos[0]!.aviso.mensaje).toBe('El 1 de diciembre cubres a Luis Reyes: 2 sitios.');
+    expect(avisos[1]).toMatchObject({ ids: [20], aviso: { titulo: 'Tu ruta la cubre otro' } });
+    expect(avisos[1]!.aviso.mensaje).toBe('Tu ruta del 1 de diciembre la cubre Ana Soto.');
+  });
+
+  it('quien arma su propia ruta no se avisa a sí mismo', async () => {
+    const app = montar(0);
+    const propia = tokenDe(20, [PERMISOS.RUTAS_GESTIONAR]);
+    await agregar(app, 20, 2, 1, propia);
+    expect(avisos).toHaveLength(0);
+  });
+
+  it('los cambios seguidos se juntan en un solo aviso', async () => {
+    const app = montar(40);
+    await agregar(app, 20, 1, 1);
+    await agregar(app, 20, 2, 1);
+    await agregar(app, 20, 3, 2);
+    expect(avisos).toHaveLength(0);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ ids: [20], aviso: { titulo: 'Te asignaron una ruta' } });
+    expect(avisos[0]!.aviso.mensaje).toMatch(/3 sitios/);
+  });
+});

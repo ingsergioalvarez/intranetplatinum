@@ -719,6 +719,8 @@ Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **
 - Si un sitio dice **"Cubres a …"**, ese día lo cubres en lugar de esa persona y también lo marcas tú.
 - Si dice **«Ubicación poco precisa»** o no encuentra tu ubicación, toca **"Reintentar ubicación"** o sal a un lugar más despejado, y revisa que el GPS esté prendido.
 - **Sin internet** también puedes marcar: la llegada queda guardada en tu celular («por enviar») y se manda sola cuando vuelva la señal. Abre «Mi ruta» una vez con internet cada día para que el celular guarde tus sitios.
+- Junto a «Llegué» está **"Cómo llegar"**: abre **Google Maps** con la ruta desde donde estás hasta el sitio.
+- Te llega un aviso en la campanita cuando **te asignan una ruta**, **te agregan o te quitan un sitio**, o cuando **te toca cubrir un día** de otra persona. Si te hacen varios cambios seguidos, te llegan juntos en un solo aviso.
 - Al terminar tu ruta te llega un aviso: **«Ruta completa»**.
 
 **Visita extra.** Si estás en un sitio que **no te tocaba hoy**, toca **"Visita extra"**: elige el sitio donde estás, el **motivo** (si es «Otro», escríbelo), una nota si quieres y toma la **foto**. No cuenta para tu avance y **les avisa a los administradores**. La visita extra necesita internet.

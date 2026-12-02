@@ -28,6 +28,25 @@ import type { LlegadaFila, RutasRepository } from './rutas.repository';
 
 const nombreDia = (n: number) => DIAS_SEMANA_RUTA[n] ?? '';
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/** «2026-12-02» → «2 de diciembre». */
+const fechaTexto = (f: string) => `${Number(f.slice(8, 10))} de ${MESES[Number(f.slice(5, 7)) - 1] ?? ''}`;
+
+/** «A, B y 2 más». */
+const lista = (nombres: string[], max = 3) => (nombres.length <= max ? nombres.join(', ') : `${nombres.slice(0, max).join(', ')} y ${nombres.length - max} más`);
+
+/** Cambios de la ruta de una persona que se juntan en un solo aviso. */
+interface CambiosDeRuta {
+  /** Cuántos sitios tenía en su semana antes del primer cambio. */
+  antes: number;
+  agregados: string[];
+  quitados: string[];
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+/** Los cambios seguidos a la ruta de alguien (por ejemplo, armarla sitio por sitio) llegan como un solo aviso. */
+const VENTANA_AVISO_MS = 60_000;
+
 /** Una foto subida (multer en memoria). */
 interface ArchivoSubido {
   buffer: Buffer;
@@ -49,8 +68,62 @@ export class RutasService extends BaseService {
     private readonly avisar: AvisarUsuarios,
     private readonly admins: () => Promise<number[]>,
     private readonly ahora: () => Date = () => new Date(),
+    /** Cuánto se esperan los cambios de ruta para juntarlos en un aviso; 0 = avisar de inmediato (pruebas). */
+    private readonly ventanaAvisoMs: number = VENTANA_AVISO_MS,
   ) {
     super();
+  }
+
+  private readonly cambiosPendientes = new Map<number, CambiosDeRuta>();
+
+  /**
+   * Anota un cambio en la ruta de una persona para avisarle (A-159). No se avisa a quien hizo el cambio sobre su propia ruta, y
+   * los cambios seguidos se juntan en un solo aviso. Nunca rompe la operación que lo origina.
+   */
+  private async anotarCambio(usuarioId: number, actorId: number | null | undefined, antes: number, cambio: { agrega?: string[]; quita?: string[] }): Promise<void> {
+    if (actorId === usuarioId) return;
+    const c = this.cambiosPendientes.get(usuarioId) ?? { antes, agregados: [], quitados: [] };
+    c.agregados.push(...(cambio.agrega ?? []));
+    c.quitados.push(...(cambio.quita ?? []));
+    this.cambiosPendientes.set(usuarioId, c);
+    if (this.ventanaAvisoMs <= 0) return this.vaciarCambios(usuarioId);
+    if (!c.timer) {
+      c.timer = setTimeout(() => void this.vaciarCambios(usuarioId), this.ventanaAvisoMs);
+      c.timer.unref?.();
+    }
+  }
+
+  private async vaciarCambios(usuarioId: number) {
+    const c = this.cambiosPendientes.get(usuarioId);
+    if (!c) return;
+    this.cambiosPendientes.delete(usuarioId);
+    if (c.timer) clearTimeout(c.timer);
+    try {
+      const ahora = (await this.repo.plan(usuarioId)).length;
+      let titulo: string;
+      let mensaje: string;
+      if (c.antes === 0 && ahora > 0) {
+        titulo = 'Te asignaron una ruta';
+        mensaje = `Tienes ${ahora} ${ahora === 1 ? 'sitio' : 'sitios'} en tu semana: ${lista(c.agregados)}.`;
+      } else if (ahora === 0 && c.antes > 0) {
+        titulo = 'Te quitaron tu ruta';
+        mensaje = 'Ya no tienes sitios en tu ruta.';
+      } else if (c.agregados.length > 0 && c.quitados.length > 0) {
+        titulo = 'Cambió tu ruta';
+        mensaje = `Agregaron ${lista(c.agregados)}; quitaron ${lista(c.quitados)}.`;
+      } else if (c.quitados.length > 0) {
+        titulo = c.quitados.length === 1 ? 'Te quitaron un sitio' : 'Te quitaron sitios';
+        mensaje = `Quitaron de tu ruta: ${lista(c.quitados)}.`;
+      } else if (c.agregados.length > 0) {
+        titulo = c.agregados.length === 1 ? 'Te agregaron un sitio' : 'Te agregaron sitios';
+        mensaje = `Agregaron a tu ruta: ${lista(c.agregados)}.`;
+      } else {
+        return;
+      }
+      await this.avisar([usuarioId], { tipo: 'ruta', titulo, mensaje, ruta: '/mi-ruta' });
+    } catch (err) {
+      console.error('[rutas] No se pudo avisar el cambio de ruta', err);
+    }
   }
 
   private async personaOError(id: number) {
@@ -107,6 +180,7 @@ export class RutasService extends BaseService {
     const filas = await this.repo.plan(data.supervisorId);
     const delDia = filas.filter((f) => f.diaSemana === data.diaSemana);
     if (delDia.some((f) => f.sitioId === data.sitioId)) throw HttpError.conflict(`Ese sitio ya está en el ${nombreDia(data.diaSemana)}`);
+    const antes = filas.length;
     const nueva = await this.repo.agregarAlPlan({
       supervisorId: data.supervisorId,
       diaSemana: data.diaSemana,
@@ -121,6 +195,7 @@ export class RutasService extends BaseService {
       dia: nombreDia(data.diaSemana),
       nota: data.nota,
     });
+    await this.anotarCambio(data.supervisorId, ctx.actorId, antes, { agrega: [`${sitio.nombre} (${nombreDia(data.diaSemana)})`] });
     return this.plan(data.supervisorId);
   }
 
@@ -134,12 +209,14 @@ export class RutasService extends BaseService {
     const fila = await this.filaOError(id);
     const persona = await this.repo.persona(fila.supervisorId);
     const sitio = await this.repo.sitio(fila.sitioId);
+    const antes = (await this.repo.plan(fila.supervisorId)).length;
     await this.repo.quitarDelPlan(id);
     await this.audit.registrarAccion(ctx, 'rutas.plan_quitar', 'ruta_sitios', id, {
       persona: persona?.nombre,
       sitio: sitio?.nombre,
       dia: nombreDia(fila.diaSemana),
     });
+    await this.anotarCambio(fila.supervisorId, ctx.actorId, antes, { quita: [`${sitio?.nombre ?? 'Un sitio'} (${nombreDia(fila.diaSemana)})`] });
     return this.plan(fila.supervisorId);
   }
 
@@ -183,13 +260,17 @@ export class RutasService extends BaseService {
     const siguiente = new Map<number, number>();
     for (const f of destino) siguiente.set(f.diaSemana, Math.max(siguiente.get(f.diaSemana) ?? 0, f.orden));
     let agregados = 0;
+    const sitiosPorId = new Map((await this.repo.sitios()).map((x) => [x.id, x.nombre]));
+    const nuevos: string[] = [];
     for (const f of [...origen].sort((x, y) => x.diaSemana - y.diaSemana || x.orden - y.orden || x.id - y.id)) {
       if (yaTiene.has(`${f.diaSemana}:${f.sitioId}`)) continue;
       const orden = (siguiente.get(f.diaSemana) ?? 0) + 1;
       siguiente.set(f.diaSemana, orden);
       await this.repo.agregarAlPlan({ supervisorId: data.haciaSupervisorId, diaSemana: f.diaSemana, sitioId: f.sitioId, orden, nota: f.nota, creadoPorId: ctx.actorId ?? null });
       agregados += 1;
+      nuevos.push(`${sitiosPorId.get(f.sitioId) ?? 'Un sitio'} (${nombreDia(f.diaSemana)})`);
     }
+    if (nuevos.length > 0) await this.anotarCambio(data.haciaSupervisorId, ctx.actorId, destino.length, { agrega: nuevos });
     await this.audit.registrarAccion(ctx, 'rutas.plan_copiar', 'usuarios', data.haciaSupervisorId, { de: de.nombre, a: a.nombre, agregados });
     return { agregados, plan: await this.plan(data.haciaSupervisorId) };
   }
@@ -306,6 +387,13 @@ export class RutasService extends BaseService {
       fecha: data.fecha,
       sitios: origen.sitios.map((s) => s.nombre),
     });
+    // Avisa a quien deja de tener ese día y a quien lo cubre (sin avisarle a quien lo hizo).
+    const cuando = fechaTexto(data.fecha);
+    const n = origen.sitios.length;
+    const cuantos = `${n} ${n === 1 ? 'sitio' : 'sitios'}`;
+    const destinatarios = (id: number) => (ctx.actorId === id ? [] : [id]);
+    await this.avisar(destinatarios(data.aSupervisorId), { tipo: 'ruta', titulo: 'Cubres un día', mensaje: `El ${cuando} cubres a ${de.nombre}: ${cuantos}.`, ruta: '/mi-ruta' });
+    await this.avisar(destinatarios(data.deSupervisorId), { tipo: 'ruta', titulo: 'Tu ruta la cubre otro', mensaje: `Tu ruta del ${cuando} la cubre ${a.nombre}.`, ruta: '/mi-ruta' });
     return { de: await this.dia(data.deSupervisorId, data.fecha), a: await this.dia(data.aSupervisorId, data.fecha) };
   }
 
