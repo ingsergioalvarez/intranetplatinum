@@ -35,7 +35,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 export function hasPermission(user: SessionUser | null, permiso?: Permiso) {
   if (!user) return false;
   // Solo el super administrador pasa por encima de los permisos (A-88), menos los de los puestos de guardia y cliente.
-  if (!permiso || (user.esSuperAdmin && superAdminPasa(permiso))) return true;
+  if (!permiso || (user.esSuperAdmin && superAdminPasa(permiso) && !user.permisosQuitados?.includes(permiso))) return true;
   return user.permisos.includes(permiso);
 }
 

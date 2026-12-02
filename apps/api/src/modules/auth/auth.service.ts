@@ -503,6 +503,7 @@ export class AuthService extends BaseService {
       clienteId: u.clienteId ?? null,
       clienteNombre: u.clienteNombre ?? null,
       esSuperAdmin: u.esSuperAdmin ?? false,
+      permisosQuitados: u.permisosQuitados ?? [],
       propietarioId: u.propietarioId ?? null,
     });
   }
@@ -518,6 +519,7 @@ export class AuthService extends BaseService {
       clienteId: u.clienteId ?? null,
       clienteNombre: u.clienteNombre ?? null,
       esSuperAdmin: u.esSuperAdmin ?? false,
+      ...(u.esSuperAdmin ? { permisosQuitados: u.permisosQuitados ?? [] } : {}),
     };
   }
 }

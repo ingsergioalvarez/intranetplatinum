@@ -410,6 +410,8 @@ export interface PersonaPermisosFila {
   nombre: string;
   rol: Rol;
   activo: boolean;
+  /** Super administrador (A-158). */
+  esSuperAdmin: boolean;
   /** Agregados más quitados. */
   personalizados: number;
 }
@@ -420,6 +422,8 @@ export interface PersonaPermisos {
   nombre: string;
   rol: Rol;
   rolNombre: string;
+  /** Super administrador (A-158): lo tiene todo y solo se le puede apagar. */
+  esSuperAdmin: boolean;
   /** Permisos que trae su rol hoy (base y opcionales encendidos). */
   delRol: Permiso[];
   /** La parte del rol que no se le puede quitar a nadie de ese rol. */

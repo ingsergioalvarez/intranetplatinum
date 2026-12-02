@@ -32,8 +32,9 @@ class Memoria extends RolesRepository {
     { id: 10, nombre: 'Luis Mora', rol: ROLES.SUPERVISOR },
     { id: 11, nombre: 'Ana Pérez', rol: ROLES.ADMIN },
     { id: 12, nombre: 'Juan Pérez', rol: ROLES.GUARDIA },
+    { id: 13, nombre: 'Dueño Super', rol: ROLES.ADMIN, esSuperAdmin: true },
   ] as const;
-  private fila(g: { id: number; nombre: string; rol: Rol }): PersonaFila {
+  private fila(g: { id: number; nombre: string; rol: Rol; esSuperAdmin?: boolean }): PersonaFila {
     const a = this.ajustes.get(g.id) ?? { concedidos: [], quitados: [] };
     return {
       id: g.id,
@@ -41,6 +42,7 @@ class Memoria extends RolesRepository {
       rol: g.rol,
       rolNombre: NOMBRES[g.rol],
       activo: true,
+      esSuperAdmin: g.esSuperAdmin ?? false,
       delRol: [...(this.filas.find((f) => f.clave === g.rol)!.activos)],
       concedidos: [...a.concedidos],
       quitados: [...a.quitados],
@@ -153,7 +155,7 @@ describe('permisos por persona (A-156)', () => {
     expect((await guardar(10, [PERMISOS.USUARIOS_BAJA], [], ADMIN)).status).toBe(403);
     const r = await request(app).get('/api/roles/personas').set('Authorization', SUPER);
     expect(r.status).toBe(200);
-    expect(r.body.data).toHaveLength(3);
+    expect(r.body.data).toHaveLength(4);
     expect(r.body.data[0]).toMatchObject({ nombre: 'Luis Mora', rol: 'supervisor', personalizados: 0 });
   });
 
@@ -192,6 +194,29 @@ describe('permisos por persona (A-156)', () => {
     const ok = await guardar(10, [yaTrae], []);
     expect(ok.status).toBe(200);
     expect(ok.body.data.concedidos).toEqual([]);
+  });
+
+  it('a un super administrador se le puede apagar cualquier permiso, y no agregarle nada (A-158)', async () => {
+    const lista = await request(app).get('/api/roles/personas').set('Authorization', SUPER);
+    expect(lista.body.data.find((x: { id: number }) => x.id === 13)).toMatchObject({ esSuperAdmin: true, personalizados: 0 });
+    // Aparece con todo prendido: todo lo que el super pasa.
+    const v = await ver(13);
+    expect(v.status).toBe(200);
+    expect(v.body.data.esSuperAdmin).toBe(true);
+    expect(v.body.data.efectivos).toEqual([...PERMISOS_AGREGABLES].sort());
+    // Apagar uno, aunque no esté en el rol de admin.
+    const r = await guardar(13, [], [PERMISOS.DATOS_ELIMINAR_DEFINITIVO]);
+    expect(r.status).toBe(200);
+    expect(r.body.data.quitados).toEqual([PERMISOS.DATOS_ELIMINAR_DEFINITIVO]);
+    expect(r.body.data.efectivos).not.toContain(PERMISOS.DATOS_ELIMINAR_DEFINITIVO);
+    expect(audit.acciones()).toContain('roles.permisos_persona');
+    // Agregar no tiene sentido: ya los tiene todos.
+    expect((await guardar(13, [PERMISOS.USUARIOS_BAJA], [])).status).toBe(400);
+    // Prender todo de nuevo.
+    expect((await guardar(13, [], [])).body.data.quitados).toEqual([]);
+    // Los de los puestos de guardia y cliente no son parte de lo que pasa, así que no se «apagan».
+    const noPasa = await guardar(13, [], [PERMISOS.ASISTENCIA_MARCAR]);
+    expect(noPasa.body.data.quitados).toEqual([]);
   });
 
   it('no se agrega lo de los puestos de guardia y cliente ni lo que no existe', async () => {

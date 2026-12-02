@@ -11,6 +11,8 @@ export interface AuthUser {
   clienteNombre?: string | null;
   /** Super admin (A-65). */
   esSuperAdmin?: boolean;
+  /** Permisos apagados a un super administrador (A-158). */
+  permisosQuitados?: string[];
   /** Admin dueño de este usuario (A-65); para un supervisor, el admin cuya cartera ve. */
   propietarioId?: number | null;
 }

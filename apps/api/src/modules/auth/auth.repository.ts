@@ -17,6 +17,8 @@ export interface UsuarioAuth {
   clienteId?: number | null;
   clienteNombre?: string | null;
   esSuperAdmin?: boolean;
+  /** Permisos apagados a un super administrador (A-158). */
+  permisosQuitados?: string[];
   propietarioId?: number | null;
 }
 
@@ -246,6 +248,7 @@ export class PrismaAuthRepository extends AuthRepository {
       clienteId: u.clienteId ?? u.cliente?.id ?? null,
       clienteNombre: u.cliente?.nombreComercial ?? null,
       esSuperAdmin: u.esSuperAdmin ?? false,
+      permisosQuitados: u.esSuperAdmin ? (u.permisosPersonales ?? []).filter((x) => !x.concedido).map((x) => x.permiso.clave) : [],
       propietarioId: u.propietarioId ?? null,
     };
   }

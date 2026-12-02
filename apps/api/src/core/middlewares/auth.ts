@@ -63,8 +63,9 @@ export function requireAnyPermission(...permisos: string[]): RequestHandler {
 /**
  * Misma regla que `requirePermission`, para decisiones dentro de servicios. Solo el super administrador pasa por encima
  * de los permisos (A-88), menos los de los puestos de guardia y cliente; el resto, incluido el administrador, tiene los
- * que su rol trae.
+ * que su rol trae. A un super administrador se le pueden apagar permisos (A-158) y entonces no pasa por ellos.
  */
-export function tienePermiso(user: Pick<AuthUser, 'permisos' | 'esSuperAdmin'>, permiso: string) {
-  return (user.esSuperAdmin === true && superAdminPasa(permiso)) || user.permisos.includes(permiso);
+export function tienePermiso(user: Pick<AuthUser, 'permisos' | 'esSuperAdmin' | 'permisosQuitados'>, permiso: string) {
+  const pasaPorSuper = user.esSuperAdmin === true && superAdminPasa(permiso) && !(user.permisosQuitados ?? []).includes(permiso);
+  return pasaPorSuper || user.permisos.includes(permiso);
 }

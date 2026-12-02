@@ -59,17 +59,27 @@ export class RolesService extends BaseService {
 
   // ---------- Permisos por persona (A-156) ----------
 
+  /**
+   * Lo que trae la persona por su rol. Un super administrador (A-158) lo tiene todo menos lo de los puestos de guardia y
+   * cliente: se muestra todo prendido y solo se le puede apagar.
+   */
+  private delRolDe(p: PersonaFila): string[] {
+    return p.esSuperAdmin ? [...PERMISOS_AGREGABLES] : p.delRol;
+  }
+
   private vistaPersona(p: PersonaFila): PersonaPermisos {
+    const delRol = this.delRolDe(p);
     return {
       id: p.id,
       nombre: p.nombre,
       rol: p.rol,
       rolNombre: p.rolNombre,
-      delRol: ordenar(p.delRol) as Permiso[],
+      esSuperAdmin: p.esSuperAdmin,
+      delRol: ordenar(delRol) as Permiso[],
       base: ordenar(PERMISOS_BASE_POR_ROL[p.rol]) as Permiso[],
       concedidos: ordenar(p.concedidos) as Permiso[],
       quitados: ordenar(p.quitados) as Permiso[],
-      efectivos: ordenar(permisosEfectivos(p.delRol, p.concedidos, p.quitados)) as Permiso[],
+      efectivos: ordenar(permisosEfectivos(delRol, p.concedidos, p.quitados)) as Permiso[],
     };
   }
 
@@ -80,6 +90,7 @@ export class RolesService extends BaseService {
       nombre: p.nombre,
       rol: p.rol,
       activo: p.activo,
+      esSuperAdmin: p.esSuperAdmin,
       personalizados: p.concedidos.length + p.quitados.length,
     }));
   }
@@ -101,9 +112,13 @@ export class RolesService extends BaseService {
    */
   async guardarPersona(id: number, concedidosPedidos: string[], quitadosPedidos: string[], ctx: AccionCtx): Promise<PersonaPermisos> {
     const actual = await this.personaOError(id);
-    const delRol = new Set(actual.delRol);
+    const delRol = new Set(this.delRolDe(actual));
     const agregables = new Set<string>(PERMISOS_AGREGABLES);
 
+    // Un super administrador ya los tiene todos: no hay nada que agregarle, solo apagar (A-158).
+    if (actual.esSuperAdmin && concedidosPedidos.length > 0) {
+      throw HttpError.badRequest('A un super administrador solo se le pueden apagar permisos', [{ path: 'concedidos', message: 'Ya tiene todos' }]);
+    }
     const noAgregables = concedidosPedidos.filter((p) => !agregables.has(p));
     if (noAgregables.length > 0) {
       throw HttpError.badRequest(`No se puede agregar: ${noAgregables.join(', ')}`, [{ path: 'concedidos', message: 'Permiso no disponible' }]);
@@ -119,6 +134,7 @@ export class RolesService extends BaseService {
       await this.audit.registrarAccion(ctx, 'roles.permisos_persona', 'usuarios', id, {
         persona: actual.nombre,
         rol: actual.rol,
+        ...(actual.esSuperAdmin ? { superAdmin: true } : {}),
         antes: { concedidos: ordenar(antes.concedidos), quitados: ordenar(antes.quitados) },
         despues: { concedidos, quitados },
       });

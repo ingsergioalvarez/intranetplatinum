@@ -86,7 +86,7 @@ export function PermisosPorPersona() {
             ))}
           </ul>
         )}
-        <p className="pt-3 text-xs text-slate-500">Los super administradores no aparecen: lo tienen todo.</p>
+        <p className="pt-3 text-xs text-slate-500">Los super administradores lo tienen todo; aquí solo se les puede apagar lo que no deban hacer.</p>
       </Card>
 
       <div className={cn('min-w-0', elegido === null && 'hidden lg:block')}>
@@ -113,7 +113,9 @@ function FilaPersona({ persona, activa, onElegir }: { persona: PersonaPermisosFi
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-slate-900">{persona.nombre}</span>
-          <span className="block truncate text-xs text-slate-500">{ROL_DESCRIPCIONES[persona.rol]}</span>
+          <span className="block truncate text-xs text-slate-500">
+            {persona.esSuperAdmin ? 'Super administrador' : ROL_DESCRIPCIONES[persona.rol]}
+          </span>
         </span>
         {persona.personalizados > 0 && <Badge tone="warning">{persona.personalizados} personalizado{persona.personalizados === 1 ? '' : 's'}</Badge>}
       </button>
@@ -188,26 +190,26 @@ function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: ()
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-lg font-semibold text-slate-900">{persona.nombre}</h2>
             <p className="text-sm text-slate-600">
-              {persona.rolNombre} ·{' '}
+              {persona.esSuperAdmin ? 'Super administrador' : persona.rolNombre} ·{' '}
               {totalAjustes > 0 ? (
                 <span className="font-medium text-amber-700">
                   {totalAjustes} permiso{totalAjustes === 1 ? '' : 's'} distinto{totalAjustes === 1 ? '' : 's'} a su rol
                 </span>
               ) : (
-                'Tiene los permisos de su rol'
+                persona.esSuperAdmin ? 'Tiene todos los permisos' : 'Tiene los permisos de su rol'
               )}
             </p>
           </div>
           {(persona.concedidos.length > 0 || persona.quitados.length > 0) && (
             <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setConfirmando('volver')}>
-              <span className="hidden sm:inline">Volver a los del rol</span>
+              <span className="hidden sm:inline">{persona.esSuperAdmin ? 'Prender todo' : 'Volver a los del rol'}</span>
               <span className="sm:hidden">Del rol</span>
             </Button>
           )}
         </div>
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600">
           <li>
-            <Badge tone="neutral">del rol</Badge> lo trae su rol
+            <Badge tone="neutral">del rol</Badge> {persona.esSuperAdmin ? 'lo tiene por ser super administrador' : 'lo trae su rol'}
           </li>
           <li>
             <Badge tone="success">agregado</Badge> solo a esta persona
@@ -286,9 +288,9 @@ function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: ()
       />
       <ConfirmDialog
         open={confirmando === 'volver'}
-        title="¿Volver a los permisos de su rol?"
-        description={`${persona.nombre} dejará de tener lo que se le agregó o quitó y quedará con los permisos de ${persona.rolNombre}.`}
-        confirmLabel="Volver a los del rol"
+        title={persona.esSuperAdmin ? '¿Prender todos los permisos?' : '¿Volver a los permisos de su rol?'}
+        description={`${persona.nombre} dejará de tener lo que se le agregó o quitó y quedará con ${persona.esSuperAdmin ? 'todos los permisos' : `los permisos de ${persona.rolNombre}`}.`}
+        confirmLabel={persona.esSuperAdmin ? 'Prender todo' : 'Volver a los del rol'}
         loading={guardar.isPending}
         onConfirm={() => guardar.mutate(true)}
         onCancel={() => setConfirmando(null)}

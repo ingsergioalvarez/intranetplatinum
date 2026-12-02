@@ -17,6 +17,8 @@ export interface PersonaFila {
   rol: Rol;
   rolNombre: string;
   activo: boolean;
+  /** Super administrador (A-158): lo pasa todo salvo lo que se le apague. */
+  esSuperAdmin: boolean;
   /** Permisos que trae su rol hoy. */
   delRol: string[];
   concedidos: string[];
@@ -28,7 +30,7 @@ export abstract class RolesRepository {
   abstract listar(): Promise<RolFila[]>;
   /** Deja al rol exactamente con estos permisos. */
   abstract reemplazarPermisos(clave: Rol, permisos: string[]): Promise<void>;
-  /** Personas (sin los super administradores ni las dadas de baja), con lo que se les ajustó. */
+  /** Personas (super administradores incluidos; sin las dadas de baja), con lo que se les ajustó. */
   abstract personas(): Promise<PersonaFila[]>;
   abstract persona(id: number): Promise<PersonaFila | null>;
   /** Deja a la persona exactamente con estos ajustes. */
@@ -55,6 +57,7 @@ export class PrismaRolesRepository extends RolesRepository {
     id: true,
     nombre: true,
     activo: true,
+    esSuperAdmin: true,
     rol: { select: { clave: true, nombre: true, permisos: { select: { permiso: { select: { clave: true } } } } } },
     permisosPersonales: { select: { concedido: true, permiso: { select: { clave: true } } } },
   } as const;
@@ -63,6 +66,7 @@ export class PrismaRolesRepository extends RolesRepository {
     id: number;
     nombre: string;
     activo: boolean;
+    esSuperAdmin: boolean;
     rol: { clave: string; nombre: string; permisos: { permiso: { clave: string } }[] };
     permisosPersonales: { concedido: boolean; permiso: { clave: string } }[];
   }): PersonaFila {
@@ -72,6 +76,7 @@ export class PrismaRolesRepository extends RolesRepository {
       rol: u.rol.clave as Rol,
       rolNombre: u.rol.nombre,
       activo: u.activo,
+      esSuperAdmin: u.esSuperAdmin,
       delRol: u.rol.permisos.map((p) => p.permiso.clave).sort(),
       concedidos: u.permisosPersonales.filter((x) => x.concedido).map((x) => x.permiso.clave).sort(),
       quitados: u.permisosPersonales.filter((x) => !x.concedido).map((x) => x.permiso.clave).sort(),
@@ -80,7 +85,7 @@ export class PrismaRolesRepository extends RolesRepository {
 
   async personas() {
     const filas = await getPrisma().usuario.findMany({
-      where: { deletedAt: null, esSuperAdmin: false },
+      where: { deletedAt: null },
       select: PrismaRolesRepository.seleccionPersona,
       orderBy: { nombre: 'asc' },
     });
@@ -89,7 +94,7 @@ export class PrismaRolesRepository extends RolesRepository {
 
   async persona(id: number) {
     const u = await getPrisma().usuario.findFirst({
-      where: { id, deletedAt: null, esSuperAdmin: false },
+      where: { id, deletedAt: null },
       select: PrismaRolesRepository.seleccionPersona,
     });
     return u ? PrismaRolesRepository.aFila(u) : null;

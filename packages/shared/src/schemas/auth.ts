@@ -46,6 +46,8 @@ export interface SessionUser {
   clienteNombre?: string | null;
   /** Super admin (A-65): ve y controla todo. */
   esSuperAdmin?: boolean;
+  /** Permisos que se le apagaron a un super administrador (A-158); el resto lo pasa por ser super. */
+  permisosQuitados?: string[];
 }
 
 /** PIN del perfil rápido (A-40): 4 dígitos. */
