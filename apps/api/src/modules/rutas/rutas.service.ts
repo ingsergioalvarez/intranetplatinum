@@ -1,24 +1,25 @@
 import {
+  DIAS_SEMANA_RUTA,
   sitiosDelDia,
-  sumarDias,
-  textoRegla,
   type AjusteRuta,
-  type AjusteRutaData,
-  type CalendarioQuery,
-  type ConteoDia,
+  type CopiarPlanData,
   type DiaDeRuta,
+  type PanelRutas,
   type PasarDiaData,
   type PersonaRuta,
-  type ReglaRutaData,
-  type ReglaRutaDetalle,
+  type PlanSemana,
+  type PlanSitioData,
+  type SitioPlan,
   type SitioRuta,
 } from '@platinum/shared';
 import { AuditLogger, BaseService, HttpError, hoyISO, type AccionCtx } from '../../core';
 import type { RutasRepository } from './rutas.repository';
 
+const nombreDia = (n: number) => DIAS_SEMANA_RUTA[n] ?? '';
+
 /**
- * Planeación de rutas (A-131): qué sitios le tocan a cada supervisor cada día. Lo calcula la regla de cada sitio (cada
- * semana, cada 15 días o una vez al mes) más los ajustes de un solo día. Solo quien tiene `rutas.gestionar` llega aquí.
+ * Planeación de rutas (A-131): la semana tipo de cada persona que recorre sitios (qué sitios le tocan cada día de la
+ * semana), el panel del día y «pasar un día a otro». Solo quien tiene `rutas.gestionar` llega aquí.
  */
 export class RutasService extends BaseService {
   constructor(
@@ -30,7 +31,7 @@ export class RutasService extends BaseService {
 
   private async personaOError(id: number) {
     const p = await this.repo.persona(id);
-    if (!p) throw HttpError.notFound('Supervisor no encontrado');
+    if (!p) throw HttpError.notFound('Persona no encontrada');
     return p;
   }
 
@@ -41,7 +42,9 @@ export class RutasService extends BaseService {
   }
 
   async personas(): Promise<PersonaRuta[]> {
-    const [personas, conteo] = await Promise.all([this.repo.personas(), this.repo.conteoVigentes(hoyISO())]);
+    const [personas, plan] = await Promise.all([this.repo.personas(), this.repo.plan()]);
+    const conteo = new Map<number, number>();
+    for (const p of plan) conteo.set(p.supervisorId, (conteo.get(p.supervisorId) ?? 0) + 1);
     return personas.map((p) => ({ ...p, sitiosAsignados: conteo.get(p.id) ?? 0 }));
   }
 
@@ -49,128 +52,170 @@ export class RutasService extends BaseService {
     return this.repo.sitios();
   }
 
-  /** Reglas vigentes de una persona (las que ya terminaron no se muestran). */
-  async reglas(supervisorId: number): Promise<ReglaRutaDetalle[]> {
+  /** La semana tipo de alguien, de lunes (0) a domingo (6). */
+  async plan(supervisorId: number): Promise<PlanSemana> {
     await this.personaOError(supervisorId);
-    const [reglas, sitios] = await Promise.all([this.repo.reglas(supervisorId, hoyISO()), this.repo.sitios()]);
+    const [filas, sitios] = await Promise.all([this.repo.plan(supervisorId), this.repo.sitios()]);
     const porId = new Map(sitios.map((s) => [s.id, s]));
-    return reglas.map((r) => ({
-      ...r,
-      sitio: porId.get(r.sitioId)?.nombre ?? 'Sitio dado de baja',
-      cliente: porId.get(r.sitioId)?.cliente ?? '',
-      texto: textoRegla(r),
-    }));
+    const dias: SitioPlan[][] = Array.from({ length: 7 }, () => []);
+    for (const f of filas) {
+      const s = porId.get(f.sitioId);
+      if (!s) continue; // sitio dado de baja: ya no se recorre
+      dias[f.diaSemana - 1]?.push({ id: f.id, sitioId: f.sitioId, nombre: s.nombre, cliente: s.cliente, nota: f.nota, orden: f.orden });
+    }
+    for (const d of dias) d.sort((a, b) => a.orden - b.orden || a.id - b.id);
+    return { supervisorId, dias };
   }
 
-  /** Los sitios de un día, con de dónde viene cada uno. */
+  async agregarAlPlan(data: PlanSitioData, ctx: AccionCtx): Promise<PlanSemana> {
+    const persona = await this.personaOError(data.supervisorId);
+    const sitio = await this.sitioOError(data.sitioId);
+    const filas = await this.repo.plan(data.supervisorId);
+    const delDia = filas.filter((f) => f.diaSemana === data.diaSemana);
+    if (delDia.some((f) => f.sitioId === data.sitioId)) throw HttpError.conflict(`Ese sitio ya está en el ${nombreDia(data.diaSemana)}`);
+    const nueva = await this.repo.agregarAlPlan({
+      supervisorId: data.supervisorId,
+      diaSemana: data.diaSemana,
+      sitioId: data.sitioId,
+      orden: delDia.reduce((m, f) => Math.max(m, f.orden), 0) + 1,
+      nota: data.nota,
+      creadoPorId: ctx.actorId ?? null,
+    });
+    await this.audit.registrarAccion(ctx, 'rutas.plan_agregar', 'ruta_sitios', nueva.id, {
+      persona: persona.nombre,
+      sitio: sitio.nombre,
+      dia: nombreDia(data.diaSemana),
+      nota: data.nota,
+    });
+    return this.plan(data.supervisorId);
+  }
+
+  private async filaOError(id: number) {
+    const f = await this.repo.planFila(id);
+    if (!f) throw HttpError.notFound('Ese sitio ya no está en la ruta');
+    return f;
+  }
+
+  async quitarDelPlan(id: number, ctx: AccionCtx): Promise<PlanSemana> {
+    const fila = await this.filaOError(id);
+    const persona = await this.repo.persona(fila.supervisorId);
+    const sitio = await this.repo.sitio(fila.sitioId);
+    await this.repo.quitarDelPlan(id);
+    await this.audit.registrarAccion(ctx, 'rutas.plan_quitar', 'ruta_sitios', id, {
+      persona: persona?.nombre,
+      sitio: sitio?.nombre,
+      dia: nombreDia(fila.diaSemana),
+    });
+    return this.plan(fila.supervisorId);
+  }
+
+  async notaDelPlan(id: number, nota: string | null, ctx: AccionCtx): Promise<PlanSemana> {
+    const fila = await this.filaOError(id);
+    if (fila.nota !== nota) {
+      const sitio = await this.repo.sitio(fila.sitioId);
+      await this.repo.notaDelPlan(id, nota);
+      await this.audit.registrarAccion(ctx, 'rutas.plan_nota', 'ruta_sitios', id, { sitio: sitio?.nombre, dia: nombreDia(fila.diaSemana), antes: fila.nota, despues: nota });
+    }
+    return this.plan(fila.supervisorId);
+  }
+
+  /** Sube o baja un sitio en la lista de su día (el orden es solo orientativo). */
+  async moverEnPlan(id: number, direccion: 'arriba' | 'abajo', ctx: AccionCtx): Promise<PlanSemana> {
+    const fila = await this.filaOError(id);
+    const delDia = (await this.repo.plan(fila.supervisorId))
+      .filter((f) => f.diaSemana === fila.diaSemana)
+      .sort((a, b) => a.orden - b.orden || a.id - b.id);
+    const i = delDia.findIndex((f) => f.id === id);
+    const j = direccion === 'arriba' ? i - 1 : i + 1;
+    if (i >= 0 && j >= 0 && j < delDia.length) {
+      // Se renumera todo el día para que el orden quede limpio aunque hubiera empates.
+      const nuevo = [...delDia];
+      [nuevo[i], nuevo[j]] = [nuevo[j]!, nuevo[i]!];
+      await this.repo.reordenarPlan(nuevo.map((f, k) => ({ id: f.id, orden: k + 1 })));
+      const sitio = await this.repo.sitio(fila.sitioId);
+      await this.audit.registrarAccion(ctx, 'rutas.plan_mover', 'ruta_sitios', id, { sitio: sitio?.nombre, dia: nombreDia(fila.diaSemana), direccion });
+    }
+    return this.plan(fila.supervisorId);
+  }
+
+  /** Copia la semana tipo de una persona a otra: solo agrega lo que a la otra le falte, no borra nada. */
+  async copiarPlan(data: CopiarPlanData, ctx: AccionCtx): Promise<{ agregados: number; plan: PlanSemana }> {
+    const de = await this.personaOError(data.desdeSupervisorId);
+    const a = await this.personaOError(data.haciaSupervisorId);
+    const origen = await this.repo.plan(data.desdeSupervisorId);
+    if (origen.length === 0) throw HttpError.badRequest(`${de.nombre} todavía no tiene ruta que copiar`);
+    const destino = await this.repo.plan(data.haciaSupervisorId);
+    const yaTiene = new Set(destino.map((f) => `${f.diaSemana}:${f.sitioId}`));
+    const siguiente = new Map<number, number>();
+    for (const f of destino) siguiente.set(f.diaSemana, Math.max(siguiente.get(f.diaSemana) ?? 0, f.orden));
+    let agregados = 0;
+    for (const f of [...origen].sort((x, y) => x.diaSemana - y.diaSemana || x.orden - y.orden || x.id - y.id)) {
+      if (yaTiene.has(`${f.diaSemana}:${f.sitioId}`)) continue;
+      const orden = (siguiente.get(f.diaSemana) ?? 0) + 1;
+      siguiente.set(f.diaSemana, orden);
+      await this.repo.agregarAlPlan({ supervisorId: data.haciaSupervisorId, diaSemana: f.diaSemana, sitioId: f.sitioId, orden, nota: f.nota, creadoPorId: ctx.actorId ?? null });
+      agregados += 1;
+    }
+    await this.audit.registrarAccion(ctx, 'rutas.plan_copiar', 'usuarios', data.haciaSupervisorId, { de: de.nombre, a: a.nombre, agregados });
+    return { agregados, plan: await this.plan(data.haciaSupervisorId) };
+  }
+
+  /** Los sitios que le tocan a alguien en una fecha. */
   async dia(supervisorId: number, fecha: string): Promise<DiaDeRuta> {
-    await this.personaOError(supervisorId);
-    const [reglas, ajustes, sitios] = await Promise.all([
-      this.repo.reglas(supervisorId),
-      this.repo.ajustes(supervisorId, fecha, fecha),
-      this.repo.sitios(),
-    ]);
-    const porId = new Map(sitios.map((s) => [s.id, s]));
-    const textos = new Map(reglas.map((r) => [r.id, textoRegla(r)]));
-    const lista = sitiosDelDia(fecha, supervisorId, reglas, ajustes).flatMap((d) => {
+    const persona = await this.personaOError(supervisorId);
+    const [plan, ajustes, sitios] = await Promise.all([this.repo.plan(supervisorId), this.repo.ajustes(fecha, fecha, supervisorId), this.repo.sitios()]);
+    return this.armarDia(persona.nombre, supervisorId, fecha, plan, ajustes, new Map(sitios.map((s) => [s.id, s])));
+  }
+
+  private armarDia(
+    nombre: string,
+    supervisorId: number,
+    fecha: string,
+    plan: Parameters<typeof sitiosDelDia>[2],
+    ajustes: AjusteRuta[],
+    porId: Map<number, SitioRuta>,
+  ): DiaDeRuta {
+    const sitios = sitiosDelDia(fecha, supervisorId, plan, ajustes).flatMap((d) => {
       const s = porId.get(d.sitioId);
       if (!s) return []; // sitio dado de baja: ya no se recorre
-      return [{ ...d, nombre: s.nombre, cliente: s.cliente, lat: s.lat, lng: s.lng, texto: d.reglaId ? (textos.get(d.reglaId) ?? '') : 'Solo este día' }];
+      // Las llegadas se marcan desde A-132; mientras tanto todo está pendiente.
+      return [{ ...d, nombre: s.nombre, cliente: s.cliente, lat: s.lat, lng: s.lng, visitado: false, llegadaEn: null }];
     });
-    lista.sort((a, b) => a.cliente.localeCompare(b.cliente, 'es') || a.nombre.localeCompare(b.nombre, 'es'));
-    return { fecha, supervisorId, sitios: lista };
+    return { fecha, supervisorId, nombre, sitios };
   }
 
-  /** Cuántos sitios le tocan cada día del rango (para el calendario). */
-  async calendario(q: CalendarioQuery): Promise<ConteoDia[]> {
-    await this.personaOError(q.supervisorId);
-    const [reglas, ajustes] = await Promise.all([this.repo.reglas(q.supervisorId), this.repo.ajustes(q.supervisorId, q.desde, q.hasta)]);
-    const dias: ConteoDia[] = [];
-    for (let f = q.desde; f <= q.hasta; f = sumarDias(f, 1)) {
-      dias.push({ fecha: f, total: sitiosDelDia(f, q.supervisorId, reglas, ajustes).length });
+  /** El panel general: quién tiene ruta ese día (hoy, si no se dice otro) y cuánto lleva. */
+  async panel(fecha?: string): Promise<PanelRutas> {
+    const dia = fecha ?? hoyISO();
+    const [personas, plan, ajustes, sitios] = await Promise.all([this.repo.personas(), this.repo.plan(), this.repo.ajustes(dia, dia), this.repo.sitios()]);
+    const porId = new Map(sitios.map((s) => [s.id, s]));
+    const tarjetas: PanelRutas['tarjetas'] = [];
+    const sinRuta: PanelRutas['sinRuta'] = [];
+    for (const p of personas) {
+      const d = this.armarDia(p.nombre, p.id, dia, plan, ajustes, porId);
+      if (d.sitios.length === 0) sinRuta.push({ id: p.id, nombre: p.nombre });
+      else {
+        const hechos = d.sitios.filter((s) => s.visitado);
+        tarjetas.push({ supervisorId: p.id, nombre: p.nombre, rol: p.rol, total: d.sitios.length, visitados: hechos.length, ultimo: hechos.at(-1)?.nombre ?? null });
+      }
     }
-    return dias;
+    return { fecha: dia, tarjetas, sinRuta };
   }
 
-  async crearRegla(data: ReglaRutaData, ctx: AccionCtx): Promise<ReglaRutaDetalle> {
-    const persona = await this.personaOError(data.supervisorId);
-    const sitio = await this.sitioOError(data.sitioId);
-    const desde = data.desde ?? hoyISO();
-    const diaSemana = data.frecuencia === 'semanal' ? (data.diaSemana ?? null) : null;
-    const diaMes = data.frecuencia === 'mensual' ? (data.diaMes ?? null) : null;
-    // Ya lo recorre con la misma regla: no se duplica.
-    const vigentes = await this.repo.reglas(data.supervisorId, hoyISO());
-    const repetida = vigentes.find(
-      (r) =>
-        r.sitioId === data.sitioId &&
-        r.frecuencia === data.frecuencia &&
-        r.diaSemana === diaSemana &&
-        r.diaMes === diaMes &&
-        (data.frecuencia !== 'quincenal' || r.desde === desde),
-    );
-    if (repetida) throw HttpError.conflict('Ese sitio ya está en la ruta con esa misma frecuencia');
-    const regla = await this.repo.crearRegla({
-      supervisorId: data.supervisorId,
-      sitioId: data.sitioId,
-      frecuencia: data.frecuencia,
-      diaSemana,
-      diaMes,
-      desde,
-      creadaPorId: ctx.actorId ?? null,
-    });
-    await this.audit.registrarAccion(ctx, 'rutas.regla_crear', 'ruta_reglas', regla.id, {
-      supervisor: persona.nombre,
-      sitio: sitio.nombre,
-      texto: textoRegla(regla),
-      desde,
-    });
-    return { ...regla, sitio: sitio.nombre, cliente: sitio.cliente, texto: textoRegla(regla) };
-  }
-
-  /** A partir de `fecha` el sitio deja de tocar por esa regla (lo anterior se conserva). */
-  async terminarRegla(id: number, fecha: string, ctx: AccionCtx): Promise<void> {
-    const regla = await this.repo.regla(id);
-    if (!regla || (regla.hasta && regla.hasta < hoyISO())) throw HttpError.notFound('Regla no encontrada');
-    const persona = await this.repo.persona(regla.supervisorId);
-    const sitio = await this.repo.sitio(regla.sitioId);
-    // «Desde esa fecha ya no»: el último día que cuenta es el anterior (nunca antes de empezar).
-    const hasta = sumarDias(fecha, -1);
-    await this.repo.terminarRegla(id, hasta < regla.desde ? sumarDias(regla.desde, -1) : hasta);
-    await this.audit.registrarAccion(ctx, 'rutas.regla_terminar', 'ruta_reglas', id, {
-      supervisor: persona?.nombre,
-      sitio: sitio?.nombre,
-      texto: textoRegla(regla),
-      aPartirDe: fecha,
-    });
-  }
-
-  /** Agrega o quita un sitio solo ese día. Si el día ya queda como lo dice la regla, se borra el ajuste. */
-  async ajustar(data: AjusteRutaData, ctx: AccionCtx): Promise<DiaDeRuta> {
-    const persona = await this.personaOError(data.supervisorId);
-    const sitio = await this.sitioOError(data.sitioId);
-    await this.aplicarAjuste(data, ctx.actorId ?? null);
-    await this.audit.registrarAccion(ctx, 'rutas.ajuste', 'ruta_ajustes', data.sitioId, {
-      supervisor: persona.nombre,
-      sitio: sitio.nombre,
-      fecha: data.fecha,
-      tipo: data.tipo,
-    });
-    return this.dia(data.supervisorId, data.fecha);
-  }
-
+  /** Agrega o quita un sitio solo ese día. Si el día ya queda como lo dice la semana tipo, se borra el ajuste. */
   private async aplicarAjuste(data: AjusteRuta, porId: number | null): Promise<void> {
-    const reglas = await this.repo.reglas(data.supervisorId);
-    const estaEn = (ajustes: AjusteRuta[]) => sitiosDelDia(data.fecha, data.supervisorId, reglas, ajustes).some((s) => s.sitioId === data.sitioId);
-    const yaEsta = estaEn(await this.repo.ajustes(data.supervisorId, data.fecha, data.fecha));
+    const plan = await this.repo.plan(data.supervisorId);
+    const estaEn = (ajustes: AjusteRuta[]) => sitiosDelDia(data.fecha, data.supervisorId, plan, ajustes).some((s) => s.sitioId === data.sitioId);
+    const yaEsta = estaEn(await this.repo.ajustes(data.fecha, data.fecha, data.supervisorId));
     if (data.tipo === 'agregar' && yaEsta) return;
     if (data.tipo === 'quitar' && !yaEsta) return;
-    // ¿Sin ajuste, la regla ya deja el sitio como se pide? Entonces basta con borrar el ajuste.
+    // ¿Sin ajuste, la semana tipo ya deja el sitio como se pide? Entonces basta con borrar el ajuste.
     const sinAjuste = estaEn([]);
     if ((data.tipo === 'agregar') === sinAjuste) await this.repo.borrarAjuste(data.fecha, data.supervisorId, data.sitioId);
     else await this.repo.ponerAjuste(data, porId);
   }
 
-  /** Cubrir una ausencia: los sitios del día de un supervisor pasan a otro solo ese día. */
+  /** Cubrir una ausencia: los sitios del día de una persona pasan a otra solo ese día. */
   async pasarDia(data: PasarDiaData, ctx: AccionCtx): Promise<{ de: DiaDeRuta; a: DiaDeRuta }> {
     const de = await this.personaOError(data.deSupervisorId);
     const a = await this.personaOError(data.aSupervisorId);

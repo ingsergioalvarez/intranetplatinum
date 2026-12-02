@@ -504,23 +504,21 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 
 ## 21 bis. Rutas: a qué sitios va cada supervisor
 
-**Quién la ve:** quien tenga el permiso **"Planear las rutas de los supervisores"**. No viene con ningún rol: el super administrador se lo da a una persona desde **Roles y permisos, Por persona**. Está en el menú como **Rutas**.
+**Quién la ve:** quien tenga el permiso **"Planear las rutas"**. No viene con ningún rol: el super administrador se lo da a una persona desde **Roles y permisos, Por persona**. Está en el menú como **Rutas**.
 
-**Cómo se arma la ruta**
-1. Elige al **supervisor** (o administrador que recorre sitios) arriba. Entre paréntesis ves cuántos sitios tiene asignados.
-2. El **calendario** muestra el mes. Cada día trae el número de sitios que le tocan; toca un día para ver cuáles son (los sitios se visitan **sin orden fijo**).
-3. Toca **"Agregar sitio"** (o un punto **gris** del mapa) y elige:
-   - **Solo esta fecha**: una visita extra o un cambio de un día.
-   - **Siempre, con una frecuencia**: **cada semana** (eliges el día), **cada 15 días** (cuenta desde el día que tienes elegido, que es la primera visita) o **una vez al mes** (eliges el día del mes; en un mes más corto toca el último día).
-4. En el mapa, los puntos **azules** son los sitios de ese día y los **grises**, los demás.
+**Quién puede tener ruta.** Los **supervisores** aparecen solos (su rol trae el permiso **"Recorrer una ruta de sitios"**). A un **administrador** que también recorre sitios, como el director de operaciones, dale ese permiso en **Roles y permisos, Por persona** y aparecerá en la lista.
 
-**Cambiar o quitar**
-- El bote de basura de un sitio del día pregunta: **"Solo este día"** (la regla sigue igual y vuelve a tocar en su siguiente fecha) o **"Desde este día en adelante"** (la regla termina; lo anterior se conserva).
-- **"Reglas de su ruta"** lista las reglas vigentes; el bote de basura la termina desde el día que tengas elegido en el calendario.
-- **"Pasar este día a otro supervisor"** cubre una ausencia: los sitios de ese día pasan al supervisor que elijas, **solo ese día** (la semana siguiente sigue con quien los tenía).
+**El panel (pantalla Rutas).** Una **tarjeta por persona** que tiene ruta ese día, con su avance («4 de 7 sitios») y el último sitio donde marcó llegada. Cambia de día con las flechas. Abajo dice quién no tiene ruta ese día. Toca una tarjeta para ver su ruta: la **lista de sitios** y el **mapa**, con los **verdes** ya visitados con evidencia y los **azules** pendientes. (El avance se llena cuando los supervisores empiecen a marcar su llegada, que viene después.)
+
+**Armar la ruta (botón "Planear rutas").** Elige a la persona arriba. Ves una **semana de lunes a domingo** y, en cada día, la lista de sitios que visita. Esa semana **se repite sola**.
+- **Agregar sitio** (en cada día): eliges el sitio y, si quieres, una **nota corta** como «cada 15 días» o «1 vez al mes». La nota es solo un recordatorio: no calcula nada.
+- Las **flechas** suben o bajan un sitio en su día. El **orden es solo una guía**: quien recorre marca en el orden que le convenga.
+- El **lápiz** cambia la nota y la **X** quita el sitio de ese día.
+- **Copiar la ruta de otro supervisor**: trae toda la semana de otra persona. Solo **agrega** lo que le falte: no borra nada de lo que ya tenía.
+- **Pasar un día a otro supervisor**: eliges la fecha y quién cubre; los sitios de ese día pasan a esa persona **solo esa fecha** (la semana siguiente sigue con quien los tenía).
 - Todo queda en la auditoría.
 
-**Todavía no hace:** que el supervisor vea **"Mi ruta"** y marque su llegada (viene después), ni el cumplimiento de las rutas.
+**Todavía no hace:** que el supervisor vea **"Mi ruta"** y marque su llegada con foto (viene después), ni el cumplimiento de las rutas.
 
 ## 22. Checadas de zonas: quién checó dónde
 

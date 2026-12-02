@@ -1,34 +1,34 @@
 import type {
-  AjusteRutaData,
-  ConteoDia,
+  CopiarPlanData,
   DiaDeRuta,
+  PanelRutas,
   PasarDiaData,
   PersonaRuta,
-  ReglaRutaData,
-  ReglaRutaDetalle,
+  PlanSemana,
+  PlanSitioData,
   SitioRuta,
 } from '@platinum/shared';
 import { api } from '../../core/api';
 
-/** Planeación de rutas (A-131): quién recorre qué sitios y cada cuánto. */
+/** Planeación de rutas (A-131): la semana tipo de cada persona, el panel del día y pasar un día a otro. */
 export const rutasService = {
   keys: {
     todos: ['rutas'] as const,
     personas: ['rutas', 'personas'] as const,
     sitios: ['rutas', 'sitios'] as const,
-    reglas: (supervisorId: number) => ['rutas', 'reglas', supervisorId] as const,
+    plan: (supervisorId: number) => ['rutas', 'plan', supervisorId] as const,
     dia: (supervisorId: number, fecha: string) => ['rutas', 'dia', supervisorId, fecha] as const,
-    calendario: (supervisorId: number, desde: string, hasta: string) => ['rutas', 'calendario', supervisorId, desde, hasta] as const,
+    panel: (fecha: string) => ['rutas', 'panel', fecha] as const,
   },
   personas: () => api.get<PersonaRuta[]>('/rutas/personas'),
   sitios: () => api.get<SitioRuta[]>('/rutas/sitios'),
-  reglas: (supervisorId: number) => api.get<ReglaRutaDetalle[]>('/rutas/reglas', { query: { supervisorId } }),
+  plan: (supervisorId: number) => api.get<PlanSemana>('/rutas/plan', { query: { supervisorId } }),
+  agregar: (data: PlanSitioData) => api.post<PlanSemana>('/rutas/plan', data),
+  quitar: (id: number) => api.delete<PlanSemana>(`/rutas/plan/${id}`),
+  nota: (id: number, nota: string | null) => api.patch<PlanSemana>(`/rutas/plan/${id}/nota`, { nota }),
+  mover: (id: number, direccion: 'arriba' | 'abajo') => api.patch<PlanSemana>(`/rutas/plan/${id}/mover`, { direccion }),
+  copiar: (data: CopiarPlanData) => api.post<{ agregados: number; plan: PlanSemana }>('/rutas/plan/copiar', data),
   dia: (supervisorId: number, fecha: string) => api.get<DiaDeRuta>('/rutas/dia', { query: { supervisorId, fecha } }),
-  calendario: (supervisorId: number, desde: string, hasta: string) =>
-    api.get<ConteoDia[]>('/rutas/calendario', { query: { supervisorId, desde, hasta } }),
-  crearRegla: (data: ReglaRutaData) => api.post<ReglaRutaDetalle>('/rutas/reglas', data),
-  /** A partir de `fecha` el sitio deja de tocar por esa regla. */
-  terminarRegla: (id: number, fecha: string) => api.patch<void>(`/rutas/reglas/${id}/terminar`, { fecha }),
-  ajustar: (data: AjusteRutaData) => api.post<DiaDeRuta>('/rutas/ajustes', data),
+  panel: (fecha: string) => api.get<PanelRutas>('/rutas/panel', { query: { fecha } }),
   pasarDia: (data: PasarDiaData) => api.post<{ de: DiaDeRuta; a: DiaDeRuta }>('/rutas/pasar-dia', data),
 };

@@ -2,37 +2,14 @@ import { z } from 'zod';
 import { fechaSchema, idCoerce } from './comunes';
 
 /**
- * Planeación de rutas (A-131). A cada supervisor (o administrador que recorre sitios) se le asignan sitios, cada uno con
- * su frecuencia: **cada semana** (un día de la semana), **cada quincena** (cada 15 días contados desde una fecha) o **una vez
- * al mes** (un día del mes). Encima de eso hay **ajustes por fecha**: agregar un sitio solo ese día o quitárselo solo ese día.
- * Los sitios se visitan sin orden fijo.
+ * Planeación de rutas (A-131). A cada persona que recorre sitios (permiso `rutas.hacer`) se le arma una **semana tipo**:
+ * para cada día, de lunes a domingo, la lista de sitios que visita. Esa semana se repite sola. Cada sitio puede llevar una
+ * nota corta («cada 15 días», «1 vez al mes»), solo como texto. Encima hay **ajustes por fecha**, que usa «pasar un día a
+ * otro supervisor». El orden de la lista es orientativo: se visitan en el orden que le convenga a quien recorre.
  */
-export const FRECUENCIAS_RUTA = ['semanal', 'quincenal', 'mensual'] as const;
-export type FrecuenciaRuta = (typeof FRECUENCIAS_RUTA)[number];
-
-export const TEXTO_FRECUENCIA: Record<FrecuenciaRuta, string> = {
-  semanal: 'Cada semana',
-  quincenal: 'Cada 15 días',
-  mensual: 'Una vez al mes',
-};
 
 /** Días de la semana: 1 = lunes … 7 = domingo. */
 export const DIAS_SEMANA_RUTA = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'] as const;
-
-export interface ReglaRuta {
-  id: number;
-  supervisorId: number;
-  sitioId: number;
-  frecuencia: FrecuenciaRuta;
-  /** 1–7 (semanal). */
-  diaSemana: number | null;
-  /** 1–31 (mensual); en un mes más corto toca el último día. */
-  diaMes: number | null;
-  /** Primer día en que cuenta (AAAA-MM-DD). En la quincenal, es el día de la primera visita. */
-  desde: string;
-  /** Último día en que cuenta; null = sigue vigente. */
-  hasta: string | null;
-}
 
 export type TipoAjusteRuta = 'agregar' | 'quitar';
 
@@ -41,6 +18,18 @@ export interface AjusteRuta {
   supervisorId: number;
   sitioId: number;
   tipo: TipoAjusteRuta;
+}
+
+/** Un sitio en la semana tipo de alguien. */
+export interface PlanRutaFila {
+  id: number;
+  supervisorId: number;
+  /** 1 = lunes … 7 = domingo. */
+  diaSemana: number;
+  sitioId: number;
+  /** Posición en la lista de ese día (orientativa). */
+  orden: number;
+  nota: string | null;
 }
 
 const MS_DIA = 86_400_000;
@@ -55,78 +44,49 @@ export function diaSemanaDe(fecha: string): number {
   return d === 0 ? 7 : d;
 }
 
-/** Días que hay del primero al segundo (negativo si la segunda es anterior). */
-export function diasDeDiferencia(desde: string, hasta: string): number {
-  return Math.round((aUTC(hasta) - aUTC(desde)) / MS_DIA);
-}
-
 /** Suma (o resta) días a una fecha AAAA-MM-DD. */
 export function sumarDias(fecha: string, dias: number): string {
   return new Date(aUTC(fecha) + dias * MS_DIA).toISOString().slice(0, 10);
 }
 
-function ultimoDiaDelMes(fecha: string): number {
-  const [a, m] = fecha.split('-').map(Number);
-  return new Date(Date.UTC(a!, m!, 0)).getUTCDate();
-}
-
-/** ¿Esta regla manda al supervisor a ese sitio en esa fecha? (sin contar los ajustes por fecha). */
-export function reglaToca(regla: Pick<ReglaRuta, 'frecuencia' | 'diaSemana' | 'diaMes' | 'desde' | 'hasta'>, fecha: string): boolean {
-  if (fecha < regla.desde) return false;
-  if (regla.hasta && fecha > regla.hasta) return false;
-  switch (regla.frecuencia) {
-    case 'semanal':
-      return diaSemanaDe(fecha) === regla.diaSemana;
-    case 'quincenal':
-      return diasDeDiferencia(regla.desde, fecha) % 15 === 0;
-    case 'mensual': {
-      if (!regla.diaMes) return false;
-      const dia = Number(fecha.slice(8, 10));
-      return dia === Math.min(regla.diaMes, ultimoDiaDelMes(fecha));
-    }
-    default:
-      return false;
-  }
-}
-
 export interface SitioDelDia {
   sitioId: number;
-  /** De dónde viene: de su regla fija o de un ajuste para esa fecha. */
-  origen: 'regla' | 'ajuste';
-  reglaId: number | null;
+  /** De dónde viene: de su semana tipo o de un ajuste para esa fecha (cubrir a otro). */
+  origen: 'plan' | 'ajuste';
+  planId: number | null;
+  nota: string | null;
 }
 
-/** Sitios que le tocan a un supervisor en una fecha: lo que dicen sus reglas, menos lo quitado y más lo agregado ese día. */
-export function sitiosDelDia(fecha: string, supervisorId: number, reglas: ReglaRuta[], ajustes: AjusteRuta[]): SitioDelDia[] {
+/**
+ * Sitios que le tocan a alguien en una fecha: los de su semana tipo para ese día de la semana (en su orden), menos los
+ * quitados ese día y más los agregados ese día.
+ */
+export function sitiosDelDia(fecha: string, supervisorId: number, plan: PlanRutaFila[], ajustes: AjusteRuta[]): SitioDelDia[] {
   const delDia = ajustes.filter((a) => a.fecha === fecha && a.supervisorId === supervisorId);
   const quitados = new Set(delDia.filter((a) => a.tipo === 'quitar').map((a) => a.sitioId));
+  const dia = diaSemanaDe(fecha);
   const lista = new Map<number, SitioDelDia>();
-  for (const r of reglas) {
-    if (r.supervisorId !== supervisorId || quitados.has(r.sitioId) || lista.has(r.sitioId)) continue;
-    if (reglaToca(r, fecha)) lista.set(r.sitioId, { sitioId: r.sitioId, origen: 'regla', reglaId: r.id });
+  const deHoy = plan.filter((p) => p.supervisorId === supervisorId && p.diaSemana === dia).sort((a, b) => a.orden - b.orden || a.id - b.id);
+  for (const p of deHoy) {
+    if (quitados.has(p.sitioId) || lista.has(p.sitioId)) continue;
+    lista.set(p.sitioId, { sitioId: p.sitioId, origen: 'plan', planId: p.id, nota: p.nota });
   }
   for (const a of delDia) {
-    if (a.tipo === 'agregar' && !lista.has(a.sitioId)) lista.set(a.sitioId, { sitioId: a.sitioId, origen: 'ajuste', reglaId: null });
+    if (a.tipo === 'agregar' && !lista.has(a.sitioId)) lista.set(a.sitioId, { sitioId: a.sitioId, origen: 'ajuste', planId: null, nota: null });
   }
   return [...lista.values()];
-}
-
-/** Cómo se lee una regla: «Cada semana, martes», «Cada 15 días desde el 3 de diciembre», «Una vez al mes, día 10». */
-export function textoRegla(r: Pick<ReglaRuta, 'frecuencia' | 'diaSemana' | 'diaMes' | 'desde'>): string {
-  if (r.frecuencia === 'semanal') return `Cada semana, ${DIAS_SEMANA_RUTA[r.diaSemana ?? 0] ?? ''}`;
-  if (r.frecuencia === 'mensual') return `Una vez al mes, día ${r.diaMes}`;
-  return `Cada 15 días (desde el ${r.desde.split('-').reverse().join('/')})`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Datos de la API
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** Alguien que recorre sitios (o ya tiene ruta armada). */
 export interface PersonaRuta {
   id: number;
   nombre: string;
   rol: string;
-  /** Sitios con regla vigente. */
+  /** Sitios en su semana tipo (suma de todos los días). */
   sitiosAsignados: number;
 }
 
@@ -138,78 +98,95 @@ export interface SitioRuta {
   lng: number | null;
 }
 
+/** Un sitio de un día de la semana tipo, ya con sus nombres. */
+export interface SitioPlan {
+  id: number;
+  sitioId: number;
+  nombre: string;
+  cliente: string;
+  nota: string | null;
+  orden: number;
+}
+
+/** La semana tipo de alguien: `dias[0]` es el lunes … `dias[6]` el domingo. */
+export interface PlanSemana {
+  supervisorId: number;
+  dias: SitioPlan[][];
+}
+
 export interface SitioDelDiaDetalle extends SitioDelDia {
   nombre: string;
   cliente: string;
   lat: number | null;
   lng: number | null;
-  /** «Cada semana, martes», o «Solo este día» si es un ajuste. */
-  texto: string;
+  /** ¿Ya llegó y dejó evidencia? Las llegadas se marcan desde A-132. */
+  visitado: boolean;
+  /** Hora de la llegada (ISO), si ya la marcó. */
+  llegadaEn: string | null;
 }
 
 export interface DiaDeRuta {
   fecha: string;
   supervisorId: number;
+  nombre: string;
   sitios: SitioDelDiaDetalle[];
 }
 
-export interface ReglaRutaDetalle extends ReglaRuta {
-  sitio: string;
-  cliente: string;
-  texto: string;
-}
-
-export interface ConteoDia {
-  fecha: string;
+/** Una tarjeta del panel general: quién tiene ruta ese día y cuánto lleva. */
+export interface TarjetaRuta {
+  supervisorId: number;
+  nombre: string;
+  rol: string;
   total: number;
+  visitados: number;
+  /** Último sitio donde marcó llegada (nombre), si hay. */
+  ultimo: string | null;
 }
 
-const fechaOpcional = fechaSchema.optional();
+export interface PanelRutas {
+  fecha: string;
+  tarjetas: TarjetaRuta[];
+  /** Quienes recorren sitios pero ese día no tienen ruta. */
+  sinRuta: { id: number; nombre: string }[];
+}
 
-/** Una regla nueva. Se valida lo que pide cada frecuencia. */
-export const reglaRutaSchema = z
-  .object({
-    supervisorId: idCoerce(),
-    sitioId: idCoerce(),
-    frecuencia: z.enum(FRECUENCIAS_RUTA, 'Elige cada cuándo'),
-    diaSemana: z.number().int().min(1).max(7).optional(),
-    diaMes: z.number().int().min(1).max(31).optional(),
-    /** Desde cuándo cuenta. Si falta, desde hoy (en la quincenal es obligatoria: es la primera visita). */
-    desde: fechaOpcional,
-  })
-  .superRefine((v, ctx) => {
-    if (v.frecuencia === 'semanal' && !v.diaSemana) ctx.addIssue({ code: 'custom', path: ['diaSemana'], message: 'Elige el día de la semana' });
-    if (v.frecuencia === 'mensual' && !v.diaMes) ctx.addIssue({ code: 'custom', path: ['diaMes'], message: 'Elige el día del mes' });
-    if (v.frecuencia === 'quincenal' && !v.desde) ctx.addIssue({ code: 'custom', path: ['desde'], message: 'Elige la fecha de la primera visita' });
-  });
-export type ReglaRutaData = z.infer<typeof reglaRutaSchema>;
+const nota = z
+  .string()
+  .trim()
+  .max(60, 'Máximo 60 caracteres')
+  .transform((v) => (v === '' ? null : v));
 
-/** Dar por terminada una regla a partir de una fecha (ese día ya no cuenta). */
-export const terminarReglaSchema = z.object({ fecha: fechaSchema });
-export type TerminarReglaData = z.infer<typeof terminarReglaSchema>;
-
-/** Agregar un sitio a un día, o quitarlo de ese día (solo esa fecha). */
-export const ajusteRutaSchema = z.object({
-  fecha: fechaSchema,
+/** Agregar un sitio a un día de la semana tipo. */
+export const planSitioSchema = z.object({
   supervisorId: idCoerce(),
+  diaSemana: z.number().int().min(1, 'Elige el día').max(7, 'Elige el día'),
   sitioId: idCoerce(),
-  tipo: z.enum(['agregar', 'quitar']),
+  nota: nota.nullish().transform((v) => v ?? null),
 });
-export type AjusteRutaData = z.infer<typeof ajusteRutaSchema>;
+export type PlanSitioData = z.infer<typeof planSitioSchema>;
 
-/** Pasar todos los sitios de un día de un supervisor a otro (cubrir una ausencia). */
+/** Cambiar la nota de un sitio de la ruta (vacía = sin nota). */
+export const notaPlanSchema = z.object({ nota: nota.nullish().transform((v) => v ?? null) });
+export type NotaPlanData = z.infer<typeof notaPlanSchema>;
+
+/** Subir o bajar un sitio en la lista de su día. */
+export const moverPlanSchema = z.object({ direccion: z.enum(['arriba', 'abajo']) });
+export type MoverPlanData = z.infer<typeof moverPlanSchema>;
+
+/** Copiar la semana tipo de alguien a otra persona (solo agrega lo que le falte). */
+export const copiarPlanSchema = z
+  .object({ desdeSupervisorId: idCoerce(), haciaSupervisorId: idCoerce() })
+  .refine((v) => v.desdeSupervisorId !== v.haciaSupervisorId, { message: 'Elige a otra persona', path: ['desdeSupervisorId'] });
+export type CopiarPlanData = z.infer<typeof copiarPlanSchema>;
+
+/** Pasar todos los sitios de un día de una persona a otra (cubrir una ausencia), solo para esa fecha. */
 export const pasarDiaSchema = z
   .object({ fecha: fechaSchema, deSupervisorId: idCoerce(), aSupervisorId: idCoerce() })
   .refine((v) => v.deSupervisorId !== v.aSupervisorId, { message: 'Elige a otro supervisor', path: ['aSupervisorId'] });
 export type PasarDiaData = z.infer<typeof pasarDiaSchema>;
 
+export const planQuerySchema = z.object({ supervisorId: idCoerce() });
 export const diaQuerySchema = z.object({ supervisorId: idCoerce(), fecha: fechaSchema });
 export type DiaQuery = z.infer<typeof diaQuerySchema>;
-
-export const reglasQuerySchema = z.object({ supervisorId: idCoerce() });
-
-/** El calendario del mes (o de la semana): cuántos sitios le tocan cada día. Hasta 62 días. */
-export const calendarioQuerySchema = z
-  .object({ supervisorId: idCoerce(), desde: fechaSchema, hasta: fechaSchema })
-  .refine((v) => v.hasta >= v.desde && diasDeDiferencia(v.desde, v.hasta) <= 62, { message: 'Rango de fechas inválido', path: ['hasta'] });
-export type CalendarioQuery = z.infer<typeof calendarioQuerySchema>;
+export const panelQuerySchema = z.object({ fecha: fechaSchema.optional() });
+export type PanelQuery = z.infer<typeof panelQuerySchema>;

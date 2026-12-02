@@ -1,4 +1,4 @@
-import type { AjusteRuta, FrecuenciaRuta, ReglaRuta, SitioRuta } from '@platinum/shared';
+import { PERMISOS, permisosEfectivos, type AjusteRuta, type PlanRutaFila, type SitioRuta } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 
@@ -8,57 +8,47 @@ export interface PersonaDeRuta {
   rol: string;
 }
 
-export interface NuevaRegla {
+export interface NuevoSitioDePlan {
   supervisorId: number;
+  diaSemana: number;
   sitioId: number;
-  frecuencia: FrecuenciaRuta;
-  diaSemana: number | null;
-  diaMes: number | null;
-  desde: string;
-  creadaPorId: number | null;
+  orden: number;
+  nota: string | null;
+  creadoPorId: number | null;
 }
 
 /** Acceso a la planeación de rutas (A-131). */
 export abstract class RutasRepository {
-  /** Personas que pueden recorrer sitios: supervisores y administradores activos. */
+  /** Quienes recorren sitios: tienen el permiso `rutas.hacer` (por su rol o por persona) o ya tienen ruta armada. Solo activos. */
   abstract personas(): Promise<PersonaDeRuta[]>;
   abstract persona(id: number): Promise<PersonaDeRuta | null>;
   abstract sitios(): Promise<SitioRuta[]>;
   abstract sitio(id: number): Promise<SitioRuta | null>;
-  /** Reglas de una persona; con `vigentesEn` (AAAA-MM-DD), solo las que siguen vigentes ese día o después. */
-  abstract reglas(supervisorId: number, vigentesEn?: string): Promise<ReglaRuta[]>;
-  /** Cuántas reglas vigentes tiene cada persona. */
-  abstract conteoVigentes(hoy: string): Promise<Map<number, number>>;
-  abstract regla(id: number): Promise<ReglaRuta | null>;
-  abstract crearRegla(data: NuevaRegla): Promise<ReglaRuta>;
-  abstract terminarRegla(id: number, hasta: string): Promise<void>;
-  abstract ajustes(supervisorId: number, desde: string, hasta: string): Promise<AjusteRuta[]>;
+  /** Semana tipo de una persona, o la de todas si no se indica. */
+  abstract plan(supervisorId?: number): Promise<PlanRutaFila[]>;
+  abstract planFila(id: number): Promise<PlanRutaFila | null>;
+  abstract agregarAlPlan(data: NuevoSitioDePlan): Promise<PlanRutaFila>;
+  abstract quitarDelPlan(id: number): Promise<void>;
+  abstract notaDelPlan(id: number, nota: string | null): Promise<void>;
+  /** Cambia la posición de varios renglones (id → orden). */
+  abstract reordenarPlan(ordenes: { id: number; orden: number }[]): Promise<void>;
+  /** Ajustes de una persona entre dos fechas, o de todas si no se indica. */
+  abstract ajustes(desde: string, hasta: string, supervisorId?: number): Promise<AjusteRuta[]>;
   /** Pone el ajuste de ese día (reemplaza el que hubiera). */
   abstract ponerAjuste(a: AjusteRuta, porId: number | null): Promise<void>;
-  /** Quita el ajuste de ese día y deja al sitio como lo dice la regla. */
+  /** Quita el ajuste de ese día y deja al sitio como lo dice la semana tipo. */
   abstract borrarAjuste(fecha: string, supervisorId: number, sitioId: number): Promise<void>;
 }
 
-type FilaRegla = {
-  id: number;
-  supervisorId: number;
-  sitioId: number;
-  frecuencia: string;
-  diaSemana: number | null;
-  diaMes: number | null;
-  desde: Date;
-  hasta: Date | null;
-};
+type FilaPlan = { id: number; supervisorId: number; diaSemana: number; sitioId: number; orden: number; nota: string | null };
 
-const aRegla = (r: FilaRegla): ReglaRuta => ({
+const aPlan = (r: FilaPlan): PlanRutaFila => ({
   id: r.id,
   supervisorId: r.supervisorId,
-  sitioId: r.sitioId,
-  frecuencia: r.frecuencia as FrecuenciaRuta,
   diaSemana: r.diaSemana,
-  diaMes: r.diaMes,
-  desde: dateAFecha(r.desde),
-  hasta: r.hasta ? dateAFecha(r.hasta) : null,
+  sitioId: r.sitioId,
+  orden: r.orden,
+  nota: r.nota,
 });
 
 const aSitio = (s: { id: number; nombre: string; lat: unknown; lng: unknown; cliente: { nombreComercial: string } }): SitioRuta => ({
@@ -70,24 +60,54 @@ const aSitio = (s: { id: number; nombre: string; lat: unknown; lng: unknown; cli
 });
 
 const SELECCION_SITIO = { id: true, nombre: true, lat: true, lng: true, cliente: { select: { nombreComercial: true } } } as const;
-const ROLES_DE_RUTA = ['supervisor', 'admin'];
+
+/** Del usuario solo hace falta saber si tiene `rutas.hacer`: por su rol, agregado o quitado a la persona. */
+const SELECCION_PERSONA = {
+  id: true,
+  nombre: true,
+  rol: { select: { clave: true, permisos: { where: { permiso: { clave: PERMISOS.RUTAS_HACER } }, select: { permiso: { select: { clave: true } } } } } },
+  permisosPersonales: { where: { permiso: { clave: PERMISOS.RUTAS_HACER } }, select: { concedido: true, permiso: { select: { clave: true } } } },
+  _count: { select: { rutaSitios: true } },
+} as const;
 
 export class PrismaRutasRepository extends RutasRepository {
+  private static aPersona(u: {
+    id: number;
+    nombre: string;
+    rol: { clave: string; permisos: { permiso: { clave: string } }[] };
+    permisosPersonales: { concedido: boolean; permiso: { clave: string } }[];
+    _count: { rutaSitios: number };
+  }): PersonaDeRuta | null {
+    const efectivos = permisosEfectivos(
+      u.rol.permisos.map((p) => p.permiso.clave),
+      u.permisosPersonales.filter((x) => x.concedido).map((x) => x.permiso.clave),
+      u.permisosPersonales.filter((x) => !x.concedido).map((x) => x.permiso.clave),
+    );
+    // Quien ya tiene ruta armada sigue saliendo aunque le quiten el permiso, para que su ruta no se pierda de vista.
+    if (!efectivos.includes(PERMISOS.RUTAS_HACER) && u._count.rutaSitios === 0) return null;
+    return { id: u.id, nombre: u.nombre, rol: u.rol.clave };
+  }
+
   async personas() {
     const filas = await getPrisma().usuario.findMany({
-      where: { deletedAt: null, activo: true, rol: { clave: { in: ROLES_DE_RUTA } } },
-      select: { id: true, nombre: true, rol: { select: { clave: true } } },
+      where: {
+        deletedAt: null,
+        activo: true,
+        OR: [
+          { rol: { permisos: { some: { permiso: { clave: PERMISOS.RUTAS_HACER } } } } },
+          { permisosPersonales: { some: { concedido: true, permiso: { clave: PERMISOS.RUTAS_HACER } } } },
+          { rutaSitios: { some: {} } },
+        ],
+      },
+      select: SELECCION_PERSONA,
       orderBy: { nombre: 'asc' },
     });
-    return filas.map((f) => ({ id: f.id, nombre: f.nombre, rol: f.rol.clave }));
+    return filas.flatMap((f) => PrismaRutasRepository.aPersona(f) ?? []);
   }
 
   async persona(id: number) {
-    const f = await getPrisma().usuario.findFirst({
-      where: { id, deletedAt: null, activo: true, rol: { clave: { in: ROLES_DE_RUTA } } },
-      select: { id: true, nombre: true, rol: { select: { clave: true } } },
-    });
-    return f ? { id: f.id, nombre: f.nombre, rol: f.rol.clave } : null;
+    const f = await getPrisma().usuario.findFirst({ where: { id, deletedAt: null, activo: true }, select: SELECCION_PERSONA });
+    return f ? PrismaRutasRepository.aPersona(f) : null;
   }
 
   async sitios() {
@@ -104,53 +124,40 @@ export class PrismaRutasRepository extends RutasRepository {
     return s ? aSitio(s) : null;
   }
 
-  async reglas(supervisorId: number, vigentesEn?: string) {
-    const filas = await getPrisma().rutaRegla.findMany({
-      where: {
-        supervisorId,
-        ...(vigentesEn ? { OR: [{ hasta: null }, { hasta: { gte: fechaADate(vigentesEn) } }] } : {}),
-      },
-      orderBy: { id: 'asc' },
+  async plan(supervisorId?: number) {
+    const filas = await getPrisma().rutaSitio.findMany({
+      where: supervisorId ? { supervisorId } : {},
+      orderBy: [{ diaSemana: 'asc' }, { orden: 'asc' }, { id: 'asc' }],
     });
-    return filas.map(aRegla);
+    return filas.map(aPlan);
   }
 
-  async conteoVigentes(hoy: string) {
-    const filas = await getPrisma().rutaRegla.groupBy({
-      by: ['supervisorId'],
-      where: { OR: [{ hasta: null }, { hasta: { gte: fechaADate(hoy) } }] },
-      _count: { _all: true },
-    });
-    return new Map(filas.map((f) => [f.supervisorId, f._count._all]));
+  async planFila(id: number) {
+    const r = await getPrisma().rutaSitio.findUnique({ where: { id } });
+    return r ? aPlan(r) : null;
   }
 
-  async regla(id: number) {
-    const r = await getPrisma().rutaRegla.findUnique({ where: { id } });
-    return r ? aRegla(r) : null;
+  async agregarAlPlan(data: NuevoSitioDePlan) {
+    const r = await getPrisma().rutaSitio.create({ data });
+    return aPlan(r);
   }
 
-  async crearRegla(data: NuevaRegla) {
-    const r = await getPrisma().rutaRegla.create({
-      data: {
-        supervisorId: data.supervisorId,
-        sitioId: data.sitioId,
-        frecuencia: data.frecuencia,
-        diaSemana: data.diaSemana,
-        diaMes: data.diaMes,
-        desde: fechaADate(data.desde),
-        creadaPorId: data.creadaPorId,
-      },
-    });
-    return aRegla(r);
+  async quitarDelPlan(id: number) {
+    await getPrisma().rutaSitio.delete({ where: { id } });
   }
 
-  async terminarRegla(id: number, hasta: string) {
-    await getPrisma().rutaRegla.update({ where: { id }, data: { hasta: fechaADate(hasta) } });
+  async notaDelPlan(id: number, nota: string | null) {
+    await getPrisma().rutaSitio.update({ where: { id }, data: { nota } });
   }
 
-  async ajustes(supervisorId: number, desde: string, hasta: string) {
+  async reordenarPlan(ordenes: { id: number; orden: number }[]) {
+    const db = getPrisma();
+    await db.$transaction(ordenes.map((o) => db.rutaSitio.update({ where: { id: o.id }, data: { orden: o.orden } })));
+  }
+
+  async ajustes(desde: string, hasta: string, supervisorId?: number) {
     const filas = await getPrisma().rutaAjuste.findMany({
-      where: { supervisorId, fecha: { gte: fechaADate(desde), lte: fechaADate(hasta) } },
+      where: { ...(supervisorId ? { supervisorId } : {}), fecha: { gte: fechaADate(desde), lte: fechaADate(hasta) } },
     });
     return filas.map((a) => ({ fecha: dateAFecha(a.fecha), supervisorId: a.supervisorId, sitioId: a.sitioId, tipo: a.tipo as AjusteRuta['tipo'] }));
   }
