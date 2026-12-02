@@ -1,22 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Copy, MapPinPlus, Pencil, Shuffle, X } from 'lucide-react';
-import type { PersonaRuta, PlanSemana, SitioPlan } from '@platinum/shared';
-import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, toast } from '../../components/ui';
-import { PageHeader } from '../../components/layout/AppShell';
+import { diaSemanaDe, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
+import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, cn, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { hoyLocal } from '../../core/format/fechas';
+import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
 import { nombreDiaSemana, tituloDia } from './fechasRuta';
+import { MapaRuta, type PuntoMapa } from './MapaRuta';
 import { rutasService } from './rutas.service';
 
+const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+/** Un botón chico de solo ícono, para las acciones de cada sitio. */
+function Accion({ etiqueta, icono, onClick, disabled }: { etiqueta: string; icono: React.ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={etiqueta}
+      title={etiqueta}
+      disabled={disabled}
+      onClick={onClick}
+      className="rounded-md p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 disabled:pointer-events-none disabled:opacity-30"
+    >
+      {icono}
+    </button>
+  );
+}
+
 /**
- * Planear rutas (A-131): la semana tipo de cada persona, de lunes a domingo. Cada día es una lista de sitios que se puede
- * armar, copiar de otra persona o cubrir pasando un día. Solo quien tiene `rutas.gestionar`.
+ * La ruta de una persona (A-131): su semana completa, de lunes a domingo, se ve y se edita en la misma pantalla, con el
+ * mapa debajo (el día elegido o toda la semana). Se llega desde el panel; sin persona en la dirección, parte de la primera.
+ * Solo quien tiene `rutas.gestionar`.
  */
 export function PlaneacionRutasPage() {
   const qc = useQueryClient();
-  const [supervisorId, setSupervisorId] = useState<number | null>(null);
+  const navigate = useNavigate();
+  const { supervisorId: idUrl } = useParams();
+  const [params, setParams] = useSearchParams();
+  const hoy = hoyLocal();
+  const diaHoy = diaSemanaDe(hoy);
+  const diaUrl = Number(params.get('dia'));
+  const [diaElegido, setDiaElegido] = useState(diaUrl >= 1 && diaUrl <= 7 ? diaUrl : diaHoy);
+  const [mapaSemana, setMapaSemana] = useState(false);
   const [agregandoEn, setAgregandoEn] = useState<number | null>(null);
   const [editando, setEditando] = useState<SitioPlan | null>(null);
   const [copiando, setCopiando] = useState(false);
@@ -24,29 +51,74 @@ export function PlaneacionRutasPage() {
 
   const personas = useQuery({ queryKey: rutasService.keys.personas, queryFn: rutasService.personas });
 
-  // Si no se ha elegido a nadie, se parte del primero de la lista.
+  // Sin persona en la dirección, se parte de la primera de la lista.
+  const supervisorId = idUrl ? Number(idUrl) : (personas.data?.[0]?.id ?? null);
   useEffect(() => {
-    if (supervisorId === null && personas.data && personas.data.length > 0) setSupervisorId(personas.data[0]!.id);
-  }, [personas.data, supervisorId]);
+    if (!idUrl && supervisorId !== null) navigate(`/rutas/persona/${supervisorId}${params.toString() ? `?${params}` : ''}`, { replace: true });
+  }, [idUrl, supervisorId, navigate, params]);
 
   const sid = supervisorId ?? 0;
   const plan = useQuery({ queryKey: rutasService.keys.plan(sid), queryFn: () => rutasService.plan(sid), enabled: supervisorId !== null });
+  const delDiaDeHoy = useQuery({
+    queryKey: rutasService.keys.dia(sid, hoy),
+    queryFn: () => rutasService.dia(sid, hoy),
+    enabled: supervisorId !== null,
+    refetchInterval: 60_000,
+  });
   const persona = personas.data?.find((p) => p.id === supervisorId);
 
-  const refrescar = () => void qc.invalidateQueries({ queryKey: rutasService.keys.todos });
   const alCambiar = (nuevo: PlanSemana) => {
     qc.setQueryData(rutasService.keys.plan(nuevo.supervisorId), nuevo);
     void qc.invalidateQueries({ queryKey: rutasService.keys.personas });
+    void qc.invalidateQueries({ queryKey: rutasService.keys.semana });
     void qc.invalidateQueries({ queryKey: ['rutas', 'panel'] });
     void qc.invalidateQueries({ queryKey: ['rutas', 'dia'] });
   };
-
   const quitar = useMutation({ mutationFn: (id: number) => rutasService.quitar(id), onSuccess: alCambiar, onError: (e) => toast.error(mensajeDeError(e)) });
   const mover = useMutation({
     mutationFn: (v: { id: number; direccion: 'arriba' | 'abajo' }) => rutasService.mover(v.id, v.direccion),
     onSuccess: alCambiar,
     onError: (e) => toast.error(mensajeDeError(e)),
   });
+
+  const elegirPersona = (id: number) => navigate(`/rutas/persona/${id}?dia=${diaElegido}`);
+  const elegirDia = (n: number) => {
+    setDiaElegido(n);
+    setMapaSemana(false);
+    setParams({ dia: String(n) }, { replace: true });
+  };
+
+  // Lo que ve el mapa: el día elegido o toda la semana. Si el día elegido es hoy, se usa lo real de hoy (con visitados y
+  // con lo que se haya pasado a otro).
+  const puntos = useMemo<PuntoMapa[]>(() => {
+    if (!plan.data) return [];
+    if (mapaSemana) {
+      const porSitio = new Map<number, { sitio: SitioPlan; dias: number[] }>();
+      plan.data.dias.forEach((sitios, i) => {
+        for (const s of sitios) {
+          const previo = porSitio.get(s.sitioId);
+          if (previo) previo.dias.push(i + 1);
+          else porSitio.set(s.sitioId, { sitio: s, dias: [i + 1] });
+        }
+      });
+      return [...porSitio.values()].map(({ sitio, dias }) => ({
+        id: sitio.sitioId,
+        lat: sitio.lat,
+        lng: sitio.lng,
+        titulo: `${sitio.nombre} · ${sitio.cliente} (${dias.map((d) => DIAS_CORTOS[d - 1]).join(', ')})`,
+      }));
+    }
+    if (diaElegido === diaHoy && delDiaDeHoy.data) {
+      return delDiaDeHoy.data.sitios.map((s) => ({
+        id: s.sitioId,
+        lat: s.lat,
+        lng: s.lng,
+        titulo: `${s.nombre} · ${s.cliente}${s.visitado ? ' (visitado)' : ''}`,
+        visitado: s.visitado,
+      }));
+    }
+    return plan.data.dias[diaElegido - 1]!.map((s) => ({ id: s.sitioId, lat: s.lat, lng: s.lng, titulo: `${s.nombre} · ${s.cliente}` }));
+  }, [plan.data, mapaSemana, diaElegido, diaHoy, delDiaDeHoy.data]);
 
   if (personas.isPending) {
     return (
@@ -57,17 +129,19 @@ export function PlaneacionRutasPage() {
   }
   if (personas.isError) return <EmptyState title="No se pudo cargar" description="Revisa tu conexión e intenta de nuevo." />;
 
+  const hoyTotal = delDiaDeHoy.data?.sitios.length ?? 0;
+  const hoyHechos = delDiaDeHoy.data?.sitios.filter((s) => s.visitado).length ?? 0;
+  const totalSemana = plan.data?.dias.reduce((a, d) => a + d.length, 0) ?? 0;
+
   return (
     <>
-      <PageHeader
-        title="Planear rutas"
-        subtitle="Los sitios que visita cada persona cada día de la semana. La semana se repite sola."
-        actions={
-          <Link to="/rutas" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
-            <ArrowLeft className="size-4" aria-hidden /> Volver al panel
-          </Link>
-        }
-      />
+      <div className="mb-4">
+        <Link to="/rutas" className="mb-1 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">
+          <ArrowLeft className="size-4" aria-hidden /> Rutas
+        </Link>
+        <h1 className="text-xl font-bold text-slate-900 md:text-2xl">{persona ? `Ruta de ${persona.nombre}` : 'Planear rutas'}</h1>
+        <p className="text-sm text-slate-500">La semana se repite sola. Aquí la ves completa y la editas.</p>
+      </div>
 
       {personas.data.length === 0 ? (
         <EmptyState
@@ -77,13 +151,37 @@ export function PlaneacionRutasPage() {
       ) : (
         <>
           <Card className="mb-4 space-y-3 p-4">
-            <FormField label="Supervisor">
-              <Select
-                value={supervisorId ?? ''}
-                onChange={(e) => setSupervisorId(Number(e.target.value))}
-                options={personas.data.map((p) => ({ value: p.id, label: `${p.nombre} (${p.sitiosAsignados} ${p.sitiosAsignados === 1 ? 'sitio' : 'sitios'})` }))}
-              />
-            </FormField>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-end">
+              <FormField label="Supervisor">
+                <Select
+                  value={supervisorId ?? ''}
+                  onChange={(e) => elegirPersona(Number(e.target.value))}
+                  options={personas.data.map((p) => ({ value: p.id, label: `${p.nombre} (${p.sitiosAsignados} ${p.sitiosAsignados === 1 ? 'sitio' : 'sitios'})` }))}
+                />
+              </FormField>
+              <div>
+                <p className="text-xs text-slate-500">Hoy, {tituloDia(hoy).toLowerCase()}</p>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                  <div className="h-full rounded-full bg-green-500" style={{ width: `${hoyTotal ? Math.round((hoyHechos / hoyTotal) * 100) : 0}%` }} />
+                </div>
+                <p className="mt-1 text-sm text-slate-700">
+                  {delDiaDeHoy.data ? (
+                    hoyTotal === 0 ? (
+                      'Hoy no tiene sitios'
+                    ) : (
+                      <>
+                        <span className="font-semibold">
+                          {hoyHechos} de {hoyTotal}
+                        </span>{' '}
+                        {hoyTotal === 1 ? 'sitio' : 'sitios'}
+                      </>
+                    )
+                  ) : (
+                    '…'
+                  )}
+                </p>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" icon={<Copy className="size-4" />} onClick={() => setCopiando(true)} disabled={personas.data.length < 2}>
                 <span className="hidden sm:inline">Copiar la ruta de otro supervisor</span>
@@ -103,38 +201,110 @@ export function PlaneacionRutasPage() {
           ) : plan.isError ? (
             <EmptyState title="No se pudo cargar" description="Revisa tu conexión e intenta de nuevo." />
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-7">
-              {plan.data.dias.map((sitios, i) => (
-                <Card key={i} className="flex min-w-0 flex-col p-3">
-                  <h2 className="mb-2 flex items-baseline justify-between gap-2 text-sm font-semibold text-slate-900">
-                    {nombreDiaSemana(i + 1)}
-                    <span className="text-xs font-normal text-slate-500">
-                      {sitios.length} {sitios.length === 1 ? 'sitio' : 'sitios'}
-                    </span>
-                  </h2>
-                  <ul className="flex-1 space-y-1.5">
-                    {sitios.map((s, k) => (
-                      <li key={s.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
-                        <p className="text-sm leading-tight font-medium break-words text-slate-900">{s.nombre}</p>
-                        <p className="truncate text-xs text-slate-500">{s.cliente}</p>
-                        {s.nota && <p className="mt-0.5 text-xs font-medium text-amber-700">{s.nota}</p>}
-                        <div className="mt-1 flex items-center justify-end gap-0.5">
-                          <Button variant="ghost" size="sm" icon={<ArrowUp className="size-4" />} aria-label={`Subir ${s.nombre}`} disabled={k === 0 || mover.isPending} onClick={() => mover.mutate({ id: s.id, direccion: 'arriba' })} />
-                          <Button variant="ghost" size="sm" icon={<ArrowDown className="size-4" />} aria-label={`Bajar ${s.nombre}`} disabled={k === sitios.length - 1 || mover.isPending} onClick={() => mover.mutate({ id: s.id, direccion: 'abajo' })} />
-                          <Button variant="ghost" size="sm" icon={<Pencil className="size-4" />} aria-label={`Cambiar la nota de ${s.nombre}`} onClick={() => setEditando(s)} />
-                          <Button variant="ghost" size="sm" icon={<X className="size-4" />} aria-label={`Quitar ${s.nombre} del ${nombreDiaSemana(i + 1)}`} disabled={quitar.isPending} onClick={() => quitar.mutate(s.id)} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button variant="secondary" size="sm" className="mt-2 w-full" icon={<MapPinPlus className="size-4" />} onClick={() => setAgregandoEn(i + 1)}>
-                    Agregar sitio
+            <>
+              {/* En celular, los días son pestañas y se ve uno a la vez; en pantalla grande se ven los siete. */}
+              <div className="mb-3 flex gap-1 overflow-x-auto md:hidden" role="tablist" aria-label="Día de la semana">
+                {DIAS_CORTOS.map((d, i) => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="tab"
+                    aria-selected={diaElegido === i + 1}
+                    onClick={() => elegirDia(i + 1)}
+                    className={cn(
+                      'shrink-0 rounded-lg border px-3 py-1.5 text-sm font-medium',
+                      diaElegido === i + 1 ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-200 bg-white text-slate-700',
+                      i + 1 === diaHoy && diaElegido !== i + 1 && 'ring-2 ring-brand-300',
+                    )}
+                  >
+                    {d}
+                    <span className={cn('ml-1 text-xs', diaElegido === i + 1 ? 'text-white/80' : 'text-slate-400')}>{plan.data.dias[i]!.length}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-4 xl:grid-cols-7">
+                {plan.data.dias.map((sitios, i) => {
+                  const n = i + 1;
+                  const elegido = diaElegido === n;
+                  return (
+                    <Card
+                      key={n}
+                      className={cn('min-w-0 flex-col p-3', elegido ? 'flex' : 'hidden md:flex', elegido && 'md:ring-2 md:ring-brand-400', n === diaHoy && !elegido && 'md:ring-1 md:ring-brand-200')}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => elegirDia(n)}
+                        className="mb-2 flex w-full items-baseline justify-between gap-2 text-left"
+                        aria-label={`${nombreDiaSemana(n)}: ver en el mapa`}
+                      >
+                        <span className="text-sm font-semibold text-slate-900">
+                          {nombreDiaSemana(n)}
+                          {n === diaHoy && <span className="ml-1.5 rounded-full bg-brand-100 px-1.5 py-0.5 text-[10px] font-semibold text-brand-800">Hoy</span>}
+                        </span>
+                        <span className="text-xs font-normal whitespace-nowrap text-slate-500">
+                          {sitios.length} {sitios.length === 1 ? 'sitio' : 'sitios'}
+                        </span>
+                      </button>
+                      <ul className="flex-1 space-y-1.5">
+                        {sitios.length === 0 && <li className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-400">Sin sitios</li>}
+                        {sitios.map((s, k) => (
+                          <li key={s.id} className="rounded-lg border border-slate-200 bg-slate-50 p-2">
+                            <p className="text-sm leading-tight font-medium break-words text-slate-900">{s.nombre}</p>
+                            <p className="truncate text-xs text-slate-500">{s.cliente}</p>
+                            {s.nota && <p className="mt-0.5 text-xs font-medium break-words text-amber-700">{s.nota}</p>}
+                            <div className="mt-1 flex items-center justify-end">
+                              <Accion etiqueta={`Subir ${s.nombre}`} icono={<ArrowUp className="size-4" />} disabled={k === 0 || mover.isPending} onClick={() => mover.mutate({ id: s.id, direccion: 'arriba' })} />
+                              <Accion
+                                etiqueta={`Bajar ${s.nombre}`}
+                                icono={<ArrowDown className="size-4" />}
+                                disabled={k === sitios.length - 1 || mover.isPending}
+                                onClick={() => mover.mutate({ id: s.id, direccion: 'abajo' })}
+                              />
+                              <Accion etiqueta={`Cambiar la nota de ${s.nombre}`} icono={<Pencil className="size-4" />} onClick={() => setEditando(s)} />
+                              <Accion
+                                etiqueta={`Quitar ${s.nombre} del ${nombreDiaSemana(n)}`}
+                                icono={<X className="size-4" />}
+                                disabled={quitar.isPending}
+                                onClick={() => quitar.mutate(s.id)}
+                              />
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button variant="secondary" size="sm" className="mt-2 w-full" icon={<MapPinPlus className="size-4" />} onClick={() => setAgregandoEn(n)}>
+                        Agregar sitio
+                      </Button>
+                    </Card>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-slate-500">El orden de cada día es solo una guía: quien recorre marca en el orden que le convenga.</p>
+
+              <Card className="mt-4 overflow-hidden p-0">
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-3">
+                  <h2 className="mr-auto text-base font-semibold text-slate-900">Mapa</h2>
+                  <Button size="sm" variant={mapaSemana ? 'secondary' : 'primary'} onClick={() => setMapaSemana(false)}>
+                    Día: {DIAS_CORTOS[diaElegido - 1]}
                   </Button>
-                </Card>
-              ))}
-            </div>
+                  <Button size="sm" variant={mapaSemana ? 'primary' : 'secondary'} onClick={() => setMapaSemana(true)}>
+                    Toda la semana
+                  </Button>
+                </div>
+                {totalSemana === 0 ? (
+                  <p className="p-6 text-center text-sm text-slate-500">Todavía no tiene sitios. Usa «Agregar sitio» en cualquier día.</p>
+                ) : (
+                  <ErrorDelMapa className="h-[320px] lg:h-[420px]">
+                    <MapaRuta puntos={puntos} className="h-[320px] w-full lg:h-[420px]" />
+                  </ErrorDelMapa>
+                )}
+                <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                  {mapaSemana ? 'Todos los sitios de la semana; al pasar el cursor ves en qué días va.' : `Sitios del ${nombreDiaSemana(diaElegido).toLowerCase()}.`}{' '}
+                  <span className="font-medium text-green-700">Verde</span>: ya visitado con evidencia. <span className="font-medium text-blue-700">Azul</span>: pendiente.
+                </p>
+              </Card>
+            </>
           )}
-          <p className="mt-3 text-xs text-slate-500">El orden de cada día es solo una guía: quien recorre marca en el orden que le convenga.</p>
         </>
       )}
 
@@ -183,7 +353,7 @@ export function PlaneacionRutasPage() {
           candidatos={personas.data.filter((p) => p.id !== supervisorId)}
           onClose={() => setPasando(false)}
           onListo={() => {
-            refrescar();
+            void qc.invalidateQueries({ queryKey: rutasService.keys.todos });
             setPasando(false);
           }}
         />

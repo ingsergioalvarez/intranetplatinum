@@ -106,6 +106,8 @@ export interface SitioPlan {
   cliente: string;
   nota: string | null;
   orden: number;
+  lat: number | null;
+  lng: number | null;
 }
 
 /** La semana tipo de alguien: `dias[0]` es el lunes … `dias[6]` el domingo. */
@@ -130,6 +132,16 @@ export interface DiaDeRuta {
   supervisorId: number;
   nombre: string;
   sitios: SitioDelDiaDetalle[];
+}
+
+/** Una fila de la tabla «Semana» del panel: cuántos sitios tiene cada día. */
+export interface FilaSemana {
+  supervisorId: number;
+  nombre: string;
+  rol: string;
+  /** Sitios por día: `dias[0]` es el lunes … `dias[6]` el domingo. */
+  dias: number[];
+  total: number;
 }
 
 /** Una tarjeta del panel general: quién tiene ruta ese día y cuánto lleva. */

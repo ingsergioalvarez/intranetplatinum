@@ -4,6 +4,7 @@ import {
   type AjusteRuta,
   type CopiarPlanData,
   type DiaDeRuta,
+  type FilaSemana,
   type PanelRutas,
   type PasarDiaData,
   type PersonaRuta,
@@ -52,6 +53,16 @@ export class RutasService extends BaseService {
     return this.repo.sitios();
   }
 
+  /** La tabla «Semana» del panel: cuántos sitios tiene cada persona cada día de la semana tipo. */
+  async semana(): Promise<FilaSemana[]> {
+    const [personas, plan] = await Promise.all([this.repo.personas(), this.repo.plan()]);
+    return personas.map((p) => {
+      const dias = Array.from({ length: 7 }, () => 0);
+      for (const f of plan) if (f.supervisorId === p.id && f.diaSemana >= 1 && f.diaSemana <= 7) dias[f.diaSemana - 1]! += 1;
+      return { supervisorId: p.id, nombre: p.nombre, rol: p.rol, dias, total: dias.reduce((a, b) => a + b, 0) };
+    });
+  }
+
   /** La semana tipo de alguien, de lunes (0) a domingo (6). */
   async plan(supervisorId: number): Promise<PlanSemana> {
     await this.personaOError(supervisorId);
@@ -61,7 +72,7 @@ export class RutasService extends BaseService {
     for (const f of filas) {
       const s = porId.get(f.sitioId);
       if (!s) continue; // sitio dado de baja: ya no se recorre
-      dias[f.diaSemana - 1]?.push({ id: f.id, sitioId: f.sitioId, nombre: s.nombre, cliente: s.cliente, nota: f.nota, orden: f.orden });
+      dias[f.diaSemana - 1]?.push({ id: f.id, sitioId: f.sitioId, nombre: s.nombre, cliente: s.cliente, nota: f.nota, orden: f.orden, lat: s.lat, lng: s.lng });
     }
     for (const d of dias) d.sort((a, b) => a.orden - b.orden || a.id - b.id);
     return { supervisorId, dias };

@@ -16,7 +16,6 @@ import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { ZonasPage } from '../modules/zonas/ZonasPage';
 import { PanelRutasPage } from '../modules/rutas/PanelRutasPage';
 import { PlaneacionRutasPage } from '../modules/rutas/PlaneacionRutasPage';
-import { RutaDelDiaPage } from '../modules/rutas/RutaDelDiaPage';
 import { TableroChecadasPage } from '../modules/checadas/TableroChecadasPage';
 import { ChecadaZonaPage } from '../modules/checadas/ChecadaZonaPage';
 import { ChecadaOficinaPage } from '../modules/checadas/ChecadaOficinaPage';
@@ -338,18 +337,10 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: 'rutas/planear',
+        path: 'rutas/persona/:supervisorId?',
         element: (
           <ProtectedRoute permiso={PERMISOS.RUTAS_GESTIONAR}>
             <PlaneacionRutasPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: 'rutas/ver/:supervisorId',
-        element: (
-          <ProtectedRoute permiso={PERMISOS.RUTAS_GESTIONAR}>
-            <RutaDelDiaPage />
           </ProtectedRoute>
         ),
       },

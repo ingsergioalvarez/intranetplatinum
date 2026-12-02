@@ -1,6 +1,7 @@
 import type {
   CopiarPlanData,
   DiaDeRuta,
+  FilaSemana,
   PanelRutas,
   PasarDiaData,
   PersonaRuta,
@@ -19,6 +20,7 @@ export const rutasService = {
     plan: (supervisorId: number) => ['rutas', 'plan', supervisorId] as const,
     dia: (supervisorId: number, fecha: string) => ['rutas', 'dia', supervisorId, fecha] as const,
     panel: (fecha: string) => ['rutas', 'panel', fecha] as const,
+    semana: ['rutas', 'semana'] as const,
   },
   personas: () => api.get<PersonaRuta[]>('/rutas/personas'),
   sitios: () => api.get<SitioRuta[]>('/rutas/sitios'),
@@ -29,6 +31,7 @@ export const rutasService = {
   mover: (id: number, direccion: 'arriba' | 'abajo') => api.patch<PlanSemana>(`/rutas/plan/${id}/mover`, { direccion }),
   copiar: (data: CopiarPlanData) => api.post<{ agregados: number; plan: PlanSemana }>('/rutas/plan/copiar', data),
   dia: (supervisorId: number, fecha: string) => api.get<DiaDeRuta>('/rutas/dia', { query: { supervisorId, fecha } }),
+  semana: () => api.get<FilaSemana[]>('/rutas/semana'),
   panel: (fecha: string) => api.get<PanelRutas>('/rutas/panel', { query: { fecha } }),
   pasarDia: (data: PasarDiaData) => api.post<{ de: DiaDeRuta; a: DiaDeRuta }>('/rutas/pasar-dia', data),
 };

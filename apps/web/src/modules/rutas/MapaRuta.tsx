@@ -1,15 +1,24 @@
 import { useEffect, useRef } from 'react';
-import type { SitioDelDiaDetalle } from '@platinum/shared';
 import { L, crearMapa } from '../zonas/leafletBase';
 
 const COLOR_VISITADO = '#16a34a';
 const COLOR_PENDIENTE = '#1d4ed8';
 
+export interface PuntoMapa {
+  id: number;
+  lat: number | null;
+  lng: number | null;
+  /** Lo que dice al pasar el dedo o el cursor encima. */
+  titulo: string;
+  /** Ya se visitó con evidencia (verde); si no, azul. Las llegadas se marcan desde A-132. */
+  visitado?: boolean;
+}
+
 /**
- * Mapa de la ruta de un día (A-131): cada sitio es un punto, azul si falta y verde si ya se visitó con evidencia (las
- * llegadas se marcan desde A-132). Los sitios sin coordenadas no salen.
+ * Mapa de la ruta (A-131): cada sitio es un punto, azul si falta y verde si ya se visitó con evidencia. Los sitios sin
+ * coordenadas no salen. Se reencuadra cada vez que cambian los puntos.
  */
-export function MapaRuta({ sitios, className }: { sitios: SitioDelDiaDetalle[]; className?: string }) {
+export function MapaRuta({ puntos, className }: { puntos: PuntoMapa[]; className?: string }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capa = useRef<L.LayerGroup | null>(null);
@@ -32,22 +41,22 @@ export function MapaRuta({ sitios, className }: { sitios: SitioDelDiaDetalle[]; 
     if (!m || !g) return;
     g.clearLayers();
     const limites = L.latLngBounds([]);
-    for (const s of sitios) {
-      if (s.lat === null || s.lng === null) continue;
-      L.circleMarker([s.lat, s.lng], {
+    for (const p of puntos) {
+      if (p.lat === null || p.lng === null) continue;
+      L.circleMarker([p.lat, p.lng], {
         radius: 9,
         color: '#fff',
         weight: 2,
-        fillColor: s.visitado ? COLOR_VISITADO : COLOR_PENDIENTE,
+        fillColor: p.visitado ? COLOR_VISITADO : COLOR_PENDIENTE,
         fillOpacity: 1,
         bubblingMouseEvents: false,
       })
-        .bindTooltip(`${s.nombre} · ${s.cliente}${s.visitado ? ' (visitado)' : ''}`)
+        .bindTooltip(p.titulo)
         .addTo(g);
-      limites.extend([s.lat, s.lng]);
+      limites.extend([p.lat, p.lng]);
     }
     if (limites.isValid()) m.fitBounds(limites, { padding: [40, 40], maxZoom: 14 });
-  }, [sitios]);
+  }, [puntos]);
 
-  return <div ref={contenedor} className={className} role="application" aria-label="Mapa de los sitios del día" />;
+  return <div ref={contenedor} className={className} role="application" aria-label="Mapa de los sitios de la ruta" />;
 }

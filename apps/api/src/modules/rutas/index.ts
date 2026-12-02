@@ -51,6 +51,8 @@ class RutasController extends BaseController {
     return this.ok(res, await this.service.dia(q.supervisorId, q.fecha));
   };
 
+  semana = async (_req: Request, res: Response) => this.ok(res, await this.service.semana());
+
   panel = async (req: Request, res: Response) => this.ok(res, await this.service.panel(this.query<PanelQuery>(req).fecha));
 
   pasarDia = async (req: Request, res: Response) => this.ok(res, await this.service.pasarDia(this.body<PasarDiaData>(req), this.accionCtx(req)));
@@ -70,6 +72,7 @@ export function createRutasModule({ repo = new PrismaRutasRepository(), audit = 
   router.use(authenticate, gestionar);
   router.get('/personas', c.personas);
   router.get('/sitios', c.sitios);
+  router.get('/semana', c.semana);
   router.get('/panel', validate({ query: panelQuerySchema }), c.panel);
   router.get('/dia', validate({ query: diaQuerySchema }), c.dia);
   router.get('/plan', validate({ query: planQuerySchema }), c.plan);

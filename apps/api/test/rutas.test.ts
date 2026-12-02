@@ -242,6 +242,22 @@ describe('API de rutas (A-131)', () => {
     expect((await get('/panel')).body.data.fecha).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
+  it('la tabla Semana: cuántos sitios tiene cada persona cada día', async () => {
+    await agregar(20, 1, 1);
+    await agregar(20, 1, 2);
+    await agregar(20, 3, 1);
+    const r = await get('/semana');
+    expect(r.status).toBe(200);
+    expect(r.body.data.find((f: { supervisorId: number }) => f.supervisorId === 20)).toMatchObject({ dias: [2, 0, 1, 0, 0, 0, 0], total: 3 });
+    expect(r.body.data.find((f: { supervisorId: number }) => f.supervisorId === 21)).toMatchObject({ dias: [0, 0, 0, 0, 0, 0, 0], total: 0 });
+    expect((await get('/semana', SIN_PERMISO)).status).toBe(403);
+  });
+
+  it('el plan trae las coordenadas de cada sitio para el mapa', async () => {
+    const r = await agregar(20, 1, 1);
+    expect(r.body.data.dias[0][0]).toMatchObject({ lat: 19.2, lng: -99.1 });
+  });
+
   it('pasar un día: los sitios van a otra persona solo ese día', async () => {
     await agregar(20, 2, 1);
     await agregar(20, 2, 2);

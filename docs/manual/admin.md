@@ -508,14 +508,18 @@ Arriba de la pantalla Zonas sale un aviso, **"N supervisores sin zona activa"**,
 
 **Quién puede tener ruta.** Los **supervisores** aparecen solos (su rol trae el permiso **"Recorrer una ruta de sitios"**). A un **administrador** que también recorre sitios, como el director de operaciones, dale ese permiso en **Roles y permisos, Por persona** y aparecerá en la lista.
 
-**El panel (pantalla Rutas).** Una **tarjeta por persona** que tiene ruta ese día, con su avance («4 de 7 sitios») y el último sitio donde marcó llegada. Cambia de día con las flechas. Abajo dice quién no tiene ruta ese día. Toca una tarjeta para ver su ruta: la **lista de sitios** y el **mapa**, con los **verdes** ya visitados con evidencia y los **azules** pendientes. (El avance se llena cuando los supervisores empiecen a marcar su llegada, que viene después.)
+**El panel (pantalla Rutas).** Tiene dos pestañas:
+- **Hoy:** una **tarjeta por persona** que tiene ruta ese día, con su avance («4 de 6 sitios») y el último sitio donde marcó llegada. Cambia de día con las flechas. «**N personas sin ruta**» se abre al tocarlo y cada nombre lleva a su ruta. El botón **«Ver y editar ruta»** de la tarjeta abre la ruta de esa persona.
+- **Semana:** una tabla con cada persona y, de lunes a domingo, **cuántos sitios tiene cada día** (con el día de hoy resaltado y un aviso ⚠ si alguien no tiene sitios en toda la semana). Toca un número para abrir su ruta en ese día.
 
-**Armar la ruta (botón "Planear rutas").** Elige a la persona arriba. Ves una **semana de lunes a domingo** y, en cada día, la lista de sitios que visita. Esa semana **se repite sola**.
+**La ruta de una persona (botón "Ver y editar ruta", o "Planear rutas" para empezar con alguien nuevo).** En **una sola pantalla** ves y editas su **semana completa**, de lunes a domingo; esa semana **se repite sola**. Arriba cambias de persona con el selector y ves su avance de hoy.
 - **Agregar sitio** (en cada día): eliges el sitio y, si quieres, una **nota corta** como «cada 15 días» o «1 vez al mes». La nota es solo un recordatorio: no calcula nada.
 - Las **flechas** suben o bajan un sitio en su día. El **orden es solo una guía**: quien recorre marca en el orden que le convenga.
 - El **lápiz** cambia la nota y la **X** quita el sitio de ese día.
 - **Copiar la ruta de otro supervisor**: trae toda la semana de otra persona. Solo **agrega** lo que le falte: no borra nada de lo que ya tenía.
 - **Pasar un día a otro supervisor**: eliges la fecha y quién cubre; los sitios de ese día pasan a esa persona **solo esa fecha** (la semana siguiente sigue con quien los tenía).
+- **El mapa** va debajo de la semana. Toca el nombre de un día (o usa **"Día: …"**) para ver solo sus sitios, o **"Toda la semana"** para ver todos; al pasar el cursor por un punto ves en qué días va. **Verde** = ya visitado con evidencia, **azul** = pendiente.
+- En el celular los días son **pestañas** y se ve uno a la vez.
 - Todo queda en la auditoría.
 
 **Todavía no hace:** que el supervisor vea **"Mi ruta"** y marque su llegada con foto (viene después), ni el cumplimiento de las rutas.
