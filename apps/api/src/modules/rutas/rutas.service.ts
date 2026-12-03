@@ -9,7 +9,10 @@ import {
   sumarDias,
   type AdvertenciaLlegada,
   type AjusteRuta,
+  type CeldaCumplimiento,
   type CopiarPlanData,
+  type CumplimientoRutas,
+  type FilaCumplimiento,
   type DiaDeRuta,
   type FilaSemana,
   type LlegadaCreateData,
@@ -352,6 +355,66 @@ export class RutasService extends BaseService {
     if (nuevos.length > 0) await this.anotarCambio(data.haciaSupervisorId, ctx.actorId, destino.length, { agrega: nuevos });
     await this.audit.registrarAccion(ctx, 'rutas.plan_copiar', 'usuarios', data.haciaSupervisorId, { de: de.nombre, a: a.nombre, agregados });
     return { agregados, plan: await this.plan(data.haciaSupervisorId) };
+  }
+
+  /**
+   * El cumplimiento de las rutas (A-133): por persona y día, los sitios que le tocaban contra los que cuentan como visitados
+   * (llegada verificada o aceptada por el jefe). Los días futuros no se cuentan.
+   */
+  async cumplimiento(desde: string, hasta: string, supervisorId?: number): Promise<CumplimientoRutas> {
+    const hoy = hoyISO(undefined, this.ahora());
+    const ultimo = hasta < hoy ? hasta : hoy;
+    const vacio: CumplimientoRutas = { desde, hasta: ultimo, filas: [], planeados: 0, cumplidos: 0, porRevisar: 0 };
+    if (desde > ultimo) return vacio;
+    const [personas, plan, ajustes, sitios, todas] = await Promise.all([
+      this.repo.personas(),
+      this.repo.plan(),
+      this.repo.ajustes(desde, ultimo),
+      this.repo.sitios(),
+      this.repo.llegadasDesde(desde),
+    ]);
+    const llegadas = todas.filter((l) => l.fecha <= ultimo);
+    const vivos = new Set(sitios.map((s) => s.id));
+    const fechas: string[] = [];
+    for (let f = desde; f <= ultimo; f = sumarDias(f, 1)) fechas.push(f);
+
+    const filas: FilaCumplimiento[] = [];
+    for (const p of personas.filter((x) => !supervisorId || x.id === supervisorId)) {
+      const mias = llegadas.filter((l) => l.usuarioId === p.id);
+      const dias: CeldaCumplimiento[] = [];
+      for (const fecha of fechas) {
+        const delDia = mias.filter((l) => l.fecha === fecha);
+        const toca = sitiosDelDia(fecha, p.id, plan, ajustes).filter((s) => vivos.has(s.sitioId));
+        const hechas = vigentePorSitio(delDia);
+        const cumplidos = toca.filter((s) => {
+          const l = hechas.get(s.sitioId);
+          return !!l && l.revision !== 'rechazada' && (l.verificacion === 'verificada' || l.revision === 'aceptada');
+        }).length;
+        const porRevisar = toca.filter((s) => hechas.get(s.sitioId)?.revision === 'pendiente').length;
+        const extras = delDia.filter((l) => l.tipo === 'extra').length;
+        if (toca.length > 0 || extras > 0) dias.push({ fecha, total: toca.length, cumplidos, porRevisar, extras });
+      }
+      if (dias.length === 0) continue;
+      filas.push({
+        supervisorId: p.id,
+        nombre: p.nombre,
+        dias,
+        planeados: dias.reduce((n, d) => n + d.total, 0),
+        cumplidos: dias.reduce((n, d) => n + d.cumplidos, 0),
+        porRevisar: dias.reduce((n, d) => n + d.porRevisar, 0),
+        rechazadas: mias.filter((l) => l.revision === 'rechazada').length,
+        extras: dias.reduce((n, d) => n + d.extras, 0),
+      });
+    }
+    filas.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return {
+      desde,
+      hasta: ultimo,
+      filas,
+      planeados: filas.reduce((n, f) => n + f.planeados, 0),
+      cumplidos: filas.reduce((n, f) => n + f.cumplidos, 0),
+      porRevisar: filas.reduce((n, f) => n + f.porRevisar, 0),
+    };
   }
 
   /** Los sitios que le tocan a alguien en una fecha, con lo que ya visitó. */

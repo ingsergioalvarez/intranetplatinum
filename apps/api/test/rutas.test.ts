@@ -1048,3 +1048,90 @@ describe('Advertencias automáticas (A-161)', () => {
     expect(JSON.stringify(mi.body.data)).not.toMatch(/advertencias/);
   });
 });
+
+describe('Cumplimiento de las rutas (A-133)', () => {
+  let repo: Memoria;
+  let app: ReturnType<typeof createApp>;
+  let reloj: Date;
+  const REVISOR = tokenDe(90, [PERMISOS.RUTAS_GESTIONAR]);
+
+  beforeEach(() => {
+    repo = new Memoria();
+    reloj = AHORA;
+    app = createApp([
+      createRutasModule({
+        repo,
+        audit: new MemoryAuditLogger(),
+        storage: new MemoryStorage(),
+        avisar: async () => undefined,
+        admins: async () => [90],
+        ahora: () => reloj,
+        ventanaAvisoMs: 0,
+      }),
+    ]);
+    // Luis: los martes a VW Tepepan y Hyundai. Ana: los martes a Hyundai.
+    repo.planLista.push(fila({ id: 1, sitioId: 1, orden: 1 }), fila({ id: 2, sitioId: 2, orden: 2 }), fila({ id: 3, supervisorId: 21, sitioId: 2, orden: 1 }));
+  });
+
+  const marca = (campos: Record<string, string | number>, auth = LUIS) =>
+    request(app).post('/api/rutas/llegadas').set('Authorization', auth).field({ idCliente: UUID(1), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 12, ...campos }).attach('foto', fotoNueva(), { filename: 's.jpg', contentType: 'image/jpeg' });
+  const sin = (campos: Record<string, string | number>) =>
+    request(app)
+      .post('/api/rutas/llegadas')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(2), sitioId: 2, sinVerificar: 'true', capturadaEn: '2026-12-01T16:10:00.000Z', ...campos })
+      .attach('foto', fotoNueva(), { filename: 's.jpg', contentType: 'image/jpeg' });
+  const pedir = (q: string, auth = REVISOR) => request(app).get(`/api/rutas/cumplimiento?${q}`).set('Authorization', auth);
+
+  it('cuenta lo planeado contra lo visitado, por persona y por día, y no cuenta los días futuros', async () => {
+    await marca({});
+    reloj = new Date(AHORA.getTime() + 3600_000);
+    await marca({ idCliente: UUID(2), sitioId: 2, lat: 19.3, lng: -99.2 });
+    const r = await pedir('desde=2026-11-24&hasta=2026-12-10');
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ desde: '2026-11-24', hasta: '2026-12-01', planeados: 6, cumplidos: 2, porRevisar: 0 });
+    const luis = r.body.data.filas.find((f: { nombre: string }) => f.nombre === 'Luis Reyes');
+    expect(luis).toMatchObject({ planeados: 4, cumplidos: 2 });
+    expect(luis.dias).toEqual([
+      { fecha: '2026-11-24', total: 2, cumplidos: 0, porRevisar: 0, extras: 0 },
+      { fecha: '2026-12-01', total: 2, cumplidos: 2, porRevisar: 0, extras: 0 },
+    ]);
+    expect(r.body.data.filas.find((f: { nombre: string }) => f.nombre === 'Ana Soto')).toMatchObject({ planeados: 2, cumplidos: 0 });
+  });
+
+  it('una llegada sin verificar no cuenta hasta que el jefe la acepta; rechazada no cuenta', async () => {
+    await sin({});
+    let r = await pedir('desde=2026-12-01&hasta=2026-12-01&supervisorId=20');
+    expect(r.body.data.filas[0]).toMatchObject({ planeados: 2, cumplidos: 0, porRevisar: 1 });
+    await request(app).post('/api/rutas/llegadas/1/revision').set('Authorization', REVISOR).send({ decision: 'aceptar' });
+    r = await pedir('desde=2026-12-01&hasta=2026-12-01&supervisorId=20');
+    expect(r.body.data.filas[0]).toMatchObject({ cumplidos: 1, porRevisar: 0, rechazadas: 0 });
+    // Otra, rechazada.
+    await sin({ idCliente: UUID(3), sitioId: 1 });
+    await request(app).post('/api/rutas/llegadas/2/revision').set('Authorization', REVISOR).send({ decision: 'rechazar', motivo: 'sin_evidencia' });
+    r = await pedir('desde=2026-12-01&hasta=2026-12-01&supervisorId=20');
+    expect(r.body.data.filas[0]).toMatchObject({ cumplidos: 1, rechazadas: 1 });
+  });
+
+  it('las visitas extra se cuentan aparte y no suben el porcentaje; quien no tiene ruta no sale', async () => {
+    await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(9), sitioId: 1, lat: 19.2, lng: -99.1, precisionM: 10, motivo: 'incidente' })
+      .attach('foto', fotoNueva(), { filename: 's.jpg', contentType: 'image/jpeg' });
+    const r = await pedir('desde=2026-12-01&hasta=2026-12-01');
+    const luis = r.body.data.filas.find((f: { nombre: string }) => f.nombre === 'Luis Reyes');
+    expect(luis).toMatchObject({ planeados: 2, cumplidos: 0, extras: 1 });
+    expect(r.body.data.filas.map((f: { nombre: string }) => f.nombre)).toEqual(['Ana Soto', 'Luis Reyes']);
+    // Un día en que nadie tiene ruta (miércoles): sin filas.
+    expect((await pedir('desde=2026-11-25&hasta=2026-11-25')).body.data.filas).toEqual([]);
+  });
+
+  it('pide permiso y valida el periodo', async () => {
+    expect((await request(app).get('/api/rutas/cumplimiento?desde=2026-12-01&hasta=2026-12-01')).status).toBe(401);
+    expect((await pedir('desde=2026-12-01&hasta=2026-12-01', LUIS)).status).toBe(403);
+    expect((await pedir('desde=2026-12-05&hasta=2026-12-01')).status).toBe(400);
+    expect((await pedir('desde=2026-01-01&hasta=2026-12-01')).status).toBe(400);
+    expect((await pedir('desde=2026-12-20&hasta=2026-12-25')).body.data).toMatchObject({ filas: [], planeados: 0 });
+  });
+});

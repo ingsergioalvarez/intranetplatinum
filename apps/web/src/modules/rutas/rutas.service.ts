@@ -1,5 +1,6 @@
 import type {
   CopiarPlanData,
+  CumplimientoRutas,
   DiaDeRuta,
   FilaSemana,
   LlegadaDetalle,
@@ -88,6 +89,7 @@ export const rutasService = {
     miRuta: ['rutas', 'mi-ruta'] as const,
     sitiosVisita: ['rutas', 'sitios-visita'] as const,
     porRevisar: ['rutas', 'por-revisar'] as const,
+    cumplimiento: (desde: string, hasta: string, supervisorId: number | null) => ['rutas', 'cumplimiento', desde, hasta, supervisorId] as const,
   },
   personas: () => api.get<PersonaRuta[]>('/rutas/personas'),
   sitios: () => api.get<SitioRuta[]>('/rutas/sitios'),
@@ -112,6 +114,9 @@ export const rutasService = {
   llegada: (form: FormData) => api.upload<MiRuta>('/rutas/llegadas', form),
   /** Visita extra: multipart con `foto`. */
   visitaExtra: (form: FormData) => api.upload<MiRuta>('/rutas/visitas-extra', form),
+  /** Cumplimiento de las rutas en un periodo (A-133). */
+  cumplimiento: (desde: string, hasta: string, supervisorId: number | null) =>
+    api.get<CumplimientoRutas>('/rutas/cumplimiento', { query: { desde, hasta, ...(supervisorId ? { supervisorId } : {}) } }),
   panel: (fecha: string) => api.get<PanelRutas>('/rutas/panel', { query: { fecha } }),
   pasarDia: (data: PasarDiaData) => api.post<{ de: DiaDeRuta; a: DiaDeRuta }>('/rutas/pasar-dia', data),
 };

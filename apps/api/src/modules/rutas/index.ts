@@ -3,6 +3,7 @@ import {
   PERMISOS,
   cercanosQuerySchema,
   copiarPlanSchema,
+  cumplimientoQuerySchema,
   diaQuerySchema,
   idParamSchema,
   llegadaCreateSchema,
@@ -16,6 +17,7 @@ import {
   visitaExtraCreateSchema,
   type CercanosQuery,
   type CopiarPlanData,
+  type CumplimientoQuery,
   type DiaQuery,
   type IdParam,
   type LlegadaCreateData,
@@ -75,6 +77,10 @@ class RutasController extends BaseController {
 
   semana = async (_req: Request, res: Response) => this.ok(res, await this.service.semana());
 
+  cumplimiento = async (req: Request, res: Response) => {
+    const q = this.query<CumplimientoQuery>(req);
+    this.ok(res, await this.service.cumplimiento(q.desde, q.hasta, q.supervisorId));
+  };
   panel = async (req: Request, res: Response) => this.ok(res, await this.service.panel(this.query<PanelQuery>(req).fecha));
 
   pasarDia = async (req: Request, res: Response) => this.ok(res, await this.service.pasarDia(this.body<PasarDiaData>(req), this.accionCtx(req)));
@@ -146,6 +152,7 @@ export function createRutasModule({
   router.get('/semana', c.semana);
   router.get('/por-revisar', c.porRevisar);
   router.post('/llegadas/:id/revision', validate({ params: idParamSchema, body: revisarLlegadaSchema }), c.revisarLlegada);
+  router.get('/cumplimiento', validate({ query: cumplimientoQuerySchema }), c.cumplimiento);
   router.get('/panel', validate({ query: panelQuerySchema }), c.panel);
   router.get('/dia', validate({ query: diaQuerySchema }), c.dia);
   router.get('/plan', validate({ query: planQuerySchema }), c.plan);

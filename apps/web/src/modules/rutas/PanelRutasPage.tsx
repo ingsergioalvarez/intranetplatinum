@@ -9,6 +9,7 @@ import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import { tituloDia } from './fechasRuta';
 import { AdvertenciasLlegada } from './AdvertenciasLlegada';
 import { RevisarLlegadaModal } from './RevisarLlegadaModal';
+import { CumplimientoTab } from './CumplimientoTab';
 import { rutasService } from './rutas.service';
 
 const DIAS_CORTOS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -41,7 +42,7 @@ export function CambiarDia({ fecha, onCambiar }: { fecha: string; onCambiar: (f:
  */
 export function PanelRutasPage() {
   const navigate = useNavigate();
-  const [pestana, setPestana] = useState<'hoy' | 'semana'>('hoy');
+  const [pestana, setPestana] = useState<'hoy' | 'semana' | 'cumplimiento'>('hoy');
 
   return (
     <>
@@ -56,7 +57,7 @@ export function PanelRutasPage() {
       />
 
       <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Vista del panel">
-        {(['hoy', 'semana'] as const).map((p) => (
+        {(['hoy', 'semana', 'cumplimiento'] as const).map((p) => (
           <button
             key={p}
             type="button"
@@ -65,12 +66,12 @@ export function PanelRutasPage() {
             onClick={() => setPestana(p)}
             className={cn('rounded-md px-4 py-1.5 text-sm font-medium transition-colors', pestana === p ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900')}
           >
-            {p === 'hoy' ? 'Hoy' : 'Semana'}
+            {p === 'hoy' ? 'Hoy' : p === 'semana' ? 'Semana' : 'Cumplimiento'}
           </button>
         ))}
       </div>
 
-      {pestana === 'hoy' ? <PestanaHoy /> : <PestanaSemana />}
+      {pestana === 'hoy' ? <PestanaHoy /> : pestana === 'semana' ? <PestanaSemana /> : <CumplimientoTab />}
     </>
   );
 }

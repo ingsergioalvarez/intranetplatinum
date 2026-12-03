@@ -311,6 +311,55 @@ export const panelQuerySchema = z.object({ fecha: fechaSchema.optional() });
 export type PanelQuery = z.infer<typeof panelQuerySchema>;
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Cumplimiento de las rutas (A-133)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Cuántos días como máximo se pueden ver de una vez. */
+export const MAX_DIAS_CUMPLIMIENTO = 62;
+
+export const cumplimientoQuerySchema = z
+  .object({ desde: fechaSchema, hasta: fechaSchema, supervisorId: idCoerce().optional() })
+  .refine((v) => v.desde <= v.hasta, { message: 'La fecha inicial no puede ser después de la final', path: ['desde'] })
+  .refine((v) => sumarDias(v.desde, MAX_DIAS_CUMPLIMIENTO - 1) >= v.hasta, { message: `Pide como máximo ${MAX_DIAS_CUMPLIMIENTO} días`, path: ['hasta'] });
+export type CumplimientoQuery = z.infer<typeof cumplimientoQuerySchema>;
+
+/** Un día de una persona: lo planeado contra lo que cuenta como cumplido. */
+export interface CeldaCumplimiento {
+  fecha: string;
+  /** Sitios que le tocaban ese día. */
+  total: number;
+  /** Llegadas que cuentan: verificadas o aceptadas por el jefe. */
+  cumplidos: number;
+  /** Llegadas sin verificar que esperan al jefe (no cuentan todavía). */
+  porRevisar: number;
+  /** Visitas extra de ese día (no cuentan para el porcentaje). */
+  extras: number;
+}
+
+export interface FilaCumplimiento {
+  supervisorId: number;
+  nombre: string;
+  /** Solo los días con ruta o con visitas extra. */
+  dias: CeldaCumplimiento[];
+  planeados: number;
+  cumplidos: number;
+  porRevisar: number;
+  /** Llegadas rechazadas por el jefe en el periodo (no cuentan). */
+  rechazadas: number;
+  extras: number;
+}
+
+export interface CumplimientoRutas {
+  desde: string;
+  /** El último día que se cuenta (nunca después de hoy). */
+  hasta: string;
+  filas: FilaCumplimiento[];
+  planeados: number;
+  cumplidos: number;
+  porRevisar: number;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Mi ruta y marcar llegada (A-132)
 // ---------------------------------------------------------------------------------------------------------------------
 

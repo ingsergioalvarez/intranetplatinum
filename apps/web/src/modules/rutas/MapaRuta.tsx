@@ -4,6 +4,8 @@ import { L, crearMapa } from '../zonas/leafletBase';
 const COLOR_VISITADO = '#16a34a';
 const COLOR_PENDIENTE = '#1d4ed8';
 const COLOR_POR_REVISAR = '#d97706';
+const COLOR_NO_VISITADO = '#dc2626';
+const COLOR_EXTRA = '#7c3aed';
 
 export interface PuntoMapa {
   id: number;
@@ -13,8 +15,8 @@ export interface PuntoMapa {
   titulo: string;
   /** Ya se visitó con evidencia (verde); si no, azul. Atajo de `estado`. */
   visitado?: boolean;
-  /** Verde = visitado, ámbar = llegada sin verificar que espera al jefe, azul = pendiente. */
-  estado?: 'visitado' | 'por_revisar' | 'pendiente';
+  /** Verde = visitado, ámbar = llegada sin verificar que espera al jefe, azul = pendiente, rojo = no se visitó al cerrar el día, morado = visita extra. */
+  estado?: 'visitado' | 'por_revisar' | 'pendiente' | 'no_visitado' | 'extra';
 }
 
 /** Dónde marcó realmente la persona: un punto con el círculo de la precisión del GPS y, si se quiere, una línea al sitio. */
@@ -29,6 +31,8 @@ export interface MarcaMapa {
 
 const colorDe = (p: PuntoMapa) => {
   const estado = p.estado ?? (p.visitado ? 'visitado' : 'pendiente');
+  if (estado === 'no_visitado') return COLOR_NO_VISITADO;
+  if (estado === 'extra') return COLOR_EXTRA;
   return estado === 'visitado' ? COLOR_VISITADO : estado === 'por_revisar' ? COLOR_POR_REVISAR : COLOR_PENDIENTE;
 };
 

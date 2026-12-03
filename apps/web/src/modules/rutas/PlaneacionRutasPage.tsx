@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CircleX, Copy, MapPinPlus, Pencil, Shuffle, TriangleAlert, X } from 'lucide-react';
-import { MOTIVO_SIN_VERIFICAR_LABEL, MOTIVO_VISITA_EXTRA_LABEL, diaSemanaDe, type LlegadaDetalle, type LlegadaPorRevisar, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
+import { MOTIVO_VISITA_EXTRA_LABEL, diaSemanaDe, type LlegadaPorRevisar, type PersonaRuta, type PlanSemana, type SitioPlan } from '@platinum/shared';
 import { Button, Card, EmptyState, FormField, FormModal, Input, Select, Spinner, VisorFotos, cn, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
 import { formatFechaHora, hoyLocal } from '../../core/format/fechas';
@@ -10,7 +10,7 @@ import { ErrorDelMapa } from '../zonas/ErrorDelMapa';
 import { nombreDiaSemana, tituloDia } from './fechasRuta';
 import { MapaRuta, type MarcaMapa, type PuntoMapa } from './MapaRuta';
 import { RevisarLlegadaModal } from './RevisarLlegadaModal';
-import { AdvertenciasLlegada } from './AdvertenciasLlegada';
+import { EstadoDeLlegada } from './EstadoDeLlegada';
 import { rutasService } from './rutas.service';
 
 const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -28,29 +28,6 @@ function Accion({ etiqueta, icono, onClick, disabled }: { etiqueta: string; icon
     >
       {icono}
     </button>
-  );
-}
-
-/** Lo que el jefe debe saber de una llegada sin verificar: por qué, y en qué va su revisión. */
-function EstadoDeLlegada({ ll }: { ll: LlegadaDetalle }) {
-  if (ll.verificacion === 'verificada') return <AdvertenciasLlegada lista={ll.advertencias} compacto />;
-  const motivo = ll.motivoSinVerificar ? MOTIVO_SIN_VERIFICAR_LABEL[ll.motivoSinVerificar] : 'Sin verificar';
-  const distancia = ll.distanciaM !== null ? ` (a ${ll.distanciaM} m)` : '';
-  return (
-    <>
-      <p className="text-xs text-amber-800">
-      Sin verificar: {motivo}
-      {distancia} ·{' '}
-      {ll.revision === 'pendiente' ? (
-        <span className="font-semibold">por revisar</span>
-      ) : ll.revision === 'aceptada' ? (
-        <span className="text-green-700">aceptada{ll.revisadaPor ? ` por ${ll.revisadaPor}` : ''}</span>
-      ) : (
-        <span className="text-red-700">rechazada: {ll.revisionMotivo}</span>
-      )}
-      </p>
-      <AdvertenciasLlegada lista={ll.advertencias} compacto />
-    </>
   );
 }
 
