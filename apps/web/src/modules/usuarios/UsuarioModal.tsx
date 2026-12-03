@@ -24,10 +24,14 @@ import { ApiError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
 import { formatFechaHora } from '../../core/format/fechas';
-import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, TelefonoInput, toast } from '../../components/ui';
+import { Badge, Button, ConfirmDialog, FormField, Input, Modal, Select, TelefonoInput, cn, toast } from '../../components/ui';
 import { CorreoEmpresaInput } from './CorreoEmpresaInput';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
+import { PerfilEncabezado } from './PerfilEncabezado';
+import { PestanaCelulares } from './PestanaCelulares';
+import { PestanaRostro } from './PestanaRostro';
+import { ROLES_CON_ROSTRO } from './rolesConRostro';
 import { sitiosService } from '../clientes/clientes.service';
 import { ZonasDelSupervisor } from '../zonas/ZonasDelSupervisor';
 import { zonasService } from '../zonas/zonas.service';
@@ -106,6 +110,8 @@ export function UsuarioModal({
   const [pasaACorreoEmpresa, setPasaACorreoEmpresa] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
+  /** Pestaña del perfil (A-165). */
+  const [pestana, setPestana] = useState<'datos' | 'rostro' | 'celulares'>('datos');
   const esSuper = !!yo?.esSuperAdmin;
   const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).
@@ -303,9 +309,9 @@ export function UsuarioModal({
         footer={
           <>
             <Button variant="secondary" onClick={onClose}>
-              {puedeEditar ? 'Cancelar' : 'Cerrar'}
+              {puedeEditar && pestana === 'datos' ? 'Cancelar' : 'Cerrar'}
             </Button>
-            {puedeEditar && (
+            {puedeEditar && pestana === 'datos' && (
               <Button
                 type="submit"
                 form={formId}
@@ -318,6 +324,39 @@ export function UsuarioModal({
           </>
         }
       >
+        {!esNuevo && usuario && (
+          <>
+            <PerfilEncabezado usuario={usuario} />
+            <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-1" role="tablist" aria-label="Perfil">
+              {(
+                [
+                  ['datos', 'Datos', true],
+                  ['rostro', 'Rostro', ROLES_CON_ROSTRO.includes(usuario.rol) && hasPermission(yo, PERMISOS.ASISTENCIA_ROSTROS)],
+                  ['celulares', 'Celulares', hasPermission(yo, PERMISOS.USUARIOS_DISPOSITIVOS)],
+                ] as const
+              )
+                .filter(([, , ver]) => ver)
+                .map(([clave, texto]) => (
+                  <button
+                    key={clave}
+                    type="button"
+                    role="tab"
+                    aria-selected={pestana === clave}
+                    onClick={() => setPestana(clave)}
+                    className={cn(
+                      '-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                      pestana === clave ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900',
+                    )}
+                  >
+                    {texto}
+                  </button>
+                ))}
+            </div>
+          </>
+        )}
+        {pestana === 'rostro' && usuario && <PestanaRostro usuario={usuario} />}
+        {pestana === 'celulares' && usuario && <PestanaCelulares usuario={usuario} />}
+        <div className={pestana === 'datos' ? undefined : 'hidden'}>
         <form id={formId} onSubmit={onSubmit} noValidate className="space-y-4">
           {deCliente && usuario?.cliente && (
             <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-900 ring-1 ring-brand-200 ring-inset">
@@ -622,6 +661,7 @@ export function UsuarioModal({
             )}
           </section>
         )}
+        </div>
       </Modal>
 
       {usuario && eliminando && (

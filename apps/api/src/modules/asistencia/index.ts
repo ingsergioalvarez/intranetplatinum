@@ -165,6 +165,8 @@ export function createAsistenciaModule({
   // Rostros de los guardias (AS1-02): revisión del autoregistro y registro en persona.
   router.get('/rostros/pendientes', rostros, c.rostrosPendientes);
   router.get('/rostros/:id', rostros, validate({ params: idParamSchema }), c.rostro);
+  // Intentos de la persona (en su cuenta o con su cara) para su perfil: solo quien abre perfiles (A-165).
+  router.get('/rostros/:id/intentos', rostros, requirePermission(PERMISOS.USUARIOS_PERFIL), validate({ params: idParamSchema }), c.intentosDe);
   router.post(
     '/rostros/:id',
     rostros,

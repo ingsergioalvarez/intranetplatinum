@@ -204,6 +204,21 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
   async reclamarIncidencia(id: number, en: Date) {
     this.incidenciasGuardadas.find((x) => x.id === id)!.reclamoEn = en;
   }
+  async intentosDePersona(usuarioId: number, limite: number) {
+    return this.incidenciasGuardadas
+      .filter((i) => i.usuarioId === usuarioId || i.rostroDeId === usuarioId)
+      .sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime())
+      .slice(0, limite)
+      .map((i) => ({
+        id: i.id,
+        motivo: i.motivo,
+        createdAt: i.createdAt,
+        fotoClave: i.fotoClave,
+        distancia: i.distancia ?? null,
+        usuario: { id: i.usuarioId, nombre: NOMBRES[i.usuarioId] },
+        rostroDe: i.rostroDeId ? { id: i.rostroDeId, nombre: NOMBRES[i.rostroDeId] } : null,
+      }));
+  }
   async estadosRostros(ids: number[]) {
     return new Map(
       this.rostros
@@ -1190,6 +1205,24 @@ describe('asistencia: rostro que ya está en otra cuenta (A-164)', () => {
     expect(audit.eventos.find((e) => e.accion === 'asistencia.registrar_rostro')?.datos).toMatchObject({ aprobadoAunqueSeParece: { id: 10, nombre: 'Juan Pérez' } });
     // Un guardia no puede forzar su propio autoregistro.
     expect((await conFotos(request(app).post('/api/asistencia/mi-rostro').set('Authorization', token(13)).field('forzar', 'true'), igual)).status).toBe(409);
+  });
+
+  it('el perfil lista los intentos de la persona y los de quien usó su cara, en tercera persona (A-165)', async () => {
+    await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
+    const perfil = (id: number, t = token(1, 'admin')) => request(app).get(`/api/asistencia/rostros/${id}/intentos`).set('Authorization', t);
+    const deRosa = await perfil(11);
+    expect(deRosa.status).toBe(200);
+    expect(deRosa.body.data[0]).toMatchObject({
+      esPropio: true,
+      motivo: 'registro_duplicado',
+      texto: 'Intentó registrar su rostro, pero la cámara vio una cara que ya está registrada en la cuenta de Juan Pérez. No se guardó.',
+      parecido: { nivel: 'muy_alto' },
+    });
+    const deJuan = await perfil(10);
+    expect(deJuan.body.data[0]).toMatchObject({ esPropio: false, texto: 'La cámara reconoció su cara al registrar la cuenta de Rosa Gil. No se guardó nada.' });
+    // Solo quien abre perfiles: un supervisor (con asistencia.rostros) no.
+    expect((await perfil(11, token(1, 'supervisor'))).status).toBe(403);
+    expect((await perfil(11, token(1, 'rh'))).status).toBe(200);
   });
 });
 

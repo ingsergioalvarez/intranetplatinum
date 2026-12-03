@@ -48,6 +48,8 @@ export const PERMISOS = {
   PRIVACIDAD_VER: 'privacidad.ver',
   CLIENTES_ACCESOS: 'clientes.accesos',
   USUARIOS_DISPOSITIVOS: 'usuarios.dispositivos',
+  /** Abrir el perfil de una persona y la pantalla de Usuarios (A-165): administradores y RH. */
+  USUARIOS_PERFIL: 'usuarios.perfil',
   PORTAL_CLIENTE: 'portal.cliente',
   DATOS_ELIMINAR_DEFINITIVO: 'datos.eliminar_definitivo',
   DOCUMENTOS_ELIMINAR: 'documentos.eliminar',
@@ -108,6 +110,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'privacidad.ver': 'Ver quién aceptó el aviso de privacidad',
   'clientes.accesos': 'Dar acceso a la intranet a los contactos de un cliente y definir sus avisos',
   'usuarios.dispositivos': 'Ver y quitar los celulares de un guardia',
+  'usuarios.perfil': 'Abrir el perfil de una persona (datos, rostro y bitácora)',
   'portal.cliente': 'Entrar al portal del cliente (ver sus guardias y sitios)',
   'datos.eliminar_definitivo': 'Eliminar definitivamente usuarios, sitios y clientes (no se puede deshacer)',
   'documentos.eliminar': 'Eliminar documentos membretados',
@@ -175,6 +178,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.PRIVACIDAD_VER,
   P.CLIENTES_ACCESOS,
   P.USUARIOS_DISPOSITIVOS,
+  P.USUARIOS_PERFIL,
   P.INICIO_VER,
 ];
 
@@ -241,8 +245,9 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.EMERGENCIAS_ATENDER,
   ],
   // Recursos Humanos (A-143): por ahora solo checa en zonas, como el resto del personal de oficina.
-  // Recursos Humanos: checa en zonas y revisa todas las horas extra del personal (A-148).
-  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.PRIVACIDAD_VER],
+  // Recursos Humanos: checa en zonas, revisa todas las horas extra del personal (A-148) y, con administradores, ve el perfil de
+  // las personas (datos y rostro) y revisa los rostros (A-165).
+  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.PRIVACIDAD_VER, P.USUARIOS_VER, P.USUARIOS_PERFIL, P.USUARIOS_EDITAR, P.ASISTENCIA_ROSTROS],
 };
 
 export const ROL_DESCRIPCIONES: Record<Rol, string> = {
@@ -281,6 +286,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'usuarios.editar': { modulo: 'Usuarios' },
   'usuarios.baja': { modulo: 'Usuarios', delicado: true },
   'usuarios.dispositivos': { modulo: 'Usuarios' },
+  'usuarios.perfil': { modulo: 'Usuarios' },
   'clientes.ver': { modulo: 'Clientes y sitios' },
   'clientes.crear': { modulo: 'Clientes y sitios' },
   'clientes.editar': { modulo: 'Clientes y sitios' },

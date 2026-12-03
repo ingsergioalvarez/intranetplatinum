@@ -18,6 +18,7 @@ import type {
   IncidenciasDeGuardia,
   FilaAsistencia,
   IncidenciaRostro,
+  IntentoRostro,
   MarcacionCreate,
   Paginated,
   ResultadoVerificacion,
@@ -63,6 +64,7 @@ export const asistenciaService = {
     dia: (params: ListParams) => ['asistencia', 'dia', params] as const,
     guardia: (id: number, mes: string) => ['asistencia', 'guardia', id, mes] as const,
     rostro: (id: number) => ['asistencia', 'rostro', id] as const,
+    intentos: (id: number) => ['asistencia', 'intentos', id] as const,
     pendientes: ['asistencia', 'rostros-pendientes'] as const,
     incidencias: (params: ListParams) => ['asistencia', 'incidencias', params] as const,
     incidencia: (id: number) => ['asistencia', 'incidencia', id] as const,
@@ -91,6 +93,8 @@ export const asistenciaService = {
     api.get<AsistenciaGuardia>(`/asistencia/guardias/${id}`, { query: { mes } }),
   /** Rostro registrado de un guardia (AS1-02). */
   rostro: (id: number) => api.get<RostroRegistro | null>(`/asistencia/rostros/${id}`),
+  /** Intentos recientes en la cuenta de la persona o con su cara (perfil, A-165). */
+  intentos: (id: number) => api.get<IntentoRostro[]>(`/asistencia/rostros/${id}/intentos`),
   /** Solo admin: borra el rostro (y su historial) del guardia. */
   eliminarRostro: (id: number) => api.delete(`/asistencia/rostros/${id}`),
   registrarRostro: (id: number, form: FormData) =>

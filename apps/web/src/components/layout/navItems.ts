@@ -96,7 +96,7 @@ export const navItems: NavItem[] = [
   { label: 'Horas extra del personal', to: '/horas-extra-personal', icon: Hourglass, permiso: PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL },
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
-  { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_VER },
+  { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_PERFIL },
   // "Mis administradores" (/carteras) está oculto del menú desde A-150: ya no hay carteras que repartir. La pantalla y su ruta siguen
   // existiendo por si se vuelve a necesitar; se decide después si se quita.
   // Qué puede hacer cada rol (A-88): solo el super administrador.

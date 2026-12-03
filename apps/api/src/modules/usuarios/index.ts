@@ -39,24 +39,29 @@ export function createUsuariosModule({
   const router = Router();
   router.use(authenticate);
   router.get('/', requirePermission(PERMISOS.USUARIOS_VER), validate({ query: usuarioFiltroSchema }), c.list);
-  router.get('/:id', requirePermission(PERMISOS.USUARIOS_VER), id, c.get);
+  // El perfil y los cambios piden `usuarios.perfil` (administradores y RH, A-165); la lista de guardias también sirve a los
+  // supervisores para elegirlos en un grupo o en un filtro.
+  const oficina = requirePermission(PERMISOS.USUARIOS_PERFIL);
+  router.get('/:id', oficina, requirePermission(PERMISOS.USUARIOS_VER), id, c.get);
   router.post(
     '/',
+    oficina,
     requirePermission(PERMISOS.USUARIOS_CREAR),
     validate({ body: usuarioCreateSchema }),
     c.create,
   );
   router.patch(
     '/:id',
+    oficina,
     requirePermission(PERMISOS.USUARIOS_EDITAR),
     validate({ params: idParamSchema, body: usuarioUpdateSchema }),
     c.update,
   );
-  router.patch('/:id/baja', requirePermission(PERMISOS.USUARIOS_BAJA), id, c.baja);
-  router.patch('/:id/reactivar', requirePermission(PERMISOS.USUARIOS_BAJA), id, c.reactivar);
+  router.patch('/:id/baja', oficina, requirePermission(PERMISOS.USUARIOS_BAJA), id, c.baja);
+  router.patch('/:id/reactivar', oficina, requirePermission(PERMISOS.USUARIOS_BAJA), id, c.reactivar);
   // Dar o quitar el super administrador: solo otro super administrador (lo exige el servicio).
-  router.patch('/:id/super-admin', validate({ params: idParamSchema, body: z.object({ activo: z.boolean() }) }), c.superAdmin);
-  router.post('/:id/reset-password', requirePermission(PERMISOS.USUARIOS_EDITAR), id, c.resetPassword);
+  router.patch('/:id/super-admin', oficina, validate({ params: idParamSchema, body: z.object({ activo: z.boolean() }) }), c.superAdmin);
+  router.post('/:id/reset-password', oficina, requirePermission(PERMISOS.USUARIOS_EDITAR), id, c.resetPassword);
 
   return { name: 'usuarios', basePath: 'usuarios', router };
 }

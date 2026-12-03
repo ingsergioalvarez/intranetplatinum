@@ -157,6 +157,17 @@ export interface IncidenciaRow {
   nota: string | null;
 }
 
+/** Un intento rechazado en el que aparece una persona, como cuenta usada o como dueña de la cara (A-165). */
+export interface IntentoPersonaRow {
+  id: number;
+  motivo: MotivoIncidencia;
+  createdAt: Date;
+  fotoClave: string;
+  distancia: number | null;
+  usuario: { id: number; nombre: string };
+  rostroDe: { id: number; nombre: string } | null;
+}
+
 export interface NuevaIncidencia {
   usuarioId: number;
   motivo: MotivoIncidencia;
@@ -261,6 +272,8 @@ export abstract class AsistenciaRepository {
   abstract findIncidencia(id: number): Promise<IncidenciaRow | null>;
   /** Marca que quien intentó dijo «no soy esa persona» (A-164). */
   abstract reclamarIncidencia(id: number, en: Date): Promise<void>;
+  /** Los intentos recientes en la cuenta de una persona o con su cara, más nuevos primero (A-165). */
+  abstract intentosDePersona(usuarioId: number, limite: number): Promise<IntentoPersonaRow[]>;
   abstract revisarIncidencia(
     id: number,
     data: { revisadaPorId: number; conclusion: ConclusionIncidencia; nota: string | null },
@@ -745,6 +758,24 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
       fila.intentos = { n: iguales.length, minutos: Math.round((Math.max(...horas) - Math.min(...horas)) / 60_000) };
     }
     return fila;
+  }
+
+  async intentosDePersona(usuarioId: number, limite: number) {
+    const rows = await getPrisma().incidenciaRostro.findMany({
+      where: { OR: [{ usuarioId }, { rostroDeId: usuarioId }] },
+      orderBy: { createdAt: 'desc' },
+      take: limite,
+      select: {
+        id: true,
+        motivo: true,
+        createdAt: true,
+        fotoClave: true,
+        distancia: true,
+        usuario: { select: { id: true, nombre: true } },
+        rostroDe: { select: { id: true, nombre: true } },
+      },
+    });
+    return rows;
   }
 
   async reclamarIncidencia(id: number, en: Date) {

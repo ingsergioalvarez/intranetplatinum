@@ -290,6 +290,22 @@ export interface IncidenciaRostro {
   nota: string | null;
 }
 
+/** Un intento rechazado en el que aparece una persona: con su cuenta o con su cara (perfil, A-165). */
+export interface IntentoRostro {
+  id: number;
+  creadaEn: string;
+  motivo: MotivoIncidencia;
+  /** `true`: fue en la cuenta de esa persona; `false`: la cámara reconoció su cara en la cuenta de otra. */
+  esPropio: boolean;
+  /** Qué pasó, en tercera persona y sin acusar. */
+  texto: string;
+  parecido: { nivel: NivelParecido; distancia: number } | null;
+  /** Foto del intento (URL firmada). */
+  foto: string;
+  /** Para abrir la incidencia completa. */
+  incidenciaId: number;
+}
+
 export const ESTADOS_ROSTRO = ['pendiente', 'aprobado', 'rechazado'] as const;
 export type EstadoRostro = (typeof ESTADOS_ROSTRO)[number];
 

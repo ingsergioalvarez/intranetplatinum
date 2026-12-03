@@ -27,12 +27,18 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/rutas', '/catalogos/turnos'] },
-      { titulo: 'Administración', rutas: ['/usuarios', '/catalogos/categorias'] },
+      { titulo: 'Administración', rutas: ['/catalogos/categorias'] },
       { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2', '/privacidad'] },
     ],
   },
   [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
   [ROLES.C2]: { barra: ['/c2', '/reportes'], mas: [] },
-  [ROLES.RH]: { barra: ['/checar', '/horas-extra-personal'], mas: [{ titulo: 'Consulta', rutas: ['/privacidad'] }] },
+  [ROLES.RH]: {
+    barra: ['/checar', '/horas-extra-personal'],
+    mas: [
+      { titulo: 'Administración', rutas: ['/usuarios'] },
+      { titulo: 'Consulta', rutas: ['/privacidad'] },
+    ],
+  },
 };

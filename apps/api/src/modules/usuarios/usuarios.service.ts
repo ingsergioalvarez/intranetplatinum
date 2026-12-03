@@ -22,7 +22,6 @@ import {
   BaseService,
   HttpError,
   calcularCambios,
-  carteraDe,
   esSuperAdmin,
   propietarioParaCrear,
   generateTemporaryPassword,
@@ -77,20 +76,18 @@ export class UsuariosService extends BaseService {
   // ---------- Guardia con sitio y comodín (A-127) ----------
 
   /** El sitio existe, no está dado de baja y está dentro de lo que ve quien lo pone. */
-  private async sitioValido(sitioId: number, actor: AuthUser): Promise<SitioParaGuardia> {
+  private async sitioValido(sitioId: number, _actor: AuthUser): Promise<SitioParaGuardia> {
     const s = await this.sitios.sitio(sitioId);
-    const cartera = carteraDe(actor);
-    const visible = !!s && (cartera === undefined || s.propietarioId === cartera || (actor.rol === ROLES.SUPERVISOR && s.supervisorId === actor.id));
-    if (!s || !visible) throw invalido('sitioId', 'Elige un sitio válido');
+    // Sin carteras (A-163, A-165): administradores y RH eligen cualquier sitio.
+    if (!s) throw invalido('sitioId', 'Elige un sitio válido');
     if (s.deletedAt || s.clienteDeBaja) throw invalido('sitioId', 'El sitio o su cliente está dado de baja');
     return s;
   }
 
-  /** Supervisor activo dentro de la cartera de quien lo pone. */
-  private async supervisorValido(supervisorId: number, actor: AuthUser): Promise<SupervisorParaComodin> {
+  /** Supervisor activo (sin carteras, A-165). */
+  private async supervisorValido(supervisorId: number, _actor: AuthUser): Promise<SupervisorParaComodin> {
     const s = await this.sitios.supervisor(supervisorId);
-    const cartera = carteraDe(actor);
-    if (!s || (cartera !== undefined && s.propietarioId !== cartera)) throw invalido('supervisorId', 'Elige un supervisor activo');
+    if (!s) throw invalido('supervisorId', 'Elige un supervisor activo');
     return s;
   }
 
@@ -100,36 +97,20 @@ export class UsuariosService extends BaseService {
     if (destinatarios.length) await this.sitios.avisar(destinatarios, aviso);
   }
 
-  /** Un admin ve a sus usuarios y a sí mismo; el super admin ve todos (y puede filtrar por dueño o sin asignar). */
+  /**
+   * Administradores y RH ven a todos. Un supervisor solo recibe guardias (para elegirlos en un grupo o en un filtro): no ve
+   * a administradores, RH ni otros supervisores (A-165).
+   */
   list({ page, limit, ...filtro }: UsuarioFiltro, actor: AuthUser): Promise<Paginated<Usuario>> {
-    const cartera = carteraDe(actor);
-    return this.repo.findPaged(
-      cartera === undefined
-        ? filtro
-        : {
-            ...filtro,
-            propietarioId: undefined,
-            sinAsignar: undefined,
-            cartera: { adminId: cartera, tambien: [actor.id] },
-          },
-      { page, limit },
-    );
+    return this.repo.findPaged(actor.rol === ROLES.SUPERVISOR ? { ...filtro, rol: ROLES.GUARDIA } : filtro, { page, limit });
   }
 
-  /** Con `actor`, lo que está fuera de su cartera se responde como si no existiera. */
+  /** Quien no es administrador ni RH solo ve a los guardias y a sí mismo. */
   async getById(id: number, actor?: AuthUser): Promise<Usuario> {
     const usuario = await this.repo.findById(id);
     if (!usuario) throw HttpError.notFound('Usuario no encontrado');
-    if (actor) {
-      const cartera = carteraDe(actor);
-      if (
-        cartera !== undefined &&
-        usuario.id !== cartera &&
-        usuario.id !== actor.id &&
-        usuario.propietario?.id !== cartera
-      ) {
-        throw HttpError.notFound('Usuario no encontrado');
-      }
+    if (actor && actor.rol !== ROLES.ADMIN && actor.rol !== ROLES.RH && usuario.id !== actor.id && usuario.rol !== ROLES.GUARDIA) {
+      throw HttpError.notFound('Usuario no encontrado');
     }
     return usuario;
   }

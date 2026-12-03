@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ScanFace, Search, Smartphone, UserPlus } from 'lucide-react';
+import { Search, UserPlus } from 'lucide-react';
 import {
   PERMISOS,
   ROL_DESCRIPCIONES,
@@ -25,10 +25,7 @@ import {
   Select,
   type Column,
 } from '../../components/ui';
-import { RegistrarRostroModal } from '../asistencia/RegistrarRostroModal';
-import { puedeRevisarRostros } from '../asistencia/puedeRevisarRostros';
 import { zonasService } from '../zonas/zonas.service';
-import { DispositivosModal } from './DispositivosModal';
 import { estadoUsuario } from './estadoUsuario';
 import { PasswordTemporalModal } from './PasswordTemporalModal';
 import { UsuarioModal } from './UsuarioModal';
@@ -56,13 +53,6 @@ export function UsuariosPage() {
   /** undefined = cerrado, null = alta, Usuario = edición. */
   const [editando, setEditando] = useState<Usuario | null | undefined>(undefined);
   const [temporal, setTemporal] = useState<{ resultado: UsuarioConPassword; titulo: string } | null>(null);
-  /** Guardia cuyo rostro se registra (asistencia, AS1-02). */
-  const [rostroDe, setRostroDe] = useState<Usuario | null>(null);
-  // Registrar un rostro en persona lo deja aprobado: solo el administrador (A-119d).
-  const puedeRostros = puedeRevisarRostros(yo);
-  /** Guardia cuyos celulares con acceso rápido se administran: solo el admin (A-40). */
-  const [dispositivosDe, setDispositivosDe] = useState<Usuario | null>(null);
-  const esAdmin = yo?.rol === ROLES.ADMIN;
 
   const q = useDebounced(busqueda.trim());
   useEffect(() => setPage(1), [q, rol, estado]);
@@ -228,34 +218,6 @@ export function UsuariosPage() {
             rowKey={(u) => u.id}
             loading={lista.isPending}
             onRowClick={setEditando}
-            actions={
-              puedeRostros || esAdmin
-                ? (u) => (
-                      <>
-                        {puedeRostros && u.rol === ROLES.GUARDIA && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<ScanFace className="size-4" />}
-                            onClick={() => setRostroDe(u)}
-                          >
-                            Rostro
-                          </Button>
-                        )}
-                        {esAdmin && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            icon={<Smartphone className="size-4" />}
-                            onClick={() => setDispositivosDe(u)}
-                          >
-                            Celulares
-                          </Button>
-                        )}
-                      </>
-                    )
-                : undefined
-            }
             emptyTitle={hayFiltros ? 'Sin resultados' : 'Aún no hay usuarios'}
             emptyDescription={hayFiltros ? 'Prueba con otros filtros o búsqueda.' : undefined}
           />
@@ -275,8 +237,6 @@ export function UsuariosPage() {
         />
       )}
 
-      {rostroDe && <RegistrarRostroModal guardia={rostroDe} onClose={() => setRostroDe(null)} />}
-      {dispositivosDe && <DispositivosModal guardia={dispositivosDe} onClose={() => setDispositivosDe(null)} />}
 
       <PasswordTemporalModal
         resultado={temporal?.resultado ?? null}

@@ -36,6 +36,7 @@ import {
   type ConclusionIncidencia,
   type IncidenciaCreateInput,
   type IncidenciaRostro,
+  type IntentoRostro,
   type IncidenciasQuery,
   type MotivoIncidencia,
   type MarcacionCreateData,
@@ -145,7 +146,8 @@ type OtroRostro = { usuario: { id: number; nombre: string }; distancia: number }
 const RUTA_REVISION = '/asistencia/rostros';
 
 /** Los administradores y la jefa (super administrador) revisan los rostros; el supervisor no (A-119d). Sin límite de dueño desde A-150. */
-export const puedeRevisarRostro = (actor: AuthUser | undefined, _propietarioId: number | null) => !!actor && (actor.esSuperAdmin === true || actor.rol === ROLES.ADMIN);
+export const puedeRevisarRostro = (actor: AuthUser | undefined, _propietarioId: number | null) =>
+  !!actor && (actor.esSuperAdmin === true || actor.rol === ROLES.ADMIN || actor.rol === ROLES.RH);
 
 /** Menor distancia entre un vector y cualquiera de los registrados. */
 const menorDistancia = (descriptor: number[], registrados: number[][]) =>
@@ -977,6 +979,36 @@ export class AsistenciaService extends BaseService {
       { buffer: foto.buffer, mime },
       ctx,
     );
+  }
+
+  /** Los intentos recientes en la cuenta de una persona o con su cara, para su perfil (A-165). */
+  async intentosDe(usuarioId: number): Promise<IntentoRostro[]> {
+    const filas = await this.repo.intentosDePersona(usuarioId, 30);
+    return filas.map((f) => {
+      const propio = f.usuario.id === usuarioId;
+      const otro = f.rostroDe?.nombre ?? 'otra persona';
+      const texto = propio
+        ? ({
+            registro_duplicado: `Intentó registrar su rostro, pero la cámara vio una cara que ya está registrada en la cuenta de ${otro}. No se guardó.`,
+            rostro_de_otro: `Al checar con su cuenta, la cámara vio la cara de ${otro}, no la suya. No se registró la marca.`,
+            pantalla: 'Intentó checar con una foto o una pantalla frente a la cámara. No se registró la marca.',
+            no_titular: 'Al checar con su cuenta, apareció otra persona frente a la cámara. No se registró la marca.',
+            reto_fallido: 'No completó el gesto que pide la cámara al checar.',
+          } as Record<MotivoIncidencia, string>)[f.motivo]
+        : f.motivo === 'registro_duplicado'
+          ? `La cámara reconoció su cara al registrar la cuenta de ${f.usuario.nombre}. No se guardó nada.`
+          : `La cámara reconoció su cara al checar con la cuenta de ${f.usuario.nombre}. No se registró la marca.`;
+      return {
+        id: f.id,
+        incidenciaId: f.id,
+        creadaEn: f.createdAt.toISOString(),
+        motivo: f.motivo,
+        esPropio: propio,
+        texto,
+        parecido: f.distancia === null ? null : { nivel: nivelParecido(f.distancia), distancia: Math.round(f.distancia * 100) / 100 },
+        foto: firmarArchivo(f.fotoClave),
+      };
+    });
   }
 
   /**

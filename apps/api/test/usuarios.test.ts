@@ -557,11 +557,19 @@ describe('administradores sin carteras (A-65, A-150)', () => {
     expect((await como(ADMIN).patch('/1', { nombre: 'Super Admin' })).status).toBe(200);
   });
 
-  it('un supervisor ve a los de su admin, no a los de otro', async () => {
+  it('un supervisor solo recibe guardias (para elegirlos), sin importar de qué administrador sea, y no abre perfiles (A-165)', async () => {
     const supA = tokenDe(20, ROLES.SUPERVISOR, { propietarioId: 10 });
-    expect(nombres(await como(supA).get('/'))).toEqual(['Admin A', 'Guardia de A', 'Sup de A']);
-    const sinAdmin = tokenDe(20, ROLES.SUPERVISOR);
-    expect(nombres(await como(sinAdmin).get('/'))).toEqual(['Sup de A']);
+    const guardias = nombres(await como(supA).get('/'));
+    expect(guardias).toContain('Guardia de A');
+    expect(guardias).toContain('Guardia de B');
+    expect(guardias).not.toContain('Admin A');
+    expect(guardias).not.toContain('Sup de A');
+    expect(nombres(await como(tokenDe(20, ROLES.SUPERVISOR)).get('/'))).toEqual(guardias);
+    // El perfil de una persona es de administradores y RH.
+    expect((await como(supA).get('/21')).status).toBe(403);
+    expect((await como(supA).patch('/21', { nombre: 'Otro' })).status).toBe(403);
+    expect((await como(tokenDe(5, ROLES.RH)).get('/21')).status).toBe(200);
+    expect((await como(ADMIN).get('/21')).status).toBe(200);
   });
 
   it('al dar de baja a un admin, su cartera queda sin asignar y solo la ve el super admin', async () => {

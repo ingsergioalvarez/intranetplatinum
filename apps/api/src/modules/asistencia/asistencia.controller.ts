@@ -169,6 +169,8 @@ export class AsistenciaController extends BaseController {
     return this.created(res, rostro);
   };
 
+  intentosDe = async (req: Request, res: Response) => this.ok(res, await this.service.intentosDe(this.params<IdParam>(req).id));
+
   /** «No soy esa persona»: quien intentó pide que lo revisen en persona (A-164). */
   noSoy = async (req: Request, res: Response) => {
     await this.service.reclamarIncidencia(this.currentUser(req).id, this.params<IdParam>(req).id, requestContext(req));
