@@ -125,6 +125,8 @@ export function createAsistenciaModule({
   router.post('/marcas', marcar, conAviso, foto, validate({ body: marcacionCreateSchema }), c.marcar);
   // Verificación en vivo del titular con la cámara abierta (DA-28) e intentos rechazados (DA-31).
   router.post('/verificar-rostro', marcarOChecar, conAviso, validate({ body: verificacionRostroSchema }), c.verificarRostro);
+  // Quien intentó dice «no soy esa persona» (A-164).
+  router.post('/incidencias/:id/no-soy', marcarOChecar, validate({ params: idParamSchema }), c.noSoy);
   router.post('/incidencias', marcarOChecar, foto, validate({ body: incidenciaCreateSchema }), c.reportarIncidencia);
   router.get('/mias', marcar, validate({ query: misMarcasQuerySchema }), c.mias);
   // Primer registro de su rostro, una sola vez (queda pendiente de revisión).

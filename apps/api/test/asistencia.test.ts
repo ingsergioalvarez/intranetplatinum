@@ -199,7 +199,11 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
     revisadaEn: Date | null;
     conclusion: ConclusionIncidencia | null;
     nota: string | null;
+    reclamoEn?: Date | null;
   })[] = [];
+  async reclamarIncidencia(id: number, en: Date) {
+    this.incidenciasGuardadas.find((x) => x.id === id)!.reclamoEn = en;
+  }
   async estadosRostros(ids: number[]) {
     return new Map(
       this.rostros
@@ -226,7 +230,9 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
     return this.justificadas.filter((j) => marcacionIds.includes(j.marcacionId));
   }
   private incidenciaRow(i: MemoryAsistenciaRepository['incidenciasGuardadas'][number]): IncidenciaRow {
-    const rostro = this.rostros.filter((r) => r.usuarioId === i.usuarioId && !r.reemplazadoEn).at(-1);
+    // Si la cara coincidió con otra persona, la foto para comparar es la de esa persona (A-164).
+    const deQuien = (i.motivo === 'rostro_de_otro' || i.motivo === 'registro_duplicado') && i.rostroDeId ? i.rostroDeId : i.usuarioId;
+    const rostro = this.rostros.filter((r) => r.usuarioId === deQuien && !r.reemplazadoEn).at(-1);
     return {
       id: i.id,
       usuario: guardia(i.usuarioId),
@@ -235,6 +241,9 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
       fotoClave: i.fotoClave,
       rostroRegistrado: rostro?.fotoClave ?? null,
       rostroDe: i.rostroDeId ? { id: i.rostroDeId, nombre: NOMBRES[i.rostroDeId] } : null,
+      distancia: i.distancia ?? null,
+      reclamoEn: i.reclamoEn ?? null,
+      intentos: null,
       sitio: i.sitioId ? { id: i.sitioId, nombre: SITIOS.get(i.sitioId)!.nombre } : null,
       createdAt: i.createdAt,
       revisadaPor: i.revisadaPorId ? 'Supervisora' : null,
@@ -794,7 +803,8 @@ describe('asistencia: registro de rostro (AS1-02)', () => {
   it('detecta una cara ya registrada en otra cuenta', async () => {
     const res = await registrar(11, [vector(0.1), vector(0.105), vector(0.095)]);
     expect(res.status).toBe(409);
-    expect(res.body.error.message).toBe('Este rostro ya está registrado para Juan Pérez');
+    expect(res.body.error.code).toBe('ROSTRO_DUPLICADO');
+    expect(res.body.error.message).toBe('Este rostro ya está registrado en la cuenta de Juan Pérez');
     expect(storage.archivos.size).toBe(0);
   });
 
@@ -1106,10 +1116,11 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
   it('autoregistrarse con una cara ya registrada (aunque esté pendiente) se rechaza, avisa y queda como incidencia', async () => {
     const res = await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
     expect(res.status).toBe(409);
-    expect(res.body.error.message).toBe('Este rostro ya está registrado para Juan Pérez');
+    expect(res.body.error.code).toBe('ROSTRO_DUPLICADO');
+    expect(res.body.error.message).toBe('Este rostro ya está registrado en la cuenta de Juan Pérez');
     expect(repo.avisos[0]).toMatchObject({
       tipo: 'rostro_duplicado',
-      mensaje: 'Rosa Gil intentó registrar un rostro que ya está registrado para Juan Pérez',
+      mensaje: 'Rosa Gil al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de Juan Pérez. No se guardó',
     });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'registro_duplicado', tipoMarca: null });
     expect(audit.acciones()).toContain('asistencia.incidencia_rostro');
@@ -1117,8 +1128,68 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     // Rostro pendiente de Rosa: Ana no puede registrar esa misma cara.
     await autoregistrar(11, [vector(0.5), vector(0.51), vector(0.49)]);
     expect((await autoregistrar(13, [vector(0.5), vector(0.505), vector(0.495)])).body.error.message).toBe(
-      'Este rostro ya está registrado para Rosa Gil',
+      'Este rostro ya está registrado en la cuenta de Rosa Gil',
     );
+  });
+});
+
+describe('asistencia: rostro que ya está en otra cuenta (A-164)', () => {
+  it('guarda el parecido, avisa a la persona con quien coincidió y no le muestra su foto a quien intenta', async () => {
+    const res = await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ROSTRO_DUPLICADO');
+    expect(res.body.error.details).toMatchObject({ rostroDe: { id: 10, nombre: 'Juan Pérez' }, incidenciaId: 1, parecido: { nivel: 'muy_alto' } });
+    expect(res.body.error.details.rostroDe.foto).toBeUndefined();
+    expect(repo.incidenciasGuardadas[0]!.distancia).toBeLessThan(0.1);
+    const aJuan = repo.avisos.find((a) => a.titulo === 'Tu rostro apareció en otra cuenta');
+    expect(aJuan).toMatchObject({ usuarioIds: [10], tipo: 'cuenta_intento' });
+    expect(aJuan!.mensaje).toMatch(/Al registrar la cuenta de Rosa Gil, la cámara reconoció tu cara\. No se guardó nada\./);
+  });
+
+  it('el detalle de la incidencia muestra el rostro de la persona con quien coincidió y el parecido', async () => {
+    await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
+    await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
+    const res = await request(app).get('/api/asistencia/incidencias/1').set('Authorization', token(1, 'admin'));
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      motivo: 'registro_duplicado',
+      rostroDe: { id: 10 },
+      rostroRegistradoDe: { id: 10, nombre: 'Juan Pérez' },
+      parecido: { nivel: 'muy_alto' },
+      reclamoEn: null,
+    });
+    // Rosa (11) no tiene rostro: la foto de la derecha es la de Juan, no un hueco.
+    expect(res.body.data.rostroRegistrado).toBeTruthy();
+  });
+
+  it('«no soy esa persona»: solo la propia cuenta, una vez, y avisa a quien revisa', async () => {
+    await autoregistrar(11, [CARA_JUAN, vector(0.105), vector(0.095)]);
+    expect((await request(app).post('/api/asistencia/incidencias/1/no-soy').set('Authorization', token(13))).status).toBe(404);
+    expect((await request(app).post('/api/asistencia/incidencias/1/no-soy').set('Authorization', token(11))).status).toBe(204);
+    expect(repo.incidenciasGuardadas[0]!.reclamoEn).toBeInstanceOf(Date);
+    const avisos = repo.avisos.filter((a) => a.titulo === 'Dice que no es esa persona');
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]!.mensaje).toBe('Rosa Gil dice que no es Juan Pérez. Revísalo en persona y, si son personas distintas, regístrale el rostro.');
+    expect(audit.acciones()).toContain('asistencia.rostro_no_soy');
+    // Repetirlo no duplica el aviso.
+    expect((await request(app).post('/api/asistencia/incidencias/1/no-soy').set('Authorization', token(11))).status).toBe(204);
+    expect(repo.avisos.filter((a) => a.titulo === 'Dice que no es esa persona')).toHaveLength(1);
+  });
+
+  it('registrar en persona: avisa con la foto de la otra persona y el administrador puede registrarlo aunque se parezca', async () => {
+    const igual = [CARA_JUAN, vector(0.105), vector(0.095)];
+    const sin = await registrar(11, igual);
+    expect(sin.status).toBe(409);
+    expect(sin.body.error.code).toBe('ROSTRO_DUPLICADO');
+    expect(sin.body.error.details.rostroDe.foto).toBeTruthy();
+    expect(repo.rostros.some((r) => r.usuarioId === 11)).toBe(false);
+
+    const con = await conFotos(request(app).post('/api/asistencia/rostros/11').set('Authorization', token(1, 'admin')).field('forzar', 'true'), igual);
+    expect(con.status).toBe(201);
+    expect(con.body.data.estado).toBe('aprobado');
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.registrar_rostro')?.datos).toMatchObject({ aprobadoAunqueSeParece: { id: 10, nombre: 'Juan Pérez' } });
+    // Un guardia no puede forzar su propio autoregistro.
+    expect((await conFotos(request(app).post('/api/asistencia/mi-rostro').set('Authorization', token(13)).field('forzar', 'true'), igual)).status).toBe(409);
   });
 });
 

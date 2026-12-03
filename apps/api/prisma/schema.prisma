@@ -1042,6 +1042,10 @@ model IncidenciaRostro {
   fotoClave     String                @map("foto_clave") @db.VarChar(255)
   /// Guardia al que corresponde la cara (rostro de otro / registro duplicado).
   rostroDeId    Int?                  @map("rostro_de_id")
+  /// Qué tan cerca quedó la cara de esa persona (distancia entre vectores; menos es más parecido, A-164).
+  distancia     Float?
+  /// Cuando quien intentó dijo «no soy esa persona» desde la ventana (A-164).
+  reclamoEn     DateTime?             @map("reclamo_en")
   sitioId       Int?                  @map("sitio_id")
   revisadaPorId Int?                  @map("revisada_por_id")
   revisadaEn    DateTime?             @map("revisada_en")

@@ -140,9 +140,15 @@ export interface IncidenciaRow {
   motivo: MotivoIncidencia;
   tipoMarca: TipoMarcacion | null;
   fotoClave: string;
-  /** Foto de referencia del rostro actual del guardia. */
+  /** Foto de referencia para comparar: la de la persona con quien coincidió (rostro de otro / registro duplicado) o, si no, la del guardia. */
   rostroRegistrado: string | null;
   rostroDe: { id: number; nombre: string } | null;
+  /** Distancia entre la cara del intento y la de `rostroDe` (A-164). */
+  distancia: number | null;
+  /** Cuando quien intentó dijo «no soy esa persona». */
+  reclamoEn: Date | null;
+  /** Intentos iguales (misma cuenta, motivo y persona) en la media hora alrededor de este, solo en el detalle. */
+  intentos: { n: number; minutos: number } | null;
   sitio: { id: number; nombre: string } | null;
   createdAt: Date;
   revisadaPor: string | null;
@@ -157,6 +163,8 @@ export interface NuevaIncidencia {
   tipoMarca: TipoMarcacion | null;
   fotoClave: string;
   rostroDeId: number | null;
+  /** Qué tan cerca quedó la cara de la de `rostroDeId` (A-164). */
+  distancia?: number | null;
   sitioId: number | null;
 }
 
@@ -251,6 +259,8 @@ export abstract class AsistenciaRepository {
   /** Más recientes primero. */
   abstract incidencias(filtro: FiltroIncidencias): Promise<{ items: IncidenciaRow[]; total: number }>;
   abstract findIncidencia(id: number): Promise<IncidenciaRow | null>;
+  /** Marca que quien intentó dijo «no soy esa persona» (A-164). */
+  abstract reclamarIncidencia(id: number, en: Date): Promise<void>;
   abstract revisarIncidencia(
     id: number,
     data: { revisadaPorId: number; conclusion: ConclusionIncidencia; nota: string | null },
@@ -716,8 +726,29 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
   }
 
   async findIncidencia(id: number) {
-    const r = await getPrisma().incidenciaRostro.findUnique({ where: { id }, select: incidenciaSelect });
-    return r && toIncidencia(r);
+    const prisma = getPrisma();
+    const r = await prisma.incidenciaRostro.findUnique({ where: { id }, select: incidenciaSelect });
+    if (!r) return null;
+    const fila = toIncidencia(r);
+    if (r.rostroDe) {
+      const ventana = 30 * 60_000;
+      const iguales = await prisma.incidenciaRostro.findMany({
+        where: {
+          usuarioId: r.usuario.id,
+          motivo: r.motivo,
+          rostroDeId: r.rostroDe.id,
+          createdAt: { gte: new Date(r.createdAt.getTime() - ventana), lte: new Date(r.createdAt.getTime() + ventana) },
+        },
+        select: { createdAt: true },
+      });
+      const horas = iguales.map((i) => i.createdAt.getTime());
+      fila.intentos = { n: iguales.length, minutos: Math.round((Math.max(...horas) - Math.min(...horas)) / 60_000) };
+    }
+    return fila;
+  }
+
+  async reclamarIncidencia(id: number, en: Date) {
+    await getPrisma().incidenciaRostro.update({ where: { id }, data: { reclamoEn: en } });
   }
 
   async revisarIncidencia(
@@ -742,6 +773,8 @@ const incidenciaSelect = {
   revisadaEn: true,
   conclusion: true,
   nota: true,
+  distancia: true,
+  reclamoEn: true,
   usuario: {
     select: {
       id: true,
@@ -755,7 +788,13 @@ const incidenciaSelect = {
       },
     },
   },
-  rostroDe: { select: { id: true, nombre: true } },
+  rostroDe: {
+    select: {
+      id: true,
+      nombre: true,
+      rostros: { where: { reemplazadoEn: null }, orderBy: { id: 'desc' }, take: 1, select: { fotoClave: true } },
+    },
+  },
   sitio: { select: { id: true, nombre: true } },
   revisadaPor: { select: { nombre: true } },
 } as const;
@@ -763,6 +802,7 @@ const incidenciaSelect = {
 function toIncidencia({
   usuario: { rostros, ...usuario },
   revisadaPor,
+  rostroDe,
   ...r
 }: {
   id: number;
@@ -773,15 +813,21 @@ function toIncidencia({
   revisadaEn: Date | null;
   conclusion: ConclusionIncidencia | null;
   nota: string | null;
+  distancia: number | null;
+  reclamoEn: Date | null;
   usuario: GuardiaResumen & { rostros: { fotoClave: string }[] };
-  rostroDe: { id: number; nombre: string } | null;
+  rostroDe: { id: number; nombre: string; rostros: { fotoClave: string }[] } | null;
   sitio: { id: number; nombre: string } | null;
   revisadaPor: { nombre: string } | null;
 }): IncidenciaRow {
+  // Si la cara coincidió con otra persona, la foto para comparar es la de esa persona (A-164).
+  const referencia = rostroDe && (r.motivo === 'rostro_de_otro' || r.motivo === 'registro_duplicado') ? rostroDe.rostros[0]?.fotoClave : rostros[0]?.fotoClave;
   return {
     ...r,
     usuario,
-    rostroRegistrado: rostros[0]?.fotoClave ?? null,
+    rostroDe: rostroDe && { id: rostroDe.id, nombre: rostroDe.nombre },
+    rostroRegistrado: referencia ?? null,
+    intentos: null,
     revisadaPor: revisadaPor?.nombre ?? null,
   };
 }

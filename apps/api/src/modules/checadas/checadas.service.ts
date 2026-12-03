@@ -50,10 +50,10 @@ export interface RostrosPuerto {
   registrar(usuarioId: number, input: RostroRegistroInput, archivos: FotoDeRostro[] | undefined, ctx: RequestContext): Promise<RostroRegistro>;
   incidencia(
     usuarioId: number,
-    datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null },
+    datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null; distancia?: number | null },
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
-  ): Promise<unknown>;
+  ): Promise<number | void>;
 }
 
 /** Lo que se le avisa a la gente cuando un guardia checa en las oficinas (campanita al guardia y a su supervisor, A-119b). */
@@ -176,14 +176,17 @@ export class ChecadasService extends BaseService {
 
     const { propio, distancia, otro } = await this.rostros.identificar(usuarioId, data.descriptor, data.conLentes);
     if (otro) {
-      await this.rostros.incidencia(
+      const incidenciaId = await this.rostros.incidencia(
         usuarioId,
-        { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: null },
+        { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: null, distancia: otro.distancia },
         { buffer: foto.buffer, mime },
         ctx,
       );
       if (!sinConexion) {
-        throw new HttpError(409, 'ROSTRO_DE_OTRO', 'El rostro frente a la cámara no corresponde al titular de esta cuenta');
+        throw new HttpError(409, 'ROSTRO_DE_OTRO', 'El rostro frente a la cámara no corresponde al titular de esta cuenta', {
+          rostroDe: otro.usuario.nombre,
+          incidenciaId: incidenciaId ?? null,
+        });
       }
       alertas.push('rostro_no_coincide');
     }

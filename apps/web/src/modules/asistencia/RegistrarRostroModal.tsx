@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScanFace, Trash2, TriangleAlert } from 'lucide-react';
-import { ROLES } from '@platinum/shared';
+import { NIVEL_PARECIDO_LABEL, ROLES, type NivelParecido } from '@platinum/shared';
 import { Button, ConfirmDialog, Modal, Spinner, toast } from '../../components/ui';
+import { ApiError } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
 import { asistenciaService } from './asistencia.service';
 import { RevisionRostro } from './RevisionRostro';
@@ -33,6 +34,8 @@ export function RegistrarRostroModal({
   /** Consejos previos a la cámara (registrar en las mismas condiciones en que marcará). */
   const [viendoConsejos, setViendoConsejos] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** La cara se parece a la de otra cuenta (A-164): se muestran las dos fotos y se puede registrar de todos modos. */
+  const [duplicado, setDuplicado] = useState<{ nombre: string; foto: string | null; nivel: NivelParecido | null; form: FormData } | null>(null);
 
   const refrescar = () => queryClient.invalidateQueries({ queryKey: asistenciaService.keys.all });
 
@@ -41,11 +44,17 @@ export function RegistrarRostroModal({
     onSuccess: () => {
       toast.success('Rostro registrado');
       setCapturando(false);
+      setDuplicado(null);
       void refrescar();
     },
-    onError: (err) => {
-      setError(err instanceof Error ? err.message : 'No se pudo registrar el rostro');
+    onError: (err, form) => {
       setCapturando(false);
+      if (err instanceof ApiError && err.code === 'ROSTRO_DUPLICADO') {
+        const d = (err.details ?? {}) as { rostroDe?: { nombre?: string; foto?: string }; parecido?: { nivel?: NivelParecido } };
+        setDuplicado({ nombre: d.rostroDe?.nombre ?? 'otra persona', foto: d.rostroDe?.foto ?? null, nivel: d.parecido?.nivel ?? null, form });
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'No se pudo registrar el rostro');
     },
   });
 
@@ -118,6 +127,28 @@ export function RegistrarRostroModal({
             <p role="alert" className="flex gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" /> {error}
             </p>
+          )}
+          {duplicado && (
+            <div role="alert" className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900">
+              <p>
+                <strong>Esta cara ya está registrada en la cuenta de {duplicado.nombre}</strong>
+                {duplicado.nivel && ` (parecido ${NIVEL_PARECIDO_LABEL[duplicado.nivel]})`}. No se guardó el rostro de {guardia.nombre}.
+              </p>
+              {duplicado.foto && <img src={duplicado.foto} alt={`Rostro registrado de ${duplicado.nombre}`} className="h-40 -scale-x-100 rounded-lg object-cover ring-1 ring-red-200" />}
+              <p className="text-xs">
+                Compara con la persona que tienes enfrente. Si son personas distintas, puedes registrarlo de todos modos: queda aprobado y en la bitácora con quién se parecía.
+              </p>
+              <Button
+                variant="danger"
+                loading={guardar.isPending}
+                onClick={() => {
+                  duplicado.form.set('forzar', 'true');
+                  guardar.mutate(duplicado.form);
+                }}
+              >
+                Son personas distintas: registrar de todos modos
+              </Button>
+            </div>
           )}
           {registrado ? (
             <RevisionRostro guardia={guardia} rostro={registrado} puedeRevisar />

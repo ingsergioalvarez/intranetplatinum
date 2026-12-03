@@ -105,6 +105,8 @@ export const asistenciaService = {
   incidencias: (params: ListParams) =>
     api.get<Paginated<IncidenciaRostro>>('/asistencia/incidencias', { query: params }),
   incidencia: (id: number) => api.get<IncidenciaRostro>(`/asistencia/incidencias/${id}`),
+  /** «No soy esa persona»: quien intentó pide que lo revisen en persona (A-164). */
+  noSoy: (id: number) => api.post(`/asistencia/incidencias/${id}/no-soy`),
   revisarIncidencia: (id: number, conclusion: ConclusionIncidencia, nota: string) =>
     api.post<IncidenciaRostro>(`/asistencia/incidencias/${id}/revisar`, {
       conclusion,

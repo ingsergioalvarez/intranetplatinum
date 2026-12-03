@@ -6,6 +6,7 @@ import {
   CONCLUSION_INCIDENCIA_LABEL,
   MOTIVOS_GRAVES,
   MOTIVO_INCIDENCIA_LABEL,
+  NIVEL_PARECIDO_LABEL,
   TIPO_MARCACION_LABEL,
   type ConclusionIncidencia,
   type IncidenciaRostro,
@@ -54,6 +55,18 @@ function Conclusion({ conclusion }: { conclusion: ConclusionIncidencia | null })
 }
 
 const cuando = (i: IncidenciaRostro) => `${formatDia(i.creadaEn)} · ${formatHora(i.creadaEn)}`;
+/** Qué pasó, en una frase y sin acusar: la cámara no sabe quién estaba frente a ella (A-164). */
+function queSePaso(i: IncidenciaRostro): string | null {
+  if (!i.rostroDe) return null;
+  if (i.motivo === 'registro_duplicado') {
+    return `Al registrar la cuenta de ${i.guardia.nombre}, la cámara vio una cara que ya está registrada en la cuenta de ${i.rostroDe.nombre}. No se guardó. Pudo ser ${i.rostroDe.nombre} frente a la cámara, o un parecido.`;
+  }
+  if (i.motivo === 'rostro_de_otro') {
+    return `Al checar con la cuenta de ${i.guardia.nombre}, la cámara vio la cara de ${i.rostroDe.nombre}, no la del titular. No se registró la marca.`;
+  }
+  return null;
+}
+
 const queMarca = (i: IncidenciaRostro) =>
   i.tipoMarca ? TIPO_MARCACION_LABEL[i.tipoMarca] : 'Registro de rostro';
 
@@ -172,7 +185,7 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
                 </div>
               )}
               <figcaption className="text-center text-xs text-slate-500">
-                {i.guardia.nombre} (registrado)
+                {i.rostroRegistradoDe ? `Rostro registrado de ${i.rostroRegistradoDe.nombre}` : `${i.guardia.nombre} (registrado)`}
               </figcaption>
             </figure>
           </div>
@@ -182,9 +195,32 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
               <dt className="text-slate-500">Motivo:</dt>
               <dd>
                 <MotivoIncidencia motivo={i.motivo} />
-                {i.rostroDe && <span className="text-slate-700"> · la cara es de {i.rostroDe.nombre}</span>}
               </dd>
             </div>
+            {queSePaso(i) && (
+              <p className="rounded-lg bg-slate-50 p-2.5 text-slate-700 ring-1 ring-slate-200 ring-inset">{queSePaso(i)}</p>
+            )}
+            {i.parecido && (
+              <div className="flex gap-2">
+                <dt className="text-slate-500">Parecido:</dt>
+                <dd className="text-slate-900">
+                  {NIVEL_PARECIDO_LABEL[i.parecido.nivel]} <span className="text-xs text-slate-500">(distancia {i.parecido.distancia}; menos es más parecido)</span>
+                </dd>
+              </div>
+            )}
+            {i.intentos && i.intentos.n > 1 && (
+              <div className="flex gap-2">
+                <dt className="text-slate-500">Intentos:</dt>
+                <dd className="text-slate-900">
+                  {i.intentos.n} seguidos en {i.intentos.minutos} min
+                </dd>
+              </div>
+            )}
+            {i.reclamoEn && (
+              <p className="rounded-lg bg-amber-50 p-2.5 text-amber-900 ring-1 ring-amber-200 ring-inset">
+                {i.guardia.nombre} dijo «no soy {i.rostroDe?.nombre ?? 'esa persona'}» el {formatFechaHora(i.reclamoEn)} Revísalo en persona; si son personas distintas, en Usuarios, botón Rostro, puedes registrarle el rostro de todos modos.
+              </p>
+            )}
             <div className="flex gap-2">
               <dt className="text-slate-500">Guardia:</dt>
               <dd className="text-slate-900">{i.guardia.nombre}</dd>

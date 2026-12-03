@@ -7,6 +7,8 @@ import { useAuthStore } from '../../core/auth/authStore';
 import { asistenciaService } from '../asistencia/asistencia.service';
 import { formatHora } from '../asistencia/formato';
 import { EscanerRostro, type Captura, type Titular } from '../asistencia/rostro/EscanerRostro';
+import { RostroAjenoFondo, RostroAjenoPanel } from '../asistencia/RostroAjeno';
+import { rostroAjenoDe, type RostroAjeno } from '../asistencia/datosRostroAjeno';
 import { PantallaCamara } from '../asistencia/rostro/PantallaCamara';
 import { nuevoIdMarca, type Ubicacion } from '../asistencia/ubicacion';
 import { checadasService } from './checadas.service';
@@ -25,7 +27,7 @@ export interface ContextoChecada extends ContextoBase {
 }
 
 type Paso =
-  | { tipo: 'bloqueado'; titulo: string; mensaje: string }
+  | { tipo: 'bloqueado'; titulo: string; mensaje: string; ajeno?: RostroAjeno }
   | { tipo: 'camara' }
   | { tipo: 'confirmar'; captura: Captura }
   | { tipo: 'verificando'; captura: Captura }
@@ -132,8 +134,9 @@ export function CamaraChecada<C extends ContextoBase = ContextoChecada>({
         onFaltaMotivo();
         return;
       }
-      if (err instanceof ApiError && err.code === 'ROSTRO_DE_OTRO') {
-        setPaso({ tipo: 'bloqueado', titulo: 'No eres el titular de esta cuenta', mensaje: err.message + '. Se avisó a quien te revisa.' });
+      const ajeno = rostroAjenoDe(err, 'marca');
+      if (ajeno) {
+        setPaso({ tipo: 'bloqueado', titulo: 'No eres el titular de esta cuenta', mensaje: err instanceof Error ? err.message : '', ajeno });
         return;
       }
       if (err instanceof ApiError && err.code === 'ROSTRO_NO_COINCIDE') {
@@ -152,16 +155,24 @@ export function CamaraChecada<C extends ContextoBase = ContextoChecada>({
         titulo={titulo}
         onCerrar={onCerrar}
         fondo={
-          <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
-            <ShieldAlert className="size-16 text-red-400" />
-            <p className="text-xl font-semibold">{paso.titulo}</p>
-            <p className="max-w-xs text-white/80">{paso.mensaje}</p>
-          </div>
+          paso.ajeno ? (
+            <RostroAjenoFondo a={paso.ajeno} />
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
+              <ShieldAlert className="size-16 text-red-400" />
+              <p className="text-xl font-semibold">{paso.titulo}</p>
+              <p className="max-w-xs text-white/80">{paso.mensaje}</p>
+            </div>
+          )
         }
         panel={
-          <Button size="lg" fullWidth onClick={onCerrar}>
-            Cerrar
-          </Button>
+          paso.ajeno ? (
+            <RostroAjenoPanel a={paso.ajeno} onCerrar={onCerrar} />
+          ) : (
+            <Button size="lg" fullWidth onClick={onCerrar}>
+              Cerrar
+            </Button>
+          )
         }
       />
     );

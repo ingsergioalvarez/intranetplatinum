@@ -174,6 +174,8 @@ export const rostroRegistroSchema = z.object({
   sinLentes: z.stringbool().optional(),
   /** Se registró con lentes puestos (A-50); queda en auditoría. */
   conLentes: z.stringbool().optional(),
+  /** Solo al registrar en persona: el administrador confirma que son personas distintas aunque la cara se parezca a la de otra cuenta (A-164). */
+  forzar: z.stringbool().optional(),
 });
 export type RostroRegistroInput = z.infer<typeof rostroRegistroSchema>;
 
@@ -254,6 +256,12 @@ export const revisarIncidenciaSchema = z.object({
   nota: z.string().trim().max(255, 'Máximo 255 caracteres').optional(),
 });
 
+/** Qué tan parecida quedó la cara del intento con la de otra persona (A-164). */
+export type NivelParecido = 'muy_alto' | 'alto' | 'limite';
+export const NIVEL_PARECIDO_LABEL: Record<NivelParecido, string> = { muy_alto: 'muy alto', alto: 'alto', limite: 'en el límite' };
+/** De la distancia entre los vectores faciales (menos es más parecido) a un nivel que se entienda. */
+export const nivelParecido = (distancia: number): NivelParecido => (distancia <= 0.35 ? 'muy_alto' : distancia <= 0.45 ? 'alto' : 'limite');
+
 export interface IncidenciaRostro {
   id: number;
   guardia: GuardiaResumen;
@@ -262,10 +270,18 @@ export interface IncidenciaRostro {
   tipoMarca: TipoMarcacion | null;
   /** Foto del intento (URL firmada). */
   foto: string;
-  /** Rostro registrado del guardia, para comparar (URL firmada). */
+  /** Rostro para comparar (URL firmada): el de la persona con quien coincidió, o el del guardia si no coincidió con nadie. */
   rostroRegistrado: string | null;
+  /** De quién es el rostro que se muestra a la derecha (solo rostro de otro y registro duplicado). */
+  rostroRegistradoDe: { id: number; nombre: string } | null;
   /** Guardia al que corresponde la cara (rostro de otro / registro duplicado). */
   rostroDe: { id: number; nombre: string } | null;
+  /** Qué tan parecida quedó la cara con la de `rostroDe`. */
+  parecido: { nivel: NivelParecido; distancia: number } | null;
+  /** Intentos iguales en la media hora alrededor de este (solo en el detalle). */
+  intentos: { n: number; minutos: number } | null;
+  /** Cuándo quien intentó dijo «no soy esa persona». */
+  reclamoEn: string | null;
   sitio: { id: number; nombre: string } | null;
   creadaEn: string;
   revisadaPor: string | null;

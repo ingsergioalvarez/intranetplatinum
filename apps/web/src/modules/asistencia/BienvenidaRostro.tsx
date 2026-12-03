@@ -8,6 +8,8 @@ import { hasPermission, hasRole, useAuthStore } from '../../core/auth/authStore'
 import { asistenciaService } from './asistencia.service';
 import { useAvisoPrivacidad } from '../privacidad/useAvisoPrivacidad';
 import { alPedirBienvenidaRostro } from './bienvenidaRostroEvento';
+import { RostroAjenoModal } from './RostroAjeno';
+import { rostroAjenoDe, type RostroAjeno } from './datosRostroAjeno';
 import { CapturaRegistro } from './rostro/CapturaRegistro';
 import { GuiaTelefono } from './rostro/GuiaTelefono';
 import { pedirSensorInclinacion } from './rostro/inclinacion';
@@ -35,6 +37,8 @@ export function BienvenidaRostro() {
   const [cerrada, setCerrada] = useState(false);
   const [capturando, setCapturando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  /** La cámara reconoció a otra persona al registrar (A-164): se explica qué pasó y qué hacer. */
+  const [ajeno, setAjeno] = useState<RostroAjeno | null>(null);
 
   const estado = useQuery({
     queryKey: asistenciaService.keys.estado,
@@ -62,6 +66,8 @@ export function BienvenidaRostro() {
     setCerrada(true);
   };
 
+  if (ajeno) return <RostroAjenoModal a={ajeno} onClose={() => setAjeno(null)} />;
+
   if (capturando) {
     return (
       <CapturaRegistro
@@ -78,10 +84,16 @@ export function BienvenidaRostro() {
             setCerrada(true);
             void qc.invalidateQueries({ queryKey: asistenciaService.keys.all });
           } catch (err) {
-            toast.error(
-              (err instanceof Error ? err.message : 'No se pudo registrar tu rostro') +
-                (err instanceof ApiError && err.status === 409 ? '. Se avisó a tu supervisor.' : ''),
-            );
+            const otro = rostroAjenoDe(err, 'registro');
+            if (otro) {
+              setCapturando(false);
+              setAjeno(otro);
+            } else {
+              toast.error(
+                (err instanceof Error ? err.message : 'No se pudo registrar tu rostro') +
+                  (err instanceof ApiError && err.status === 409 ? '. Se avisó a tu supervisor.' : ''),
+              );
+            }
           } finally {
             setGuardando(false);
           }

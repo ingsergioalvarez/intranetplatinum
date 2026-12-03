@@ -23,6 +23,7 @@ import {
   UMBRAL_ROSTRO,
   UMBRAL_ROSTRO_LENTES,
   distanciaMetros,
+  nivelParecido,
   distanciaRostro,
   sitioMasCercano,
   type AlertaMarcacion,
@@ -121,12 +122,18 @@ const toIncidencia = ({
   rostroRegistrado,
   createdAt,
   revisadaEn,
+  distancia,
+  reclamoEn,
   ...r
 }: IncidenciaRow): IncidenciaRostro => ({
   ...r,
   guardia: usuario,
   foto: firmarArchivo(fotoClave),
   rostroRegistrado: rostroRegistrado && firmarArchivo(rostroRegistrado),
+  // La foto de la derecha es de la persona con quien coincidió solo en estos dos motivos.
+  rostroRegistradoDe: r.rostroDe && (r.motivo === 'rostro_de_otro' || r.motivo === 'registro_duplicado') ? r.rostroDe : null,
+  parecido: distancia === null ? null : { nivel: nivelParecido(distancia), distancia: Math.round(distancia * 100) / 100 },
+  reclamoEn: reclamoEn?.toISOString() ?? null,
   creadaEn: createdAt.toISOString(),
   revisadaEn: revisadaEn?.toISOString() ?? null,
 });
@@ -517,10 +524,10 @@ export class AsistenciaService extends BaseService {
   /** Incidencia de rostro con su foto y su aviso a los revisores; la usan las checadas en zonas (A-119a). */
   incidenciaRostro(
     usuarioId: number,
-    datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null },
+    datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null; distancia?: number | null },
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
-  ) {
+  ): Promise<number> {
     return this.registrarIncidencia(usuarioId, datos, foto, ctx);
   }
 
@@ -661,9 +668,9 @@ export class AsistenciaService extends BaseService {
 
       const { propio, distancia, otro } = await this.identificar(usuarioId, data.descriptor, data.conLentes);
       if (otro) {
-        await this.registrarIncidencia(
+        const incidenciaId = await this.registrarIncidencia(
           usuarioId,
-          { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: sitio?.id ?? null },
+          { motivo: 'rostro_de_otro', rostroDe: otro.usuario, tipo: data.tipo, sitioId: sitio?.id ?? null, distancia: otro.distancia },
           { buffer: foto.buffer, mime },
           ctx,
         );
@@ -672,6 +679,7 @@ export class AsistenciaService extends BaseService {
             409,
             'ROSTRO_DE_OTRO',
             'El rostro frente a la cámara no corresponde al titular de esta cuenta',
+            { rostroDe: otro.usuario.nombre, incidenciaId },
           );
         }
         alertas.push('rostro_no_coincide');
@@ -949,9 +957,12 @@ export class AsistenciaService extends BaseService {
     if (ahora - (this.ultimaIncidencia.get(clave) ?? -Infinity) < INCIDENCIA_CADA_MS) return;
 
     let rostroDe: { id: number; nombre: string } | null = null;
+    let distancia: number | null = null;
     if (motivo === 'no_titular') {
       if ((await this.verificarRostro(usuarioId, descriptor!)) !== 'no_titular') return;
-      rostroDe = (await this.identificar(usuarioId, descriptor)).otro?.usuario ?? null;
+      const otro = (await this.identificar(usuarioId, descriptor)).otro;
+      rostroDe = otro?.usuario ?? null;
+      distancia = otro?.distancia ?? null;
     }
     this.ultimaIncidencia.set(clave, ahora);
     await this.registrarIncidencia(
@@ -961,9 +972,46 @@ export class AsistenciaService extends BaseService {
         rostroDe,
         tipo,
         sitioId: await this.sitioActual(usuarioId, tipo),
+        distancia,
       },
       { buffer: foto.buffer, mime },
       ctx,
+    );
+  }
+
+  /**
+   * Quien intentó dice «no soy esa persona» desde la ventana (A-164): queda anotado y se avisa a quien revisa para que lo
+   * vean en persona. Solo la propia cuenta, y una sola vez por incidencia.
+   */
+  async reclamarIncidencia(usuarioId: number, incidenciaId: number, ctx: RequestContext): Promise<void> {
+    const i = await this.repo.findIncidencia(incidenciaId);
+    if (!i || i.usuario.id !== usuarioId || !i.rostroDe) throw HttpError.notFound('Incidencia no encontrada');
+    if (i.reclamoEn) return;
+    await this.repo.reclamarIncidencia(incidenciaId, this.ahora());
+    await this.audit.registrar({
+      usuarioId,
+      accion: 'asistencia.rostro_no_soy',
+      entidad: 'usuarios',
+      entidadId: usuarioId,
+      datos: { incidenciaId, rostroDe: i.rostroDe },
+      ...ctx,
+    });
+    await this.bitacora({
+      usuarioIds: [usuarioId],
+      tipo: 'incidencia_rostro',
+      detalle: `Dijo que no es ${i.rostroDe.nombre} y pidió que lo revisen en persona`,
+      incidenciaId,
+      sitioId: i.sitio?.id ?? null,
+    });
+    await this.avisarRevisores(
+      { sitioId: i.sitio?.id ?? null, guardiaId: usuarioId },
+      {
+        tipo: 'rostro_duplicado',
+        titulo: 'Dice que no es esa persona',
+        mensaje: `${i.usuario.nombre} dice que no es ${i.rostroDe.nombre}. Revísalo en persona y, si son personas distintas, regístrale el rostro.`,
+        ruta: `/asistencia/incidencias?id=${incidenciaId}`,
+        entidad: { tipo: 'incidencia', id: incidenciaId },
+      },
     );
   }
 
@@ -1193,7 +1241,7 @@ export class AsistenciaService extends BaseService {
    */
   async registrarRostro(
     usuarioId: number,
-    { descriptores, sinLentes }: RostroRegistroInput,
+    { descriptores, sinLentes, forzar }: RostroRegistroInput,
     archivos: ArchivoSubido[] | undefined,
     ctx: AccionCtx,
   ): Promise<RostroRegistro> {
@@ -1202,7 +1250,7 @@ export class AsistenciaService extends BaseService {
     const usuario = await this.guardiaActivo(usuarioId);
     const fotos = this.validarFotos(archivos, descriptores.length);
     validarMismaPersona(descriptores);
-    await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, false);
+    const parecido = await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, false, !!forzar);
 
     const rostro = await this.guardarConFotos(fotos, (claves) =>
       this.repo.guardarRostro({
@@ -1222,11 +1270,14 @@ export class AsistenciaService extends BaseService {
       rostroId: rostro.id,
       muestras: descriptores.length,
       ...(sinLentes && { sinLentes }),
+      ...(parecido && { aprobadoAunqueSeParece: parecido.coincidioCon }),
     });
     await this.bitacora({
       usuarioIds: [usuarioId],
       tipo: 'rostro_registrado',
-      detalle: 'Le registraron el rostro en persona (aprobado)',
+      detalle: parecido
+        ? `Le registraron el rostro en persona (aprobado aunque la cámara lo vio parecido al de ${parecido.coincidioCon.nombre}; quien lo registró confirmó que son personas distintas)`
+        : 'Le registraron el rostro en persona (aprobado)',
       actorId: ctx.actorId,
     });
     return toRostroRegistro(rostro);
@@ -1296,15 +1347,18 @@ export class AsistenciaService extends BaseService {
       rostroDe,
       tipo,
       sitioId,
+      distancia = null,
     }: {
       motivo: MotivoIncidencia;
       rostroDe: { id: number; nombre: string } | null;
       tipo: TipoMarcacion | null;
       sitioId: number | null;
+      /** Qué tan cerca quedó la cara de la de `rostroDe` (A-164). */
+      distancia?: number | null;
     },
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
-  ) {
+  ): Promise<number> {
     const guardia = (await this.repo.findUsuarioRostro(usuarioId))?.nombre ?? 'Un guardia';
     const fotoClave = await this.storage.guardar(foto.buffer, foto.mime, 'intentos');
     const id = await this.repo.crearIncidencia({
@@ -1313,6 +1367,7 @@ export class AsistenciaService extends BaseService {
       tipoMarca: tipo,
       fotoClave,
       rostroDeId: rostroDe?.id ?? null,
+      distancia,
       sitioId,
     });
     await this.audit.registrar({
@@ -1320,7 +1375,7 @@ export class AsistenciaService extends BaseService {
       accion: 'asistencia.incidencia_rostro',
       entidad: 'usuarios',
       entidadId: usuarioId,
-      datos: { incidenciaId: id, motivo, tipo, fotoClave, rostroDe },
+      datos: { incidenciaId: id, motivo, tipo, fotoClave, rostroDe, distancia: distancia === null ? null : Math.round(distancia * 100) / 100 },
       ...ctx,
     });
     const sitioNombre = sitioId ? await this.repo.nombreSitio(sitioId) : null;
@@ -1329,7 +1384,7 @@ export class AsistenciaService extends BaseService {
       rostro_de_otro: `${rostroDe?.nombre ?? 'Otro guardia'} intentó marcar con su cuenta`,
       no_titular: 'Otra persona apareció frente a la cámara',
       reto_fallido: 'No completó el gesto al marcar',
-      registro_duplicado: `Intentó registrar un rostro que ya es de ${rostroDe?.nombre ?? 'otro guardia'}`,
+      registro_duplicado: `Rostro no guardado: la cámara vio una cara que ya está registrada en la cuenta de ${rostroDe?.nombre ?? 'otra persona'}`,
     };
     await this.bitacora({
       usuarioIds: [usuarioId],
@@ -1343,7 +1398,7 @@ export class AsistenciaService extends BaseService {
       rostro_de_otro: `el rostro corresponde a ${rostroDe?.nombre}`,
       no_titular: 'el rostro no corresponde al titular',
       reto_fallido: 'no completó el gesto pedido',
-      registro_duplicado: `intentó registrar un rostro que ya está registrado para ${rostroDe?.nombre}`,
+      registro_duplicado: `al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de ${rostroDe?.nombre}. No se guardó`,
     };
     const tituloIncidencia: Record<MotivoIncidencia, string> = {
       pantalla: 'Pantalla o foto al checar',
@@ -1366,6 +1421,15 @@ export class AsistenciaService extends BaseService {
         entidad: { tipo: 'incidencia', id },
       },
     );
+    // La persona cuya cara apareció en otra cuenta también se entera, sin acusar: la cámara no sabe quién estaba (A-164).
+    if (motivo === 'registro_duplicado' && rostroDe) {
+      await this.avisarGuardia(rostroDe.id, {
+        tipo: 'cuenta_intento',
+        titulo: 'Tu rostro apareció en otra cuenta',
+        mensaje: `Al registrar la cuenta de ${guardia}, la cámara reconoció tu cara. No se guardó nada. Si fuiste tú ayudando, esa persona debe registrarse con su propia cara. Si no fuiste tú, avisa a tu administrador.`,
+        ruta: '/inicio',
+      });
+    }
     // El titular de la cuenta también se entera cuando otra cara o una pantalla intentó marcar (DA-34).
     if (motivo === 'pantalla' || motivo === 'rostro_de_otro' || motivo === 'no_titular') {
       await this.avisarGuardia(usuarioId, {
@@ -1381,6 +1445,7 @@ export class AsistenciaService extends BaseService {
         ruta: '/marcar',
       });
     }
+    return id;
   }
 
   private async avisarGuardia(usuarioId: number, aviso: AvisoAsistencia) {
@@ -1419,21 +1484,32 @@ export class AsistenciaService extends BaseService {
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
     avisar: boolean,
-  ) {
+    /** Registro en persona: quien registra confirma que son personas distintas y se sigue adelante (A-164). */
+    forzar = false,
+  ): Promise<{ coincidioCon: { id: number; nombre: string } } | null> {
     for (const otro of await this.repo.rostrosDeOtros(usuario.id)) {
       const cercania = Math.min(...descriptores.map((d) => menorDistancia(d, otro.descriptores)));
       if (cercania > UMBRAL_ROSTRO) continue;
-      if (avisar) {
-        await this.registrarIncidencia(
-          usuario.id,
-          { motivo: 'registro_duplicado', rostroDe: otro.usuario, tipo: null, sitioId: null },
-          foto,
-          ctx,
-        );
-      }
-      const mensaje = `Este rostro ya está registrado para ${otro.usuario.nombre}`;
-      throw HttpError.conflict(mensaje, [{ path: 'descriptores', message: mensaje }]);
+      if (forzar) return { coincidioCon: otro.usuario };
+      const incidenciaId = avisar
+        ? await this.registrarIncidencia(
+            usuario.id,
+            { motivo: 'registro_duplicado', rostroDe: otro.usuario, tipo: null, sitioId: null, distancia: cercania },
+            foto,
+            ctx,
+          )
+        : null;
+      const mensaje = `Este rostro ya está registrado en la cuenta de ${otro.usuario.nombre}`;
+      // Quien registra a otra persona ve la foto con la que coincidió; la persona que se registra sola, solo el nombre (A-164).
+      const fotoOtro = avisar ? null : (await this.repo.rostroActual(otro.usuario.id))?.fotoClave;
+      throw new HttpError(409, 'ROSTRO_DUPLICADO', mensaje, {
+        rostroDe: { id: otro.usuario.id, nombre: otro.usuario.nombre, ...(fotoOtro && { foto: firmarArchivo(fotoOtro) }) },
+        incidenciaId,
+        parecido: { nivel: nivelParecido(cercania), distancia: Math.round(cercania * 100) / 100 },
+        errors: [{ path: 'descriptores', message: mensaje }],
+      });
     }
+    return null;
   }
 
   /** Guarda las fotos y ejecuta `guardar`; si falla, borra las fotos ya subidas. */

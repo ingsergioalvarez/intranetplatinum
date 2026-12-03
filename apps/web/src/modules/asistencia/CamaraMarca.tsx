@@ -8,13 +8,15 @@ import { asistenciaService } from './asistencia.service';
 import { formatHora } from './formato';
 import { CapturaRegistro } from './rostro/CapturaRegistro';
 import { EscanerRostro, type Captura, type Titular } from './rostro/EscanerRostro';
+import { RostroAjenoFondo, RostroAjenoPanel } from './RostroAjeno';
+import { rostroAjenoDe, type RostroAjeno } from './datosRostroAjeno';
 import { PantallaCamara } from './rostro/PantallaCamara';
 import { formularioRostro } from './rostro/registro';
 import { SinUbicacionError, nuevoIdMarca, obtenerUbicacion, type Ubicacion } from './ubicacion';
 
 type Paso =
   | { tipo: 'registro' }
-  | { tipo: 'bloqueado'; titulo: string; mensaje: string }
+  | { tipo: 'bloqueado'; titulo: string; mensaje: string; ajeno?: RostroAjeno }
   | { tipo: 'camara' }
   | { tipo: 'confirmar'; captura: Captura }
   | { tipo: 'verificando'; captura: Captura }
@@ -115,12 +117,9 @@ export function CamaraMarca({
           // Sin ubicación: se muestra el error de abajo.
         }
       }
-      if (err instanceof ApiError && err.code === 'ROSTRO_DE_OTRO') {
-        setPaso({
-          tipo: 'bloqueado',
-          titulo: 'No eres el titular de esta cuenta',
-          mensaje: err.message + '. Se avisó a tu supervisor.',
-        });
+      const ajeno = rostroAjenoDe(err, 'marca');
+      if (ajeno) {
+        setPaso({ tipo: 'bloqueado', titulo: 'No eres el titular de esta cuenta', mensaje: err instanceof Error ? err.message : '', ajeno });
         return;
       }
       if (err instanceof ApiError && err.code === 'ROSTRO_NO_COINCIDE') {
@@ -145,6 +144,11 @@ export function CamaraMarca({
       const primera = { ...capturas[0], url: URL.createObjectURL(capturas[0].foto) };
       void registrar(primera);
     } catch (err) {
+      const ajeno = rostroAjenoDe(err, 'registro');
+      if (ajeno) {
+        setPaso({ tipo: 'bloqueado', titulo: 'Esta cara ya está registrada', mensaje: err instanceof Error ? err.message : '', ajeno });
+        return;
+      }
       setPaso({
         tipo: 'bloqueado',
         titulo: 'No se pudo registrar tu rostro',
@@ -183,16 +187,24 @@ export function CamaraMarca({
         titulo={titulo}
         onCerrar={onCerrar}
         fondo={
-          <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
-            <ShieldAlert className="size-16 text-red-400" />
-            <p className="text-xl font-semibold">{paso.titulo}</p>
-            <p className="max-w-xs text-white/80">{paso.mensaje}</p>
-          </div>
+          paso.ajeno ? (
+            <RostroAjenoFondo a={paso.ajeno} />
+          ) : (
+            <div className="flex size-full flex-col items-center justify-center gap-3 p-6 text-center text-white">
+              <ShieldAlert className="size-16 text-red-400" />
+              <p className="text-xl font-semibold">{paso.titulo}</p>
+              <p className="max-w-xs text-white/80">{paso.mensaje}</p>
+            </div>
+          )
         }
         panel={
-          <Button size="lg" fullWidth onClick={onCerrar}>
-            Cerrar
-          </Button>
+          paso.ajeno ? (
+            <RostroAjenoPanel a={paso.ajeno} onCerrar={onCerrar} />
+          ) : (
+            <Button size="lg" fullWidth onClick={onCerrar}>
+              Cerrar
+            </Button>
+          )
         }
       />
     );
