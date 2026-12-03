@@ -128,7 +128,7 @@ export function createRutasModule({
   audit = new PrismaAuditLogger(),
   storage = new LocalStorageService(),
   avisar = avisarConPrisma,
-  admins = adminsDe,
+  admins = () => adminsDe({ permiso: PERMISOS.RUTAS_GESTIONAR }),
   ahora,
   ventanaAvisoMs,
 }: RutasModuleDeps = {}): AppModule {

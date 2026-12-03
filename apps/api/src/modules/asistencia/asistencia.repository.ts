@@ -9,7 +9,7 @@ import type {
   TipoAviso,
   TipoMarcacion,
 } from '@platinum/shared';
-import { tituloDeAviso, trabajaEl } from '@platinum/shared';
+import { tituloDeAviso, trabajaEl, PERMISOS } from '@platinum/shared';
 import type { EntidadAviso } from '../avisos/atencion';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
@@ -644,7 +644,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
 
   /** Quién revisa un rostro: todos los administradores (A-150). El rostro no importa: ya no hay carteras. */
   async revisoresDeRostro(_usuarioId: number) {
-    const admins = await adminsDe();
+    const admins = await adminsDe({ permiso: [PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.USUARIOS_PERFIL] });
     return admins.length > 0 ? admins : this.superAdmins();
   }
 
@@ -665,7 +665,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
     const ids = [...new Set(supervisores.map((s) => s.supervisorId!))];
     if (ids.length) return ids;
     // Sin supervisor: los admin dueños del guardia y del cliente del sitio (A-65).
-    return adminsDe({ guardiaId: guardiaId || null, sitioId });
+    return adminsDe({ guardiaId: guardiaId || null, sitioId, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
   }
 
   async avisar(usuarioIds: number[], { tipo, titulo, mensaje, ruta, fotoClave = null, entidad }: AvisoAsistencia) {
@@ -727,7 +727,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
   }
 
   async crearIncidencia(data: NuevaIncidencia) {

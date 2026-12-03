@@ -1,4 +1,4 @@
-import { tituloDeAviso, type Aviso, type ReglasAviso, type TipoAviso } from '@platinum/shared';
+import { tituloDeAviso, type Aviso, type ReglasAviso, type TipoAviso, PERMISOS } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 import { firmarArchivo } from '../../core';
 import { notificarPush } from '../push/enviar';
@@ -98,7 +98,7 @@ export class PrismaAvisosRepository extends AvisosRepository {
       select: { supervisor: { select: { id: true, activo: true, deletedAt: true } } },
     });
     const supervisor = s?.supervisor && s.supervisor.activo && !s.supervisor.deletedAt ? [s.supervisor.id] : [];
-    return [...new Set([...supervisor, ...(await adminsDe({ sitioId }))])];
+    return [...new Set([...supervisor, ...(await adminsDe({ sitioId, permiso: PERMISOS.REPORTES_VER_TODOS }))])];
   }
 
   async guardiasDelSitio(sitioId: number, hoy: string): Promise<number[]> {
@@ -171,7 +171,7 @@ export class PrismaAvisosRepository extends AvisosRepository {
   }
 
   async administradoresDelSitio(sitioId: number): Promise<number[]> {
-    const duenos = await adminsDe({ sitioId });
+    const duenos = await adminsDe({ sitioId, permiso: PERMISOS.REPORTES_VER_TODOS });
     if (duenos.length > 0) return duenos;
     // Sin dueño asignado, que no se pierda: les llega a los super admin.
     const supers = await getPrisma().usuario.findMany({

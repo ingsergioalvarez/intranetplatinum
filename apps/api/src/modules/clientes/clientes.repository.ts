@@ -1,3 +1,5 @@
+import { PERMISOS } from '@platinum/shared';
+import { oficinaConPermiso } from '../avisos/duenos';
 import type {
   AccesoCliente,
   UsuarioClienteDisponible,
@@ -355,7 +357,7 @@ export class PrismaClientesRepository extends ClientesRepository {
   }
 
   async administradores() {
-    return (await getPrisma().usuario.findMany({ where: { activo: true, deletedAt: null, rol: { clave: 'admin' } }, select: { id: true } })).map((u) => u.id);
+    return oficinaConPermiso(PERMISOS.CLIENTES_ACCESOS);
   }
 
   async nombreDe(usuarioId: number) {

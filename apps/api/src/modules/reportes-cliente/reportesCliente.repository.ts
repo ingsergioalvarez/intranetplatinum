@@ -1,3 +1,4 @@
+import { PERMISOS } from '@platinum/shared';
 import type {
   EstatusReporteCliente,
   OpcionesReporteCliente,
@@ -218,7 +219,7 @@ export class PrismaReportesClienteRepository extends ReportesClienteRepository {
   }
 
   adminsDe(contexto: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.QUEJAS_GESTIONAR });
   }
 
   async superAdmins() {

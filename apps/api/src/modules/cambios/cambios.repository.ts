@@ -1,3 +1,4 @@
+import { PERMISOS } from '@platinum/shared';
 import type { EstadoCambioTurno, Rol, TipoCambioTurno } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
@@ -146,7 +147,7 @@ export class PrismaCambiosRepository extends CambiosRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
   }
 
   async hayCambio(usuarioId: number, fecha: string) {

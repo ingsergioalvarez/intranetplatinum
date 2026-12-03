@@ -1,3 +1,4 @@
+import { PERMISOS } from '@platinum/shared';
 import type { EstadoSolicitud, SolicitudCobertura } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
@@ -148,7 +149,7 @@ export class PrismaSolicitudesRepository extends SolicitudesRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.COBERTURAS_GESTIONAR });
   }
 
   async nombreDe(usuarioId: number) {

@@ -1,4 +1,4 @@
-import { sumarDiasFecha, type EstadoAusencia, type TipoAusencia } from '@platinum/shared';
+import { sumarDiasFecha, type EstadoAusencia, type TipoAusencia, PERMISOS } from '@platinum/shared';
 import { dateAFecha, fechaADate, hoyISO, inicioDelDia } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
@@ -198,7 +198,7 @@ export class PrismaAusenciasRepository extends AusenciasRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.AUSENCIAS_RESOLVER });
   }
 
   async supervisoresDe(usuarioId: number, hoy: string) {

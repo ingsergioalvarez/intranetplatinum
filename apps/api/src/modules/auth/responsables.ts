@@ -1,3 +1,4 @@
+import { PERMISOS } from '@platinum/shared';
 import { hoyISO } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe } from '../avisos/duenos';
@@ -18,7 +19,7 @@ export const responsablesDeGuardiaConPrisma: ResponsablesDeGuardia = async (guar
       select: { sitio: { select: { id: true, supervisorId: true } } },
     });
     if (a?.sitio.supervisorId) ids.add(a.sitio.supervisorId);
-    for (const admin of await adminsDe({ guardiaId, sitioId: a?.sitio.id ?? null })) ids.add(admin);
+    for (const admin of await adminsDe({ guardiaId, sitioId: a?.sitio.id ?? null, permiso: PERMISOS.USUARIOS_EDITAR })) ids.add(admin);
     // Sin supervisor ni dueño, que no se pierda: les llega a los super admin.
     if (ids.size === 0) {
       const supers = await db.usuario.findMany({ where: { esSuperAdmin: true, activo: true, deletedAt: null }, select: { id: true } });

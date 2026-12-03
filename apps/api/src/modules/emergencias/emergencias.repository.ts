@@ -5,8 +5,7 @@ import {
   type Emergencia,
   type EstadoEmergencia,
   type ResultadoEmergencia,
-  type TipoEmergencia,
-} from '@platinum/shared';
+  type TipoEmergencia, PERMISOS } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
 import { asignadaA } from '../clientes/clientes.repository';
@@ -232,7 +231,7 @@ export class PrismaEmergenciasRepository extends EmergenciasRepository {
   }
 
   adminsDe(contexto: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.EMERGENCIAS_ATENDER });
   }
 
   async propietarioDe(usuarioId: number) {

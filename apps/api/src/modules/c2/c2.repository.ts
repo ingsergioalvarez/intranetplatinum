@@ -1,4 +1,4 @@
-import { ROLES, TIPOS_EVENTO_C2, telefonoDeContacto, type TipoEventoC2 } from '@platinum/shared';
+import { ROLES, TIPOS_EVENTO_C2, telefonoDeContacto, type TipoEventoC2, PERMISOS } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe } from '../avisos/duenos';
 import { registrarEventoC2ConPrisma, type NuevoEventoC2 } from './bitacora';
@@ -174,7 +174,7 @@ export class PrismaC2Repository extends C2Repository {
     const ids = new Set<number>();
     const s = await db.sitio.findUnique({ where: { id: sitioId }, select: { supervisorId: true } });
     if (s?.supervisorId) ids.add(s.supervisorId);
-    for (const a of await adminsDe({ sitioId })) ids.add(a);
+    for (const a of await adminsDe({ sitioId, permiso: PERMISOS.ASISTENCIA_GESTIONAR })) ids.add(a);
     // Sin supervisor ni dueño, que no se pierda: le llega al super admin.
     if (ids.size === 0) {
       const supers = await db.usuario.findMany({ where: { esSuperAdmin: true, activo: true, deletedAt: null }, select: { id: true } });

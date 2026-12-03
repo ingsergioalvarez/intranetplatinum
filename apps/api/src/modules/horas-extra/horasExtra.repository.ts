@@ -1,3 +1,4 @@
+import { PERMISOS } from '@platinum/shared';
 import type { EstadoHoraExtra, OrigenHoraExtra, Rol } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
@@ -218,7 +219,7 @@ export class PrismaHorasExtraRepository extends HorasExtraRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
   }
 
   async crear(d: NuevaHoraExtra) {

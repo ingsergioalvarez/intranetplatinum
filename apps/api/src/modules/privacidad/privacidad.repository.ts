@@ -1,4 +1,4 @@
-import { ROLES } from '@platinum/shared';
+import { ROLES, PERMISOS } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
 
@@ -86,7 +86,7 @@ export class PrismaPrivacidadRepository extends PrivacidadRepository {
   }
 
   adminsDe(contexto: ContextoDueno) {
-    return adminsDe(contexto);
+    return adminsDe({ ...contexto, permiso: PERMISOS.PRIVACIDAD_VER });
   }
 
   async nombreDe(usuarioId: number) {
