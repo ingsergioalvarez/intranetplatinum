@@ -127,6 +127,11 @@ export const TIPOS_CON_FOTO: TipoMarcacion[] = ['entrada', 'salida', 'salida_ext
 export const DESCRIPTOR_LONGITUD = 128;
 /** Distancia máxima para considerar que es la misma persona (face-api usa 0.6; aquí más estricto). */
 export const UMBRAL_ROSTRO = 0.5;
+/**
+ * Quien todavía no tiene rostro propio solo se bloquea al checar si su cara queda a menos de esto de la de otra persona (parecido
+ * «muy alto», A-170). Entre esto y UMBRAL_ROSTRO puede ser solo un parecido: se le deja marcar y la marca va sin rostro registrado.
+ */
+export const UMBRAL_BLOQUEO_SIN_ROSTRO = 0.35;
 /** Más lejos que esto ya no es el titular (entre ambos umbrales: dudoso, se sigue buscando). DA-28. */
 export const UMBRAL_NO_TITULAR = 0.6;
 /**

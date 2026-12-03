@@ -1133,6 +1133,21 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     });
   });
 
+  it('sin rostro propio, un parecido dudoso no bloquea: la marca sale con la alerta de sin rostro registrado (A-170)', async () => {
+    // A 0.42 de la cara de Juan: parecido «alto» pero no casi igual.
+    const res = await marcar(11, marca('entrada'), { descriptor: vector(0.147) });
+    expect(res.status).toBe(201);
+    expect(res.body.data.alertas).toContain('sin_rostro_registrado');
+    expect(res.body.data.alertas).not.toContain('rostro_no_coincide');
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
+  });
+
+  it('sin rostro propio, una cara casi igual a la de otro sigue bloqueándose (A-170)', async () => {
+    const res = await marcar(11, marca('entrada'), { descriptor: vector(0.115) });
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('ROSTRO_DE_OTRO');
+  });
+
   it('también se bloquea aunque el titular tenga rostro, si la cara se parece más al otro', async () => {
     await autoregistrar(11, [vector(0.5), vector(0.51), vector(0.49)]);
     expect((await marcar(10, marca('entrada'), { descriptor: vector(0.5) })).body.error.code).toBe(

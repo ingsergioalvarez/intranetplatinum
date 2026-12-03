@@ -18,6 +18,7 @@ import {
   TIPO_MARCACION_LABEL,
   TIPOS_CON_FOTO,
   MARGEN_OTRO_LENTES,
+  UMBRAL_BLOQUEO_SIN_ROSTRO,
   UMBRAL_NO_TITULAR,
   UMBRAL_NO_TITULAR_LENTES,
   MUESTRAS_ROSTRO_MIN,
@@ -1179,6 +1180,9 @@ export class AsistenciaService extends BaseService {
     const margen = conLentes ? MARGEN_OTRO_LENTES : 0;
     const esOtro =
       otro !== null && otro.distancia <= umbral && (distancia === null || otro.distancia < distancia + margen);
+    // Quien aún no tiene rostro propio no se bloquea por un simple parecido (A-170): solo si la cara es casi igual a la de otra
+    // persona. Con rostro propio todo funciona exactamente igual que antes.
+    if (esOtro && !propio && otro!.distancia > UMBRAL_BLOQUEO_SIN_ROSTRO) return { propio, distancia, otro: null };
     return { propio, distancia, otro: esOtro ? otro : null };
   }
 
