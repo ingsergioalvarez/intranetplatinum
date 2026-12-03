@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
-import { ESTADO_ROSTRO_LABEL, type EstadoRostro, type RostroRegistro } from '@platinum/shared';
+import { ESTADO_ROSTRO_LABEL, NIVEL_PARECIDO_LABEL, type EstadoRostro, type RostroRegistro } from '@platinum/shared';
 import {
   Badge,
   Button,
@@ -72,6 +72,28 @@ export function RevisionRostro({
           {formatFechaHora(rostro.registradoEn)}
         </span>
       </div>
+      {rostro.parecido && (
+        <div role="note" className="flex gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          {rostro.parecido.foto && (
+            <img
+              src={rostro.parecido.foto}
+              alt={`Rostro registrado de ${rostro.parecido.con.nombre}`}
+              className="h-24 w-[4.5rem] shrink-0 -scale-x-100 rounded-lg object-cover ring-1 ring-amber-200"
+            />
+          )}
+          <div className="min-w-0 space-y-1">
+            <p>
+              <strong>Se parece algo a {rostro.parecido.con.nombre}</strong>: {rostro.parecido.coinciden} de {rostro.parecido.de} fotos se le parecieron
+              (parecido {NIVEL_PARECIDO_LABEL[rostro.parecido.nivel]}).
+            </p>
+            <p className="text-xs">
+              {rostro.estado === 'pendiente'
+                ? 'Compara su foto con las de abajo. Si son personas distintas, apruébalo; si es la misma persona, recházalo.'
+                : 'Así lo vio la cámara al registrarlo.'}
+            </p>
+          </div>
+        </div>
+      )}
       <ul className="grid grid-cols-5 gap-1.5" aria-label="Fotos del registro">
         {rostro.fotos.map((url, i) => (
           <li key={url}>

@@ -160,6 +160,7 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
       revisadoEn: revisadoEn ?? null,
       motivoRechazo: null,
       reemplazadoEn: null,
+      parecido: data.parecido ?? null,
     };
     this.rostros.push(rostro);
     return rostro;
@@ -484,6 +485,7 @@ beforeEach(() => {
     revisadoEn: ahora,
     motivoRechazo: null,
     reemplazadoEn: null,
+    parecido: null,
   });
   app = createApp([
     createAsistenciaModule({
@@ -1223,6 +1225,52 @@ describe('asistencia: rostro que ya está en otra cuenta (A-164)', () => {
     // Solo quien abre perfiles: un supervisor (con asistencia.rostros) no.
     expect((await perfil(11, token(1, 'supervisor'))).status).toBe(403);
     expect((await perfil(11, token(1, 'rh'))).status).toBe(200);
+  });
+});
+
+describe('asistencia: parecido parcial con otra persona no bloquea; solo la mayoría de las fotos (A-169)', () => {
+  /** Una foto de la cara de Juan movida `dx` en una sola dimensión: queda a esa distancia de la de Juan. */
+  const conDesvio = (dx: number) => {
+    const v = vector(0.1);
+    v[0] += dx;
+    return v;
+  };
+
+  it('si solo una foto se parece a Juan, el registro sigue como pendiente con la alerta para RH, sin bloquear ni incidencia', async () => {
+    const res = await autoregistrar(11, [conDesvio(0), conDesvio(0.55), conDesvio(0.58)]);
+    expect(res.status).toBe(201);
+    expect(res.body.data.estado).toBe('pendiente');
+    expect(res.body.data.parecido).toMatchObject({ con: { id: 10, nombre: 'Juan Pérez' }, coinciden: 1, de: 3 });
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
+    const aviso = repo.avisos.find((a) => a.tipo === 'rostro_pendiente');
+    expect(aviso!.mensaje).toBe('Rosa Gil registró su rostro: pendiente de revisión. Se parece algo al de Juan Pérez (1 de 3 fotos): compara las fotos antes de aprobar');
+    // RH lo ve con la foto de Juan para compararlas.
+    const admin = await request(app).get('/api/asistencia/rostros/11').set('Authorization', token(1, 'admin'));
+    expect(admin.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 1, de: 3 });
+    expect(admin.body.data.parecido.foto).toBeTruthy();
+    const pendientes = await request(app).get('/api/asistencia/rostros/pendientes').set('Authorization', token(1, 'admin'));
+    expect(pendientes.body.data[0].rostro.parecido.con.nombre).toBe('Juan Pérez');
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.autoregistro_rostro')?.datos).toMatchObject({ seParecioA: 'Juan Pérez', coinciden: 1, de: 3 });
+  });
+
+  it('con 5 fotos se bloquea desde 4 que coincidan; con 3, sigue como pendiente', async () => {
+    const cuatro = await autoregistrar(13, [conDesvio(0), conDesvio(0.2), conDesvio(0.3), conDesvio(0.4), conDesvio(0.58)]);
+    expect(cuatro.status).toBe(409);
+    expect(cuatro.body.error.code).toBe('ROSTRO_DUPLICADO');
+    expect(cuatro.body.error.details).toMatchObject({ rostroDe: { id: 10 }, parecido: { coinciden: 4, de: 5 } });
+    expect(repo.incidenciasGuardadas).toHaveLength(1);
+    const tres = await autoregistrar(11, [conDesvio(0), conDesvio(0.2), conDesvio(0.3), conDesvio(0.55), conDesvio(0.58)]);
+    expect(tres.status).toBe(201);
+    expect(tres.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 3, de: 5 });
+  });
+
+  it('sin parecido con nadie no trae alerta, y en persona un parecido parcial queda aprobado con la nota', async () => {
+    const limpio = await autoregistrar(13, [vector(0.6), vector(0.605), vector(0.595)]);
+    expect(limpio.body.data.parecido).toBeNull();
+    const enPersona = await registrar(11, [conDesvio(0), conDesvio(0.55), conDesvio(0.58)]);
+    expect(enPersona.status).toBe(201);
+    expect(enPersona.body.data).toMatchObject({ estado: 'aprobado', parecido: { coinciden: 1, de: 3 } });
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.registrar_rostro')?.datos).toMatchObject({ parecidoCon: { id: 10 }, coinciden: 1 });
   });
 });
 

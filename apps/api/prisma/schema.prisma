@@ -1008,6 +1008,8 @@ model RostroGuardia {
   revisadoPorId   Int?         @map("revisado_por_id")
   revisadoEn      DateTime?    @map("revisado_en")
   motivoRechazo   String?      @map("motivo_rechazo") @db.VarChar(255)
+  /// Si al registrarlo la cámara lo vio algo parecido al de otra persona (A-169): { conId, conNombre, coinciden, de, distancia }.
+  parecido        Json?
   createdAt       DateTime     @default(now()) @map("created_at")
   reemplazadoEn   DateTime?    @map("reemplazado_en")
   usuario         Usuario      @relation("RostroDe", fields: [usuarioId], references: [id])

@@ -20,6 +20,7 @@ import {
   MARGEN_OTRO_LENTES,
   UMBRAL_NO_TITULAR,
   UMBRAL_NO_TITULAR_LENTES,
+  MUESTRAS_ROSTRO_MIN,
   UMBRAL_ROSTRO,
   UMBRAL_ROSTRO_LENTES,
   distanciaMetros,
@@ -91,6 +92,7 @@ import type {
   MarcacionGuardiaRow,
   MarcacionRow,
   RostroRow,
+  ParecidoRostro,
 } from './asistencia.repository';
 
 /** Archivo recibido por multer (en memoria). */
@@ -153,7 +155,7 @@ export const puedeRevisarRostro = (actor: AuthUser | undefined, _propietarioId: 
 const menorDistancia = (descriptor: number[], registrados: number[][]) =>
   Math.min(...registrados.map((r) => distanciaRostro(descriptor, r)));
 
-const toRostroRegistro = (r: RostroRow): RostroRegistro => ({
+const toRostroRegistro = (r: RostroRow, fotoParecido: string | null = null): RostroRegistro => ({
   id: r.id,
   estado: r.estado,
   autoregistro: r.autoregistro,
@@ -165,7 +167,48 @@ const toRostroRegistro = (r: RostroRow): RostroRegistro => ({
   revisadoPor: r.revisadoPor,
   revisadoEn: r.revisadoEn?.toISOString() ?? null,
   motivoRechazo: r.motivoRechazo,
+  parecido: r.parecido && {
+    con: { id: r.parecido.conId, nombre: r.parecido.conNombre },
+    foto: fotoParecido && firmarArchivo(fotoParecido),
+    coinciden: r.parecido.coinciden,
+    de: r.parecido.de,
+    nivel: nivelParecido(r.parecido.distancia),
+    distancia: Math.round(r.parecido.distancia * 100) / 100,
+  },
 });
+
+/**
+ * Parte de las fotos de un registro que deben coincidir con una persona ya registrada para bloquearlo por repetido (A-169).
+ * Una misma persona se parece en casi todas sus fotos; alguien con la cara parecida solo en una o dos por casualidad.
+ */
+const MAYORIA_PARA_BLOQUEAR = 0.8;
+
+/** Cuántas fotos nuevas se parecen a cada persona registrada, y qué tan cerca quedan en promedio. */
+interface ParecidoCalculado {
+  usuario: { id: number; nombre: string };
+  coinciden: number;
+  de: number;
+  /** Promedio de la mejor coincidencia de cada foto (más estable que quedarse con la mejor de todas). */
+  distancia: number;
+}
+
+/** La persona registrada a la que más se parecen las fotos nuevas, si alguna foto se le parece. */
+function evaluarParecido(nuevos: number[][], registrados: { usuario: { id: number; nombre: string }; descriptores: number[][] }[]): ParecidoCalculado | null {
+  let mejor: ParecidoCalculado | null = null;
+  for (const otro of registrados) {
+    const cercanias = nuevos.map((d) => menorDistancia(d, otro.descriptores));
+    const coinciden = cercanias.filter((c) => c <= UMBRAL_ROSTRO).length;
+    if (coinciden === 0) continue;
+    const distancia = cercanias.reduce((a, c) => a + c, 0) / cercanias.length;
+    if (!mejor || coinciden > mejor.coinciden || (coinciden === mejor.coinciden && distancia < mejor.distancia)) {
+      mejor = { usuario: otro.usuario, coinciden, de: nuevos.length, distancia };
+    }
+  }
+  return mejor;
+}
+
+/** ¿Coinciden tantas fotos que es casi seguro la misma persona? */
+const bloquea = (p: { coinciden: number; de: number }) => p.coinciden >= Math.max(MUESTRAS_ROSTRO_MIN, Math.ceil(p.de * MAYORIA_PARA_BLOQUEAR));
 
 /** Un rostro sirve para comparar si está pendiente o aprobado (no si se rechazó). */
 const vigente = (r: RostroRow | null) => (r && r.estado !== 'rechazado' ? r : null);
@@ -1139,13 +1182,18 @@ export class AsistenciaService extends BaseService {
   async rostro(usuarioId: number, alcance: Alcance | null = null): Promise<RostroRegistro | null> {
     exigirGuardia(alcance, usuarioId);
     const r = await this.repo.rostroActual(usuarioId);
-    return r && toRostroRegistro(r);
+    return r && toRostroRegistro(r, await this.fotoDelParecido(r));
+  }
+
+  /** La foto de referencia de la persona a la que se parecía un rostro, para verlas juntas (A-169). */
+  private async fotoDelParecido(r: RostroRow): Promise<string | null> {
+    return r.parecido ? ((await this.repo.rostroActual(r.parecido.conId))?.fotoClave ?? null) : null;
   }
 
   /** Rostros que esperan revisión: solo los de la cartera del administrador (la jefa ve todos). Los supervisores no revisan (A-119d). */
   async rostrosPendientes(actor?: AuthUser): Promise<RostroPendiente[]> {
     const rows = (await this.repo.rostrosPendientes()).filter((r) => puedeRevisarRostro(actor, r.propietarioId));
-    return rows.map(({ guardia, rostro }) => ({ guardia, rostro: toRostroRegistro(rostro) }));
+    return Promise.all(rows.map(async ({ guardia, rostro }) => ({ guardia, rostro: toRostroRegistro(rostro, await this.fotoDelParecido(rostro)) })));
   }
 
   /**
@@ -1169,7 +1217,8 @@ export class AsistenciaService extends BaseService {
     }
     const fotos = this.validarFotos(archivos, descriptores.length);
     validarMismaPersona(descriptores);
-    await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, true);
+    // Si casi todas las fotos coinciden con otra persona se bloquea (lanza el 409); si solo algunas, sigue y RH compara las fotos (A-169).
+    const parecido = await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, true);
 
     // El administrador no tiene a quién pedirle que lo apruebe: su rostro queda aprobado y se avisa a la jefa (A-119d).
     const esAdmin = usuario.rol === ROLES.ADMIN;
@@ -1182,6 +1231,7 @@ export class AsistenciaService extends BaseService {
         fotoClave: claves[0],
         fotos: claves,
         registradoPorId: usuarioId,
+        ...(parecido && { parecido }),
         ...(esAdmin && { revisadoPorId: usuarioId, revisadoEn: new Date() }),
       }),
     );
@@ -1190,13 +1240,15 @@ export class AsistenciaService extends BaseService {
       accion: 'asistencia.autoregistro_rostro',
       entidad: 'usuarios',
       entidadId: usuarioId,
-      datos: { rostroId: rostro.id, muestras: descriptores.length, ...(esAdmin && { aprobadoAutomaticamente: true }), ...(sinLentes && { sinLentes }), ...(conLentes && { conLentes }) },
+      datos: { rostroId: rostro.id, muestras: descriptores.length, ...(esAdmin && { aprobadoAutomaticamente: true }), ...(sinLentes && { sinLentes }), ...(conLentes && { conLentes }), ...(parecido && { seParecioA: parecido.conNombre, coinciden: parecido.coinciden, de: parecido.de }) },
       ...ctx,
     });
     await this.bitacora({
       usuarioIds: [usuarioId],
       tipo: 'rostro_registrado',
-      detalle: esAdmin ? 'Registró su rostro (aprobado automáticamente)' : 'Registró su rostro (pendiente de revisión)',
+      detalle:
+        (esAdmin ? 'Registró su rostro (aprobado automáticamente)' : 'Registró su rostro (pendiente de revisión)') +
+        (parecido ? `; la cámara lo vio algo parecido al de ${parecido.conNombre} (${parecido.coinciden} de ${parecido.de} fotos): RH compara las fotos` : ''),
     });
     try {
       if (esAdmin) {
@@ -1214,7 +1266,7 @@ export class AsistenciaService extends BaseService {
         await this.repo.avisar(await this.repo.revisoresDeRostro(usuarioId), {
           tipo: 'rostro_pendiente',
           titulo: 'Rostro por revisar',
-          mensaje: `${usuario.nombre} registró su rostro: pendiente de revisión`,
+          mensaje: `${usuario.nombre} registró su rostro: pendiente de revisión${parecido ? `. Se parece algo al de ${parecido.conNombre} (${parecido.coinciden} de ${parecido.de} fotos): compara las fotos antes de aprobar` : ''}`,
           ruta: RUTA_REVISION,
           fotoClave: rostro.fotoClave,
           entidad: { tipo: 'rostro', id: rostro.id },
@@ -1295,6 +1347,7 @@ export class AsistenciaService extends BaseService {
         registradoPorId: ctx.actorId,
         revisadoPorId: ctx.actorId,
         revisadoEn: new Date(),
+        ...(parecido && { parecido }),
       }),
     );
     await this.audit.registrarAccion(ctx, 'asistencia.registrar_rostro', 'usuarios', usuarioId, {
@@ -1302,14 +1355,16 @@ export class AsistenciaService extends BaseService {
       rostroId: rostro.id,
       muestras: descriptores.length,
       ...(sinLentes && { sinLentes }),
-      ...(parecido && { aprobadoAunqueSeParece: parecido.coincidioCon }),
+      ...(parecido && { parecidoCon: { id: parecido.conId, nombre: parecido.conNombre }, coinciden: parecido.coinciden, de: parecido.de, ...(bloquea(parecido) && { aprobadoAunqueSeParece: { id: parecido.conId, nombre: parecido.conNombre } }) }),
     });
     await this.bitacora({
       usuarioIds: [usuarioId],
       tipo: 'rostro_registrado',
-      detalle: parecido
-        ? `Le registraron el rostro en persona (aprobado aunque la cámara lo vio parecido al de ${parecido.coincidioCon.nombre}; quien lo registró confirmó que son personas distintas)`
-        : 'Le registraron el rostro en persona (aprobado)',
+      detalle: !parecido
+        ? 'Le registraron el rostro en persona (aprobado)'
+        : bloquea(parecido)
+          ? `Le registraron el rostro en persona (aprobado aunque la cámara lo vio parecido al de ${parecido.conNombre}; quien lo registró confirmó que son personas distintas)`
+          : `Le registraron el rostro en persona (aprobado; la cámara lo vio algo parecido al de ${parecido.conNombre}, ${parecido.coinciden} de ${parecido.de} fotos)`,
       actorId: ctx.actorId,
     });
     return toRostroRegistro(rostro);
@@ -1518,30 +1573,30 @@ export class AsistenciaService extends BaseService {
     avisar: boolean,
     /** Registro en persona: quien registra confirma que son personas distintas y se sigue adelante (A-164). */
     forzar = false,
-  ): Promise<{ coincidioCon: { id: number; nombre: string } } | null> {
-    for (const otro of await this.repo.rostrosDeOtros(usuario.id)) {
-      const cercania = Math.min(...descriptores.map((d) => menorDistancia(d, otro.descriptores)));
-      if (cercania > UMBRAL_ROSTRO) continue;
-      if (forzar) return { coincidioCon: otro.usuario };
-      const incidenciaId = avisar
-        ? await this.registrarIncidencia(
-            usuario.id,
-            { motivo: 'registro_duplicado', rostroDe: otro.usuario, tipo: null, sitioId: null, distancia: cercania },
-            foto,
-            ctx,
-          )
-        : null;
-      const mensaje = `Este rostro ya está registrado en la cuenta de ${otro.usuario.nombre}`;
-      // Quien registra a otra persona ve la foto con la que coincidió; la persona que se registra sola, solo el nombre (A-164).
-      const fotoOtro = avisar ? null : (await this.repo.rostroActual(otro.usuario.id))?.fotoClave;
-      throw new HttpError(409, 'ROSTRO_DUPLICADO', mensaje, {
-        rostroDe: { id: otro.usuario.id, nombre: otro.usuario.nombre, ...(fotoOtro && { foto: firmarArchivo(fotoOtro) }) },
-        incidenciaId,
-        parecido: { nivel: nivelParecido(cercania), distancia: Math.round(cercania * 100) / 100 },
-        errors: [{ path: 'descriptores', message: mensaje }],
-      });
-    }
-    return null;
+  ): Promise<ParecidoRostro | null> {
+    const p = evaluarParecido(descriptores, await this.repo.rostrosDeOtros(usuario.id));
+    if (!p) return null;
+    const parecido: ParecidoRostro = { conId: p.usuario.id, conNombre: p.usuario.nombre, coinciden: p.coinciden, de: p.de, distancia: p.distancia };
+    // Casi todas las fotos coinciden: es casi seguro la misma persona y se bloquea. Si solo coinciden algunas (alguien con la cara
+    // parecida), no se bloquea: el registro sigue y RH compara las fotos antes de aprobarlo (A-169).
+    if (!bloquea(p) || forzar) return parecido;
+    const incidenciaId = avisar
+      ? await this.registrarIncidencia(
+          usuario.id,
+          { motivo: 'registro_duplicado', rostroDe: p.usuario, tipo: null, sitioId: null, distancia: p.distancia },
+          foto,
+          ctx,
+        )
+      : null;
+    const mensaje = `Este rostro ya está registrado en la cuenta de ${p.usuario.nombre}`;
+    // Quien registra a otra persona ve la foto con la que coincidió; la persona que se registra sola, solo el nombre (A-164).
+    const fotoOtro = avisar ? null : (await this.repo.rostroActual(p.usuario.id))?.fotoClave;
+    throw new HttpError(409, 'ROSTRO_DUPLICADO', mensaje, {
+      rostroDe: { id: p.usuario.id, nombre: p.usuario.nombre, ...(fotoOtro && { foto: firmarArchivo(fotoOtro) }) },
+      incidenciaId,
+      parecido: { nivel: nivelParecido(p.distancia), distancia: Math.round(p.distancia * 100) / 100, coinciden: p.coinciden, de: p.de },
+      errors: [{ path: 'descriptores', message: mensaje }],
+    });
   }
 
   /** Guarda las fotos y ejecuta `guardar`; si falla, borra las fotos ya subidas. */

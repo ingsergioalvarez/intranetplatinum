@@ -12,6 +12,7 @@ import type {
 import { tituloDeAviso, trabajaEl } from '@platinum/shared';
 import type { EntidadAviso } from '../avisos/atencion';
 import { getPrisma } from '../../core/data/prisma';
+import type { Prisma } from '../../generated/prisma/client';
 import { adminsDe, type ContextoDueno } from '../avisos/duenos';
 import { dateAFecha, fechaADate, hoyISO } from '../../core';
 import { asignadaA, vigenteEn } from '../clientes/clientes.repository';
@@ -82,6 +83,15 @@ export interface GuardiaAsignado {
 }
 
 /** Rostro de un guardia (el último no reemplazado; vigente si no está rechazado). */
+/** Con quién se parecía algo un rostro recién registrado: cuántas de sus fotos coincidieron (A-169). */
+export interface ParecidoRostro {
+  conId: number;
+  conNombre: string;
+  coinciden: number;
+  de: number;
+  distancia: number;
+}
+
 export interface RostroRow {
   id: number;
   usuarioId: number;
@@ -95,6 +105,7 @@ export interface RostroRow {
   revisadoPor: string | null;
   revisadoEn: Date | null;
   motivoRechazo: string | null;
+  parecido: ParecidoRostro | null;
 }
 
 export interface NuevoRostro {
@@ -107,6 +118,7 @@ export interface NuevoRostro {
   registradoPorId: number;
   revisadoPorId?: number | null;
   revisadoEn?: Date | null;
+  parecido?: ParecidoRostro | null;
 }
 
 export interface AvisoAsistencia {
@@ -587,7 +599,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
         where: { usuarioId: data.usuarioId, reemplazadoEn: null },
         data: { reemplazadoEn: new Date() },
       }),
-      getPrisma().rostroGuardia.create({ data, select: rostroSelect }),
+      getPrisma().rostroGuardia.create({ data: { ...data, parecido: (data.parecido ?? undefined) as Prisma.InputJsonValue | undefined }, select: rostroSelect }),
     ]);
     return toRostro(r);
   }
@@ -873,6 +885,7 @@ const rostroSelect = {
   descriptores: true,
   fotoClave: true,
   fotos: true,
+  parecido: true,
   createdAt: true,
   revisadoEn: true,
   motivoRechazo: true,
@@ -888,6 +901,7 @@ const toRostro = (r: {
   descriptores: unknown;
   fotoClave: string;
   fotos: unknown;
+  parecido: unknown;
   createdAt: Date;
   revisadoEn: Date | null;
   motivoRechazo: string | null;
@@ -896,6 +910,7 @@ const toRostro = (r: {
 }): RostroRow => ({
   ...r,
   descriptores: r.descriptores as number[][],
+  parecido: (r.parecido as ParecidoRostro | null) ?? null,
   // Registros anteriores al autoregistro solo guardaban la foto de referencia.
   fotos: fotosDe(r.fotos).length ? fotosDe(r.fotos) : [r.fotoClave],
   registradoPor: r.registradoPor?.nombre ?? 'Usuario eliminado',

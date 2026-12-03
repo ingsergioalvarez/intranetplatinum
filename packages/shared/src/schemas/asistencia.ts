@@ -330,6 +330,17 @@ export interface RostroRegistro {
   revisadoPor: string | null;
   revisadoEn: string | null;
   motivoRechazo: string | null;
+  /** Si al registrarlo la cámara lo vio algo parecido al de otra persona (A-169): RH compara las fotos antes de aprobar. */
+  parecido: {
+    con: { id: number; nombre: string };
+    /** Foto de referencia de esa persona (URL firmada), para ver las dos juntas; puede faltar. */
+    foto: string | null;
+    /** Cuántas de las fotos del registro coincidieron con esa persona. */
+    coinciden: number;
+    de: number;
+    nivel: NivelParecido;
+    distancia: number;
+  } | null;
 }
 
 /** Rostro pendiente de revisión, con su guardia. */
