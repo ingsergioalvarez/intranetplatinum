@@ -5,6 +5,7 @@
 import bcrypt from 'bcryptjs';
 import {
   PERMISO_DESCRIPCIONES,
+  PERMISOS_BASE_POR_ROL,
   PERMISOS_POR_ROL,
   ROL_DESCRIPCIONES,
   ROLES,
@@ -75,14 +76,16 @@ async function main() {
   const permisoId = new Map(permisos.map((p) => [p.clave, p.id]));
 
   // 2. Roles y matriz rol-permiso. Desde A-88 la matriz se edita desde la pantalla de Roles y permisos, así que el seed
-  // ya no la reescribe: solo les da a los roles los permisos NUEVOS del catálogo, a quienes los traen de partida.
+  // ya no la reescribe: solo les da a los roles los permisos NUEVOS del catálogo, a quienes los traen de partida, y los de su
+  // BASE que les falten (la base no se puede quitar en la pantalla, así que nunca puede faltar: A-168 lo vio en RH, a quien
+  // se le agregaron Ver y Editar usuarios y Revisar rostros a la base después de crearse).
   for (const clave of Object.values(ROLES) as Rol[]) {
     const rol = await prisma.rol.upsert({
       where: { clave },
       update: { nombre: ROL_DESCRIPCIONES[clave] },
       create: { clave, nombre: ROL_DESCRIPCIONES[clave] },
     });
-    const nuevos = PERMISOS_POR_ROL[clave].filter((p) => !yaEstaban.has(p));
+    const nuevos = [...new Set([...PERMISOS_POR_ROL[clave].filter((p) => !yaEstaban.has(p)), ...PERMISOS_BASE_POR_ROL[clave]])];
     if (nuevos.length > 0) {
       await prisma.rolPermiso.createMany({
         data: nuevos.map((p) => ({ rolId: rol.id, permisoId: permisoId.get(p)! })),
