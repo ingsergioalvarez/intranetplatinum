@@ -27,8 +27,7 @@ import {
   BaseService,
   HttpError,
   calcularCambios,
-  carteraDe,
-  enCartera,
+  supervisorDe,
   generateTemporaryPassword,
   hashPassword,
   hoyISO,
@@ -69,9 +68,9 @@ export class ClientesService extends BaseService {
 
   /** Cada admin ve sus clientes (y un supervisor los de su admin); el super admin ve todos y puede filtrar por dueño. */
   list({ page, limit, ...filtro }: ClienteFiltro, actor: AuthUser): Promise<Paginated<ClienteResumen>> {
-    const cartera = carteraDe(actor);
+    const supervisor = supervisorDe(actor);
     return this.repo.findPaged(
-      cartera === undefined ? filtro : { ...filtro, propietarioId: undefined, sinAsignar: undefined, cartera },
+      supervisor === undefined ? filtro : { ...filtro, propietarioId: undefined, sinAsignar: undefined, supervisor },
       { page, limit },
     );
   }
@@ -80,7 +79,8 @@ export class ClientesService extends BaseService {
   async getById(id: number, actor?: AuthUser): Promise<ClienteResumen> {
     const cliente = await this.repo.findById(id);
     if (!cliente) throw HttpError.notFound('Cliente no encontrado');
-    if (actor && !enCartera(actor, cliente.propietario?.id ?? null)) throw HttpError.notFound('Cliente no encontrado');
+    const supervisor = actor ? supervisorDe(actor) : undefined;
+    if (supervisor !== undefined && !(await this.repo.visibleParaSupervisor(id, supervisor))) throw HttpError.notFound('Cliente no encontrado');
     return cliente;
   }
 
@@ -185,8 +185,8 @@ export class ClientesService extends BaseService {
   // ---------- Acceso del cliente (A-29) ----------
 
   /** Usuarios cliente que se pueden ligar (activos y sin cliente asignado). */
-  listarClientesDisponibles(actor: AuthUser): Promise<UsuarioClienteDisponible[]> {
-    return this.repo.listClientesDisponibles(carteraDe(actor));
+  listarClientesDisponibles(_actor: AuthUser): Promise<UsuarioClienteDisponible[]> {
+    return this.repo.listClientesDisponibles();
   }
 
   /**
@@ -398,7 +398,8 @@ export class ClientesService extends BaseService {
   async crearSitio(clienteId: number, data: SitioCrearData, ctx: AccionCtx): Promise<Sitio> {
     await this.clienteEditable(clienteId, ctx.actor);
     const { puestos, ...datos } = data;
-    const sitio = await this.repo.createSitio(clienteId, conDireccion(datos), puestos);
+    // Un supervisor que da de alta un sitio queda como su supervisor: así sigue viendo al cliente (A-163).
+    const sitio = await this.repo.createSitio(clienteId, conDireccion(datos), puestos, ctx.actor ? supervisorDe(ctx.actor) : undefined);
     await this.auditar(ctx, 'clientes.sitio_crear', 'sitios', sitio.id, { clienteId, nombre: sitio.nombre, puestos: puestos.map((p) => p.nombre) });
     return sitio;
   }

@@ -19,8 +19,8 @@ import { asignadaA } from '../clientes/clientes.repository';
 /** Qué reportes puede ver el usuario. */
 export type Visibilidad =
   | { tipo: 'todos' }
-  /** Reportes de los clientes de este admin (A-66). */
-  | { tipo: 'cartera'; propietarioId: number }
+  /** Reportes de los sitios que supervisa + los que él levantó o en los que dio seguimiento (A-163). */
+  | { tipo: 'supervisor'; usuarioId: number }
   /** Reportes de sus sitios con asignación vigente hoy + los que él creó. */
   | { tipo: 'guardia'; usuarioId: number; hoy: string }
   | { tipo: 'cliente'; clienteId: number }
@@ -29,7 +29,7 @@ export type Visibilidad =
   | { tipo: 'ninguno' };
 
 export type RestriccionSitio =
-  | { tipo: 'cartera'; propietarioId: number }
+  | { tipo: 'supervisor'; usuarioId: number }
   | { tipo: 'guardia'; usuarioId: number; hoy: string }
   | { tipo: 'cliente'; clienteId: number }
   | null;
@@ -166,8 +166,8 @@ export function whereVisibilidad(v: Visibilidad): Prisma.ReporteWhereInput {
   switch (v.tipo) {
     case 'todos':
       return {};
-    case 'cartera':
-      return { cliente: { propietarioId: v.propietarioId } };
+    case 'supervisor':
+      return { OR: [{ sitio: { supervisorId: v.usuarioId } }, { creadoPorId: v.usuarioId }, { seguimientos: { some: { usuarioId: v.usuarioId } } }] };
     case 'ninguno':
       return { id: -1 };
     case 'cliente':
@@ -235,7 +235,7 @@ const sitioReportableWhere = (
   ...(filtro?.tipo === 'cliente' && {
     clienteId: filtro.clienteId,
   }),
-  ...(filtro?.tipo === 'cartera' && { cliente: { deletedAt: null, estatus: 'activo' as const, propietarioId: filtro.propietarioId } }),
+  ...(filtro?.tipo === 'supervisor' && { supervisorId: filtro.usuarioId }),
   ...(filtro?.tipo === 'guardia' && {
     OR: [
       { asignaciones: { some: asignadaA(filtro.usuarioId, filtro.hoy) } },

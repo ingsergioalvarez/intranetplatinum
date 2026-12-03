@@ -4,8 +4,6 @@ import {
   BaseService,
   HttpError,
   calcularCambios,
-  carteraDe,
-  enCartera,
   hoyISO,
   propietarioParaCrear,
   type AccionCtx,
@@ -60,16 +58,14 @@ export class GruposService extends BaseService {
     });
   }
 
-  /** Cada admin ve sus grupos (y un supervisor, los de su admin); el super admin, todos (A-65). */
-  listar(filtro: GrupoFiltro, actor: AuthUser) {
-    return this.repo.listar(filtro, this.hoy(), carteraDe(actor));
+  /** Los grupos de guardias son de toda la empresa: administradores y supervisores ven los mismos (A-163). */
+  listar(filtro: GrupoFiltro, _actor: AuthUser) {
+    return this.repo.listar(filtro, this.hoy());
   }
 
-  /** Con `actor`, un grupo de otra cartera se responde como si no existiera. */
-  async getById(id: number, actor?: AuthUser): Promise<Grupo> {
+  async getById(id: number, _actor?: AuthUser): Promise<Grupo> {
     const grupo = await this.repo.findById(id, this.hoy());
     if (!grupo) throw HttpError.notFound('Grupo no encontrado');
-    if (actor && !enCartera(actor, grupo.propietario?.id ?? null)) throw HttpError.notFound('Grupo no encontrado');
     return grupo;
   }
 
@@ -148,10 +144,10 @@ export class GruposService extends BaseService {
     return grupo;
   }
 
-  private async validarIntegrantes(usuarioIds: number[], ctx: AccionCtx) {
+  private async validarIntegrantes(usuarioIds: number[], _ctx: AccionCtx) {
     const unicos = [...new Set(usuarioIds)];
-    // Un admin solo agrega a sus guardias (A-65).
-    const validos = await this.repo.guardiasActivos(unicos, ctx.actor ? carteraDe(ctx.actor) : undefined);
+    // Se agrega a cualquier guardia activo (sin carteras, A-163).
+    const validos = await this.repo.guardiasActivos(unicos);
     if (validos.length !== unicos.length) {
       throw HttpError.badRequest('Datos inválidos', [
         { path: 'usuarioIds', message: 'Solo se pueden agregar guardias activos' },

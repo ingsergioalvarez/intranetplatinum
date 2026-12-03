@@ -22,6 +22,8 @@ import { puestoADb } from '../puestos/puestos.repository';
 export type ClienteFiltroData = Omit<ClienteFiltro, 'page' | 'limit'> & {
   /** Admin cuya cartera se ve (A-65). Sin esto (super admin) se ven todos. */
   cartera?: number;
+  /** Supervisor cuyos sitios limitan lo que ve (A-163): los clientes de sus sitios y los que aún no tienen sitios. */
+  supervisor?: number;
 };
 export type ClienteUpdateData = Partial<Omit<ClienteCreateData, 'contactoPrincipal'>>;
 /** Alta de cliente: el dueño es quien lo crea (A-65). */
@@ -32,6 +34,11 @@ export type NuevoContactoRow = ContactoData & { esResponsable: boolean; priorida
 /** Clientes y lo que cuelga de ellos (contactos y sitios). */
 /** El sitio como se guarda: sus datos y la dirección ya armada con los campos (A-103). */
 export type SitioGuardar = Omit<SitioData, 'lat' | 'lng'> & { lat: number | null; lng: number | null; direccion: string | null };
+
+/** Los clientes de un supervisor: los que tienen un sitio suyo y los nuevos que todavía no tienen sitios (A-163). */
+export const clienteDeSupervisor = (supervisorId: number): Prisma.ClienteWhereInput => ({
+  OR: [{ sitios: { some: { supervisorId, deletedAt: null } } }, { sitios: { none: { deletedAt: null } } }],
+});
 
 export abstract class ClientesRepository extends BaseRepository<
   ClienteResumen,
@@ -64,7 +71,8 @@ export abstract class ClientesRepository extends BaseRepository<
   abstract listSitios(clienteId: number, hoy: string, incluirBaja?: boolean): Promise<Sitio[]>;
   abstract findSitio(id: number, hoy: string): Promise<Sitio | null>;
   /** Crea el sitio junto con sus puestos (A-103, A-105). */
-  abstract createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[]): Promise<Sitio>;
+  /** Con `supervisorId`, el sitio nace supervisado por esa persona (A-163: el supervisor que lo crea). */
+  abstract createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[], supervisorId?: number): Promise<Sitio>;
   abstract updateSitio(id: number, data: Partial<SitioGuardar>): Promise<void>;
   /** Baja del sitio y término (al día `hoy`) de sus asignaciones vigentes. */
   abstract softDeleteSitio(id: number, hoy: string): Promise<void>;
@@ -75,6 +83,8 @@ export abstract class ClientesRepository extends BaseRepository<
   /** Usuarios con rol cliente, activos y sin cliente asignado. */
   /** Usuarios cliente sin cliente asignado; con `cartera`, solo los de ese admin (A-65). */
   abstract listClientesDisponibles(cartera?: number): Promise<UsuarioClienteDisponible[]>;
+  /** ¿El cliente está dentro de lo que ve este supervisor? (A-163) */
+  abstract visibleParaSupervisor(clienteId: number, supervisorId: number): Promise<boolean>;
   /** Usuario por id, con su rol y cliente. */
   abstract findUsuarioPorId(
     id: number,
@@ -260,7 +270,7 @@ export class PrismaClientesRepository extends ClientesRepository {
   }
 
   async findPaged(
-    { q, estatus, estado, cartera, propietarioId, sinAsignar }: ClienteFiltroData,
+    { q, estatus, estado, cartera, supervisor, propietarioId, sinAsignar }: ClienteFiltroData,
     { page, limit }: PaginationQuery,
   ): Promise<Paginated<ClienteResumen>> {
     const where: Prisma.ClienteWhereInput = {
@@ -268,6 +278,7 @@ export class PrismaClientesRepository extends ClientesRepository {
       ...(estado === 'baja' && { deletedAt: { not: null } }),
       ...(estatus && { estatus }),
       ...(cartera !== undefined && { propietarioId: cartera }),
+      ...(supervisor !== undefined && { AND: [clienteDeSupervisor(supervisor)] }),
       ...(cartera === undefined && sinAsignar && { propietarioId: null }),
       ...(cartera === undefined && !sinAsignar && propietarioId && { propietarioId }),
       ...(q && {
@@ -389,7 +400,7 @@ export class PrismaClientesRepository extends ClientesRepository {
     return s && toSitio(s);
   }
 
-  async createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[]) {
+  async createSitio(clienteId: number, data: SitioGuardar, puestos: PuestoData[], supervisorId?: number) {
     // Recién creado no tiene asignaciones: la fecha del conteo es irrelevante.
     return toSitio(
       await getPrisma().sitio.create({
@@ -397,6 +408,7 @@ export class PrismaClientesRepository extends ClientesRepository {
         data: {
           ...data,
           clienteId,
+          ...(supervisorId !== undefined && { supervisorId }),
           puestos: {
             create: puestos.map((p) => ({ nombre: p.nombre, horas: p.horas, horaEntrada: p.horaEntrada, presentes: p.presentes, ...puestoADb(p.dias) })),
           },
@@ -439,6 +451,10 @@ export class PrismaClientesRepository extends ClientesRepository {
       orderBy: [{ deletedAt: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.map(toAcceso);
+  }
+
+  async visibleParaSupervisor(clienteId: number, supervisorId: number) {
+    return (await getPrisma().cliente.count({ where: { id: clienteId, ...clienteDeSupervisor(supervisorId) } })) > 0;
   }
 
   async listClientesDisponibles(cartera?: number) {

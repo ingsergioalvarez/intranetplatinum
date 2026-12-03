@@ -26,7 +26,8 @@ export abstract class PrivacidadRepository {
   /** Guarda la aceptación; si ya aceptó esa versión no duplica. */
   abstract aceptar(data: NuevaAceptacion): Promise<void>;
   /** Guardias activos; con `cartera`, solo los de ese admin dueño. */
-  abstract guardias(cartera: number | undefined): Promise<GuardiaFila[]>;
+  /** Con `supervisorId`, solo los guardias de los sitios de ese supervisor y sus comodines (A-163). */
+  abstract guardias(supervisorId: number | undefined): Promise<GuardiaFila[]>;
   /** Última aceptación de cada usuario de la lista. */
   abstract ultimasAceptaciones(ids: number[]): Promise<Map<number, AceptacionFila>>;
   /** ¿Ya hay un aviso de campanita sin atender para este guardia? Evita repetirlo. */
@@ -52,13 +53,13 @@ export class PrismaPrivacidadRepository extends PrivacidadRepository {
     });
   }
 
-  async guardias(cartera: number | undefined) {
+  async guardias(supervisorId: number | undefined) {
     return getPrisma().usuario.findMany({
       where: {
         activo: true,
         deletedAt: null,
         rol: { clave: ROLES.GUARDIA },
-        ...(cartera !== undefined && { propietarioId: cartera }),
+        ...(supervisorId !== undefined && { OR: [{ sitio: { supervisorId } }, { esComodin: true, supervisorId }] }),
       },
       select: { id: true, nombre: true },
       orderBy: { nombre: 'asc' },

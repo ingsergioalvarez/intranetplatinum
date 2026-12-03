@@ -25,9 +25,9 @@ import {
   AuditLogger,
   BaseService,
   HttpError,
-  carteraDe,
   firmarArchivo,
   hoyISO,
+  supervisorDe,
   type AccionCtx,
   type AuthUser,
 } from '../../core';
@@ -131,7 +131,7 @@ export class SitiosService extends BaseService {
     let destinatario: string;
     if (data.usuarioId) {
       const guardia = await this.repo.findGuardia(data.usuarioId);
-      if (!guardia || guardia.deletedAt || guardia.rol !== ROLES.GUARDIA || !this.esDeMiCartera(guardia, ctx)) {
+      if (!guardia || guardia.deletedAt || guardia.rol !== ROLES.GUARDIA ) {
         throw invalido('usuarioId', 'Selecciona un guardia activo');
       }
       destinatario = guardia.nombre;
@@ -314,8 +314,8 @@ export class SitiosService extends BaseService {
   }
 
   /** Guardias activos con su foto y lo que ya tienen asignado (para elegir a quién asignar). */
-  async guardiasDisponibles(actor: AuthUser): Promise<GuardiaDisponible[]> {
-    const guardias = await this.repo.guardiasActivos(carteraDe(actor));
+  async guardiasDisponibles(_actor: AuthUser): Promise<GuardiaDisponible[]> {
+    const guardias = await this.repo.guardiasActivos();
     const asignaciones = await this.repo.asignacionesDeGuardias(
       guardias.map((g) => g.id),
       this.hoy(),
@@ -371,7 +371,7 @@ export class SitiosService extends BaseService {
     }[] = [];
     for (const [i, g] of data.guardias.entries()) {
       const guardia = await this.repo.findGuardia(g.usuarioId);
-      if (!guardia || guardia.deletedAt || guardia.rol !== ROLES.GUARDIA || !this.esDeMiCartera(guardia, ctx)) {
+      if (!guardia || guardia.deletedAt || guardia.rol !== ROLES.GUARDIA ) {
         throw invalido(`guardias.${i}.usuarioId`, 'Selecciona guardias activos');
       }
       nuevas.push({
@@ -634,37 +634,30 @@ export class SitiosService extends BaseService {
 
   /** Sitios que puede elegir quien da de alta o cambia a un guardia (A-127). */
   opcionesParaGuardias(actor: AuthUser) {
-    return this.repo.sitiosParaGuardias(carteraDe(actor), actor.rol === ROLES.SUPERVISOR ? actor.id : undefined);
+    return this.repo.sitiosParaGuardias(supervisorDe(actor));
   }
 
   /** Supervisores que se pueden asignar a un sitio (DA-45). */
-  supervisores(actor: AuthUser) {
-    return this.repo.supervisores(carteraDe(actor));
+  supervisores(_actor: AuthUser) {
+    return this.repo.supervisores();
   }
 
   /** A quién se puede dar un sitio como responsable: supervisores y administradores (A-141). */
-  responsables(actor: AuthUser) {
-    return this.repo.supervisores(carteraDe(actor), true);
-  }
-
-  /** Un admin solo asigna a sus guardias y supervisores (A-65); el super admin, a cualquiera. */
-  private esDeMiCartera(persona: { propietarioId?: number | null }, ctx: AccionCtx) {
-    const cartera = ctx.actor ? carteraDe(ctx.actor) : undefined;
-    return cartera === undefined || persona.propietarioId === cartera;
+  responsables(_actor: AuthUser) {
+    return this.repo.supervisores(undefined, true);
   }
 
   /**
-   * Un admin solo maneja los sitios de sus clientes (A-65); un supervisor, además, los suyos. Lo demás se responde
-   * como si no existiera. El super admin no tiene límite.
+   * Un supervisor solo maneja los sitios que supervisa (A-163); lo demás se responde como si no existiera. Los
+   * administradores y el resto no tienen este límite.
    */
   async exigirSitioEnCartera(sitioId: number, actor: AuthUser) {
-    const cartera = carteraDe(actor);
-    if (cartera === undefined) return;
+    const supervisor = supervisorDe(actor);
+    if (supervisor === undefined) return;
     const dueno = await this.repo.duenoDeSitio(sitioId);
     // Si no existe, que responda el 404 normal de cada ruta.
     if (!dueno) return;
-    const suyo = dueno.propietarioId === cartera || (actor.rol === ROLES.SUPERVISOR && dueno.supervisorId === actor.id);
-    if (!suyo) throw HttpError.notFound('Sitio no encontrado');
+    if (dueno.supervisorId !== supervisor) throw HttpError.notFound('Sitio no encontrado');
   }
 
   /**
@@ -678,7 +671,7 @@ export class SitiosService extends BaseService {
     let nombre: string | null = null;
     if (supervisorId !== null) {
       const sup = await this.repo.findGuardia(supervisorId);
-      if (!sup || sup.deletedAt || (sup.rol !== ROLES.SUPERVISOR && sup.rol !== ROLES.ADMIN) || !this.esDeMiCartera(sup, ctx)) {
+      if (!sup || sup.deletedAt || (sup.rol !== ROLES.SUPERVISOR && sup.rol !== ROLES.ADMIN) ) {
         throw invalido('supervisorId', 'Elige un supervisor o administrador activo');
       }
       nombre = sup.nombre;

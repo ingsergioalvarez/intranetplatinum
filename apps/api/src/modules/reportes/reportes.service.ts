@@ -17,7 +17,7 @@ import {
   BaseService,
   HttpError,
   StorageService,
-  carteraDe,
+  supervisorDe,
   dateAFecha,
   detectarImagen,
   fechaADate,
@@ -205,9 +205,9 @@ export class ReportesService extends BaseService {
 
   private visibilidad(user: AuthUser): Visibilidad {
     if (tienePermiso(user, PERMISOS.REPORTES_VER_TODOS)) {
-      // Un admin ve los reportes de sus clientes y un supervisor los de los clientes de su admin (A-66).
-      const cartera = carteraDe(user);
-      return cartera === undefined ? { tipo: 'todos' } : { tipo: 'cartera', propietarioId: cartera };
+      // Los administradores ven todos; un supervisor, los de sus sitios y los que él levantó o atendió (A-163).
+      const supervisor = supervisorDe(user);
+      return supervisor === undefined ? { tipo: 'todos' } : { tipo: 'supervisor', usuarioId: supervisor };
     }
     if (user.rol === ROLES.CLIENTE && user.clienteId && tienePermiso(user, PERMISOS.REPORTES_VER_PROPIOS)) {
       return { tipo: 'cliente', clienteId: user.clienteId };
@@ -227,8 +227,8 @@ export class ReportesService extends BaseService {
     // El C2 vigila todos los sitios: puede reportar sobre cualquiera (A-80).
     if (user.rol === ROLES.C2) return null;
     if (tienePermiso(user, PERMISOS.REPORTES_VER_TODOS)) {
-      const cartera = carteraDe(user);
-      return cartera === undefined ? null : { tipo: 'cartera', propietarioId: cartera };
+      const supervisor = supervisorDe(user);
+      return supervisor === undefined ? null : { tipo: 'supervisor', usuarioId: supervisor };
     }
     if (user.rol === ROLES.CLIENTE && user.clienteId) {
       return { tipo: 'cliente', clienteId: user.clienteId };

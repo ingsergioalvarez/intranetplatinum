@@ -70,7 +70,7 @@ export function PrivacidadPage() {
           description={
             filtro === 'pendientes'
               ? 'Todos los guardias aceptaron la versión vigente del aviso.'
-              : 'Aún no hay guardias en tu cartera.'
+              : 'Aún no hay guardias.'
           }
         />
       ) : (

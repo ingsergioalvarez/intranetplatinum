@@ -124,7 +124,7 @@ class MemoryReportesRepository extends ReportesRepository {
   seguimientos: NuevoSeguimiento[] = [];
   visibleParaGuardia = true;
   /** Admin dueño del cliente del reporte (A-66). */
-  duenoDelCliente = 7;
+  supervisorDelSitio: number | null = 2;
   /** Seguimientos que devuelve el detalle (con el rol de quien escribió cada uno). */
   seguimientosDetalle: ReporteDetalleRow['seguimientos'] = [];
 
@@ -177,7 +177,7 @@ class MemoryReportesRepository extends ReportesRepository {
       v.tipo === 'todos' ||
       (v.tipo === 'guardia' && this.visibleParaGuardia) ||
       (v.tipo === 'cliente' && v.clienteId === 1) ||
-      (v.tipo === 'cartera' && v.propietarioId === this.duenoDelCliente)
+      (v.tipo === 'supervisor' && v.usuarioId === this.supervisorDelSitio)
     );
   }
   async agregarSeguimiento(_id: number, s: NuevoSeguimiento) {
@@ -381,15 +381,16 @@ describe('visibilidad y seguimiento', () => {
 describe('reportes: los administradores ven todos; el supervisor, los de su administrador (A-66, A-150)', () => {
   const adminDe = (id: number) => usuario(id, ROLES.ADMIN);
 
-  it('cualquier administrador y el supervisor de su cartera ven el reporte; el supervisor de otro administrador, no (A-150)', async () => {
+  it('cualquier administrador ve el reporte; el supervisor solo si es de un sitio suyo, sin importar el administrador (A-163)', async () => {
+    repo.supervisorDelSitio = SUPERVISOR.id;
     expect(await codigo(service.detalle(adminDe(7), 1))).toBe('OK');
     expect(await codigo(service.detalle(SUPERVISOR, 1))).toBe('OK');
     expect(await codigo(service.detalle(adminDe(8), 1))).toBe('OK');
-    expect(await codigo(service.detalle(usuario(3, ROLES.SUPERVISOR, { propietarioId: 8 }), 1))).toBe('404');
+    expect(await codigo(service.detalle(usuario(3, ROLES.SUPERVISOR, { propietarioId: SUPERVISOR.propietarioId }), 1))).toBe('404');
     expect(await codigo(service.detalle(SUPER_ADMIN, 1))).toBe('OK');
   });
 
-  it('la lista de un supervisor se acota al administrador de su cartera; los administradores no tienen límite (A-150)', async () => {
+  it('la lista de un supervisor se acota a sus sitios; los administradores no tienen límite (A-163)', async () => {
     const visibilidades: unknown[] = [];
     repo.findPaged = async (_f: ReporteFiltroData, v: Visibilidad) => {
       visibilidades.push(v);
@@ -398,7 +399,7 @@ describe('reportes: los administradores ven todos; el supervisor, los de su admi
     await service.list(adminDe(7), { page: 1, limit: 20 });
     await service.list(SUPERVISOR, { page: 1, limit: 20 });
     await service.list(SUPER_ADMIN, { page: 1, limit: 20 });
-    expect(visibilidades).toEqual([{ tipo: 'todos' }, { tipo: 'cartera', propietarioId: 7 }, { tipo: 'todos' }]);
+    expect(visibilidades).toEqual([{ tipo: 'todos' }, { tipo: 'supervisor', usuarioId: SUPERVISOR.id }, { tipo: 'todos' }]);
   });
 
   it('un administrador puede reportar en cualquier sitio (A-150)', async () => {
@@ -465,7 +466,9 @@ describe('reportes del C2 (A-80)', () => {
     expect(whereVisibilidad({ tipo: 'cliente', clienteId: 1 })).toEqual({ clienteId: 1, ...sinC2 });
     expect(whereVisibilidad({ tipo: 'guardia', usuarioId: 3, hoy: '2026-10-13' })).toMatchObject(sinC2);
     expect(whereVisibilidad({ tipo: 'todos' })).toEqual({});
-    expect(whereVisibilidad({ tipo: 'cartera', propietarioId: 7 })).toEqual({ cliente: { propietarioId: 7 } });
+    expect(whereVisibilidad({ tipo: 'supervisor', usuarioId: 5 })).toEqual({
+      OR: [{ sitio: { supervisorId: 5 } }, { creadoPorId: 5 }, { seguimientos: { some: { usuarioId: 5 } } }],
+    });
     expect(whereVisibilidad({ tipo: 'propios', usuarioId: 90 })).toEqual({ creadoPorId: 90 });
   });
 });

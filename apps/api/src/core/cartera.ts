@@ -8,6 +8,14 @@ import type { AuthUser } from './types/auth';
  */
 export const esSuperAdmin = (u: Pick<AuthUser, 'esSuperAdmin'>) => u.esSuperAdmin === true;
 
+/**
+ * Supervisor cuyos sitios limitan lo que ve (A-163): los supervisores ven por sus sitios, no por dueño. `undefined` = sin
+ * límite (administradores, RH, super admin y los demás roles, que tienen sus propios límites).
+ */
+export function supervisorDe(u: Pick<AuthUser, 'id' | 'rol' | 'esSuperAdmin'>): number | undefined {
+  return u.rol === ROLES.SUPERVISOR && !esSuperAdmin(u) ? u.id : undefined;
+}
+
 /** Cartera que no coincide con ningún dueño: el supervisor sin admin asignado no ve nada de ella. */
 export const SIN_CARTERA = 0;
 

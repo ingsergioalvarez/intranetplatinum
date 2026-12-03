@@ -178,7 +178,7 @@ export abstract class SitiosRepository {
     return [];
   }
   /** Sitios activos que puede elegir quien da de alta a un guardia: los de su cartera (y, si es supervisor, los suyos). */
-  async sitiosParaGuardias(_cartera: number | undefined, _supervisorId?: number): Promise<OpcionSitio[]> {
+  async sitiosParaGuardias(_supervisorId?: number): Promise<OpcionSitio[]> {
     return [];
   }
 }
@@ -740,12 +740,12 @@ export class PrismaSitiosRepository extends SitiosRepository {
     return guardias.filter((g) => !cubiertos.has(g.id)).map((g) => ({ id: g.id, nombre: g.nombre, telefono: g.telefonoPersonal ?? g.telefono }));
   }
 
-  async sitiosParaGuardias(cartera: number | undefined, supervisorId?: number) {
+  async sitiosParaGuardias(supervisorId?: number) {
     const rows = await getPrisma().sitio.findMany({
       where: {
         deletedAt: null,
         cliente: { deletedAt: null, estatus: 'activo' },
-        ...(cartera === undefined ? {} : { OR: [{ cliente: { propietarioId: cartera } }, ...(supervisorId ? [{ supervisorId }] : [])] }),
+        ...(supervisorId !== undefined && { supervisorId }),
       },
       select: { id: true, nombre: true, cliente: { select: { nombreComercial: true } }, supervisor: { select: { id: true, nombre: true } } },
     });

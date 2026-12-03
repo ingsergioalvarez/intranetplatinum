@@ -29,7 +29,6 @@ import { CorreoEmpresaInput } from './CorreoEmpresaInput';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
 import { sitiosService } from '../clientes/clientes.service';
-import { TransferirCarteraModal } from '../carteras/TransferirCarteraModal';
 import { ZonasDelSupervisor } from '../zonas/ZonasDelSupervisor';
 import { zonasService } from '../zonas/zonas.service';
 import { turnosService } from '../catalogos/turnos.service';
@@ -107,8 +106,6 @@ export function UsuarioModal({
   const [pasaACorreoEmpresa, setPasaACorreoEmpresa] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
-  /** Antes de dar de baja a un admin, el super admin pasa su cartera a otro (A-65). */
-  const [pasandoCartera, setPasandoCartera] = useState(false);
   const esSuper = !!yo?.esSuperAdmin;
   const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).
@@ -547,12 +544,6 @@ export function UsuarioModal({
                 <dt className="text-xs text-slate-500">Último acceso</dt>
                 <dd className="text-slate-800">{formatFechaHora(usuario.ultimoAcceso)}</dd>
               </div>
-              {esSuper && !usuario.esSuperAdmin && (
-                <div>
-                  <dt className="text-xs text-slate-500">Administrador</dt>
-                  <dd className="text-slate-800">{usuario.propietario?.nombre ?? 'Sin asignar'}</dd>
-                </div>
-              )}
               {deBaja && (
                 <div>
                   <dt className="text-xs text-slate-500">Dado de baja</dt>
@@ -610,7 +601,7 @@ export function UsuarioModal({
                         variant="ghost"
                         className="w-full justify-start text-red-700 hover:bg-red-50"
                         icon={<UserX className="size-4" />}
-                        onClick={() => (usuario?.rol === ROLES.ADMIN && esSuper ? setPasandoCartera(true) : setConfirmar('baja'))}
+                        onClick={() => setConfirmar('baja')}
                       >
                         Dar de baja
                       </Button>
@@ -657,19 +648,6 @@ export function UsuarioModal({
               : `${usuario.nombre} podrá administrar toda la plataforma: roles y permisos, administradores, correo y todos los datos. Úsalo solo con quien deba tener el control.`
           }
           confirmLabel={usuario.esSuperAdmin ? 'Quitar' : 'Hacer super administrador'}
-        />
-      )}
-
-      {usuario && pasandoCartera && (
-        <TransferirCarteraModal
-          origenId={usuario.id}
-          origenNombre={usuario.nombre}
-          modoBaja
-          onClose={() => setPasandoCartera(false)}
-          onListo={() => {
-            setPasandoCartera(false);
-            setConfirmar('baja');
-          }}
         />
       )}
 

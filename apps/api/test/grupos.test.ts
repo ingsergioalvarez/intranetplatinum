@@ -106,11 +106,11 @@ describe('grupos: administradores sin carteras (A-65, A-150)', () => {
     expect((await como(SUPER).post('', { nombre: 'De todos', usuarioIds: [21, 31] })).status).toBe(201);
   });
 
-  it('un supervisor ve los grupos de su admin', async () => {
+  it('un supervisor ve los mismos grupos que los administradores, sin importar de qué administrador sea (A-163)', async () => {
     await como(A).post('', { nombre: 'Grupo de A', usuarioIds: [21] });
     await como(B).post('', { nombre: 'Grupo de B', usuarioIds: [31] });
     const supDeA = tokenDe(5, ROLES.SUPERVISOR, { propietarioId: 10 });
-    expect(nombres(await como(supDeA).get())).toEqual(['Grupo de A']);
-    expect(nombres(await como(tokenDe(5, ROLES.SUPERVISOR)).get())).toEqual([]);
+    expect(nombres(await como(supDeA).get())).toEqual(['Grupo de A', 'Grupo de B']);
+    expect(nombres(await como(tokenDe(5, ROLES.SUPERVISOR)).get())).toEqual(['Grupo de A', 'Grupo de B']);
   });
 });

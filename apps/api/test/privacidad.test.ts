@@ -16,6 +16,8 @@ import { MemoryAuditLogger } from './helpers/memoryAudit';
 const NOMBRES: Record<number, string> = { 10: 'Juan Pérez', 11: 'Ana Ruiz', 12: 'Luis Soto', 13: 'Eva Gil' };
 /** Guardias de cada admin: 1 (Ada) tiene 10, 11 y 12; 2 (Beto) tiene 13. */
 const DUENO: Record<number, number> = { 10: 1, 11: 1, 12: 1, 13: 2 };
+/** Supervisor de cada guardia (por su sitio, A-163). */
+const SUPERVISOR_DE: Record<number, number> = { 10: 5, 12: 5, 13: 9 };
 
 class Memoria extends PrivacidadRepository {
   aceptaciones: (NuevaAceptacion & { aceptadaEn: Date })[] = [];
@@ -31,10 +33,10 @@ class Memoria extends PrivacidadRepository {
     if (this.aceptaciones.some((a) => a.usuarioId === d.usuarioId && a.version === d.version)) return;
     this.aceptaciones.push({ ...d, aceptadaEn: new Date('2026-11-09T18:00:00.000Z') });
   }
-  async guardias(cartera: number | undefined) {
+  async guardias(supervisorId: number | undefined) {
     return Object.keys(NOMBRES)
       .map(Number)
-      .filter((id) => cartera === undefined || DUENO[id] === cartera)
+      .filter((id) => supervisorId === undefined || SUPERVISOR_DE[id] === supervisorId)
       .map((id) => ({ id, nombre: NOMBRES[id] }));
   }
   async ultimasAceptaciones(ids: number[]) {
@@ -216,9 +218,9 @@ describe('GET /privacidad/guardias', () => {
     expect(res.body.data.items).toHaveLength(4);
   });
 
-  it('el supervisor ve la cartera de su admin', async () => {
+  it('el supervisor ve solo los guardias de sus sitios (A-163)', async () => {
     const res = await sup().get('/guardias');
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 12, 10]);
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([12, 10]);
   });
 
   it('el filtro "pendientes" quita a quien ya aceptó la versión vigente', async () => {

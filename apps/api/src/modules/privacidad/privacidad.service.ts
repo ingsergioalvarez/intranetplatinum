@@ -5,7 +5,7 @@ import {
   type EstadoAvisoPrivacidad,
   type FiltroAvisoPrivacidad,
 } from '@platinum/shared';
-import { BaseService, AuditLogger, HttpError, carteraDe, type AccionCtx, type AuthUser } from '../../core';
+import { BaseService, AuditLogger, HttpError, supervisorDe, type AccionCtx, type AuthUser } from '../../core';
 import { sinAtencion, type AvisosAtencion } from '../avisos/atencion';
 import { sinAvisos, type AvisarUsuarios } from '../avisos/avisar';
 import type { AceptacionFila, PrivacidadRepository } from './privacidad.repository';
@@ -62,9 +62,9 @@ export class PrivacidadService extends BaseService {
     return estadoDe(await this.repo.ultimaAceptacion(user.id));
   }
 
-  /** Quién ya aceptó y quién falta, dentro de la cartera de quien consulta. */
+  /** Quién ya aceptó y quién falta: todos para el administrador; los de sus sitios para un supervisor (A-163). */
   async guardias(actor: AuthUser, filtro: FiltroAvisoPrivacidad = 'todos'): Promise<AvisoPrivacidadLista> {
-    const guardias = await this.repo.guardias(carteraDe(actor));
+    const guardias = await this.repo.guardias(supervisorDe(actor));
     const aceptaciones = await this.repo.ultimasAceptaciones(guardias.map((g) => g.id));
     const items = guardias
       .map((g) => {

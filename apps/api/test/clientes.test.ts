@@ -60,9 +60,19 @@ class MemoryClientesRepository extends ClientesRepository {
   async findByRfc(rfc: string) {
     return this.clientes.find((c) => c.rfc === rfc) ?? null;
   }
-  async findPaged({ cartera, propietarioId, sinAsignar }: ClienteFiltroData = { estado: 'activos' }) {
+  /** Un supervisor ve los clientes de sus sitios y los que aún no tienen sitios (A-163). */
+  async visibleParaSupervisor(clienteId: number, supervisorId: number) {
+    const suyos = this.sitios.filter((s) => s.clienteId === clienteId && !s.deletedAt);
+    return suyos.length === 0 || suyos.some((s) => s.supervisor?.id === supervisorId);
+  }
+  async findPaged({ cartera, supervisor, propietarioId, sinAsignar }: ClienteFiltroData = { estado: 'activos' }) {
     const items = this.clientes
       .filter((c) => cartera === undefined || c.propietario?.id === cartera)
+      .filter((c) => {
+        if (supervisor === undefined) return true;
+        const suyos = this.sitios.filter((s) => s.clienteId === c.id && !s.deletedAt);
+        return suyos.length === 0 || suyos.some((s) => s.supervisor?.id === supervisor);
+      })
       .filter((c) => (cartera === undefined && sinAsignar ? !c.propietario : true))
       .filter((c) => (cartera === undefined && !sinAsignar && propietarioId ? c.propietario?.id === propietarioId : true));
     return { items, total: items.length, page: 1, limit: 20 };
@@ -144,7 +154,7 @@ class MemoryClientesRepository extends ClientesRepository {
     return this.sitios.find((s) => s.id === id) ?? null;
   }
   puestosCreados: unknown[] = [];
-  async createSitio(clienteId: number, data: SitioGuardar, puestos?: unknown[]) {
+  async createSitio(clienteId: number, data: SitioGuardar, puestos?: unknown[], supervisorId?: number) {
     if (puestos) this.puestosCreados.push(...puestos);
     const s = {
       id: this.sitios.length + 1,
@@ -160,7 +170,7 @@ class MemoryClientesRepository extends ClientesRepository {
       ...data,
       deletedAt: null,
       asignacionesVigentes: 0,
-      supervisor: null,
+      supervisor: supervisorId === undefined ? null : { id: supervisorId, nombre: `Supervisor ${supervisorId}` },
     } as Sitio;
     this.sitios.push(s);
     return s;
@@ -253,7 +263,7 @@ class MemorySitiosRepository extends SitiosRepository {
     clienteId: 1,
     deletedAt: null as Date | null,
     clienteDeBaja: false,
-    supervisorId: null as number | null,
+    supervisorId: 2 as number | null,
   };
   guardias: GuardiaEstado[] = [
     { id: 3, nombre: 'Gabriel', rol: ROLES.GUARDIA, deletedAt: null, propietarioId: 7 },
@@ -1115,11 +1125,12 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
   });
 
   it('supervisor del sitio: se asigna, se cambia y se avisa a ambos (DA-45)', async () => {
+    sitios.sitio.supervisorId = null;
     expect((await como(SUPERVISOR).get('/sitios/supervisores')).body.data).toEqual([
       { id: 2, nombre: 'Sofía', email: '2@x.mx', sitios: 0 },
     ]);
-    expect((await como(SUPERVISOR).put('/sitios/1/supervisor', { supervisorId: 3 })).status).toBe(400);
-    expect((await como(SUPERVISOR).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(204);
+    expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 3 })).status).toBe(400);
+    expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(204);
     expect(sitios.sitio.supervisorId).toBe(2);
     expect(avisos).toEqual([
       expect.objectContaining({
@@ -1128,7 +1139,7 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
       }),
     ]);
     avisos.length = 0;
-    await como(SUPERVISOR).put('/sitios/1/supervisor', { supervisorId: null });
+    await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: null });
     expect(avisos).toEqual([
       expect.objectContaining({ usuarioIds: [2], mensaje: 'Ya no supervisas Torre Norte' }),
     ]);
@@ -1139,7 +1150,7 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
     sitios.guardias.push({ id: 9, nombre: 'Zamora', rol: ROLES.ADMIN, deletedAt: null, propietarioId: 7 });
     expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 9 })).status).toBe(204);
     expect(sitios.sitio.supervisorId).toBe(9);
-    expect(avisos).toEqual([expect.objectContaining({ usuarioIds: [9], mensaje: expect.stringMatching(/^Ahora supervisas Torre Norte/) })]);
+    expect(avisos).toContainEqual(expect.objectContaining({ usuarioIds: [9], mensaje: expect.stringMatching(/^Ahora supervisas Torre Norte/) }));
     // Un guardia sigue sin poder ser responsable.
     expect((await como(ADMIN).put('/sitios/1/supervisor', { supervisorId: 3 })).status).toBe(400);
   });
@@ -1202,7 +1213,7 @@ describe('turnos del catálogo en el sitio: asignar en lote (DA-37)', () => {
   it('guardias disponibles: con lo que ya tienen asignado; el guardia no puede verlos', async () => {
     await asignarTurno({ turnoId: 1, guardias: [{ usuarioId: 3, desde: HOY }] });
     const res = await como(SUPERVISOR).get('/sitios/guardias-disponibles');
-    expect(res.body.data.map((g: { nombre: string }) => g.nombre)).toEqual(['Gabriel', 'Lucía']);
+    expect(res.body.data.map((g: { nombre: string }) => g.nombre)).toEqual(['Gabriel', 'Lucía', 'Guardia de otro admin']);
     expect(res.body.data[0].asignaciones[0]).toMatchObject({
       sitio: { nombre: 'Torre Norte' },
       turnoNombre: '24 h · 8:00',
@@ -1236,11 +1247,22 @@ describe('clientes: administradores sin carteras (A-65, A-150)', () => {
     expect(nombres(await como(A).get('/clientes?propietarioId=11'))).toEqual(['Cliente de B']);
   });
 
-  it('un supervisor ve los clientes del admin de su cartera', async () => {
-    const supDeA = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 10 });
-    expect(nombres(await como(supDeA).get('/clientes'))).toEqual(['Cliente de A']);
+  it('un supervisor ve los clientes de sus sitios y los nuevos sin sitios, no por dueño (A-163)', async () => {
+    // El cliente de A (3) y el de B (4) ya tienen sitio; el supervisor 2 supervisa el de A. «Sin dueño» (5) aún no tiene sitios.
+    const sitio = (clienteId: number, supervisorId: number) =>
+      clientes.sitios.push({ id: 100 + clienteId, clienteId, nombre: `Sitio ${clienteId}`, deletedAt: null, supervisor: { id: supervisorId, nombre: `Sup ${supervisorId}` } } as never);
+    sitio(3, 2);
+    sitio(4, 9);
+    const sup = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 11 });
+    const vistos = nombres(await como(sup).get('/clientes'));
+    expect(vistos).toContain('Cliente de A');
+    expect(vistos).toContain('Sin dueño');
+    expect(vistos).not.toContain('Cliente de B');
+    expect((await como(sup).get('/clientes/3')).status).toBe(200);
+    expect((await como(sup).get('/clientes/4')).status).toBe(404);
+    // Sin importar de qué administrador sea.
     const sinAdmin = tokenDe(2, ROLES.SUPERVISOR);
-    expect(nombres(await como(sinAdmin).get('/clientes'))).toEqual([]);
+    expect(nombres(await como(sinAdmin).get('/clientes'))).toEqual(vistos);
   });
 
   it('un administrador ve y administra también el cliente de otro administrador o sin dueño (A-150)', async () => {
@@ -1457,15 +1479,15 @@ describe('guardias pendientes de turno y sitios a elegir (A-127)', () => {
   });
 
   it('los sitios a elegir al dar de alta un guardia: quien edita o crea usuarios; el supervisor solo ve los suyos', async () => {
-    const pedidos: [number | undefined, number | undefined][] = [];
-    sitios.sitiosParaGuardias = async (cartera, supervisorId) => {
-      pedidos.push([cartera, supervisorId]);
+    const pedidos: (number | undefined)[] = [];
+    sitios.sitiosParaGuardias = async (supervisorId) => {
+      pedidos.push(supervisorId);
       return [{ id: 1, nombre: 'Torre Norte', cliente: 'Plaza', supervisor: null }];
     };
     expect((await como(ADMIN).get('/sitios/opciones')).status).toBe(200);
     expect((await como(SUPERVISOR).get('/sitios/opciones')).status).toBe(200);
     expect((await como(GUARDIA).get('/sitios/opciones')).status).toBe(403);
-    // Super admin: sin límite. Supervisor: la cartera de su admin y sus propios sitios.
-    expect(pedidos).toEqual([[undefined, undefined], [7, 2]]);
+    // Super admin: sin límite. Supervisor: solo los sitios que supervisa (A-163).
+    expect(pedidos).toEqual([undefined, 2]);
   });
 });
