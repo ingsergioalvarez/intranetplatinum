@@ -229,7 +229,7 @@ export function PlaneacionRutasPage() {
           ) : (
             <>
               {/* En celular, los días son pestañas y se ve uno a la vez; en pantalla grande se ven los siete. */}
-              <div className="mb-3 flex gap-1 overflow-x-auto md:hidden" role="tablist" aria-label="Día de la semana">
+              <div className="mb-3 flex gap-1 overflow-x-auto overflow-y-hidden md:hidden" role="tablist" aria-label="Día de la semana">
                 {DIAS_CORTOS.map((d, i) => (
                   <button
                     key={d}

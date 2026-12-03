@@ -219,7 +219,7 @@ function PorRol() {
         <EmptyState title="No se pudo cargar" description="Revisa tu conexión e intenta de nuevo." />
       ) : (
         <>
-          <div role="tablist" aria-label="Rol" className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1">
+          <div role="tablist" aria-label="Rol" className="-mx-1 mb-4 flex gap-1 overflow-x-auto overflow-y-hidden px-1 pb-1">
             {roles.data.map((r) => (
               <button
                 key={r.clave}

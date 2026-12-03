@@ -331,7 +331,7 @@ export function UsuarioModal({
         {!esNuevo && usuario && (
           <>
             <PerfilEncabezado usuario={usuario} />
-            <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-slate-200 px-1" role="tablist" aria-label="Perfil">
+            <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-1" role="tablist" aria-label="Perfil">
               {(
                 [
                   ['datos', 'Datos', true],

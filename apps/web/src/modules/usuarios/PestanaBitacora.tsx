@@ -34,7 +34,7 @@ export function PestanaBitacora({ usuario }: { usuario: Usuario }) {
 
   return (
     <div className="space-y-3">
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Filtrar por categoría">
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto overflow-y-hidden px-1 pb-1" role="group" aria-label="Filtrar por categoría">
         {([undefined, ...CATEGORIAS_PERFIL] as const).map((c) => (
           <button
             key={c ?? 'todo'}
