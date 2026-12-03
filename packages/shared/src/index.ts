@@ -24,6 +24,7 @@ export * from './schemas/checadas';
 export * from './schemas/tableroChecadas';
 export * from './schemas/carga';
 export * from './schemas/bitacora';
+export * from './schemas/bitacoraPerfil';
 export * from './schemas/medidas';
 export * from './schemas/coberturas';
 export * from './schemas/informes';

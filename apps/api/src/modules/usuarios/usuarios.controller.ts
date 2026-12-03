@@ -1,10 +1,14 @@
 import type { Request, Response } from 'express';
-import type { IdParam, UsuarioCreate, UsuarioFiltro, UsuarioUpdate } from '@platinum/shared';
+import type { BitacoraPerfilQuery, IdParam, UsuarioCreate, UsuarioFiltro, UsuarioUpdate } from '@platinum/shared';
 import { BaseController } from '../../core';
+import type { BitacoraPerfilService } from './bitacoraPerfil';
 import type { UsuariosService } from './usuarios.service';
 
 export class UsuariosController extends BaseController {
-  constructor(private readonly service: UsuariosService) {
+  constructor(
+    private readonly service: UsuariosService,
+    private readonly bitacoraPerfil: BitacoraPerfilService,
+  ) {
     super();
   }
 
@@ -13,6 +17,10 @@ export class UsuariosController extends BaseController {
 
   get = async (req: Request, res: Response) =>
     this.ok(res, await this.service.getById(this.params<IdParam>(req).id, this.currentUser(req)));
+
+  /** Bitácora completa del perfil (A-166). */
+  bitacora = async (req: Request, res: Response) =>
+    this.paginated(res, await this.bitacoraPerfil.delUsuario(this.params<IdParam>(req).id, this.query<BitacoraPerfilQuery>(req)));
 
   create = async (req: Request, res: Response) =>
     this.created(

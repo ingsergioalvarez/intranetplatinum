@@ -5,7 +5,7 @@
 **Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
 
-**Última tarea terminada:** A-169 (registro de rostro: bloquear solo si la mayoría de las fotos coincide; 2026-12-03), en local, **por subir**; migración `20261209000000_rostro_parecido` (db:deploy, sin seed). Siguiente: A-166 (pestaña Bitácora completa del perfil), A-167 (pantalla de Rostros), A-168 (avisos por permiso) y A-170 (lo mismo de A-169 al checar). Falta probar la cámara (A-162) en un celular real.
+**Última tarea terminada:** A-166 (pestaña Bitácora completa del perfil; 2026-12-03), en local, **por subir** (sin migración ni seed). A-169 ya está subida y probada por el usuario (falta que la vuelva a probar quien reportó el caso). Siguiente: A-167 (pantalla de Rostros), A-168 (avisos por permiso) y A-170 (lo mismo de A-169 al checar). Falta probar la cámara (A-162) en un celular real.
 
 **A-157 en uso:** el personal debe **entrar con internet una vez** (y crear su PIN); desde entonces entra sin internet. Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB; mejor con wifi). Falta probar con un supervisor real. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas (decisión pendiente del usuario).
 

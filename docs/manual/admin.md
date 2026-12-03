@@ -185,7 +185,7 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 **Los rostros los aprueba cualquier administrador** (guardias, supervisores y RH), y la jefa también; los supervisores no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros por revisar"** apruebas o rechazas (con motivo). **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
 
-En **Usuarios**, el botón **"Rostro"** de un guardia abre su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
+En **Usuarios**, al tocar a una persona se abre su perfil; la pestaña **"Bitácora"** cuenta, en orden, todo lo que le ha pasado (cuenta, rostro, accesos, asistencia y sitio) y quién lo hizo, con filtros por categoría. En la pestaña **"Rostro"** de un guardia (antes, el botón **"Rostro"**) está su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
 
 - **"Registrar en persona"** (solo tú o la jefa; ya no el supervisor): para casos raros. Te muestra primero los consejos y luego abre la cámara. El rostro **queda aprobado y reemplaza al actual**.
 - **"Eliminar rostro"** (solo tú, si ya hay rostro): confirma con **"Eliminar rostro"**. Se borran el rostro y sus fotos de registro. **Sus marcas pasadas conservan su foto.** Al guardia se le pedirá registrarse de nuevo la próxima vez que cheque.

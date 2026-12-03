@@ -29,6 +29,7 @@ import { CorreoEmpresaInput } from './CorreoEmpresaInput';
 import { EliminarUsuarioDialog } from './EliminarUsuarioDialog';
 import { estadoUsuario } from './estadoUsuario';
 import { PerfilEncabezado } from './PerfilEncabezado';
+import { PestanaBitacora } from './PestanaBitacora';
 import { PestanaCelulares } from './PestanaCelulares';
 import { PestanaRostro } from './PestanaRostro';
 import { ROLES_CON_ROSTRO } from './rolesConRostro';
@@ -111,7 +112,7 @@ export function UsuarioModal({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
   /** Pestaña del perfil (A-165). */
-  const [pestana, setPestana] = useState<'datos' | 'rostro' | 'celulares'>('datos');
+  const [pestana, setPestana] = useState<'datos' | 'rostro' | 'celulares' | 'bitacora'>('datos');
   const esSuper = !!yo?.esSuperAdmin;
   const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).
@@ -333,6 +334,7 @@ export function UsuarioModal({
                   ['datos', 'Datos', true],
                   ['rostro', 'Rostro', ROLES_CON_ROSTRO.includes(usuario.rol) && hasPermission(yo, PERMISOS.ASISTENCIA_ROSTROS)],
                   ['celulares', 'Celulares', hasPermission(yo, PERMISOS.USUARIOS_DISPOSITIVOS)],
+                  ['bitacora', 'Bitácora', true],
                 ] as const
               )
                 .filter(([, , ver]) => ver)
@@ -356,6 +358,7 @@ export function UsuarioModal({
         )}
         {pestana === 'rostro' && usuario && <PestanaRostro usuario={usuario} />}
         {pestana === 'celulares' && usuario && <PestanaCelulares usuario={usuario} />}
+        {pestana === 'bitacora' && usuario && <PestanaBitacora usuario={usuario} />}
         <div className={pestana === 'datos' ? undefined : 'hidden'}>
         <form id={formId} onSubmit={onSubmit} noValidate className="space-y-4">
           {deCliente && usuario?.cliente && (

@@ -1,4 +1,4 @@
-import type { OpcionSitio, Usuario, UsuarioConPassword, UsuarioCreate, UsuarioUpdate } from '@platinum/shared';
+import type { BitacoraPerfilQuery, EntradaPerfil, OpcionSitio, Paginated, Usuario, UsuarioConPassword, UsuarioCreate, UsuarioUpdate } from '@platinum/shared';
 import { api, CrudService } from '../../core/api';
 
 class UsuariosService extends CrudService<Usuario, UsuarioCreate, UsuarioUpdate> {
@@ -17,10 +17,17 @@ class UsuariosService extends CrudService<Usuario, UsuarioCreate, UsuarioUpdate>
     return this.api.patch<Usuario>(`${this.resource}/${id}/super-admin`, { activo });
   }
 
+  /** Bitácora completa de la persona (A-166): una página de su línea de tiempo, con filtro por categoría. */
+  bitacora(id: number, query: Partial<BitacoraPerfilQuery>) {
+    return this.api.get<Paginated<EntradaPerfil>>(`${this.resource}/${id}/bitacora`, { query });
+  }
+
   /** Genera una contraseña temporal nueva y cierra las sesiones del usuario. */
   resetPassword(id: number) {
     return this.api.post<UsuarioConPassword>(`${this.resource}/${id}/reset-password`);
   }
 }
+
+export const bitacoraKey = (id: number, categoria: string | undefined) => ['usuarios', 'bitacora', id, categoria ?? 'todo'] as const;
 
 export const usuariosService = new UsuariosService(api, '/usuarios');
