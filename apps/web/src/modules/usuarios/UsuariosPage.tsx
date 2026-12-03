@@ -5,6 +5,9 @@ import {
   PERMISOS,
   ROL_DESCRIPCIONES,
   ROLES,
+  ESTADOS_ROSTRO_PERSONA,
+  ESTADO_ROSTRO_PERSONA_LABEL,
+  type EstadoRostroPersona,
   type EstadoUsuarioFiltro,
   type Rol,
   type Usuario,
@@ -37,6 +40,11 @@ const rolFiltro = [
   { value: '', label: 'Rol: todos' },
   ...(Object.values(ROLES) as Rol[]).map((r) => ({ value: r, label: ROL_DESCRIPCIONES[r] })),
 ];
+const rostroFiltro = [
+  { value: '', label: 'Rostro: todos' },
+  ...ESTADOS_ROSTRO_PERSONA.map((e) => ({ value: e, label: ESTADO_ROSTRO_PERSONA_LABEL[e] })),
+];
+const TONO_ROSTRO: Record<EstadoRostroPersona, 'warning' | 'success' | 'danger' | 'neutral'> = { pendiente: 'warning', aprobado: 'success', rechazado: 'danger', sin_rostro: 'neutral' };
 const estadoFiltro: { value: EstadoUsuarioFiltro; label: string }[] = [
   { value: 'activos', label: 'Activos' },
   { value: 'baja', label: 'De baja' },
@@ -49,13 +57,14 @@ export function UsuariosPage() {
   const [busqueda, setBusqueda] = useState('');
   const [rol, setRol] = useState<Rol | ''>('');
   const [estado, setEstado] = useState<EstadoUsuarioFiltro>('activos');
+  const [rostro, setRostro] = useState<EstadoRostroPersona | ''>('');
   const [page, setPage] = useState(1);
   /** undefined = cerrado, null = alta, Usuario = edición. */
   const [editando, setEditando] = useState<Usuario | null | undefined>(undefined);
   const [temporal, setTemporal] = useState<{ resultado: UsuarioConPassword; titulo: string } | null>(null);
 
   const q = useDebounced(busqueda.trim());
-  useEffect(() => setPage(1), [q, rol, estado]);
+  useEffect(() => setPage(1), [q, rol, estado, rostro]);
 
   const params = {
     page,
@@ -63,6 +72,7 @@ export function UsuariosPage() {
     q: q || undefined,
     rol: rol || undefined,
     estado,
+    rostro: rostro || undefined,
   };
   const lista = useQuery({
     queryKey: usuariosService.keys.list(params),
@@ -139,6 +149,12 @@ export function UsuariosPage() {
       },
     },
     {
+      key: 'rostro',
+      header: 'Rostro',
+      mobile: 'field',
+      render: (u) => (u.rostro ? <Badge tone={TONO_ROSTRO[u.rostro]}>{ESTADO_ROSTRO_PERSONA_LABEL[u.rostro]}</Badge> : '—'),
+    },
+    {
       key: 'estado',
       header: 'Estado',
       render: (u) => {
@@ -154,7 +170,7 @@ export function UsuariosPage() {
     },
   ];
 
-  const hayFiltros = !!(q || rol || estado !== 'activos');
+  const hayFiltros = !!(q || rol || rostro || estado !== 'activos');
 
   return (
     <>
@@ -173,7 +189,7 @@ export function UsuariosPage() {
       />
 
       <Card>
-        <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-[1fr_200px_180px]">
+        <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-[1fr_200px_180px_180px]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <Input
@@ -191,6 +207,12 @@ export function UsuariosPage() {
               options={rolFiltro}
               value={rol}
               onChange={(e) => setRol(e.target.value as Rol | '')}
+            />
+            <Select
+              aria-label="Filtrar por rostro"
+              options={rostroFiltro}
+              value={rostro}
+              onChange={(e) => setRostro(e.target.value as EstadoRostroPersona | '')}
             />
             <Select
               aria-label="Filtrar por estado"

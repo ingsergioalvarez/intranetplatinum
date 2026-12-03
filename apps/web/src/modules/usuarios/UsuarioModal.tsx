@@ -71,8 +71,11 @@ export function UsuarioModal({
   usuario,
   onClose,
   onPasswordTemporal,
+  pestanaInicial = 'datos',
 }: {
   usuario: Usuario | null;
+  /** Pestaña con la que abre (la pantalla Rostros abre en «Rostro»). */
+  pestanaInicial?: 'datos' | 'rostro' | 'celulares' | 'bitacora';
   onClose: () => void;
   onPasswordTemporal: (resultado: UsuarioConPassword, titulo: string) => void;
 }) {
@@ -112,7 +115,7 @@ export function UsuarioModal({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [confirmar, setConfirmar] = useState<Accion | null>(null);
   /** Pestaña del perfil (A-165). */
-  const [pestana, setPestana] = useState<'datos' | 'rostro' | 'celulares' | 'bitacora'>('datos');
+  const [pestana, setPestana] = useState<'datos' | 'rostro' | 'celulares' | 'bitacora'>(pestanaInicial);
   const esSuper = !!yo?.esSuperAdmin;
   const puedeSuper = esSuper && !esNuevo && usuario?.rol === ROLES.ADMIN && !deBaja;
   // Solo el super admin crea o cambia administradores (A-65).

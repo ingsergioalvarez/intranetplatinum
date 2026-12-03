@@ -144,10 +144,26 @@ async function conPendientes(usuarios: Usuario[]): Promise<Usuario[]> {
   return usuarios.map((u) => (u.rol === 'guardia' && u.sitio ? { ...u, pendienteDeTurno: !cubiertos.has(`${u.id}:${u.sitio.id}`) } : u));
 }
 
+/** Quienes checan con su rostro (los de C2 y los clientes no). */
+const ROLES_CON_ROSTRO = ['guardia', 'supervisor', 'admin', 'rh'];
+
+/** Pone en cada persona que checa la situación de su rostro: por revisar, aprobado, rechazado o sin rostro (A-167). */
+async function conRostro(usuarios: Usuario[]): Promise<Usuario[]> {
+  const ids = usuarios.filter((u) => ROLES_CON_ROSTRO.includes(u.rol)).map((u) => u.id);
+  if (ids.length === 0) return usuarios;
+  const filas = await getPrisma().rostroGuardia.findMany({
+    where: { usuarioId: { in: ids }, reemplazadoEn: null },
+    orderBy: { id: 'asc' },
+    select: { usuarioId: true, estado: true },
+  });
+  const estado = new Map(filas.map((f) => [f.usuarioId, f.estado]));
+  return usuarios.map((u) => (ROLES_CON_ROSTRO.includes(u.rol) ? { ...u, rostro: estado.get(u.id) ?? 'sin_rostro' } : u));
+}
+
 export class PrismaUsuariosRepository extends UsuariosRepository {
   async findById(id: number) {
     const u = await getPrisma().usuario.findUnique({ where: { id }, select });
-    return u && (await conPendientes([toUsuario(u)]))[0];
+    return u && (await conRostro(await conPendientes([toUsuario(u)])))[0];
   }
 
   async findByEmail(email: string) {
@@ -156,13 +172,15 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
   }
 
   async findPaged(
-    { q, rol, estado, propietarioId, sinAsignar, cartera }: UsuarioFiltroData,
+    { q, rol, estado, propietarioId, sinAsignar, cartera, rostro }: UsuarioFiltroData,
     { page, limit }: PaginationQuery,
   ): Promise<Paginated<Usuario>> {
     const where: Prisma.UsuarioWhereInput = {
       ...(estado === 'activos' && { deletedAt: null }),
       ...(estado === 'baja' && { deletedAt: { not: null } }),
       ...(rol && { rol: { clave: rol } }),
+      ...(rostro === 'sin_rostro' && { rol: { clave: rol ?? { in: ROLES_CON_ROSTRO } }, rostros: { none: { reemplazadoEn: null } } }),
+      ...(rostro && rostro !== 'sin_rostro' && { rostros: { some: { reemplazadoEn: null, estado: rostro } } }),
       ...(cartera && {
         OR: [{ propietarioId: cartera.adminId }, { id: { in: [cartera.adminId, ...cartera.tambien] } }],
       }),
@@ -192,7 +210,7 @@ export class PrismaUsuariosRepository extends UsuariosRepository {
       }),
       prisma.usuario.count({ where }),
     ]);
-    return { items: await conPendientes(rows.map(toUsuario)), total, page, limit };
+    return { items: await conRostro(await conPendientes(rows.map(toUsuario))), total, page, limit };
   }
 
   countAccesosActivos(clienteId: number) {

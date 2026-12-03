@@ -106,7 +106,7 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
       grupo: 'atender',
     },
     revisaRostros
-      ? { clave: 'rostros', etiqueta: 'Rostros por revisar', icono: ScanFace, to: '/asistencia/rostros', n: rostros.data?.length ?? 0, tono: 'ambar', grupo: 'atender' }
+      ? { clave: 'rostros', etiqueta: 'Rostros', icono: ScanFace, to: '/asistencia/rostros', n: rostros.data?.length ?? 0, tono: 'ambar', grupo: 'atender' }
       : null,
     { clave: 'cambios', etiqueta: 'Cambios de turno', icono: ArrowRightLeft, to: '/asistencia/cambios', n: cambios.data?.pendientes ?? 0, tono: 'ambar', grupo: 'atender' },
     { clave: 'horas', etiqueta: 'Horas extra', icono: Timer, to: '/asistencia/horas-extra', n: horasExtra.data?.pendientes ?? 0, tono: 'ambar', grupo: 'atender' },

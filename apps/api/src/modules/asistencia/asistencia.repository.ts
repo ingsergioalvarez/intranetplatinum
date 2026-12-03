@@ -108,6 +108,16 @@ export interface RostroRow {
   parecido: ParecidoRostro | null;
 }
 
+/** Una persona que checa con su rostro vigente (si lo tiene), para la pantalla Rostros (A-167). */
+export interface PersonaConRostro {
+  id: number;
+  nombre: string;
+  email: string;
+  rol: string;
+  sitio: { id: number; nombre: string } | null;
+  rostro: RostroRow | null;
+}
+
 export interface NuevoRostro {
   usuarioId: number;
   estado: EstadoRostro;
@@ -285,6 +295,8 @@ export abstract class AsistenciaRepository {
   /** Marca que quien intentó dijo «no soy esa persona» (A-164). */
   abstract reclamarIncidencia(id: number, en: Date): Promise<void>;
   /** Los intentos recientes en la cuenta de una persona o con su cara, más nuevos primero (A-165). */
+  /** Todas las personas activas que checan (guardia, supervisor, administrador y RH), con su rostro vigente. */
+  abstract personasConRostro(): Promise<PersonaConRostro[]>;
   abstract intentosDePersona(usuarioId: number, limite: number): Promise<IntentoPersonaRow[]>;
   abstract revisarIncidencia(
     id: number,
@@ -770,6 +782,22 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
       fila.intentos = { n: iguales.length, minutos: Math.round((Math.max(...horas) - Math.min(...horas)) / 60_000) };
     }
     return fila;
+  }
+
+  async personasConRostro() {
+    const rows = await getPrisma().usuario.findMany({
+      where: { activo: true, deletedAt: null, rol: { clave: { in: ['guardia', 'supervisor', 'admin', 'rh'] } } },
+      orderBy: { nombre: 'asc' },
+      select: {
+        id: true,
+        nombre: true,
+        email: true,
+        rol: { select: { clave: true } },
+        sitio: { select: { id: true, nombre: true } },
+        rostros: { where: { reemplazadoEn: null }, orderBy: { id: 'desc' }, take: 1, select: rostroSelect },
+      },
+    });
+    return rows.map(({ rostros, rol, ...p }) => ({ ...p, rol: rol.clave, rostro: rostros[0] ? toRostro(rostros[0]) : null }));
   }
 
   async intentosDePersona(usuarioId: number, limite: number) {

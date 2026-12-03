@@ -1,4 +1,6 @@
 import type {
+  ListaRostros,
+  RostrosListaQuery,
   EstadoAsistencia,
   Jornada,
   Marcacion,
@@ -66,6 +68,7 @@ export const asistenciaService = {
     rostro: (id: number) => ['asistencia', 'rostro', id] as const,
     intentos: (id: number) => ['asistencia', 'intentos', id] as const,
     pendientes: ['asistencia', 'rostros-pendientes'] as const,
+    lista: (params: Partial<RostrosListaQuery>) => ['asistencia', 'rostros-lista', params] as const,
     incidencias: (params: ListParams) => ['asistencia', 'incidencias', params] as const,
     incidencia: (id: number) => ['asistencia', 'incidencia', id] as const,
     tablero: ['asistencia', 'tablero'] as const,
@@ -101,6 +104,8 @@ export const asistenciaService = {
     api.upload<RostroRegistro>(`/asistencia/rostros/${id}`, form),
   /** El guardia registra su propio rostro la primera vez (queda pendiente de revisión). */
   autoregistrarRostro: (form: FormData) => api.upload<RostroRegistro>('/asistencia/mi-rostro', form),
+  /** Pantalla Rostros (A-167): todas las personas que checan con la situación de su rostro. */
+  listaRostros: (params: Partial<RostrosListaQuery>) => api.get<ListaRostros>('/asistencia/rostros', { query: params }),
   rostrosPendientes: () => api.get<RostroPendiente[]>('/asistencia/rostros/pendientes'),
   aprobarRostro: (id: number) => api.post<RostroRegistro>(`/asistencia/rostros/${id}/aprobar`),
   rechazarRostro: (id: number, motivo: string) =>

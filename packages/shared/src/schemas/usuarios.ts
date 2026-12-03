@@ -122,6 +122,8 @@ export const usuarioFiltroSchema = paginationQuerySchema.extend({
   propietarioId: z.coerce.number().int().positive().optional(),
   /** Solo el super admin: los que no tienen dueño (A-65). */
   sinAsignar: z.stringbool().optional(),
+  /** Situación de su rostro (A-167). */
+  rostro: z.enum(['pendiente', 'aprobado', 'rechazado', 'sin_rostro']).optional(),
 });
 
 export type UsuarioFiltro = z.infer<typeof usuarioFiltroSchema>;
@@ -153,6 +155,8 @@ export interface Usuario {
   supervisor?: { id: number; nombre: string } | null;
   /** Tiene sitio pero todavía ninguna asignación (turno) en él: su supervisor se la pone después. */
   pendienteDeTurno?: boolean;
+  /** Situación de su rostro (A-167); solo en la lista y la ficha, y solo de quienes checan. */
+  rostro?: 'pendiente' | 'aprobado' | 'rechazado' | 'sin_rostro' | null;
   activo: boolean;
   debeCambiarPassword: boolean;
   bloqueadoHasta: string | null;

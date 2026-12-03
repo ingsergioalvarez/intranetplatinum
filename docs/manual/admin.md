@@ -183,7 +183,7 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 ## 10. Rostros: eliminar y registrar en persona
 
-**Los rostros los aprueba cualquier administrador** (guardias, supervisores y RH), y la jefa también; los supervisores no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros por revisar"** apruebas o rechazas (con motivo). **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
+**Los rostros los aprueba cualquier administrador** (guardias, supervisores y RH), y la jefa también; los supervisores no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros"** (pestañas Por revisar, Aprobado, Rechazado y Sin rostro, con fotos, buscador y filtros de rol y sitio) apruebas o rechazas (con motivo); al tocar a alguien se abre su perfil en la pestaña Rostro. **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
 
 En **Usuarios**, al tocar a una persona se abre su perfil; la pestaña **"Bitácora"** cuenta, en orden, todo lo que le ha pasado (cuenta, rostro, accesos, asistencia y sitio) y quién lo hizo, con filtros por categoría. En la pestaña **"Rostro"** de un guardia (antes, el botón **"Rostro"**) está su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
 

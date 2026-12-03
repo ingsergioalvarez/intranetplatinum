@@ -29,7 +29,7 @@ import { ReportesClientePage } from '../modules/reportes-cliente/ReportesCliente
 import { NotFoundPage } from '../modules/shared/PendientePage';
 import { AsistenciaGuardiaPage } from '../modules/asistencia/AsistenciaGuardiaPage';
 import { AsistenciaPage } from '../modules/asistencia/AsistenciaPage';
-import { RostrosPendientesPage } from '../modules/asistencia/RostrosPendientesPage';
+import { RostrosPage } from '../modules/asistencia/RostrosPage';
 import { IncidenciasPage } from '../modules/asistencia/IncidenciasPage';
 import { MarcarPage } from '../modules/asistencia/MarcarPage';
 import { CambiosTurnoPage } from '../modules/cambios/CambiosTurnoPage';
@@ -128,7 +128,7 @@ export const router = createBrowserRouter([
         path: 'asistencia/rostros',
         element: (
           <ProtectedRoute permiso={PERMISOS.ASISTENCIA_ROSTROS} roles={[ROLES.ADMIN, ROLES.RH]}>
-            <RostrosPendientesPage />
+            <RostrosPage />
           </ProtectedRoute>
         ),
       },

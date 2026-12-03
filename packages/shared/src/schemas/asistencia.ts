@@ -349,6 +349,50 @@ export interface RostroPendiente {
   rostro: RostroRegistro;
 }
 
+/** Situación del rostro de una persona que checa (pantalla Rostros y lista de Usuarios, A-167). */
+export const ESTADOS_ROSTRO_PERSONA = ['pendiente', 'aprobado', 'rechazado', 'sin_rostro'] as const;
+export type EstadoRostroPersona = (typeof ESTADOS_ROSTRO_PERSONA)[number];
+
+export const ESTADO_ROSTRO_PERSONA_LABEL: Record<EstadoRostroPersona, string> = {
+  pendiente: 'Por revisar',
+  aprobado: 'Aprobado',
+  rechazado: 'Rechazado',
+  sin_rostro: 'Sin rostro',
+};
+
+/** Lista de la pantalla Rostros: una persona por tarjeta, filtrada por la pestaña (estado). */
+export const rostrosListaQuerySchema = paginationQuerySchema.extend({
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  estado: z.enum(ESTADOS_ROSTRO_PERSONA).default('pendiente'),
+  /** Nombre o correo. */
+  q: z.string().trim().max(100).optional(),
+  rol: z.string().trim().max(30).optional(),
+  sitioId: z.coerce.number().int().positive().optional(),
+});
+export type RostrosListaQuery = z.infer<typeof rostrosListaQuerySchema>;
+
+export interface FilaRostro {
+  usuario: { id: number; nombre: string; rol: string; sitio: string | null };
+  estado: EstadoRostroPersona;
+  /** Foto de referencia; null si no tiene rostro. */
+  foto: string | null;
+  registradoEn: string | null;
+  revisadoPor: string | null;
+  revisadoEn: string | null;
+  motivoRechazo: string | null;
+  /** Con quién se parecía al registrarse (A-169). */
+  parecido: { con: string; coinciden: number; de: number } | null;
+}
+
+export interface ListaRostros {
+  items: FilaRostro[];
+  total: number;
+  page: number;
+  limit: number;
+  /** Cuántas personas hay en cada pestaña con los filtros de rol, sitio y búsqueda (no el de pestaña). */
+  conteos: Record<EstadoRostroPersona, number>;
+}
+
 /** Situación del rostro del guardia en sesión (pantalla "Marcar"). */
 export interface MiRostro {
   estado: EstadoRostro | 'sin_registro';

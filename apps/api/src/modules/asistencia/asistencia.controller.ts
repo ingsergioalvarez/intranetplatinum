@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import type {
+  RostrosListaQuery,
   AsistenciaDiaQuery,
   CerrarJornadaBody,
   DecidirRetardoInput,
@@ -175,6 +176,10 @@ export class AsistenciaController extends BaseController {
   noSoy = async (req: Request, res: Response) => {
     await this.service.reclamarIncidencia(this.currentUser(req).id, this.params<IdParam>(req).id, requestContext(req));
     return this.noContent(res);
+  };
+
+  listaRostros = async (req: Request, res: Response) => {
+    return this.ok(res, await this.service.listaRostros(this.query<RostrosListaQuery>(req)));
   };
 
   rostrosPendientes = async (req: Request, res: Response) => {

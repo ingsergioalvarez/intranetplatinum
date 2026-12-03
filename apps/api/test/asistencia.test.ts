@@ -176,6 +176,16 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
     Object.assign(r, { estado, motivoRechazo, revisadoPor: 'Supervisora', revisadoEn: this.reloj() });
     return r;
   }
+  async personasConRostro() {
+    return Object.keys(NOMBRES).map(Number).map((id) => ({
+      id,
+      nombre: NOMBRES[id],
+      email: `u${id}@x.mx`,
+      rol: id === 13 ? 'supervisor' : 'guardia',
+      sitio: id === 12 ? { id: 7, nombre: 'Torre Norte' } : null,
+      rostro: this.rostros.filter((r) => r.usuarioId === id && !r.reemplazadoEn).at(-1) ?? null,
+    }));
+  }
   async rostrosPendientes() {
     return this.rostros
       .filter((r) => r.estado === 'pendiente' && !r.reemplazadoEn)
@@ -2144,5 +2154,44 @@ describe('asistencia: marcas hechas sin conexión (AS2-02, AS2-04)', () => {
     const otra = await marcar(10, b);
     expect(otra.status).toBe(201);
     expect(repo.marcas).toHaveLength(1);
+  });
+});
+
+describe('pantalla Rostros (A-167)', () => {
+  const lista = (query = '', rol: Rol = 'rh') => request(app).get(`/api/asistencia/rostros${query}`).set('Authorization', token(3, rol));
+
+  it('cada persona en su pestaña, con conteos, y lo más viejo por revisar primero', async () => {
+    // Juan (10) aprobado; Rosa (11) se registra y queda por revisar; Luis (12) rechazado; Ana (13) sin rostro.
+    repo.rostros.push({ ...repo.rostros[0], id: 121, usuarioId: 11, estado: 'pendiente', autoregistro: true, revisadoPor: null, revisadoEn: null });
+    repo.rostros.push({ ...repo.rostros[0], id: 120, usuarioId: 12, estado: 'rechazado', motivoRechazo: 'Foto borrosa', revisadoPor: 'Alexis' });
+
+    const pendientes = await lista();
+    expect(pendientes.status).toBe(200);
+    expect(pendientes.body.data.conteos).toEqual({ pendiente: 1, aprobado: 1, rechazado: 1, sin_rostro: 1 });
+    expect(pendientes.body.data.items.map((f: { usuario: { id: number } }) => f.usuario.id)).toEqual([11]);
+    expect(pendientes.body.data.items[0].foto).toMatch(/^\/api\/archivos\//);
+
+    const aprobados = (await lista('?estado=aprobado')).body.data.items;
+    expect(aprobados.map((f: { usuario: { id: number } }) => f.usuario.id)).toEqual([10]);
+    const rechazados = (await lista('?estado=rechazado')).body.data.items;
+    expect(rechazados[0]).toMatchObject({ usuario: { id: 12, sitio: 'Torre Norte' }, motivoRechazo: 'Foto borrosa', revisadoPor: 'Alexis' });
+    const sin = (await lista('?estado=sin_rostro')).body.data.items;
+    expect(sin).toEqual([expect.objectContaining({ usuario: expect.objectContaining({ id: 13 }), foto: null, estado: 'sin_rostro' })]);
+  });
+
+  it('filtra por rol, sitio y nombre, y los conteos siguen esos filtros', async () => {
+    const sup = (await lista('?estado=sin_rostro&rol=supervisor')).body.data;
+    expect(sup.items.map((f: { usuario: { id: number } }) => f.usuario.id)).toEqual([13]);
+    expect(sup.conteos).toEqual({ pendiente: 0, aprobado: 0, rechazado: 0, sin_rostro: 1 });
+    const sitio = (await lista('?estado=sin_rostro&sitioId=7')).body.data;
+    expect(sitio.items.map((f: { usuario: { id: number } }) => f.usuario.id)).toEqual([12]);
+    const nombre = (await lista('?estado=aprobado&q=juan')).body.data;
+    expect(nombre.total).toBe(1);
+  });
+
+  it('solo administradores y RH', async () => {
+    expect((await lista('', 'admin')).status).toBe(200);
+    expect((await lista('', 'supervisor')).status).toBe(403);
+    expect((await lista('', 'guardia')).status).toBe(403);
   });
 });

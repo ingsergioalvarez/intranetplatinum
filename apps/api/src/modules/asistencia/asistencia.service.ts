@@ -45,6 +45,10 @@ import {
   type RostroRegistro,
   type RostroRegistroInput,
   type MiRostro,
+  type EstadoRostroPersona,
+  type FilaRostro,
+  type ListaRostros,
+  type RostrosListaQuery,
   type RostroPendiente,
   type Paginated,
   type MiSitio,
@@ -1188,6 +1192,34 @@ export class AsistenciaService extends BaseService {
   /** La foto de referencia de la persona a la que se parecía un rostro, para verlas juntas (A-169). */
   private async fotoDelParecido(r: RostroRow): Promise<string | null> {
     return r.parecido ? ((await this.repo.rostroActual(r.parecido.conId))?.fotoClave ?? null) : null;
+  }
+
+  /**
+   * Pantalla Rostros (A-167): todas las personas que checan con la situación de su rostro (por revisar, aprobado, rechazado o
+   * sin rostro), con los filtros de rol, sitio y búsqueda. Lo más viejo por revisar va primero; el resto, por nombre.
+   */
+  async listaRostros({ estado, q, rol, sitioId, page, limit }: RostrosListaQuery): Promise<ListaRostros> {
+    const texto = q?.toLowerCase();
+    const personas = (await this.repo.personasConRostro())
+      .filter((p) => !rol || p.rol === rol)
+      .filter((p) => !sitioId || p.sitio?.id === sitioId)
+      .filter((p) => !texto || p.nombre.toLowerCase().includes(texto) || p.email.toLowerCase().includes(texto));
+    const estadoDe = (p: (typeof personas)[number]): EstadoRostroPersona => p.rostro?.estado ?? 'sin_rostro';
+    const conteos: ListaRostros['conteos'] = { pendiente: 0, aprobado: 0, rechazado: 0, sin_rostro: 0 };
+    for (const p of personas) conteos[estadoDe(p)]++;
+    const filas = personas.filter((p) => estadoDe(p) === estado);
+    if (estado === 'pendiente') filas.sort((a, b) => a.rostro!.createdAt.getTime() - b.rostro!.createdAt.getTime());
+    const items: FilaRostro[] = filas.slice((page - 1) * limit, page * limit).map((p) => ({
+      usuario: { id: p.id, nombre: p.nombre, rol: p.rol, sitio: p.sitio?.nombre ?? null },
+      estado: estadoDe(p),
+      foto: p.rostro ? firmarArchivo(p.rostro.fotoClave) : null,
+      registradoEn: p.rostro?.createdAt.toISOString() ?? null,
+      revisadoPor: p.rostro?.revisadoPor ?? null,
+      revisadoEn: p.rostro?.revisadoEn?.toISOString() ?? null,
+      motivoRechazo: p.rostro?.motivoRechazo ?? null,
+      parecido: p.rostro?.parecido ? { con: p.rostro.parecido.conNombre, coinciden: p.rostro.parecido.coinciden, de: p.rostro.parecido.de } : null,
+    }));
+    return { items, total: filas.length, page, limit, conteos };
   }
 
   /** Rostros que esperan revisión: solo los de la cartera del administrador (la jefa ve todos). Los supervisores no revisan (A-119d). */
