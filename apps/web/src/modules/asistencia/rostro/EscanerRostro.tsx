@@ -943,7 +943,34 @@ export function EscanerRostro({
   const activo = fase.tipo === 'activo';
   const pidiendoGiro = objetivo.tipo !== 'frente' && !calidad.armado;
   const noTitular = !!titular && identidad === 'no_titular';
-  const puedeFoto = !titular || (identidad === 'titular' && !pantalla);
+
+  // Un solo mensaje a la vez en la zona de arriba (registro): lo más urgente primero (A-179).
+  type AvisoZona = { tono: 'verde' | 'ambar' | 'oscuro'; texto: string; icono?: ReactNode; cuenta?: number | null };
+  const avisoZona: AvisoZona | null =
+    !activo || titular || capturando || pausado || !ovalo
+      ? null
+      : calidad.telefono
+        ? {
+            tono: 'ambar',
+            texto: `${calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos`,
+            icono: <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />,
+          }
+        : calidad.posicion === null
+          ? { tono: 'oscuro', texto: 'No veo tu cara: ponla en el óvalo' }
+          : calidad.armado
+            ? { tono: 'oscuro', texto: '¡Listo! Tomando foto…', icono: <CircleCheck className="size-6 shrink-0 text-emerald-400" /> }
+            : calidad.listo
+              ? { tono: 'verde', texto: textoQuieto(objetivo), icono: <CircleCheck className="size-6 shrink-0" />, cuenta: calidad.cuenta }
+              : {
+                  tono: 'ambar',
+                  texto: calidad.instruccion,
+                  icono:
+                    objetivo.tipo === 'vertical' ? (
+                      <CabezaVertical desplazamiento={objetivo.sentido === 'arriba' ? '-4px' : '4px'} />
+                    ) : objetivo.tipo === 'lado' ? (
+                      <CabezaGirando signo={objetivo.signo} />
+                    ) : undefined,
+                };
 
   return (
     <PantallaCamara
@@ -1017,21 +1044,24 @@ export function EscanerRostro({
           {activo && !capturando && ovalo && calidad.telefono && !reto && (
             <>
               <FlechaGuia direccion={calidad.telefono === 'bajo' ? 'arriba' : 'abajo'} ovalo={ovalo} />
-              <div
-                className="pointer-events-none absolute left-1/2 flex w-80 max-w-[94%] -translate-x-1/2 items-center gap-3 rounded-2xl bg-amber-500/95 px-4 py-3 text-white shadow-lg"
-                style={{ top: ovalo.cy + ovalo.ry - 56 }}
-                role="status"
-              >
-                <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />
-                <p className="text-lg leading-tight font-semibold">
-                  {calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos
-                </p>
-              </div>
+              {/* En el registro este mensaje sale en la zona fija de arriba (A-179); aquí solo al checar. */}
+              {titular && (
+                <div
+                  className="pointer-events-none absolute left-1/2 flex w-80 max-w-[94%] -translate-x-1/2 items-center gap-3 rounded-2xl bg-amber-500/95 px-4 py-3 text-white shadow-lg"
+                  style={{ top: ovalo.cy + ovalo.ry - 56 }}
+                  role="status"
+                >
+                  <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />
+                  <p className="text-lg leading-tight font-semibold">
+                    {calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos
+                  </p>
+                </div>
+              )}
             </>
           )}
 
           {/* Solo si no se ve la cara: con la cara a la vista, el mensaje específico de abajo dice qué corregir (A-175). */}
-          {activo && !capturando && ovalo && !reto && !calidad.telefono && calidad.posicion === null && (
+          {activo && titular && !capturando && ovalo && !reto && !calidad.telefono && calidad.posicion === null && (
             <div
               className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-slate-950/70 px-4 py-2 text-lg font-semibold whitespace-nowrap text-white"
               style={{ top: ovalo.cy - 18 }}
@@ -1041,6 +1071,7 @@ export function EscanerRostro({
           )}
 
           {activo &&
+            titular &&
             !capturando &&
             ovalo &&
             !reto &&
@@ -1097,7 +1128,7 @@ export function EscanerRostro({
             </div>
           )}
 
-          {activo && !titular && !pausado && !capturando && ovalo && pidiendoGiro && (
+          {activo && !titular && !pausado && !capturando && ovalo && pidiendoGiro && !calidad.listo && (
             <FlechaGuia
               direccion={
                 objetivo.tipo === 'vertical'
@@ -1109,40 +1140,25 @@ export function EscanerRostro({
               ovalo={ovalo}
             />
           )}
-          {activo &&
-            !titular &&
-            !pausado &&
-            !capturando &&
-            ovalo &&
-            !calidad.telefono &&
-            calidad.posicion !== null &&
-            (calidad.armado || (puedeFoto && !calidad.listo)) && (
+          {/* Zona fija de mensajes del registro (A-179): siempre debajo de «Foto N de 5», sin tapar la cara ni chocar con la flecha o el panel. */}
+          {avisoZona && (
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3" role="status">
               <div
                 className={cn(
-                  'pointer-events-none absolute left-1/2 flex max-w-[94%] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-center leading-tight text-white shadow-lg',
-                  calidad.armado ? 'bg-slate-950/75 whitespace-nowrap' : 'bg-amber-500/95',
+                  'flex max-w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-2.5 text-center text-lg leading-tight font-semibold text-white shadow-lg',
+                  avisoZona.tono === 'verde' ? 'bg-emerald-600/95' : avisoZona.tono === 'ambar' ? 'bg-amber-500/95' : 'bg-slate-950/80',
                 )}
-                style={{ top: ovalo.cy + ovalo.ry - 24 }}
-                role="status"
               >
-                {calidad.armado ? (
-                  <>
-                    <CircleCheck className="size-5 text-emerald-400" />
-                    <span className="text-lg font-semibold">¡Listo! Tomando foto…</span>
-                  </>
-                ) : (
-                  <>
-                    {objetivo.tipo === 'vertical' ? (
-                      <CabezaVertical desplazamiento={objetivo.sentido === 'arriba' ? '-4px' : '4px'} />
-                    ) : objetivo.tipo === 'lado' ? (
-                      <CabezaGirando signo={objetivo.signo} />
-                    ) : null}
-                    {/* La corrección concreta («Gira menos», «Aléjate», «Endereza la cabeza») o, si no hay, lo que pide el paso. */}
-                    <span className="text-lg font-semibold">{calidad.instruccion}</span>
-                  </>
+                {avisoZona.icono}
+                <span>{avisoZona.texto}</span>
+                {avisoZona.cuenta != null && (
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-emerald-700" aria-label={`Foto en ${avisoZona.cuenta}`}>
+                    {avisoZona.cuenta}
+                  </span>
                 )}
               </div>
-            )}
+            </div>
+          )}
 
           {rechazo && (
             <Aviso>
@@ -1247,7 +1263,7 @@ export function EscanerRostro({
                     {reportados.includes('no_titular') && ' Se avisó a tu supervisor.'}
                   </span>
                 </p>
-              ) : (
+              ) : titular ? (
                 <p
                   role="status"
                   className={cn(
@@ -1258,7 +1274,7 @@ export function EscanerRostro({
                   {calidad.armado && <CircleCheck className="size-5" />}
                   {calidad.instruccion}
                 </p>
-              )}
+              ) : null /* en el registro el mensaje sale arriba, en la zona fija (A-179) */}
               {lentes && (
                 <p className="flex items-center justify-center gap-1.5 text-center text-sm text-slate-500">
                   <Glasses className="size-4 shrink-0" /> Si puedes, quítate los lentes: se reconoce mejor.

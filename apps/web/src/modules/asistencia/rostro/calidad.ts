@@ -144,7 +144,7 @@ export function evaluarPose(
   let instruccion: string | null = null;
   if (obstruido) {
     posicion = 'obstruido';
-    instruccion = 'Quítate la gorra o retira la mano de tu cara';
+    instruccion = 'Algo tapa tu cara: despéjala';
   }
 
   let mirada: Mirada = 'ok';
