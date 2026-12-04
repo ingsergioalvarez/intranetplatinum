@@ -26,6 +26,7 @@ import { carterasModule } from './carteras';
 import { cargaModule } from './carga';
 import { checadasModule } from './checadas';
 import { emergenciasModule } from './emergencias';
+import { escanerModule } from './escaner';
 import { privacidadModule } from './privacidad';
 import { pushModule } from './push';
 import { reportesModule } from './reportes';
@@ -57,6 +58,7 @@ export const modules: AppModule[] = [
   reportesModule,
   reportesClienteModule,
   privacidadModule,
+  escanerModule,
   archivosModule,
   avisosModule,
   pushModule,

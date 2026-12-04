@@ -48,6 +48,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-Grupo Platinum <no-reply@grupocomunicalo.mx>}
+      # Entrar al Escáner PDR con la sesión de Platinum (A-171): sin la llave privada el botón avisa que no está configurado.
+      ESCANER_SSO_PRIVATE_KEY: ${ESCANER_SSO_PRIVATE_KEY:-}
+      ESCANER_ISSUER: ${ESCANER_ISSUER:-platinum}
+      ESCANER_URL: ${ESCANER_URL:-https://scardetection.grupocomunicalo.mx}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
     volumes:

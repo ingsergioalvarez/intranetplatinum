@@ -619,3 +619,8 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 | **El cliente dice que no le llegan correos** | **Hoy no salen correos.** Se avisa en la campanita de su app. |
 | **No veo a una persona o un cliente** | Los administradores ven todo; si eres supervisor, solo ves lo de tus sitios y de tu administrador. Revisa que tengas el rol correcto con el super administrador. |
 | **Un cliente ya tiene 2 accesos y necesito otro** | Da de baja uno en **Usuarios** (sección 6) y crea el nuevo. |
+
+
+## Escáner PDR (entrar con tu sesión de Platinum)
+
+Si tienes el permiso **«Escáner: inspeccionar»** o **«Escáner: administrar»** (los das en **Roles y permisos**, por rol o por persona; vienen apagados para todos), aparece el botón **Escáner PDR** en la barra (en el celular, en **Más**). Al tocarlo entras a Escáner **sin otra contraseña**: como inspector (solo la app) o como administrador del cliente Platinum (panel y app; si tienes los dos permisos, administrador). Tu nombre y tu correo los manda Platinum. Si te quitan el permiso o te dan de baja, ya no puedes entrar desde ahí. El super administrador de Escáner es aparte y no se hereda de Platinum.

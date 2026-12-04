@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Hourglass,
   Building2,
+  CarFront,
   ClipboardCheck,
   ClipboardList,
   FileText,
@@ -34,6 +35,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Si se define, solo lo ven usuarios con ese permiso (admin ve todo). */
   permiso?: Permiso;
+  /** Si se define, lo ve quien tenga al menos uno de estos permisos. */
+  algunPermiso?: Permiso[];
   /** Si se define, solo lo ven estos roles. Desde A-88 casi todo se decide por permiso y no por rol. */
   roles?: Rol[];
   /** Solo lo ve quien NO tiene este permiso (la Bitácora C2 del supervisor: el admin ya la lee dentro de C2). */
@@ -114,6 +117,8 @@ export const navItems: NavItem[] = [
     permiso: PERMISOS.CATALOGOS_ADMINISTRAR,
   },
   { label: 'Catálogos', to: '/catalogos/categorias', icon: Tags, permiso: PERMISOS.CATALOGOS_ADMINISTRAR },
+  // Entrar al Escáner PDR con la sesión de Platinum, sin otra contraseña (A-171). Va suelto, no dentro de un grupo.
+  { label: 'Escáner PDR', to: '/escaner', icon: CarFront, algunPermiso: [PERMISOS.ESCANER_INSPECCIONAR, PERMISOS.ESCANER_ADMINISTRAR] },
 ];
 
 export interface MenuOrdenado {

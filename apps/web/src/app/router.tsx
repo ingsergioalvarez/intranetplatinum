@@ -14,6 +14,7 @@ import { ClientesPage } from '../modules/clientes/ClientesPage';
 import { CategoriasPage } from '../modules/catalogos/CategoriasPage';
 import { TurnosPage } from '../modules/catalogos/TurnosPage';
 import { ZonasPage } from '../modules/zonas/ZonasPage';
+import { EscanerEntrarPage } from '../modules/escaner/EscanerEntrarPage';
 import { MiRutaPage } from '../modules/rutas/MiRutaPage';
 import { PanelRutasPage } from '../modules/rutas/PanelRutasPage';
 import { PlaneacionRutasPage } from '../modules/rutas/PlaneacionRutasPage';
@@ -334,6 +335,15 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute permiso={PERMISOS.RUTAS_GESTIONAR}>
             <PanelRutasPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        // Entrar al Escáner PDR con la sesión de Platinum (A-171); la API decide si tiene el permiso.
+        path: 'escaner',
+        element: (
+          <ProtectedRoute>
+            <EscanerEntrarPage />
           </ProtectedRoute>
         ),
       },

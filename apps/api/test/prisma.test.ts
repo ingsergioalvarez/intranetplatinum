@@ -52,6 +52,9 @@ describe('catálogo de permisos (datos del seed)', () => {
         // Rutas (A-131): se da por persona desde Roles y permisos, Por persona (A-156).
         PERMISOS.RUTAS_GESTIONAR,
         PERMISOS.RUTAS_HACER,
+        // Escáner PDR (A-171): apagado para todos hasta que se dé en Roles y permisos.
+        PERMISOS.ESCANER_INSPECCIONAR,
+        PERMISOS.ESCANER_ADMINISTRAR,
       ].sort(),
     );
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.USUARIOS_CREAR);

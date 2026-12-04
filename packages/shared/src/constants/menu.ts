@@ -13,7 +13,7 @@ export interface MenuRol {
 
 export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.ADMIN]: {
-    barra: ['/', '/asistencia', '/reportes', '/clientes'],
+    barra: ['/', '/asistencia', '/reportes', '/clientes', '/escaner'],
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
@@ -23,7 +23,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
     ],
   },
   [ROLES.SUPERVISOR]: {
-    barra: ['/', '/asistencia', '/reportes', '/reportes-cliente'],
+    barra: ['/', '/asistencia', '/reportes', '/reportes-cliente', '/escaner'],
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/rutas', '/catalogos/turnos'] },
@@ -31,11 +31,11 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
       { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2', '/privacidad'] },
     ],
   },
-  [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes'], mas: [] },
+  [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes', '/escaner'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
-  [ROLES.C2]: { barra: ['/c2', '/reportes'], mas: [] },
+  [ROLES.C2]: { barra: ['/c2', '/reportes', '/escaner'], mas: [] },
   [ROLES.RH]: {
-    barra: ['/checar', '/horas-extra-personal'],
+    barra: ['/checar', '/horas-extra-personal', '/escaner'],
     mas: [
       { titulo: 'Administración', rutas: ['/usuarios'] },
       { titulo: 'Consulta', rutas: ['/privacidad'] },

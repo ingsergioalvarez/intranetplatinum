@@ -7,6 +7,7 @@ const visibles = (rol: Rol): NavItem[] =>
   navItems.filter(
     (i) =>
       (!i.permiso || PERMISOS_POR_ROL[rol].includes(i.permiso)) &&
+      (!i.algunPermiso || i.algunPermiso.some((p) => PERMISOS_POR_ROL[rol].includes(p))) &&
       (!i.sinPermiso || !PERMISOS_POR_ROL[rol].includes(i.sinPermiso)) &&
       (!i.roles || i.roles.includes(rol)) &&
       // El super admin es un admin con marca: se prueba como tal.
@@ -60,6 +61,19 @@ describe('menú por rol (A-83)', () => {
     expect(ordenarMenu(ROLES.GUARDIA, visibles(ROLES.GUARDIA)).barra.map((i) => i.label)).toEqual(['Checador', 'Mis sitios', 'Ausencias', 'Reportes']);
     for (const rol of [ROLES.C2, ROLES.GUARDIA, ROLES.CLIENTE]) {
       expect(ordenarMenu(rol, visibles(rol)).grupos, rol).toEqual([]);
+    }
+  });
+
+  it('Escáner PDR (A-171) no se ve de partida y, al darle el permiso a alguien, queda suelto después de la barra y no estorba en el celular', () => {
+    for (const rol of Object.values(ROLES)) expect(rutas(visibles(rol)), rol).not.toContain('/escaner');
+    const escaner = navItems.find((i) => i.to === '/escaner')!;
+    expect(escaner.algunPermiso).toEqual(['escaner.inspeccionar', 'escaner.administrar']);
+    for (const rol of [ROLES.ADMIN, ROLES.SUPERVISOR, ROLES.RH, ROLES.GUARDIA, ROLES.C2]) {
+      const m = ordenarMenu(rol, [...visibles(rol), escaner]);
+      expect(rutas(m.barra), rol).toContain('/escaner');
+      expect(rutas(m.todos).at(-1) === '/escaner' || m.barra.at(-1)?.to === '/escaner', rol).toBe(true);
+      // Sin opciones perdidas en un grupo sin título.
+      expect(m.grupos.filter((g) => g.titulo === ''), rol).toEqual([]);
     }
   });
 

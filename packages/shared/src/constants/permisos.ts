@@ -60,6 +60,9 @@ export const PERMISOS = {
   ASISTENCIA_HORAS_EXTRA_PERSONAL: 'asistencia.horas_extra_personal',
   RUTAS_GESTIONAR: 'rutas.gestionar',
   RUTAS_HACER: 'rutas.hacer',
+  // Escáner PDR (A-171): entrar a ese sistema con la sesión de Platinum. Apagados para todos; se asignan en Roles y permisos.
+  ESCANER_INSPECCIONAR: 'escaner.inspeccionar',
+  ESCANER_ADMINISTRAR: 'escaner.administrar',
 } as const;
 
 export type Permiso = (typeof PERMISOS)[keyof typeof PERMISOS];
@@ -120,6 +123,8 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'asistencia.horas_extra_personal': 'Ver y aprobar o rechazar las horas extra de supervisores, administradores y RH con turno (el administrador, las de su cartera; RH, todas)',
   'rutas.gestionar': 'Planear las rutas: a qué sitios va cada persona cada día de la semana, ver el avance del día en el mapa y pasar un día a otro supervisor',
   'rutas.hacer': 'Recorrer una ruta de sitios: aparecer en la planeación de rutas, ver sus sitios del día y marcar su llegada',
+  'escaner.inspeccionar': 'Entrar al Escáner PDR como inspector (solo la app de inspección)',
+  'escaner.administrar': 'Entrar al Escáner PDR como administrador del cliente Platinum (panel y app)',
   'asistencia.ver_checadas_zona': 'Ver quién checó dónde (supervisores, administradores y guardias en las oficinas) y ajustar el horario base',
 };
 
@@ -275,6 +280,7 @@ export const MODULOS_PERMISOS = [
   'Catálogos y grupos',
   'Zonas',
   'Rutas',
+  'Escáner PDR',
   'Sistema',
 ] as const;
 export type ModuloPermiso = (typeof MODULOS_PERMISOS)[number];
@@ -332,6 +338,8 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'zonas.gestionar': { modulo: 'Zonas' },
   'rutas.gestionar': { modulo: 'Rutas' },
   'rutas.hacer': { modulo: 'Rutas' },
+  'escaner.inspeccionar': { modulo: 'Escáner PDR' },
+  'escaner.administrar': { modulo: 'Escáner PDR' },
   'asistencia.checar_zona': { modulo: 'Asistencia' },
   'asistencia.ver_checadas_zona': { modulo: 'Asistencia' },
   'asistencia.horas_extra_personal': { modulo: 'Asistencia' },
@@ -344,7 +352,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
  * que no está ni en la base ni aquí no se puede conceder a ese rol (por ejemplo, un guardia no puede borrar usuarios).
  */
 export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
-  [ROLES.ADMIN]: [P.DATOS_ELIMINAR_DEFINITIVO, P.DOCUMENTOS_ELIMINAR],
+  [ROLES.ADMIN]: [P.DATOS_ELIMINAR_DEFINITIVO, P.DOCUMENTOS_ELIMINAR, P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
   [ROLES.SUPERVISOR]: [
     P.CLIENTES_CREAR,
     P.CLIENTES_EDITAR,
@@ -362,11 +370,13 @@ export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
     P.AUDITORIA_VER,
     // Da acceso a la intranet al contacto de un cliente (A-101): encendido por defecto, se puede apagar.
     P.CLIENTES_ACCESOS,
+    P.ESCANER_INSPECCIONAR,
+    P.ESCANER_ADMINISTRAR,
   ],
-  [ROLES.GUARDIA]: [],
+  [ROLES.GUARDIA]: [P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
   [ROLES.CLIENTE]: [],
-  [ROLES.C2]: [],
-  [ROLES.RH]: [],
+  [ROLES.C2]: [P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
+  [ROLES.RH]: [P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
 };
 
 /** La base bloqueada de cada rol: lo que trae de partida menos lo opcional. */

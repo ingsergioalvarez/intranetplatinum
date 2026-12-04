@@ -39,6 +39,13 @@ const envSchema = z.object({
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   UPLOADS_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().default(10),
+  // Entrar al Escáner PDR con la sesión de Platinum (A-171). La llave PRIVADA (PEM Ed25519; los saltos de línea pueden ir escritos como barra y n)
+  // firma el pase de entrada y solo vive aquí; Escáner guarda la pública. Sin ella el botón avisa que aún no está configurado.
+  ESCANER_SSO_PRIVATE_KEY: z.string().optional(),
+  // Identificador que Platinum manda en el pase; debe ser el mismo que se configuró en la pestaña Acceso del cliente en Escáner.
+  ESCANER_ISSUER: z.string().regex(/^[a-z0-9_-]{2,30}$/).default('platinum'),
+  // Dirección de Escáner PDR (se le agrega /entrar?pase=...).
+  ESCANER_URL: z.string().url().default('https://scardetection.grupocomunicalo.mx'),
   // Vigencia de los enlaces firmados a fotos de evidencia.
   ARCHIVOS_URL_TTL_MIN: z.coerce.number().int().min(1).default(60),
 });

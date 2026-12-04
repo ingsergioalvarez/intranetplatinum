@@ -37,6 +37,7 @@ function useMenu(): MenuOrdenado {
   const visibles = navItems.filter(
     (i) =>
       hasPermission(user, i.permiso) &&
+      (!i.algunPermiso || i.algunPermiso.some((p) => hasPermission(user, p))) &&
       hasRole(user, i.roles) &&
       (!i.sinPermiso || !user?.permisos.includes(i.sinPermiso)) &&
       (!i.superAdmin || !!user?.esSuperAdmin),
