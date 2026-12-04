@@ -38,7 +38,8 @@ El sistema compara tu cara cada vez que checas la entrada y la salida. Para eso 
 
 1. Aparece la ventana **"Hola, tu nombre"**: *"Antes de checar, registra tu rostro. Solo se hace una vez."* Toca **"Empezar"**. (Si tocas "Ahora no", vuelve a salir en 30 minutos o cuando intentes checar.)
 2. Prepárate:
-   - **Quítate los lentes** (es obligatorio), la gorra y el cubrebocas.
+   - **Lentes:** es mejor sin ellos, pero **no es obligatorio**. Si los necesitas para ver la pantalla, déjatelos, pero tómate **las 5 fotos igual**: todas con lentes o todas sin ellos.
+   - Quítate la gorra y el cubrebocas.
    - Sostén el teléfono **a la altura de tus ojos**, no más abajo.
    - Busca **buena luz, sin ventana detrás de ti**.
 3. Si la app te lo pide, **permite el acceso a la cámara**.
@@ -69,7 +70,7 @@ El sistema compara tu cara cada vez que checas la entrada y la salida. Para eso 
 
    Cada uno viene marcado como **"✓ Conforme"**. Si algo no está bien, cámbialo a **"! Con novedad"** (ver más abajo).
 4. Toca **"Confirmar y checar entrada"**.
-5. Si aparecen **consejos de cámara** ("Quítate los lentes: es obligatorio…"), toca **"Entendido, abrir cámara"**.
+5. Si aparecen **consejos de cámara** ("Lentes: es mejor sin ellos, pero no es obligatorio…"), toca **"Entendido, abrir cámara"**.
 6. **Verificación con la cámara:** pon tu cara dentro del óvalo y mira al frente. El borde se pone **verde**. Después te pedirá **un gesto** al azar, por ejemplo "Sonríe", "Abre la boca", "Cierra y abre los ojos" o girar la cabeza hacia la flecha. Tienes **15 segundos** para hacerlo. Así el sistema sabe que eres tú y no una foto.
 7. Se toma tu foto y ves **"¿Registrar tu entrada?"** con tu foto, el sitio y la hora. Toca **"Registrar"** (o **"Repetir foto"** si no salió bien).
 8. Verás **"Entrada checada"** con la hora y el sitio. Toca **"Listo"**.
@@ -168,7 +169,7 @@ Lo que conviene saber:
 | **"Primero registra tu comida"** | Registra tu comida antes de la salida. |
 | **"Permite el acceso a la cámara…"** / "La cámara está ocupada" | Permite la cámara o cierra otra app que la esté usando. |
 
-**Sobre los lentes:** el sistema reconoce mejor tu cara **sin lentes**. Quítatelos siempre para checar. Si la cámara detecta que los traes, te lo dice ("Si puedes, quítate los lentes: se reconoce mejor") y aun así puede reconocerte.
+**Sobre los lentes:** el sistema reconoce mejor tu cara **sin lentes**, pero **no es obligatorio** quitártelos: si los necesitas para ver la pantalla, déjatelos. Al **registrar tu rostro**, las 5 fotos deben salir **igual**: todas con lentes o todas sin ellos. Si la cámara detecta que los traes al checar, te lo dice ("Si puedes, quítate los lentes: se reconoce mejor") y aun así puede reconocerte.
 
 **Cuando la cámara rechaza un intento**, el sistema manda a tu supervisor una foto del intento, sin que tú tengas que hacer nada. Si fue un error (por ejemplo, mala luz), él lo revisa y lo marca como falsa alarma. Si te llega el aviso *"Se detectó un intento de checar con tu cuenta…"* y **no fuiste tú**, avisa a tu supervisor.
 

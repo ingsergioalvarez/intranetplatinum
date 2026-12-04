@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { distanciaEntre, fotosDistintas } from '../../web/src/modules/asistencia/rostro/consistencia';
 import {
   correccionPrincipal,
   evaluarEncuadre,
@@ -86,5 +87,57 @@ describe('cuenta regresiva antes de la foto (A-175)', () => {
     expect(segundosRestantes(1000, 2100, 2000)).toBe(1);
     expect(segundosRestantes(1000, 2999, 2000)).toBe(1);
     expect(segundosRestantes(1000, 3500, 2000)).toBe(1);
+  });
+});
+
+describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () => {
+  // Vector de 128 valores iguales: dos de ellos quedan a 11.3 × la diferencia (cerca: ≤ 0.2; lejos: > 1).
+  const v = (x: number) => Array.from({ length: 128 }, () => x);
+  const foto = (x: number, conLentes = false) => ({ descriptor: v(x), conLentes });
+  const iguales = [foto(0.1), foto(0.105), foto(0.11), foto(0.115), foto(0.12)];
+
+  it('midiendo la distancia', () => {
+    expect(distanciaEntre(v(0.1), v(0.1))).toBe(0);
+    expect(distanciaEntre(v(0.1), v(0.2))).toBeCloseTo(Math.sqrt(128) * 0.1, 5);
+  });
+
+  it('cinco fotos parecidas y en las mismas condiciones no piden repetir nada', () => {
+    expect(fotosDistintas(iguales)).toEqual([]);
+    expect(fotosDistintas([])).toEqual([]);
+  });
+
+  it('una foto con lentes entre cuatro sin ellos se pide repetir (caso de Samir)', () => {
+    const fotos = [foto(0.1, true), ...iguales.slice(1)];
+    expect(fotosDistintas(fotos)).toEqual([{ indice: 0, motivo: 'lentes', conLentes: true }]);
+  });
+
+  it('si la mayoría trae lentes, la que sale sin ellos es la distinta', () => {
+    const fotos = iguales.map((f, i) => ({ ...f, conLentes: i !== 3 }));
+    expect(fotosDistintas(fotos)).toEqual([{ indice: 3, motivo: 'lentes', conLentes: false }]);
+  });
+
+  it('en empate se piden repetir las que no son como la primera foto', () => {
+    const sinLaPrimera = [foto(0.1), foto(0.105, true), foto(0.11, true), foto(0.115)];
+    expect(fotosDistintas(sinLaPrimera).map((f) => f.indice)).toEqual([1, 2]);
+    const conLaPrimera = [foto(0.1, true), foto(0.105), foto(0.11), foto(0.115, true)];
+    expect(fotosDistintas(conLaPrimera).map((f) => f.indice)).toEqual([1, 2]);
+  });
+
+  it('una foto que no se parece a ninguna de las otras se pide repetir', () => {
+    const fotos = [...iguales.slice(0, 4), foto(0.3)];
+    expect(fotosDistintas(fotos)).toEqual([{ indice: 4, motivo: 'distinta' }]);
+  });
+
+  it('una foto en otro ángulo pero cerca de alguna de las otras no cuenta como distinta', () => {
+    // Cadena de fotos: cada una cerca de la anterior aunque la primera y la última queden lejos entre sí.
+    const cadena = [foto(0.1), foto(0.14), foto(0.18), foto(0.22), foto(0.26)];
+    expect(distanciaEntre(cadena[0].descriptor, cadena[4].descriptor)).toBeGreaterThan(1.5);
+    expect(fotosDistintas(cadena)).toEqual([]);
+  });
+
+  it('con 2 fotos solo se revisan los lentes y con vectores faltantes no se rompe', () => {
+    expect(fotosDistintas([foto(0.1), foto(0.5)])).toEqual([]);
+    expect(fotosDistintas([foto(0.1, true), foto(0.1)]).map((f) => f.indice)).toEqual([1]);
+    expect(fotosDistintas([{ descriptor: null, conLentes: false }, foto(0.1), foto(0.1)])).toEqual([]);
   });
 });

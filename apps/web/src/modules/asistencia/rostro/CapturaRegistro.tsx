@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CircleCheck, RotateCcw, ScanFace } from 'lucide-react';
+import { CircleCheck, RotateCcw, ScanFace, TriangleAlert } from 'lucide-react';
 import { MUESTRAS_ROSTRO_MAX, MUESTRAS_ROSTRO_MIN } from '@platinum/shared';
 import { Button, cn, toast } from '../../../components/ui';
 import { EscanerRostro, type Captura } from './EscanerRostro';
+import { fotosDistintas } from './consistencia';
 import { PASOS_REGISTRO } from './registro';
 
 /**
@@ -27,6 +28,8 @@ export function CapturaRegistro({
   aviso?: ReactNode;
 }) {
   const [capturas, setCapturas] = useState<Captura[]>([]);
+  /** Foto que se está repitiendo (posición desde 0) porque salió distinta a las demás (A-176). */
+  const [repetir, setRepetir] = useState<number | null>(null);
   const urls = useRef<string[]>([]);
 
   // Libera las vistas previas al cerrar.
@@ -35,6 +38,7 @@ export function CapturaRegistro({
   const limpiar = () => {
     capturas.forEach((c) => URL.revokeObjectURL(c.url));
     setCapturas([]);
+    setRepetir(null);
   };
 
   const onCaptura = (c: Captura) => {
@@ -44,30 +48,58 @@ export function CapturaRegistro({
       return;
     }
     urls.current.push(c.url);
+    if (repetir !== null) {
+      // Se repite una sola foto: reemplaza a la que salió distinta y las demás se quedan.
+      const vieja = capturas[repetir];
+      if (vieja) URL.revokeObjectURL(vieja.url);
+      setCapturas((prev) => prev.map((x, i) => (i === repetir ? c : x)));
+      setRepetir(null);
+      return;
+    }
     setCapturas((prev) => [...prev, c]);
   };
 
   const completas = capturas.length >= MUESTRAS_ROSTRO_MAX;
-  const paso = PASOS_REGISTRO[Math.min(capturas.length, PASOS_REGISTRO.length - 1)];
+  const indicePaso = repetir ?? Math.min(capturas.length, PASOS_REGISTRO.length - 1);
+  const paso = PASOS_REGISTRO[indicePaso];
+  // La primera foto que salió distinta a las demás, para pedir repetirla (de una en una; al repetirla se vuelve a revisar).
+  const distinta = repetir === null && capturas.length >= 2 ? (fotosDistintas(capturas)[0] ?? null) : null;
 
   return (
     <EscanerRostro
       titulo={titulo}
-      etiqueta={`Foto ${Math.min(capturas.length + 1, MUESTRAS_ROSTRO_MAX)} de ${MUESTRAS_ROSTRO_MAX}`}
+      etiqueta={repetir !== null ? `Repite la foto ${repetir + 1}` : `Foto ${Math.min(capturas.length + 1, MUESTRAS_ROSTRO_MAX)} de ${MUESTRAS_ROSTRO_MAX}`}
       onCerrar={onCerrar}
       objetivo={paso.objetivo(capturas)}
-      indicacion={completas ? 'Listo: revisa las fotos y guarda' : paso.texto}
-      pausado={completas || guardando}
+      indicacion={repetir !== null ? `Repite la foto ${repetir + 1}: ${paso.texto}` : completas ? 'Listo: revisa las fotos y guarda' : paso.texto}
+      pausado={(completas && repetir === null) || guardando}
       onCaptura={onCaptura}
     >
       {capturas.length === 0 && aviso}
+      {distinta && !guardando && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">
+          <TriangleAlert className="size-4 shrink-0" aria-hidden />
+          <p className="min-w-0 flex-1">
+            {distinta.motivo === 'lentes'
+              ? `La foto ${distinta.indice + 1} salió ${distinta.conLentes ? 'con' : 'sin'} lentes y las demás ${distinta.conLentes ? 'sin' : 'con'} ellos. Todas deben salir igual.`
+              : `La foto ${distinta.indice + 1} salió distinta a las demás (luz o postura).`}
+          </p>
+          <Button size="sm" variant="secondary" onClick={() => setRepetir(distinta.indice)}>
+            Repetir foto {distinta.indice + 1}
+          </Button>
+        </div>
+      )}
       <ul className="flex justify-center gap-2" aria-label="Fotos tomadas">
         {Array.from({ length: MUESTRAS_ROSTRO_MAX }, (_, i) => (
           <li
             key={i}
             className={cn(
               'relative size-11 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-inset [@media(max-height:720px)]:size-9',
-              i === capturas.length && !completas ? 'ring-2 ring-brand-600' : 'ring-slate-200',
+              (repetir !== null ? i === repetir : i === capturas.length && !completas)
+                ? 'ring-2 ring-brand-600'
+                : distinta?.indice === i
+                  ? 'ring-2 ring-amber-400'
+                  : 'ring-slate-200',
             )}
           >
             {capturas[i] && (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Glasses, Lightbulb, ScanFace, Smartphone } from 'lucide-react';
+import { Glasses, Lightbulb, ScanFace, Smartphone, UserRoundX } from 'lucide-react';
 import { PERMISOS, ROLES } from '@platinum/shared';
 import { Button, Modal, toast } from '../../components/ui';
 import { ApiError } from '../../core/api';
@@ -19,7 +19,9 @@ import { formularioRostro } from './rostro/registro';
 const VUELVE_A_SALIR_MS = 30 * 60_000;
 
 const PASOS = [
-  { icono: Glasses, texto: 'Quítate los lentes (obligatorio), la gorra y el cubrebocas' },
+  // Los lentes no son obligatorios (A-50, D-025): quien los necesita para ver la pantalla se los deja, pero las 5 fotos iguales (A-177).
+  { icono: Glasses, texto: 'Lentes: es mejor sin ellos, pero no es obligatorio. Si los dejas, tómate las 5 fotos igual' },
+  { icono: UserRoundX, texto: 'Quítate la gorra y el cubrebocas' },
   { icono: Smartphone, texto: 'Sostén el teléfono a la altura de tus ojos' },
   { icono: Lightbulb, texto: 'Busca buena luz, sin ventana detrás' },
   { icono: ScanFace, texto: 'Sigue las flechas: son 5 fotos' },

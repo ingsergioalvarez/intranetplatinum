@@ -3,7 +3,7 @@ const CLAVE = 'asistencia.consejosCamara.ocultar.v2';
 
 /** Consejos para una buena foto (antes de abrir la cámara). */
 export const CONSEJOS_CAMARA = [
-  'Quítate los lentes: es obligatorio',
+  'Lentes: es mejor sin ellos, pero no es obligatorio. Si los dejas, tómate las 5 fotos igual',
   'Quítate la gorra y el cubrebocas',
   'Busca buena luz, sin ventana detrás',
 ];
