@@ -375,6 +375,7 @@ export function evaluarEncuadre(
   puntos: Punto[],
   video: { ancho: number; alto: number },
   visor: { ancho: number; alto: number },
+  objetivo: Objetivo = { tipo: 'frente' },
 ): { ok: boolean; instruccion: string | null } {
   const escala = Math.max(visor.ancho / video.ancho, visor.alto / video.alto);
   const dw = video.ancho * escala;
@@ -400,6 +401,38 @@ export function evaluarEncuadre(
   if (alturaRelativa > 1.05) return { ok: false, instruccion: 'Aléjate un poco' };
   if (total === 0 || dentro / total < 0.85)
     return { ok: false, instruccion: 'Coloca tu cara dentro del óvalo' };
-  if (alturaRelativa < 0.55) return { ok: false, instruccion: 'Acércate un poco más' };
+  // Al inclinar la cabeza hacia arriba o abajo la cara se ve más baja (la frente y la barbilla se acercan en la imagen) aunque no
+  // esté lejos: con esa pose se tolera una cara más baja, para no decir «Acércate» cuando está bien puesta (A-175).
+  const minimo = objetivo.tipo === 'vertical' ? 0.38 : 0.55;
+  if (alturaRelativa < minimo) return { ok: false, instruccion: 'Acércate un poco más' };
   return { ok: true, instruccion: null };
+}
+
+/** Lo que se le pide en cada paso del registro, en una frase corta (A-175). */
+export function textoDelPaso(objetivo: Objetivo): string {
+  if (objetivo.tipo === 'lado') return 'Gira la cabeza hacia la flecha';
+  if (objetivo.tipo === 'vertical') return objetivo.sentido === 'arriba' ? 'Inclina la cabeza hacia arriba' : 'Baja un poco la cabeza';
+  return 'Mira de frente y centra tu cara';
+}
+
+/** Lo que dice la cámara cuando la pose es correcta y falta que se quede quieta antes de tomar la foto (A-175). */
+export function textoQuieto(objetivo: Objetivo): string {
+  return objetivo.tipo === 'frente' ? 'No te muevas, mira al frente' : '¡Así! No te muevas';
+}
+
+/**
+ * Segundos que faltan para que la cámara tome la foto (cuenta regresiva visible): 2, luego 1. Null si todavía no está listo.
+ * `desde` es cuándo se puso bien la pose; `total` es cuánto debe estar quieta (ms).
+ */
+export function segundosRestantes(desde: number | null, ahora: number, total: number): number | null {
+  if (desde === null) return null;
+  return Math.max(1, Math.ceil((total - (ahora - desde)) / 1000));
+}
+
+/**
+ * Qué corrección mostrar cuando hay varias: de frente, primero que la cara esté dentro del óvalo y luego la postura; en los pasos
+ * de giro o inclinación, primero la postura (si no, un «Acércate» o «Coloca tu cara» tapaba el «gira menos»).
+ */
+export function correccionPrincipal(objetivo: Objetivo, encuadre: string | null, pose: string | null): string | null {
+  return objetivo.tipo === 'frente' ? (encuadre ?? pose) : (pose ?? encuadre);
 }

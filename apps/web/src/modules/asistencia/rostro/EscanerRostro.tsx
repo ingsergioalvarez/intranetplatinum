@@ -28,10 +28,14 @@ import {
   evaluarLuz,
   CONTRASTE_OJOS_MIN,
   contrasteOjos,
+  correccionPrincipal,
   evaluarPose,
   geometriaOvalo,
   pareceTenerLentes,
   recortarRostro,
+  segundosRestantes,
+  textoDelPaso,
+  textoQuieto,
   type Luz,
   type Mirada,
   type Objetivo,
@@ -124,6 +128,8 @@ interface Calidad {
   listo: boolean;
   /** Listo y estable: se pide parpadear (animación). */
   armado: boolean;
+  /** Segundos que faltan para la foto mientras se queda quieto (2, 1); null si no está listo (A-175). */
+  cuenta: number | null;
   /** Teléfono abajo apuntando hacia arriba, o muy arriba apuntando hacia abajo (DA-44). */
   telefono: 'bajo' | 'alto' | null;
 }
@@ -145,8 +151,11 @@ const LUZ_CADA_MS = 500;
  * mira al frente") recién se pide el gesto.
  */
 const ESTABLE_MS = 2000;
-/** Una corrección ("Acércate", "Mira de frente"…) solo se detalla si el problema dura este tiempo. */
-const MENSAJE_DETALLE_MS = 3000;
+/**
+ * Una corrección ("Acércate", "Gira menos"…) se dice en cuanto el problema dura este instante (evita el parpadeo del mensaje);
+ * antes tardaba 3 s y mientras tanto solo decía "Centra tu cara" (A-175).
+ */
+const MENSAJE_DETALLE_MS = 600;
 /** Tras el parpadeo se espera a que los ojos estén bien abiertos antes de la foto. */
 const ESPERA_TRAS_PARPADEO_MS = 400;
 const MAX_ESPERA_OJOS_MS = 1500;
@@ -181,13 +190,13 @@ const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
  * Para no llenar la pantalla de mensajes: mientras el problema de encuadre es reciente solo se dice
  * "Centra tu cara"; el detalle aparece si sigue igual pasados unos segundos.
  */
-function correccionVisible(desde: { current: number | null }, texto: string | null, ahora: number) {
+function correccionVisible(desde: { current: number | null }, texto: string | null, ahora: number, general: string) {
   if (!texto) {
     desde.current = null;
     return null;
   }
   desde.current ??= ahora;
-  return ahora - desde.current >= MENSAJE_DETALLE_MS ? texto : 'Centra tu cara y mira al frente';
+  return ahora - desde.current >= MENSAJE_DETALLE_MS ? texto : general;
 }
 
 function mensajeCamara(err: unknown) {
@@ -289,6 +298,7 @@ export function EscanerRostro({
     instruccion: 'Coloca tu cara dentro del óvalo',
     listo: false,
     armado: false,
+    cuenta: null,
     telefono: null,
   });
   const [ovalo, setOvalo] = useState<Ovalo | null>(null);
@@ -535,6 +545,7 @@ export function EscanerRostro({
             c.puntos,
             { ancho: w, alto: h },
             { ancho: visor.clientWidth, alto: visor.clientHeight },
+            objetivoRef.current,
           );
           return pose.posicion !== 'obstruido' && pose.mirada === 'ok' && encuadre.ok;
         };
@@ -600,6 +611,12 @@ export function EscanerRostro({
           conLentes: lentesBloqueanRef.current,
         });
         if (descriptor) {
+          // Una vibración corta avisa que la foto ya se tomó (A-175); no todos los celulares la tienen.
+          try {
+            navigator.vibrate?.(70);
+          } catch {
+            // sin vibración
+          }
           setFotoLista(true);
           setTimeout(() => setFotoLista(false), PAUSA_TRAS_FOTO_MS);
         }
@@ -689,6 +706,7 @@ export function EscanerRostro({
           mirada: null,
           listo: false,
           armado: false,
+          cuenta: null,
           telefono: null,
           instruccion:
             luz === 'oscuro'
@@ -713,6 +731,7 @@ export function EscanerRostro({
           puntos,
           { ancho: w, alto: h },
           { ancho: visor.clientWidth, alto: visor.clientHeight },
+          objetivoRef.current,
         );
         giroRef.current = pose.giro;
         const posicion: Posicion =
@@ -793,6 +812,8 @@ export function EscanerRostro({
           }
         }
         const retoActual = retoRef.current;
+        // Cuenta regresiva visible mientras se queda quieto antes de la foto (solo en el registro: con titular sigue el gesto).
+        const cuenta = !titularRef.current && listo && !armado ? segundosRestantes(listoDesdeRef.current, ahora, ESTABLE_MS) : null;
 
         siguiente = {
           luz,
@@ -800,6 +821,7 @@ export function EscanerRostro({
           mirada: pose.mirada,
           listo,
           armado,
+          cuenta,
           telefono,
           instruccion: pantallaRef.current
             ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
@@ -823,8 +845,9 @@ export function EscanerRostro({
                             ? 'No se ven bien tus ojos: busca más luz'
                             : (correccionVisible(
                                 correccionDesdeRef,
-                                encuadre.instruccion ?? pose.instruccion,
+                                correccionPrincipal(objetivoRef.current, encuadre.instruccion, pose.instruccion),
                                 ahora,
+                                textoDelPaso(objetivoRef.current),
                               ) ??
                               (!esTitular
                                 ? identidadRef.current === 'no_titular'
@@ -832,7 +855,9 @@ export function EscanerRostro({
                                   : 'Verificando que seas el titular…'
                                 : armado
                                   ? '¡Listo! Tomando foto…'
-                                  : 'No te muevas, mira al frente')),
+                                  : listo
+                                    ? textoQuieto(objetivoRef.current)
+                                    : textoDelPaso(objetivoRef.current))),
         };
       }
       dibujarMalla(mallaRef.current, puntos, w, h, siguiente.listo);
@@ -843,6 +868,7 @@ export function EscanerRostro({
         prev.instruccion === siguiente.instruccion &&
         prev.listo === siguiente.listo &&
         prev.armado === siguiente.armado &&
+        prev.cuenta === siguiente.cuenta &&
         prev.telefono === siguiente.telefono
           ? prev
           : siguiente,
@@ -1004,12 +1030,13 @@ export function EscanerRostro({
             </>
           )}
 
-          {activo && !capturando && ovalo && !reto && !calidad.telefono && calidad.posicion !== 'ok' && calidad.posicion !== 'obstruido' && (
+          {/* Solo si no se ve la cara: con la cara a la vista, el mensaje específico de abajo dice qué corregir (A-175). */}
+          {activo && !capturando && ovalo && !reto && !calidad.telefono && calidad.posicion === null && (
             <div
               className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-slate-950/70 px-4 py-2 text-lg font-semibold whitespace-nowrap text-white"
               style={{ top: ovalo.cy - 18 }}
             >
-              Pon tu cara aquí
+              No veo tu cara: ponla en el óvalo
             </div>
           )}
 
@@ -1017,7 +1044,6 @@ export function EscanerRostro({
             !capturando &&
             ovalo &&
             !reto &&
-            objetivo.tipo === 'frente' &&
             !calidad.telefono &&
             calidad.listo &&
             !calidad.armado && (
@@ -1026,7 +1052,12 @@ export function EscanerRostro({
                 style={{ top: ovalo.cy + ovalo.ry - 40 }}
                 role="status"
               >
-                <CircleCheck className="size-6 shrink-0" /> No te muevas, mira al frente
+                <CircleCheck className="size-6 shrink-0" /> {textoQuieto(objetivo)}
+                {calidad.cuenta !== null && (
+                  <span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-emerald-700" aria-label={`Foto en ${calidad.cuenta}`}>
+                    {calidad.cuenta}
+                  </span>
+                )}
               </div>
             )}
 
@@ -1084,10 +1115,15 @@ export function EscanerRostro({
             !capturando &&
             ovalo &&
             !calidad.telefono &&
-            (calidad.armado || (pidiendoGiro && puedeFoto)) && (
+            calidad.posicion !== null &&
+            (calidad.armado || (puedeFoto && !calidad.listo)) && (
               <div
-                className="pointer-events-none absolute left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-slate-950/75 px-4 py-2 whitespace-nowrap text-white"
+                className={cn(
+                  'pointer-events-none absolute left-1/2 flex max-w-[94%] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-center leading-tight text-white shadow-lg',
+                  calidad.armado ? 'bg-slate-950/75 whitespace-nowrap' : 'bg-amber-500/95',
+                )}
                 style={{ top: ovalo.cy + ovalo.ry - 24 }}
+                role="status"
               >
                 {calidad.armado ? (
                   <>
@@ -1098,16 +1134,11 @@ export function EscanerRostro({
                   <>
                     {objetivo.tipo === 'vertical' ? (
                       <CabezaVertical desplazamiento={objetivo.sentido === 'arriba' ? '-4px' : '4px'} />
-                    ) : (
-                      <CabezaGirando signo={objetivo.tipo === 'lado' ? objetivo.signo : undefined} />
-                    )}
-                    <span className="font-semibold">
-                      {objetivo.tipo === 'vertical'
-                        ? objetivo.sentido === 'arriba'
-                          ? 'Inclina la cabeza hacia arriba'
-                          : 'Baja un poco la cabeza'
-                        : 'Gira la cabeza hacia la flecha'}
-                    </span>
+                    ) : objetivo.tipo === 'lado' ? (
+                      <CabezaGirando signo={objetivo.signo} />
+                    ) : null}
+                    {/* La corrección concreta («Gira menos», «Aléjate», «Endereza la cabeza») o, si no hay, lo que pide el paso. */}
+                    <span className="text-lg font-semibold">{calidad.instruccion}</span>
                   </>
                 )}
               </div>
@@ -1185,7 +1216,7 @@ export function EscanerRostro({
             <>
               <div className="flex flex-wrap justify-center gap-1.5 text-xs font-medium">
                 <Indicador icono={<Lightbulb className="size-3.5" />} texto="Luz" ok={calidad.luz === 'ok'} />
-                <Indicador icono={<Eye className="size-3.5" />} texto="Mirada" ok={calidad.mirada === 'ok'} />
+                <Indicador icono={<Eye className="size-3.5" />} texto={objetivo.tipo === 'frente' ? 'Mira al frente' : 'Postura'} ok={calidad.mirada === 'ok'} />
                 <Indicador
                   icono={<Move className="size-3.5" />}
                   texto="Posición"
