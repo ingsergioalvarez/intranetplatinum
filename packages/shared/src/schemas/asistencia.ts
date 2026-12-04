@@ -343,6 +343,8 @@ export interface RostroRegistro {
     /** Cuántas de las fotos del registro coincidieron con esa persona. */
     coinciden: number;
     de: number;
+    /** Cuáles coincidieron (posición desde 0, en el orden en que se tomaron); vacío en los registros anteriores (A-174). */
+    fotos: number[];
     nivel: NivelParecido;
     distancia: number;
   } | null;

@@ -177,6 +177,7 @@ const toRostroRegistro = (r: RostroRow, fotoParecido: string | null = null): Ros
     foto: fotoParecido && firmarArchivo(fotoParecido),
     coinciden: r.parecido.coinciden,
     de: r.parecido.de,
+    fotos: r.parecido.fotos ?? [],
     nivel: nivelParecido(r.parecido.distancia),
     distancia: Math.round(r.parecido.distancia * 100) / 100,
   },
@@ -195,6 +196,8 @@ interface ParecidoCalculado {
   de: number;
   /** Promedio de la mejor coincidencia de cada foto (más estable que quedarse con la mejor de todas). */
   distancia: number;
+  /** Cuáles de las fotos nuevas coincidieron (posición desde 0, en el orden en que se tomaron; A-174). */
+  fotos: number[];
 }
 
 /** La persona registrada a la que más se parecen las fotos nuevas, si alguna foto se le parece. */
@@ -202,15 +205,23 @@ function evaluarParecido(nuevos: number[][], registrados: { usuario: { id: numbe
   let mejor: ParecidoCalculado | null = null;
   for (const otro of registrados) {
     const cercanias = nuevos.map((d) => menorDistancia(d, otro.descriptores));
-    const coinciden = cercanias.filter((c) => c <= UMBRAL_ROSTRO).length;
+    const fotos = cercanias.flatMap((c, i) => (c <= UMBRAL_ROSTRO ? [i] : []));
+    const coinciden = fotos.length;
     if (coinciden === 0) continue;
     const distancia = cercanias.reduce((a, c) => a + c, 0) / cercanias.length;
     if (!mejor || coinciden > mejor.coinciden || (coinciden === mejor.coinciden && distancia < mejor.distancia)) {
-      mejor = { usuario: otro.usuario, coinciden, de: nuevos.length, distancia };
+      mejor = { usuario: otro.usuario, coinciden, de: nuevos.length, distancia, fotos };
     }
   }
   return mejor;
 }
+
+/**
+ * ¿Coinciden las fotos suficientes para avisar a RH? Desde 3 de 5 (con 4 fotos, 3; con 3 fotos, 2): con 1 o 2 coincidencias
+ * casi siempre es solo un parecido de una foto y la alerta sería ruido (A-174).
+ */
+const FRACCION_PARA_ALERTAR = 0.6;
+const avisaParecido = (p: { coinciden: number; de: number }) => p.coinciden >= Math.max(2, Math.ceil(p.de * FRACCION_PARA_ALERTAR));
 
 /** ¿Coinciden tantas fotos que es casi seguro la misma persona? */
 const bloquea = (p: { coinciden: number; de: number }) => p.coinciden >= Math.max(MUESTRAS_ROSTRO_MIN, Math.ceil(p.de * MAYORIA_PARA_BLOQUEAR));
@@ -1612,10 +1623,11 @@ export class AsistenciaService extends BaseService {
   ): Promise<ParecidoRostro | null> {
     const p = evaluarParecido(descriptores, await this.repo.rostrosDeOtros(usuario.id));
     if (!p) return null;
-    const parecido: ParecidoRostro = { conId: p.usuario.id, conNombre: p.usuario.nombre, coinciden: p.coinciden, de: p.de, distancia: p.distancia };
+    const parecido: ParecidoRostro = { conId: p.usuario.id, conNombre: p.usuario.nombre, coinciden: p.coinciden, de: p.de, distancia: p.distancia, fotos: p.fotos };
     // Casi todas las fotos coinciden: es casi seguro la misma persona y se bloquea. Si solo coinciden algunas (alguien con la cara
-    // parecida), no se bloquea: el registro sigue y RH compara las fotos antes de aprobarlo (A-169).
-    if (!bloquea(p) || forzar) return parecido;
+    // parecida), no se bloquea: el registro sigue y RH compara las fotos antes de aprobarlo (A-169). Solo se avisa a RH si coinciden
+    // 3 o más (A-174); con 1 o 2 se registra normal, sin alerta.
+    if (!bloquea(p) || forzar) return bloquea(p) || avisaParecido(p) ? parecido : null;
     const incidenciaId = avisar
       ? await this.registrarIncidencia(
           usuario.id,

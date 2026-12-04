@@ -9,10 +9,12 @@ import {
   Modal,
   Textarea,
   VisorFotos,
+  cn,
   toast,
   type BadgeTone,
 } from '../../components/ui';
 import { formatFechaHora } from '../../core/format/fechas';
+import { ETIQUETA_FOTO } from './rostro/registro';
 import { asistenciaService } from './asistencia.service';
 
 const TONO: Record<EstadoRostro, BadgeTone> = {
@@ -43,6 +45,8 @@ export function RevisionRostro({
   const [rechazando, setRechazando] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [viendo, setViendo] = useState<number | null>(null);
+  // Las fotos de este registro que coincidieron con la otra persona (A-174); los registros anteriores no lo traen.
+  const marcadas = new Set(rostro.parecido?.fotos ?? []);
 
   const refrescar = () => qc.invalidateQueries({ queryKey: asistenciaService.keys.all });
   const aprobar = useMutation({
@@ -85,6 +89,7 @@ export function RevisionRostro({
             <p>
               <strong>Se parece algo a {rostro.parecido.con.nombre}</strong>: {rostro.parecido.coinciden} de {rostro.parecido.de} fotos se le parecieron
               (parecido {NIVEL_PARECIDO_LABEL[rostro.parecido.nivel]}).
+              {marcadas.size > 0 && ' Las fotos marcadas en ámbar son las que coincidieron.'}
             </p>
             <p className="text-xs">
               {rostro.estado === 'pendiente'
@@ -96,19 +101,24 @@ export function RevisionRostro({
       )}
       <ul className="grid grid-cols-5 gap-1.5" aria-label="Fotos del registro">
         {rostro.fotos.map((url, i) => (
-          <li key={url}>
+          <li key={url} className="relative">
             <button
               type="button"
               onClick={() => setViendo(i)}
-              aria-label={`Ver foto ${i + 1}`}
+              aria-label={`Ver foto ${i + 1}${ETIQUETA_FOTO[i] ? `, ${ETIQUETA_FOTO[i]}` : ''}${marcadas.has(i) ? ' (coincidió con la otra persona)' : ''}`}
               className="w-full"
             >
               <img
                 src={url}
                 alt={`Foto ${i + 1}`}
-                className="aspect-[3/4] w-full -scale-x-100 rounded-lg object-cover ring-1 ring-slate-200"
+                className={cn('aspect-[3/4] w-full -scale-x-100 rounded-lg object-cover', marcadas.has(i) ? 'ring-[3px] ring-amber-400' : 'ring-1 ring-slate-200')}
               />
             </button>
+            {marcadas.has(i) && (
+              <span className="pointer-events-none absolute inset-x-0 bottom-0 rounded-b-lg bg-amber-400 px-1 py-0.5 text-center text-[10px] leading-tight font-semibold text-amber-950">
+                Foto {i + 1}{ETIQUETA_FOTO[i] ? `, ${ETIQUETA_FOTO[i]}` : ''}
+              </span>
+            )}
           </li>
         ))}
       </ul>

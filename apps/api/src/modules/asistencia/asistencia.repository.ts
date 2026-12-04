@@ -90,6 +90,8 @@ export interface ParecidoRostro {
   coinciden: number;
   de: number;
   distancia: number;
+  /** Cuáles fotos del registro coincidieron (posición desde 0, en el orden en que se tomaron; A-174). Faltan en los registros anteriores. */
+  fotos?: number[];
 }
 
 export interface RostroRow {

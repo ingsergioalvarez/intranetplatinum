@@ -20,6 +20,9 @@ export const PASOS_REGISTRO: { texto: string; objetivo: (previas: Captura[]) => 
   },
 ];
 
+/** Cómo se tomó cada foto del registro, en el orden de `PASOS_REGISTRO` (para decir cuál coincidió con otra persona, A-174). */
+export const ETIQUETA_FOTO = ['frente', 'arriba', 'lado', 'otro lado', 'abajo'];
+
 /** Formulario multipart del registro: los vectores y una foto por muestra. */
 export function formularioRostro(capturas: Captura[]) {
   const form = new FormData();

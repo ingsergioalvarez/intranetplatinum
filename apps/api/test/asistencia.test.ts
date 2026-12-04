@@ -1261,24 +1261,45 @@ describe('asistencia: parecido parcial con otra persona no bloquea; solo la mayo
     return v;
   };
 
-  it('si solo una foto se parece a Juan, el registro sigue como pendiente con la alerta para RH, sin bloquear ni incidencia', async () => {
+  it('con 1 foto de 3 que se parezca a Juan no hay alerta ni mención: se registra normal, pendiente de revisión (A-174)', async () => {
     const res = await autoregistrar(11, [conDesvio(0), conDesvio(0.55), conDesvio(0.58)]);
     expect(res.status).toBe(201);
     expect(res.body.data.estado).toBe('pendiente');
-    expect(res.body.data.parecido).toMatchObject({ con: { id: 10, nombre: 'Juan Pérez' }, coinciden: 1, de: 3 });
+    expect(res.body.data.parecido).toBeNull();
     expect(repo.incidenciasGuardadas).toHaveLength(0);
     const aviso = repo.avisos.find((a) => a.tipo === 'rostro_pendiente');
-    expect(aviso!.mensaje).toBe('Rosa Gil registró su rostro: pendiente de revisión. Se parece algo al de Juan Pérez (1 de 3 fotos): compara las fotos antes de aprobar');
-    // RH lo ve con la foto de Juan para compararlas.
-    const admin = await request(app).get('/api/asistencia/rostros/11').set('Authorization', token(1, 'admin'));
-    expect(admin.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 1, de: 3 });
-    expect(admin.body.data.parecido.foto).toBeTruthy();
+    expect(aviso!.mensaje).not.toContain('parece');
     const pendientes = await request(app).get('/api/asistencia/rostros/pendientes').set('Authorization', token(1, 'admin'));
-    expect(pendientes.body.data[0].rostro.parecido.con.nombre).toBe('Juan Pérez');
-    expect(audit.eventos.find((e) => e.accion === 'asistencia.autoregistro_rostro')?.datos).toMatchObject({ seParecioA: 'Juan Pérez', coinciden: 1, de: 3 });
+    expect(pendientes.body.data[0].rostro.parecido).toBeNull();
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.autoregistro_rostro')?.datos).not.toHaveProperty('seParecioA');
   });
 
-  it('con 5 fotos se bloquea desde 4 que coincidan; con 3, sigue como pendiente', async () => {
+  it('con 1 o 2 de 5 no hay alerta; con 3 de 5 sí, con las fotos que coincidieron marcadas (A-174)', async () => {
+    const dos = await autoregistrar(11, [conDesvio(0), conDesvio(0.2), conDesvio(0.55), conDesvio(0.58), conDesvio(0.6)]);
+    expect(dos.status).toBe(201);
+    expect(dos.body.data.parecido).toBeNull();
+    await request(app).delete('/api/asistencia/rostros/11').set('Authorization', token(1, 'admin'));
+    // Coinciden la 2.ª, la 4.ª y la 5.ª (posiciones 1, 3 y 4).
+    const tres = await autoregistrar(11, [conDesvio(0.55), conDesvio(0.1), conDesvio(0.58), conDesvio(0.3), conDesvio(0.4)]);
+    expect(tres.status).toBe(201);
+    expect(tres.body.data.parecido).toMatchObject({ con: { id: 10, nombre: 'Juan Pérez' }, coinciden: 3, de: 5, fotos: [1, 3, 4] });
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
+    const aviso = repo.avisos.filter((a) => a.tipo === 'rostro_pendiente').at(-1);
+    expect(aviso!.mensaje).toBe('Rosa Gil registró su rostro: pendiente de revisión. Se parece algo al de Juan Pérez (3 de 5 fotos): compara las fotos antes de aprobar');
+    // RH lo ve con la foto de Juan y con cuáles fotos coincidieron.
+    const admin = await request(app).get('/api/asistencia/rostros/11').set('Authorization', token(1, 'admin'));
+    expect(admin.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 3, de: 5, fotos: [1, 3, 4] });
+    expect(admin.body.data.parecido.foto).toBeTruthy();
+    expect(audit.eventos.filter((e) => e.accion === 'asistencia.autoregistro_rostro').at(-1)?.datos).toMatchObject({ seParecioA: 'Juan Pérez', coinciden: 3, de: 5 });
+  });
+
+  it('con pocas fotos el mínimo se ajusta: con 3 fotos basta que coincidan 2', async () => {
+    const res = await autoregistrar(11, [conDesvio(0), conDesvio(0.2), conDesvio(0.58)]);
+    expect(res.status).toBe(201);
+    expect(res.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 2, de: 3, fotos: [0, 1] });
+  });
+
+  it('con 5 fotos se bloquea desde 4 que coincidan; con 3, sigue como pendiente con alerta', async () => {
     const cuatro = await autoregistrar(13, [conDesvio(0), conDesvio(0.2), conDesvio(0.3), conDesvio(0.4), conDesvio(0.58)]);
     expect(cuatro.status).toBe(409);
     expect(cuatro.body.error.code).toBe('ROSTRO_DUPLICADO');
@@ -1286,16 +1307,22 @@ describe('asistencia: parecido parcial con otra persona no bloquea; solo la mayo
     expect(repo.incidenciasGuardadas).toHaveLength(1);
     const tres = await autoregistrar(11, [conDesvio(0), conDesvio(0.2), conDesvio(0.3), conDesvio(0.55), conDesvio(0.58)]);
     expect(tres.status).toBe(201);
-    expect(tres.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 3, de: 5 });
+    expect(tres.body.data.parecido).toMatchObject({ con: { id: 10 }, coinciden: 3, de: 5, fotos: [0, 1, 2] });
   });
 
   it('sin parecido con nadie no trae alerta, y en persona un parecido parcial queda aprobado con la nota', async () => {
     const limpio = await autoregistrar(13, [vector(0.6), vector(0.605), vector(0.595)]);
     expect(limpio.body.data.parecido).toBeNull();
+    const enPersona = await registrar(11, [conDesvio(0), conDesvio(0.2), conDesvio(0.58)]);
+    expect(enPersona.status).toBe(201);
+    expect(enPersona.body.data).toMatchObject({ estado: 'aprobado', parecido: { coinciden: 2, de: 3 } });
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.registrar_rostro')?.datos).toMatchObject({ parecidoCon: { id: 10 }, coinciden: 2 });
+  });
+
+  it('en persona, un solo parecido de 3 fotos queda aprobado sin nota', async () => {
     const enPersona = await registrar(11, [conDesvio(0), conDesvio(0.55), conDesvio(0.58)]);
     expect(enPersona.status).toBe(201);
-    expect(enPersona.body.data).toMatchObject({ estado: 'aprobado', parecido: { coinciden: 1, de: 3 } });
-    expect(audit.eventos.find((e) => e.accion === 'asistencia.registrar_rostro')?.datos).toMatchObject({ parecidoCon: { id: 10 }, coinciden: 1 });
+    expect(enPersona.body.data).toMatchObject({ estado: 'aprobado', parecido: null });
   });
 });
 
