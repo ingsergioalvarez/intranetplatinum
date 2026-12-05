@@ -44,3 +44,10 @@ export function fotosDistintas(capturas: { descriptor: number[] | null; conLente
   }
   return out.sort((a, b) => a.indice - b.indice);
 }
+
+/** Por qué una foto salió distinta, en una frase (A-176, A-182). */
+export function textoDistinta(d: FotoDistinta): string {
+  return d.motivo === 'lentes'
+    ? `Salió ${d.conLentes ? 'con' : 'sin'} lentes y las demás ${d.conLentes ? 'sin' : 'con'} ellos`
+    : 'Salió distinta a las demás (luz o postura)';
+}

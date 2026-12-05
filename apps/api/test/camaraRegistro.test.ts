@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { distanciaEntre, fotosDistintas } from '../../web/src/modules/asistencia/rostro/consistencia';
+import { distanciaEntre, fotosDistintas, textoDistinta } from '../../web/src/modules/asistencia/rostro/consistencia';
 import {
   correccionPrincipal,
   evaluarEncuadre,
@@ -139,5 +139,11 @@ describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () 
     expect(fotosDistintas([foto(0.1), foto(0.5)])).toEqual([]);
     expect(fotosDistintas([foto(0.1, true), foto(0.1)]).map((f) => f.indice)).toEqual([1]);
     expect(fotosDistintas([{ descriptor: null, conLentes: false }, foto(0.1), foto(0.1)])).toEqual([]);
+  });
+
+  it('dice por qué salió distinta cada foto, para la pantalla de revisión (A-182)', () => {
+    expect(textoDistinta({ indice: 0, motivo: 'lentes', conLentes: true })).toBe('Salió con lentes y las demás sin ellos');
+    expect(textoDistinta({ indice: 2, motivo: 'lentes', conLentes: false })).toBe('Salió sin lentes y las demás con ellos');
+    expect(textoDistinta({ indice: 4, motivo: 'distinta' })).toBe('Salió distinta a las demás (luz o postura)');
   });
 });

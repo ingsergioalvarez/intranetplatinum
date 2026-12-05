@@ -3,7 +3,8 @@ import { CircleCheck, RotateCcw, ScanFace, TriangleAlert } from 'lucide-react';
 import { MUESTRAS_ROSTRO_MAX, MUESTRAS_ROSTRO_MIN } from '@platinum/shared';
 import { Button, cn, toast } from '../../../components/ui';
 import { EscanerRostro, type Captura } from './EscanerRostro';
-import { fotosDistintas } from './consistencia';
+import { fotosDistintas, textoDistinta } from './consistencia';
+import { RevisionFotos } from './RevisionFotos';
 import { PASOS_REGISTRO } from './registro';
 
 /**
@@ -30,6 +31,8 @@ export function CapturaRegistro({
   const [capturas, setCapturas] = useState<Captura[]>([]);
   /** Foto que se está repitiendo (posición desde 0) porque salió distinta a las demás (A-176). */
   const [repetir, setRepetir] = useState<number | null>(null);
+  /** Pantalla de revisión de las fotos antes de enviar (A-182); con las 5 fotos se abre sola. */
+  const [revisando, setRevisando] = useState(false);
   const urls = useRef<string[]>([]);
 
   // Libera las vistas previas al cerrar.
@@ -39,6 +42,7 @@ export function CapturaRegistro({
     capturas.forEach((c) => URL.revokeObjectURL(c.url));
     setCapturas([]);
     setRepetir(null);
+    setRevisando(false);
   };
 
   const onCaptura = (c: Captura) => {
@@ -54,6 +58,7 @@ export function CapturaRegistro({
       if (vieja) URL.revokeObjectURL(vieja.url);
       setCapturas((prev) => prev.map((x, i) => (i === repetir ? c : x)));
       setRepetir(null);
+      setRevisando(true); // tras repetir una foto se vuelve a la revisión
       return;
     }
     setCapturas((prev) => [...prev, c]);
@@ -63,7 +68,29 @@ export function CapturaRegistro({
   const indicePaso = repetir ?? Math.min(capturas.length, PASOS_REGISTRO.length - 1);
   const paso = PASOS_REGISTRO[indicePaso];
   // La primera foto que salió distinta a las demás, para pedir repetirla (de una en una; al repetirla se vuelve a revisar).
-  const distinta = repetir === null && capturas.length >= 2 ? (fotosDistintas(capturas)[0] ?? null) : null;
+  const todasDistintas = capturas.length >= 2 ? fotosDistintas(capturas) : [];
+  const distinta = repetir === null ? (todasDistintas[0] ?? null) : null;
+
+  // Con las 5 fotos (o al tocar Enviar con 3 o 4) se apaga la cámara y se revisan las fotos antes de mandarlas (A-182).
+  if (repetir === null && (revisando || completas)) {
+    return (
+      <RevisionFotos
+        titulo={titulo}
+        capturas={capturas}
+        distintas={todasDistintas}
+        guardando={guardando}
+        textoEnviar={textoGuardar}
+        onCerrar={onCerrar}
+        onRepetir={(i) => {
+          setRevisando(false);
+          setRepetir(i);
+        }}
+        onSeguir={completas ? null : () => setRevisando(false)}
+        onTodas={limpiar}
+        onEnviar={() => onGuardar(capturas)}
+      />
+    );
+  }
 
   return (
     <EscanerRostro
@@ -80,9 +107,8 @@ export function CapturaRegistro({
         <div role="alert" className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">
           <TriangleAlert className="size-4 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">
-            {distinta.motivo === 'lentes'
-              ? `La foto ${distinta.indice + 1} salió ${distinta.conLentes ? 'con' : 'sin'} lentes y las demás ${distinta.conLentes ? 'sin' : 'con'} ellos. Todas deben salir igual.`
-              : `La foto ${distinta.indice + 1} salió distinta a las demás (luz o postura).`}
+            La foto {distinta.indice + 1}: {textoDistinta(distinta).charAt(0).toLowerCase() + textoDistinta(distinta).slice(1)}.
+            {distinta.motivo === 'lentes' && ' Todas deben salir igual.'}
           </p>
           <Button size="sm" variant="secondary" onClick={() => setRepetir(distinta.indice)}>
             Repetir foto {distinta.indice + 1}
@@ -128,11 +154,11 @@ export function CapturaRegistro({
           icon={<ScanFace className="size-4" />}
           disabled={capturas.length < MUESTRAS_ROSTRO_MIN}
           loading={guardando}
-          onClick={() => onGuardar(capturas)}
+          onClick={() => setRevisando(true)}
         >
           {capturas.length < MUESTRAS_ROSTRO_MIN
             ? `Faltan ${MUESTRAS_ROSTRO_MIN - capturas.length} fotos`
-            : textoGuardar}
+            : 'Revisar y enviar'}
         </Button>
       </div>
     </EscanerRostro>
