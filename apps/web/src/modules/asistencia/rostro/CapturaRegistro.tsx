@@ -19,6 +19,7 @@ export function CapturaRegistro({
   guardando,
   textoGuardar = 'Guardar rostro',
   aviso,
+  textoAyuda,
 }: {
   titulo: string;
   onCerrar: () => void;
@@ -27,6 +28,8 @@ export function CapturaRegistro({
   textoGuardar?: string;
   /** Nota en el panel (p. ej. motivo de un rechazo anterior). */
   aviso?: ReactNode;
+  /** Qué se dice a los 30 s sin lograr una foto (A-181); por omisión, para quien se registra a sí mismo. */
+  textoAyuda?: string;
 }) {
   const [capturas, setCapturas] = useState<Captura[]>([]);
   /** Foto que se está repitiendo (posición desde 0) porque salió distinta a las demás (A-176). */
@@ -103,6 +106,7 @@ export function CapturaRegistro({
       objetivo={paso.objetivo(capturas)}
       indicacion={repetir !== null ? `Repite la foto ${repetir + 1}: ${paso.texto}` : completas ? 'Listo: revisa las fotos y guarda' : paso.texto}
       pausado={(completas && repetir === null) || guardando}
+      textoAyuda={textoAyuda}
       onCaptura={onCaptura}
     >
       {capturas.length === 0 && aviso}

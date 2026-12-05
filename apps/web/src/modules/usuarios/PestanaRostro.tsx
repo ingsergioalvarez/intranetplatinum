@@ -74,6 +74,7 @@ export function PestanaRostro({ usuario }: { usuario: Usuario }) {
         onCerrar={() => setCapturando(false)}
         guardando={guardar.isPending}
         onGuardar={(capturas) => guardar.mutate(formularioRostro(capturas))}
+        textoAyuda="¿Problemas con esta cámara? Prueba con más luz o registra desde otro celular."
       />
     );
   }

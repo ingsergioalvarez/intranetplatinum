@@ -98,6 +98,8 @@ interface Props {
   indicacion?: string;
   /** Detiene el análisis (p. ej. ya se tomaron todas las fotos). */
   pausado?: boolean;
+  /** Qué se dice a los 30 s sin lograr una foto (A-181); por omisión, para quien se registra a sí mismo. */
+  textoAyuda?: string;
   /** Contenido extra del panel inferior (miniaturas, botones). */
   children?: ReactNode;
   /**
@@ -164,8 +166,8 @@ const MENSAJE_DETALLE_MS = 600;
 /** Tras el parpadeo se espera a que los ojos estén bien abiertos antes de la foto. */
 const ESPERA_TRAS_PARPADEO_MS = 400;
 const MAX_ESPERA_OJOS_MS = 1500;
-/** "Tomar foto" manual aparece como respaldo si no se logra en este tiempo. */
-const ESPERA_RESPALDO_MS = 10_000;
+/** Sin lograr una foto en este tiempo sale la ayuda («pide que te registren en persona»). Ya no hay «Tomar foto» manual (A-181). */
+const ESPERA_AYUDA_MS = 30_000;
 /** Pausa tras cada foto: se muestra "Foto lista" y se vuelve a exigir estabilidad. */
 const PAUSA_TRAS_FOTO_MS = 1200;
 /** Un indicador que falla un instante (p. ej. durante el parpadeo) no reinicia la espera. */
@@ -222,15 +224,15 @@ function mensajeCamara(err: unknown) {
 /**
  * Cámara frontal a pantalla completa con guía en vivo (luz, mirada, posición dentro del óvalo).
  * Proceso (A-37): 1) centrar la cara en el óvalo (el borde se pone verde), 2) quedarse quieto 2 s ("No te
- * muevas, mira al frente"), 3) hacer el gesto o parpadear y 4) la foto. "Tomar foto" aparece solo
- * como respaldo a los 10 s.
+ * muevas, mira al frente"), 3) hacer el gesto o parpadear y 4) la foto. Sin botón de foto manual: la
+ * foto siempre la toma la cámara con la cara bien puesta; a los 30 s sin lograrla sale la ayuda (A-181).
  *
  * Con `titular` (marcas) además:
  * - Busca al dueño de la cuenta desde que abre (DA-28): hasta confirmarlo no hay foto; si es otra
  *   persona lo dice y se reporta la incidencia.
  * - Revisa que no sea una pantalla o foto (DA-30); si hay duda se piden dos gestos.
- * - En lugar del parpadeo pide un gesto al azar (DA-29) y la foto se toma al terminarlo. No hay
- *   "Tomar foto" manual (sería una forma de saltarse la prueba de vida).
+ * - En lugar del parpadeo pide un gesto al azar (DA-29) y la foto se toma al terminarlo. Nunca
+ *   hay "Tomar foto" manual (sería una forma de saltarse la prueba de vida; en el registro se quitó en A-181).
  * La foto final se vuelve a revisar (de frente, dentro del óvalo, persona real y titular).
  */
 export function EscanerRostro({
@@ -241,6 +243,7 @@ export function EscanerRostro({
   objetivo = { tipo: 'frente' },
   indicacion,
   pausado = false,
+  textoAyuda = '¿Problemas con la cámara? Pide a tu supervisor o a RH que te registren en persona.',
   children,
   titular,
 }: Props) {
@@ -265,7 +268,7 @@ export function EscanerRostro({
   const capturandoRef = useRef(false);
   const onCapturaRef = useRef(onCaptura);
   const objetivoRef = useRef(objetivo);
-  const respaldoTimerRef = useRef(0);
+  const ayudaTimerRef = useRef(0);
   const titularRef = useRef(titular);
   const identidadRef = useRef<Identidad>('buscando');
   const verificandoRef = useRef(false);
@@ -311,7 +314,7 @@ export function EscanerRostro({
   const [ovalo, setOvalo] = useState<Ovalo | null>(null);
   const [capturando, setCapturando] = useState(false);
   const [fotoLista, setFotoLista] = useState(false);
-  const [respaldo, setRespaldo] = useState(false);
+  const [ayuda, setAyuda] = useState(false);
   const [lentes, setLentes] = useState(false);
   // Con lentes se recomienda quitárselos pero ya no bloquea (A-50): se evita el parpadeo y el servidor
   // verifica con un margen un poco más amplio.
@@ -444,11 +447,11 @@ export function EscanerRostro({
     setTimeout(() => setRechazo(null), RECHAZO_MS);
   }, []);
 
-  /** "Tomar foto" vuelve a ocultarse y reaparece a los 10 s sin lograr la foto. */
-  const reiniciarRespaldo = useCallback(() => {
-    setRespaldo(false);
-    clearTimeout(respaldoTimerRef.current);
-    respaldoTimerRef.current = window.setTimeout(() => setRespaldo(true), ESPERA_RESPALDO_MS);
+  /** La ayuda se oculta al lograr una foto y reaparece a los 30 s sin lograr la siguiente. */
+  const reiniciarAyuda = useCallback(() => {
+    setAyuda(false);
+    clearTimeout(ayudaTimerRef.current);
+    ayudaTimerRef.current = window.setTimeout(() => setAyuda(true), ESPERA_AYUDA_MS);
   }, []);
 
   // Cambiar de pose pedida o pausar reinicia la espera (estabilidad y parpadeo).
@@ -634,10 +637,10 @@ export function EscanerRostro({
         bloqueoHastaRef.current = Date.now() + PAUSA_TRAS_FOTO_MS;
         capturandoRef.current = false;
         setCapturando(false);
-        reiniciarRespaldo();
+        reiniciarAyuda();
       }
     },
-    [tomarCuadro, reiniciarRespaldo, rechazar, fijarIdentidad, reiniciarIdentidad, fijarPantalla, reportar],
+    [tomarCuadro, reiniciarAyuda, rechazar, fijarIdentidad, reiniciarIdentidad, fijarPantalla, reportar],
   );
 
   useEffect(() => {
@@ -924,7 +927,7 @@ export function EscanerRostro({
         video.srcObject = stream;
         await video.play();
         setFase({ tipo: 'activo' });
-        reiniciarRespaldo();
+        reiniciarAyuda();
         raf = requestAnimationFrame(cuadro);
       } catch (err) {
         // Si falló la carga, la cámara pudo abrirse: se libera.
@@ -936,13 +939,13 @@ export function EscanerRostro({
     return () => {
       cancelado = true;
       cancelAnimationFrame(raf);
-      clearTimeout(respaldoTimerRef.current);
+      clearTimeout(ayudaTimerRef.current);
       stream?.getTracks().forEach((t) => t.stop());
     };
   }, [
     capturar,
     intento,
-    reiniciarRespaldo,
+    reiniciarAyuda,
     reiniciarIdentidad,
     verificarEnVivo,
     nuevoGesto,
@@ -1311,17 +1314,11 @@ export function EscanerRostro({
               )}
             </>
           )}
-          {activo && respaldo && !pausado && !titular && (
-            <Button
-              variant="secondary"
-              size="sm"
-              fullWidth
-              icon={<Camera className="size-4" />}
-              disabled={capturando || !!calidad.telefono}
-              onClick={() => void capturar(false)}
-            >
-              Tomar foto
-            </Button>
+          {/* Sin botón de foto manual (A-181): a los 30 s sin lograr una foto, se ofrece otra salida. */}
+          {activo && ayuda && !pausado && !titular && (
+            <p role="status" className="rounded-lg bg-slate-100 p-2.5 text-center text-sm text-slate-700">
+              {textoAyuda}
+            </p>
           )}
           {children}
         </>
