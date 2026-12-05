@@ -71,8 +71,7 @@ export function CapturaRegistro({
   const indicePaso = repetir ?? Math.min(capturas.length, PASOS_REGISTRO.length - 1);
   const paso = PASOS_REGISTRO[indicePaso];
   // La primera foto que salió distinta a las demás, para pedir repetirla (de una en una; al repetirla se vuelve a revisar).
-  // Lo confirmado por foto (con o sin lentes) y los vectores: de ahí sale cuáles salieron distintas.
-  const todasDistintas = capturas.length >= 2 ? fotosDistintas(capturas.map((c) => ({ descriptor: c.descriptor, conLentes: c.conLentesFoto }))) : [];
+  const todasDistintas = capturas.length >= 3 ? fotosDistintas(capturas) : [];
   const distinta = repetir === null ? (todasDistintas[0] ?? null) : null;
 
   // Con las 5 fotos (o al tocar Enviar con 3 o 4) se apaga la cámara y se revisan las fotos antes de mandarlas (A-182).
@@ -91,7 +90,6 @@ export function CapturaRegistro({
         }}
         onSeguir={completas ? null : () => setRevisando(false)}
         onTodas={limpiar}
-        onLentes={(i, valor) => setCapturas((prev) => prev.map((x, k) => (k === i ? { ...x, conLentesFoto: valor } : x)))}
         onEnviar={() => onGuardar(capturas)}
         hayQueRepetir={todasDistintas.some((d) => d.motivo === 'distinta')}
       />
@@ -114,8 +112,7 @@ export function CapturaRegistro({
         <div role="alert" className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">
           <TriangleAlert className="size-4 shrink-0" aria-hidden />
           <p className="min-w-0 flex-1">
-            La foto {distinta.indice + 1}: {textoDistinta(distinta).charAt(0).toLowerCase() + textoDistinta(distinta).slice(1)}.
-            {distinta.motivo === 'lentes' && ' Todas deben salir igual.'}
+            La foto {distinta.indice + 1} {textoDistinta(distinta).charAt(0).toLowerCase() + textoDistinta(distinta).slice(1)}.
           </p>
           <Button size="sm" variant="secondary" onClick={() => setRepetir(distinta.indice)}>
             Repetir foto {distinta.indice + 1}

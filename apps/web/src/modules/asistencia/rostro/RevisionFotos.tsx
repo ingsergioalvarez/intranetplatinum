@@ -22,7 +22,6 @@ export function RevisionFotos({
   onRepetir,
   onSeguir,
   onTodas,
-  onLentes,
   onEnviar,
   hayQueRepetir,
 }: {
@@ -36,8 +35,6 @@ export function RevisionFotos({
   /** Con menos de 5 fotos se puede volver a la cámara a tomar las que faltan. */
   onSeguir: (() => void) | null;
   onTodas: () => void;
-  /** La persona confirma si esa foto salió con o sin lentes (A-183). */
-  onLentes: (indice: number, conLentes: boolean) => void;
   onEnviar: () => void;
   /** Alguna foto no se parece a las demás: el servidor rechazaría el registro, así que primero hay que repetirla (A-184). */
   hayQueRepetir: boolean;
@@ -54,13 +51,11 @@ export function RevisionFotos({
       fondo={
         <div className="absolute inset-0 overflow-y-auto bg-slate-900 p-3 text-white">
           <h3 className="text-lg font-semibold">Revisa tus fotos</h3>
-          <p className="mb-3 text-sm text-white/75">
-            Toca una foto para verla grande. Si alguna salió mal, repítela. Marca si cada foto salió <strong>con o sin lentes</strong>: todas deben ser iguales.
-          </p>
+          <p className="mb-3 text-sm text-white/75">Toca una foto para verla grande. Si alguna salió mal, repítela.</p>
           {distintas.length > 0 && (
             <p role="alert" className="mb-3 flex gap-2 rounded-lg bg-amber-100 p-2.5 text-sm text-amber-900">
               <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              Algunas fotos salieron distintas a las demás (marcadas en ámbar). Todas deben salir igual: repítelas para un mejor registro.
+              Algunas fotos salieron distintas a las demás (marcadas en ámbar). Repítelas para poder enviar.
             </p>
           )}
           <ul className="grid grid-cols-2 gap-3 pb-2 sm:grid-cols-3" aria-label="Fotos del registro">
@@ -79,23 +74,6 @@ export function RevisionFotos({
                     Foto {i + 1}
                     {ETIQUETA_FOTO[i] ? ` · ${ETIQUETA_FOTO[i]}` : ''}
                   </p>
-                  <div className="grid grid-cols-2 gap-1 text-xs font-semibold" role="group" aria-label={`Foto ${i + 1}: con o sin lentes`}>
-                    {([true, false] as const).map((valor) => (
-                      <button
-                        key={String(valor)}
-                        type="button"
-                        aria-pressed={c.conLentesFoto === valor}
-                        disabled={guardando}
-                        onClick={() => onLentes(i, valor)}
-                        className={cn(
-                          'rounded-lg px-2 py-1.5 transition-colors',
-                          c.conLentesFoto === valor ? 'bg-white text-slate-900' : 'bg-white/10 text-white/80 hover:bg-white/20',
-                        )}
-                      >
-                        {valor ? 'Con lentes' : 'Sin lentes'}
-                      </button>
-                    ))}
-                  </div>
                   {d && <p className="text-xs text-amber-300">{textoDistinta(d)}</p>}
                   <Button size="sm" variant="secondary" fullWidth icon={<RotateCcw className="size-4" />} disabled={guardando} onClick={() => onRepetir(i)}>
                     Repetir esta foto

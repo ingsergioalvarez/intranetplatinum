@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DISTANCIA_MISMA_PERSONA, fotosFueraDelGrupo } from '@platinum/shared';
 import { distanciaEntre, fotosDistintas, textoDistinta } from '../../web/src/modules/asistencia/rostro/consistencia';
 import {
-  LECTURAS_LENTES,
   correccionPrincipal,
   evaluarEncuadre,
-  lentesPorVotos,
   mensajeCorreccion,
   type Lectura,
   segundosRestantes,
@@ -95,10 +93,10 @@ describe('cuenta regresiva antes de la foto (A-175)', () => {
   });
 });
 
-describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () => {
+describe('las fotos del registro deben ser de la misma persona; ya no se pregunta ni se avisa de lentes (A-176, A-186)', () => {
   // Vector de 128 valores iguales: dos de ellos quedan a 11.3 × la diferencia (cerca: ≤ 0.2; lejos: > 1).
   const v = (x: number) => Array.from({ length: 128 }, () => x);
-  const foto = (x: number, conLentes = false) => ({ descriptor: v(x), conLentes });
+  const foto = (x: number) => ({ descriptor: v(x) });
   const iguales = [foto(0.1), foto(0.105), foto(0.11), foto(0.115), foto(0.12)];
 
   it('midiendo la distancia', () => {
@@ -106,26 +104,9 @@ describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () 
     expect(distanciaEntre(v(0.1), v(0.2))).toBeCloseTo(Math.sqrt(128) * 0.1, 5);
   });
 
-  it('cinco fotos parecidas y en las mismas condiciones no piden repetir nada', () => {
+  it('cinco fotos parecidas no piden repetir nada', () => {
     expect(fotosDistintas(iguales)).toEqual([]);
     expect(fotosDistintas([])).toEqual([]);
-  });
-
-  it('una foto con lentes entre cuatro sin ellos se pide repetir (caso de Samir)', () => {
-    const fotos = [foto(0.1, true), ...iguales.slice(1)];
-    expect(fotosDistintas(fotos)).toEqual([{ indice: 0, motivo: 'lentes', conLentes: true }]);
-  });
-
-  it('si la mayoría trae lentes, la que sale sin ellos es la distinta', () => {
-    const fotos = iguales.map((f, i) => ({ ...f, conLentes: i !== 3 }));
-    expect(fotosDistintas(fotos)).toEqual([{ indice: 3, motivo: 'lentes', conLentes: false }]);
-  });
-
-  it('en empate se piden repetir las que no son como la primera foto', () => {
-    const sinLaPrimera = [foto(0.1), foto(0.105, true), foto(0.11, true), foto(0.115)];
-    expect(fotosDistintas(sinLaPrimera).map((f) => f.indice)).toEqual([1, 2]);
-    const conLaPrimera = [foto(0.1, true), foto(0.105), foto(0.11), foto(0.115, true)];
-    expect(fotosDistintas(conLaPrimera).map((f) => f.indice)).toEqual([1, 2]);
   });
 
   it('una foto que no se parece a ninguna de las otras se pide repetir', () => {
@@ -140,33 +121,19 @@ describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () 
     expect(fotosDistintas(cadena)).toEqual([]);
   });
 
-  it('con 2 fotos solo se revisan los lentes y con vectores faltantes no se rompe', () => {
+  it('con menos de 3 fotos no se juzga y con vectores faltantes no se rompe', () => {
     expect(fotosDistintas([foto(0.1), foto(0.5)])).toEqual([]);
-    expect(fotosDistintas([foto(0.1, true), foto(0.1)]).map((f) => f.indice)).toEqual([1]);
-    expect(fotosDistintas([{ descriptor: null, conLentes: false }, foto(0.1), foto(0.1)])).toEqual([]);
+    expect(fotosDistintas([{ descriptor: null }, foto(0.1), foto(0.1)])).toEqual([]);
   });
 
-  it('dice por qué salió distinta cada foto, para la pantalla de revisión (A-182)', () => {
-    expect(textoDistinta({ indice: 0, motivo: 'lentes', conLentes: true })).toBe('Salió con lentes y las demás sin ellos');
-    expect(textoDistinta({ indice: 2, motivo: 'lentes', conLentes: false })).toBe('Salió sin lentes y las demás con ellos');
-    expect(textoDistinta({ indice: 4, motivo: 'distinta' })).toBe('Salió distinta a las demás (luz o postura)');
+  it('con lentes o sin ellos, mientras las fotos se parezcan, no hay aviso (los lentes no se adivinan ni se preguntan)', () => {
+    // Antes (A-176) se avisaba de lentes mezclados; la cámara los adivinaba mal y la persona no debe contestar nada.
+    const mezcla = [{ descriptor: v(0.1), conLentes: true }, ...iguales.slice(1).map((f) => ({ ...f, conLentes: false }))];
+    expect(fotosDistintas(mezcla)).toEqual([]);
   });
-});
 
-describe('lentes foto por foto (A-183)', () => {
-  it('decide por mayoría de las últimas 3 lecturas, sin el retraso de antes', () => {
-    expect(LECTURAS_LENTES).toBe(3);
-    expect(lentesPorVotos([])).toBe(false);
-    expect(lentesPorVotos([true])).toBe(true);
-    expect(lentesPorVotos([false, false, false])).toBe(false);
-    expect(lentesPorVotos([true, true, true])).toBe(true);
-    expect(lentesPorVotos([true, true, false])).toBe(true);
-    expect(lentesPorVotos([true, false, false])).toBe(false);
-    // Se quitó los lentes hace un momento: dos lecturas sin ellos ya bastan (antes tardaba ~4 s en apagarse).
-    expect(lentesPorVotos([true, true, true, true, false, false])).toBe(false);
-    // Solo cuentan las últimas 3, no todo el historial.
-    expect(lentesPorVotos([true, true, true, true, true, false, false])).toBe(false);
-    expect(lentesPorVotos([false, false, false, false, true, true])).toBe(true);
+  it('dice por qué salió distinta la foto, para la pantalla de revisión', () => {
+    expect(textoDistinta({ indice: 4, motivo: 'distinta' })).toBe('Salió distinta a las demás (otra luz, postura o persona)');
   });
 });
 
@@ -196,13 +163,13 @@ describe('una sola regla de «misma persona» en la pantalla y en el servidor (A
   });
 
   it('lo que la pantalla marca como «distinta» es justo lo que rechazaría el servidor', () => {
-    const fotos = [v(0.5), v(0.51), v(0.49), v(0.25), v(0.5)].map((d) => ({ descriptor: d, conLentes: false }));
+    const fotos = [v(0.5), v(0.51), v(0.49), v(0.25), v(0.5)].map((d) => ({ descriptor: d }));
     const pantalla = fotosDistintas(fotos).filter((f) => f.motivo === 'distinta').map((f) => f.indice);
     expect(pantalla).toEqual(fotosFueraDelGrupo(fotos.map((f) => f.descriptor)));
   });
 
   it('dos grupos de fotos se pide repetir el más chico en la pantalla', () => {
-    const fotos = [v(0.1), v(0.12), v(0.14), v(0.5), v(0.52)].map((d) => ({ descriptor: d, conLentes: false }));
+    const fotos = [v(0.1), v(0.12), v(0.14), v(0.5), v(0.52)].map((d) => ({ descriptor: d }));
     expect(fotosDistintas(fotos)).toEqual([{ indice: 3, motivo: 'distinta' }, { indice: 4, motivo: 'distinta' }]);
   });
 });

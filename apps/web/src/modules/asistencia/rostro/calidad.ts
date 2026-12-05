@@ -452,18 +452,6 @@ export function correccionPrincipal(objetivo: Objetivo, encuadre: string | null,
   return objetivo.tipo === 'frente' ? (encuadre ?? pose) : (pose ?? encuadre);
 }
 
-/** Cuántas lecturas recientes de «¿trae lentes?» se juntan para decidir por cada foto (≈ 1.5 s: una cada 0.5 s). */
-export const LECTURAS_LENTES = 3;
-
-/**
- * ¿Esta foto salió con lentes? Mayoría de las últimas lecturas, sin la lentitud del aviso de la cámara (que tarda 3 a 4 s en
- * encenderse o apagarse para no parpadear y por eso llegaba atrasado a la foto, A-183). Sin lecturas, no.
- */
-export function lentesPorVotos(lecturas: boolean[]): boolean {
-  const ultimas = lecturas.slice(-LECTURAS_LENTES);
-  return ultimas.length > 0 && ultimas.filter(Boolean).length * 2 > ultimas.length;
-}
-
 /** Lo que mide la cámara en un instante, para decidir qué corrección decir primero (A-180). */
 export interface Lectura {
   /** El mensaje de encuadre si la cara no está bien en el óvalo (tamaño o lugar); null si está bien. */
