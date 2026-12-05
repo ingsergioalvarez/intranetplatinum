@@ -436,3 +436,15 @@ export function segundosRestantes(desde: number | null, ahora: number, total: nu
 export function correccionPrincipal(objetivo: Objetivo, encuadre: string | null, pose: string | null): string | null {
   return objetivo.tipo === 'frente' ? (encuadre ?? pose) : (pose ?? encuadre);
 }
+
+/** Cuántas lecturas recientes de «¿trae lentes?» se juntan para decidir por cada foto (≈ 1.5 s: una cada 0.5 s). */
+export const LECTURAS_LENTES = 3;
+
+/**
+ * ¿Esta foto salió con lentes? Mayoría de las últimas lecturas, sin la lentitud del aviso de la cámara (que tarda 3 a 4 s en
+ * encenderse o apagarse para no parpadear y por eso llegaba atrasado a la foto, A-183). Sin lecturas, no.
+ */
+export function lentesPorVotos(lecturas: boolean[]): boolean {
+  const ultimas = lecturas.slice(-LECTURAS_LENTES);
+  return ultimas.length > 0 && ultimas.filter(Boolean).length * 2 > ultimas.length;
+}

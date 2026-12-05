@@ -68,7 +68,8 @@ export function CapturaRegistro({
   const indicePaso = repetir ?? Math.min(capturas.length, PASOS_REGISTRO.length - 1);
   const paso = PASOS_REGISTRO[indicePaso];
   // La primera foto que salió distinta a las demás, para pedir repetirla (de una en una; al repetirla se vuelve a revisar).
-  const todasDistintas = capturas.length >= 2 ? fotosDistintas(capturas) : [];
+  // Lo confirmado por foto (con o sin lentes) y los vectores: de ahí sale cuáles salieron distintas.
+  const todasDistintas = capturas.length >= 2 ? fotosDistintas(capturas.map((c) => ({ descriptor: c.descriptor, conLentes: c.conLentesFoto }))) : [];
   const distinta = repetir === null ? (todasDistintas[0] ?? null) : null;
 
   // Con las 5 fotos (o al tocar Enviar con 3 o 4) se apaga la cámara y se revisan las fotos antes de mandarlas (A-182).
@@ -87,6 +88,7 @@ export function CapturaRegistro({
         }}
         onSeguir={completas ? null : () => setRevisando(false)}
         onTodas={limpiar}
+        onLentes={(i, valor) => setCapturas((prev) => prev.map((x, k) => (k === i ? { ...x, conLentesFoto: valor } : x)))}
         onEnviar={() => onGuardar(capturas)}
       />
     );

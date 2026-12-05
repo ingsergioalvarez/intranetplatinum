@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { distanciaEntre, fotosDistintas, textoDistinta } from '../../web/src/modules/asistencia/rostro/consistencia';
 import {
+  LECTURAS_LENTES,
   correccionPrincipal,
   evaluarEncuadre,
+  lentesPorVotos,
   segundosRestantes,
   textoDelPaso,
   textoQuieto,
@@ -145,5 +147,22 @@ describe('las 5 fotos del registro deben salir parecidas entre sí (A-176)', () 
     expect(textoDistinta({ indice: 0, motivo: 'lentes', conLentes: true })).toBe('Salió con lentes y las demás sin ellos');
     expect(textoDistinta({ indice: 2, motivo: 'lentes', conLentes: false })).toBe('Salió sin lentes y las demás con ellos');
     expect(textoDistinta({ indice: 4, motivo: 'distinta' })).toBe('Salió distinta a las demás (luz o postura)');
+  });
+});
+
+describe('lentes foto por foto (A-183)', () => {
+  it('decide por mayoría de las últimas 3 lecturas, sin el retraso de antes', () => {
+    expect(LECTURAS_LENTES).toBe(3);
+    expect(lentesPorVotos([])).toBe(false);
+    expect(lentesPorVotos([true])).toBe(true);
+    expect(lentesPorVotos([false, false, false])).toBe(false);
+    expect(lentesPorVotos([true, true, true])).toBe(true);
+    expect(lentesPorVotos([true, true, false])).toBe(true);
+    expect(lentesPorVotos([true, false, false])).toBe(false);
+    // Se quitó los lentes hace un momento: dos lecturas sin ellos ya bastan (antes tardaba ~4 s en apagarse).
+    expect(lentesPorVotos([true, true, true, true, false, false])).toBe(false);
+    // Solo cuentan las últimas 3, no todo el historial.
+    expect(lentesPorVotos([true, true, true, true, true, false, false])).toBe(false);
+    expect(lentesPorVotos([false, false, false, false, true, true])).toBe(true);
   });
 });

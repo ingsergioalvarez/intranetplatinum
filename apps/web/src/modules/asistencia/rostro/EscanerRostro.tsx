@@ -31,6 +31,8 @@ import {
   correccionPrincipal,
   evaluarPose,
   geometriaOvalo,
+  LECTURAS_LENTES,
+  lentesPorVotos,
   pareceTenerLentes,
   recortarRostro,
   segundosRestantes,
@@ -68,6 +70,8 @@ export interface Captura {
   cabeceo: number | null;
   /** Se detectaron lentes al tomar la foto (A-50): el servidor usa un margen un poco más amplio. */
   conLentes: boolean;
+  /** Esta foto en concreto salió con lentes (A-183): las últimas lecturas, sin el retraso del aviso; en el registro la persona lo confirma. */
+  conLentesFoto: boolean;
 }
 
 /** Intentos rechazados que detecta la cámara (DA-31). */
@@ -245,6 +249,8 @@ export function EscanerRostro({
   const analisisRef = useRef<HTMLCanvasElement | null>(null);
   const luzRef = useRef<{ luz: Luz; en: number }>({ luz: 'ok', en: 0 });
   const lentesRef = useRef(0);
+  // Las últimas lecturas crudas de «¿trae lentes?» (una cada 0.5 s) para decidir por cada foto (A-183).
+  const lecturasLentesRef = useRef<boolean[]>([]);
   const motorRef = useRef<Motor | null>(null);
   const giroRef = useRef<Pose['giro']>(0);
   const confianzaRef = useRef(1);
@@ -609,6 +615,7 @@ export function EscanerRostro({
           giro: giroRef.current,
           cabeceo: puntos ? cabeceo(puntos, canvas.height) : null,
           conLentes: lentesBloqueanRef.current,
+          conLentesFoto: lentesPorVotos(lecturasLentesRef.current),
         });
         if (descriptor) {
           // Una vibración corta avisa que la foto ya se tomó (A-175); no todos los celulares la tienen.
@@ -659,9 +666,9 @@ export function EscanerRostro({
         luzRef.current = { luz: evaluarLuz(img, puntos), en: Date.now() };
         if (puntos) {
           // Puntaje con histéresis para que el aviso de lentes no parpadee.
-          lentesRef.current = pareceTenerLentes(img, puntos)
-            ? Math.min(lentesRef.current + 1, 10)
-            : Math.max(lentesRef.current - 1, 0);
+          const lenteCrudo = pareceTenerLentes(img, puntos);
+          lecturasLentesRef.current = [...lecturasLentesRef.current, lenteCrudo].slice(-LECTURAS_LENTES);
+          lentesRef.current = lenteCrudo ? Math.min(lentesRef.current + 1, 10) : Math.max(lentesRef.current - 1, 0);
           ojosRef.current =
             contrasteOjos(img, puntos) < CONTRASTE_OJOS_MIN
               ? Math.min(ojosRef.current + 1, 6)
