@@ -3,7 +3,7 @@ import request from 'supertest';
 import { PERMISOS_POR_ROL, ROLES, type EntradaPerfil, type Paginated, type Rol } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { createUsuariosModule } from '../src/modules/usuarios';
-import type { BitacoraPerfilPuerto, FilasPerfil } from '../src/modules/usuarios/bitacoraPerfil';
+import { armarLinea, type BitacoraPerfilPuerto, type FilasPerfil } from '../src/modules/usuarios/bitacoraPerfil';
 import { signAccessToken } from '../src/core';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
@@ -79,5 +79,14 @@ describe('bitácora del perfil (A-166)', () => {
     expect((await pedir(token(3, ROLES.GUARDIA), '7/bitacora')).status).toBe(403);
     expect((await pedir(token(5, ROLES.RH), '7/bitacora')).status).toBe(200);
     expect((await pedir(ADMIN, '99/bitacora')).status).toBe(404);
+  });
+});
+
+describe('registro de rostro que falló (A-184)', () => {
+  it('queda en la bitácora del perfil diciendo qué fotos no parecían de la misma persona', () => {
+    const base: FilasPerfil = { nombre: 'Lorena Pérez', eventos: [], conSuCara: [], auditoria: [] };
+    const fila = (fotos: number[]) => ({ ...base, auditoria: [{ id: 1, accion: 'asistencia.registro_fallido', fecha: dia(5), datos: { motivo: 'misma_persona', fotos }, actorId: 7, actorNombre: 'Lorena Pérez' }] });
+    expect(armarLinea(fila([3]), 7)[0]).toMatchObject({ categoria: 'rostro', texto: 'Intentó registrar su rostro, pero las fotos no parecían de la misma persona (la foto 3). No se guardó' });
+    expect(armarLinea(fila([4, 5]), 7)[0].texto).toContain('las fotos 4 y 5');
   });
 });

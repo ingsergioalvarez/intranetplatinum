@@ -220,6 +220,13 @@ function textoAuditoria(accion: string, datos: unknown, propia: boolean): { cate
       const m = Math.round(Number(d.distanciaM) || 0);
       return { categoria: 'asistencia', texto: `Intentó marcar su ${d.tipo === 'salida' ? 'salida' : 'entrada'} a ${m} m de su sitio (máximo ${txt(d.radioM)} m): no se registró` };
     }
+    case 'asistencia.registro_fallido': {
+      const fotos = Array.isArray(d.fotos) ? (d.fotos as number[]) : [];
+      return {
+        categoria: 'rostro',
+        texto: `Intentó registrar su rostro, pero las fotos no parecían de la misma persona${fotos.length ? ` (${fotos.length === 1 ? 'la foto' : 'las fotos'} ${fotos.join(' y ')})` : ''}. No se guardó`,
+      };
+    }
     case 'asistencia.revisar_incidencia':
       return { categoria: 'rostro', texto: `Se revisó un intento de rostro: ${CONCLUSION[String(d.conclusion)] ?? txt(d.conclusion)}${d.nota ? `. Nota: ${txt(d.nota)}` : ''}` };
     default:

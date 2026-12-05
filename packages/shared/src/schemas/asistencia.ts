@@ -152,6 +152,46 @@ export function distanciaRostro(a: readonly number[], b: readonly number[]): num
   return Math.sqrt(suma);
 }
 
+/**
+ * Dos fotos de la misma persona a menos de esto están «enlazadas» (A-184). Es la regla de «misma persona» del registro, y la usan
+ * igual la pantalla (antes de enviar) y el servidor (al recibir), para que nunca se contradigan.
+ */
+export const DISTANCIA_MISMA_PERSONA = 0.6;
+
+/**
+ * Qué fotos del registro NO pertenecen al grupo principal (A-184). Las fotos se enlazan en cadena: dos fotos a menos de
+ * `DISTANCIA_MISMA_PERSONA` quedan juntas, y las que se conectan a través de otras también (la de frente une a la girada a un lado
+ * con la girada al otro, aunque esas dos entre sí queden lejos). El grupo principal es el más grande; en empate, el de la primera
+ * foto. Si hay fotos sueltas, o un segundo grupo, son de otra persona o salieron muy distintas: devuelve su posición (desde 0).
+ * Las fotos sin vector no cuentan.
+ */
+export function fotosFueraDelGrupo(descriptores: readonly (readonly number[] | null)[]): number[] {
+  const con = descriptores.flatMap((d, i) => (d ? [i] : []));
+  const visto = new Set<number>();
+  const grupos: number[][] = [];
+  for (const inicio of con) {
+    if (visto.has(inicio)) continue;
+    const grupo = [inicio];
+    visto.add(inicio);
+    for (let k = 0; k < grupo.length; k++) {
+      for (const j of con) {
+        if (visto.has(j)) continue;
+        if (distanciaRostro(descriptores[grupo[k]]!, descriptores[j]!) <= DISTANCIA_MISMA_PERSONA) {
+          visto.add(j);
+          grupo.push(j);
+        }
+      }
+    }
+    grupos.push(grupo);
+  }
+  if (grupos.length <= 1) return [];
+  let principal = grupos[0];
+  for (const g of grupos) {
+    if (g.length > principal.length || (g.length === principal.length && g.includes(con[0]) && !principal.includes(con[0]))) principal = g;
+  }
+  return con.filter((i) => !principal.includes(i));
+}
+
 /** Parecido aproximado para mostrar (100 % = idéntico). */
 export const parecidoRostro = (distancia: number) => Math.max(0, Math.round((1 - distancia) * 100));
 

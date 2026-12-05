@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DISTANCIA_MISMA_PERSONA, fotosFueraDelGrupo } from '@platinum/shared';
 import { distanciaEntre, fotosDistintas, textoDistinta } from '../../web/src/modules/asistencia/rostro/consistencia';
 import {
   LECTURAS_LENTES,
@@ -164,5 +165,42 @@ describe('lentes foto por foto (A-183)', () => {
     // Solo cuentan las últimas 3, no todo el historial.
     expect(lentesPorVotos([true, true, true, true, true, false, false])).toBe(false);
     expect(lentesPorVotos([false, false, false, false, true, true])).toBe(true);
+  });
+});
+
+describe('una sola regla de «misma persona» en la pantalla y en el servidor (A-184)', () => {
+  const v = (x: number) => Array.from({ length: 128 }, () => x);
+
+  it('el límite es 0.6 y vive en un solo lugar', () => {
+    expect(DISTANCIA_MISMA_PERSONA).toBe(0.6);
+  });
+
+  it('fotos enlazadas en cadena forman un solo grupo aunque las de las puntas queden lejos', () => {
+    const cadena = [v(0.5), v(0.54), v(0.58), v(0.62), v(0.66)];
+    expect(distanciaEntre(cadena[0], cadena[4])).toBeGreaterThan(1.5);
+    expect(fotosFueraDelGrupo(cadena)).toEqual([]);
+  });
+
+  it('una foto suelta o un grupo más chico quedan fuera; en empate gana el grupo de la primera foto', () => {
+    expect(fotosFueraDelGrupo([v(0.5), v(0.51), v(0.49), v(0.25), v(0.5)])).toEqual([3]);
+    expect(fotosFueraDelGrupo([v(0.5), v(0.51), v(0.49), v(0.25), v(0.26)])).toEqual([3, 4]);
+    expect(fotosFueraDelGrupo([v(0.5), v(0.51), v(0.25), v(0.26)])).toEqual([2, 3]);
+    expect(fotosFueraDelGrupo([v(0.25), v(0.26), v(0.5), v(0.51)])).toEqual([2, 3]);
+  });
+
+  it('sin vectores o con uno solo no hay nada que rechazar', () => {
+    expect(fotosFueraDelGrupo([])).toEqual([]);
+    expect(fotosFueraDelGrupo([v(0.5), null, v(0.5)])).toEqual([]);
+  });
+
+  it('lo que la pantalla marca como «distinta» es justo lo que rechazaría el servidor', () => {
+    const fotos = [v(0.5), v(0.51), v(0.49), v(0.25), v(0.5)].map((d) => ({ descriptor: d, conLentes: false }));
+    const pantalla = fotosDistintas(fotos).filter((f) => f.motivo === 'distinta').map((f) => f.indice);
+    expect(pantalla).toEqual(fotosFueraDelGrupo(fotos.map((f) => f.descriptor)));
+  });
+
+  it('dos grupos de fotos se pide repetir el más chico en la pantalla', () => {
+    const fotos = [v(0.1), v(0.12), v(0.14), v(0.5), v(0.52)].map((d) => ({ descriptor: d, conLentes: false }));
+    expect(fotosDistintas(fotos)).toEqual([{ indice: 3, motivo: 'distinta' }, { indice: 4, motivo: 'distinta' }]);
   });
 });

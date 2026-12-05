@@ -90,6 +90,7 @@ export function CapturaRegistro({
         onTodas={limpiar}
         onLentes={(i, valor) => setCapturas((prev) => prev.map((x, k) => (k === i ? { ...x, conLentesFoto: valor } : x)))}
         onEnviar={() => onGuardar(capturas)}
+        hayQueRepetir={todasDistintas.some((d) => d.motivo === 'distinta')}
       />
     );
   }

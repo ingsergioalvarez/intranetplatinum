@@ -27,6 +27,7 @@ import {
   distanciaMetros,
   nivelParecido,
   distanciaRostro,
+  fotosFueraDelGrupo,
   sitioMasCercano,
   type AlertaMarcacion,
   type EstadoAsistencia,
@@ -105,9 +106,6 @@ export interface ArchivoSubido {
   buffer: Buffer;
   size: number;
 }
-
-/** Fotos del mismo registro más separadas que esto no parecen de la misma persona. */
-const UMBRAL_MISMA_PERSONA = 0.6;
 
 const errorFoto = (message: string, path = 'foto') =>
   HttpError.badRequest('Datos inválidos', [{ path, message }]);
@@ -1263,7 +1261,7 @@ export class AsistenciaService extends BaseService {
       );
     }
     const fotos = this.validarFotos(archivos, descriptores.length);
-    validarMismaPersona(descriptores);
+    await this.validarMismaPersona(usuario.id, descriptores, usuarioId, ctx);
     // Si casi todas las fotos coinciden con otra persona se bloquea (lanza el 409); si solo algunas, sigue y RH compara las fotos (A-169).
     const parecido = await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, true);
 
@@ -1380,7 +1378,7 @@ export class AsistenciaService extends BaseService {
     await this.exigirRevisor(usuarioId, ctx);
     const usuario = await this.guardiaActivo(usuarioId);
     const fotos = this.validarFotos(archivos, descriptores.length);
-    validarMismaPersona(descriptores);
+    await this.validarMismaPersona(usuario.id, descriptores, ctx.actorId, ctx);
     const parecido = await this.validarNoDuplicado(usuario, descriptores, fotos[0], ctx, false, !!forzar);
 
     const rostro = await this.guardarConFotos(fotos, (claves) =>
@@ -1595,6 +1593,37 @@ export class AsistenciaService extends BaseService {
     if (!usuario || usuario.deletedAt || !usuario.activo) throw HttpError.notFound('Guardia no encontrado');
     if (!cualquierRol && usuario.rol !== ROLES.GUARDIA) throw HttpError.badRequest('Solo se registra el rostro de guardias');
     return usuario;
+  }
+
+  /**
+   * Las fotos del registro deben ser de la misma persona (A-184): enlazadas en cadena por fotos cercanas, con la MISMA regla y el
+   * mismo límite que usa la pantalla antes de enviar (`fotosFueraDelGrupo`, en `@platinum/shared`). Antes se exigía que cada par
+   * de fotos quedara cerca, y la foto girada a un lado contra la girada al otro rechazaba registros buenos. Si falla, dice cuáles
+   * fotos repetir y deja el intento en la bitácora del perfil, con las distancias medidas, para ver quién falla y afinar el límite.
+   */
+  private async validarMismaPersona(usuarioId: number, descriptores: number[][], actorId: number | null | undefined, ctx: { ip?: string | null; userAgent?: string | null }) {
+    const fuera = fotosFueraDelGrupo(descriptores);
+    if (fuera.length === 0) return;
+    const cercania = (i: number) => {
+      const otras = descriptores.flatMap((d, j) => (j === i ? [] : [distanciaRostro(descriptores[i], d)]));
+      return Math.round(Math.min(...otras) * 100) / 100;
+    };
+    await this.audit.registrar({
+      usuarioId: actorId ?? usuarioId,
+      accion: 'asistencia.registro_fallido',
+      entidad: 'usuarios',
+      entidadId: usuarioId,
+      datos: { motivo: 'misma_persona', fotos: fuera.map((i) => i + 1), distanciaMasCercana: Object.fromEntries(fuera.map((i) => [i + 1, cercania(i)])), muestras: descriptores.length },
+      ...(ctx.ip != null && { ip: ctx.ip }),
+      ...(ctx.userAgent != null && { userAgent: ctx.userAgent }),
+    });
+    const cuales = fuera.map((i) => i + 1);
+    throw HttpError.badRequest('Las fotos no parecen de la misma persona', [
+      {
+        path: 'descriptores',
+        message: `Las fotos no parecen de la misma persona. Repite ${cuales.length === 1 ? 'la foto' : 'las fotos'} ${cuales.join(' y ')}.`,
+      },
+    ]);
   }
 
   /** Una foto por vector, imágenes reales (por firma de bytes). */
@@ -2173,15 +2202,3 @@ function diaSiguiente(fecha: string) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Fotos del mismo registro muy distintas entre sí no parecen de la misma persona. */
-function validarMismaPersona(descriptores: number[][]) {
-  for (let i = 0; i < descriptores.length; i++) {
-    for (let j = i + 1; j < descriptores.length; j++) {
-      if (distanciaRostro(descriptores[i], descriptores[j]) > UMBRAL_MISMA_PERSONA) {
-        throw HttpError.badRequest('Las fotos no parecen de la misma persona', [
-          { path: 'descriptores', message: 'Las fotos no parecen de la misma persona. Repite el registro.' },
-        ]);
-      }
-    }
-  }
-}

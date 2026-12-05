@@ -827,6 +827,27 @@ describe('asistencia: registro de rostro (AS1-02)', () => {
     expect(mezcla.body.error.message).toBe('Las fotos no parecen de la misma persona');
   });
 
+  it('acepta ángulos extremos de la misma persona (la de frente une a las de los lados) y rechaza una foto de otra persona diciendo cuál repetir (A-184)', async () => {
+    // Cadena de fotos: cada una cerca de la siguiente, aunque la primera y la última queden a 1.8 (el servidor antes exigía cada par).
+    const cadena = [vector(0.5), vector(0.54), vector(0.58), vector(0.62), vector(0.66)];
+    const ok = await registrar(11, cadena);
+    expect(ok.status).toBe(201);
+    expect(audit.acciones()).not.toContain('asistencia.registro_fallido');
+    // Una foto de otra persona entre las de Rosa: se rechaza y dice cuál repetir (la 4) y queda en la bitácora con la distancia.
+    const mezcla = await registrar(12, [vector(0.5), vector(0.51), vector(0.49), vector(0.25), vector(0.5)]);
+    expect(mezcla.status).toBe(400);
+    expect(mezcla.body.error.message).toBe('Las fotos no parecen de la misma persona');
+    expect(mezcla.body.error.details[0].message).toBe('Las fotos no parecen de la misma persona. Repite la foto 4.');
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.registro_fallido')).toMatchObject({
+      entidad: 'usuarios',
+      entidadId: 12,
+      datos: { motivo: 'misma_persona', fotos: [4], muestras: 5 },
+    });
+    // Dos grupos: se pide repetir el más chico.
+    const dosGrupos = await registrar(12, [vector(0.5), vector(0.51), vector(0.49), vector(0.25), vector(0.26)]);
+    expect(dosGrupos.body.error.details[0].message).toBe('Las fotos no parecen de la misma persona. Repite las fotos 4 y 5.');
+  });
+
   it('detecta una cara ya registrada en otra cuenta', async () => {
     const res = await registrar(11, [vector(0.1), vector(0.105), vector(0.095)]);
     expect(res.status).toBe(409);

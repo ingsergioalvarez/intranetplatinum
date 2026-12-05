@@ -24,6 +24,7 @@ export function RevisionFotos({
   onTodas,
   onLentes,
   onEnviar,
+  hayQueRepetir,
 }: {
   titulo: string;
   capturas: Captura[];
@@ -38,6 +39,8 @@ export function RevisionFotos({
   /** La persona confirma si esa foto salió con o sin lentes (A-183). */
   onLentes: (indice: number, conLentes: boolean) => void;
   onEnviar: () => void;
+  /** Alguna foto no se parece a las demás: el servidor rechazaría el registro, así que primero hay que repetirla (A-184). */
+  hayQueRepetir: boolean;
 }) {
   const [viendo, setViendo] = useState<number | null>(null);
   const distinta = (i: number) => distintas.find((d) => d.indice === i);
@@ -111,8 +114,8 @@ export function RevisionFotos({
       }
       panel={
         <>
-          <Button icon={<ScanFace className="size-4" />} fullWidth loading={guardando} onClick={onEnviar}>
-            {textoEnviar}
+          <Button icon={<ScanFace className="size-4" />} fullWidth loading={guardando} disabled={hayQueRepetir} onClick={onEnviar}>
+            {hayQueRepetir ? 'Repite las fotos marcadas para enviar' : textoEnviar}
           </Button>
           <div className={cn('grid gap-2', onSeguir ? 'grid-cols-2' : 'grid-cols-1')}>
             {onSeguir && (
