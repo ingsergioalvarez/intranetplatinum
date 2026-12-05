@@ -6,6 +6,8 @@ import {
   correccionPrincipal,
   evaluarEncuadre,
   lentesPorVotos,
+  mensajeCorreccion,
+  type Lectura,
   segundosRestantes,
   textoDelPaso,
   textoQuieto,
@@ -202,5 +204,49 @@ describe('una sola regla de «misma persona» en la pantalla y en el servidor (A
   it('dos grupos de fotos se pide repetir el más chico en la pantalla', () => {
     const fotos = [v(0.1), v(0.12), v(0.14), v(0.5), v(0.52)].map((d) => ({ descriptor: d, conLentes: false }));
     expect(fotosDistintas(fotos)).toEqual([{ indice: 3, motivo: 'distinta' }, { indice: 4, motivo: 'distinta' }]);
+  });
+});
+
+describe('el óvalo manda: una corrección a la vez y en orden (A-180)', () => {
+  /** Una cara de la altura pedida, desplazada (sx, sy) píxeles del centro del óvalo, tal como se ve en pantalla (el video va en espejo). */
+  function caraEnPantalla(alturaRelativa: number, sx: number, sy: number) {
+    const base = caraConAltura(alturaRelativa);
+    return base.map((p) => ({ ...p, x: p.x - sx / VIDEO.ancho, y: p.y + sy / VIDEO.alto }));
+  }
+  const bien: Lectura = { encuadre: null, luz: 'ok', obstruido: false, ojosBorrosos: false, telefono: null, postura: null };
+
+  it('si la cara está fuera del óvalo dice hacia dónde moverse', () => {
+    const dice = (sx: number, sy: number) => evaluarEncuadre(caraEnPantalla(0.85, sx, sy), VIDEO, VISOR).instruccion;
+    expect(dice(120, 0)).toBe('Muévete un poco a la izquierda');
+    expect(dice(-120, 0)).toBe('Muévete un poco a la derecha');
+    expect(dice(0, 150)).toBe('Mueve tu cara un poco hacia arriba');
+    expect(dice(0, -150)).toBe('Mueve tu cara un poco hacia abajo');
+    expect(dice(120, 40)).toBe('Muévete un poco a la izquierda');
+    expect(evaluarEncuadre(caraEnPantalla(0.85, 0, 0), VIDEO, VISOR)).toEqual({ ok: true, instruccion: null });
+  });
+
+  it('si está fuera pero casi centrada, o muy grande, no inventa una dirección', () => {
+    expect(evaluarEncuadre(caraEnPantalla(1.2, 20, 0), VIDEO, VISOR).instruccion).toBe('Aléjate un poco');
+  });
+
+  it('el óvalo va primero: muy cerca ya no se confunde con una cara tapada', () => {
+    // Antes, con la cara muy cerca salía «Quítate la gorra o retira la mano» y nunca llegaba el «Aléjate».
+    expect(mensajeCorreccion({ ...bien, encuadre: 'Aléjate un poco', obstruido: true })).toBe('Aléjate un poco');
+    expect(mensajeCorreccion({ ...bien, encuadre: 'Muévete un poco a la derecha', luz: 'oscuro', postura: 'Gira menos' })).toBe('Muévete un poco a la derecha');
+  });
+
+  it('luego la luz, lo que tapa la cara (mensaje general), los ojos, el teléfono y por último la postura', () => {
+    expect(mensajeCorreccion({ ...bien, luz: 'oscuro', obstruido: true })).toBe('Hay poca luz: busca un lugar más iluminado');
+    expect(mensajeCorreccion({ ...bien, luz: 'reflejo' })).toBe('Hay demasiado reflejo: aléjate de la ventana o la luz');
+    expect(mensajeCorreccion({ ...bien, luz: 'cara_oscura' })).toBe('Tu cara se ve oscura: busca más luz o voltéate hacia la luz');
+    expect(mensajeCorreccion({ ...bien, obstruido: true, ojosBorrosos: true, telefono: 'bajo' })).toBe('Algo tapa tu cara: despéjala');
+    expect(mensajeCorreccion({ ...bien, ojosBorrosos: true, telefono: 'bajo' })).toBe('No se ven bien tus ojos: busca más luz');
+    expect(mensajeCorreccion({ ...bien, telefono: 'bajo', postura: 'Gira menos' })).toBe('Sube el teléfono a la altura de tus ojos');
+    expect(mensajeCorreccion({ ...bien, telefono: 'alto' })).toBe('Baja el teléfono a la altura de tus ojos');
+    expect(mensajeCorreccion({ ...bien, postura: 'No tanto: inclina la cabeza un poco menos' })).toBe('No tanto: inclina la cabeza un poco menos');
+  });
+
+  it('con todo bien no hay corrección', () => {
+    expect(mensajeCorreccion(bien)).toBeNull();
   });
 });

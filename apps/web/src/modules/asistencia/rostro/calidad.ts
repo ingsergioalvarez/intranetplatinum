@@ -388,19 +388,34 @@ export function evaluarEncuadre(
   let total = 0;
   let minY = Infinity;
   let maxY = -Infinity;
+  let sumaX = 0;
+  let sumaY = 0;
   for (let i = 0; i < puntos.length; i += 3) {
     const x = visor.ancho - (ox + puntos[i].x * dw); // espejo
     const y = oy + puntos[i].y * dh;
     minY = Math.min(minY, y);
     maxY = Math.max(maxY, y);
+    sumaX += x;
+    sumaY += y;
     total++;
     if (((x - ov.cx) / ov.rx) ** 2 + ((y - ov.cy) / ov.ry) ** 2 <= 1) dentro++;
   }
   const alturaRelativa = (maxY - minY) / (ov.ry * 2);
   // Primero el tamaño: una cara muy grande también se sale del óvalo, pero hay que alejarse.
   if (alturaRelativa > 1.05) return { ok: false, instruccion: 'Aléjate un poco' };
-  if (total === 0 || dentro / total < 0.85)
-    return { ok: false, instruccion: 'Coloca tu cara dentro del óvalo' };
+  if (total === 0 || dentro / total < 0.85) {
+    // Hacia dónde moverse: el centro de la cara contra el centro del óvalo, tal como se ve en pantalla (A-180).
+    const ex = total ? (sumaX / total - ov.cx) / ov.rx : 0;
+    const ey = total ? (sumaY / total - ov.cy) / ov.ry : 0;
+    if (Math.max(Math.abs(ex), Math.abs(ey)) < 0.12) return { ok: false, instruccion: 'Coloca tu cara dentro del óvalo' };
+    return {
+      ok: false,
+      instruccion:
+        Math.abs(ex) >= Math.abs(ey)
+          ? `Muévete un poco a la ${ex > 0 ? 'izquierda' : 'derecha'}`
+          : `Mueve tu cara un poco hacia ${ey > 0 ? 'arriba' : 'abajo'}`,
+    };
+  }
   // Al inclinar la cabeza hacia arriba o abajo la cara se ve más baja (la frente y la barbilla se acercan en la imagen) aunque no
   // esté lejos: con esa pose se tolera una cara más baja, para no decir «Acércate» cuando está bien puesta (A-175).
   const minimo = objetivo.tipo === 'vertical' ? 0.38 : 0.55;
@@ -447,4 +462,33 @@ export const LECTURAS_LENTES = 3;
 export function lentesPorVotos(lecturas: boolean[]): boolean {
   const ultimas = lecturas.slice(-LECTURAS_LENTES);
   return ultimas.length > 0 && ultimas.filter(Boolean).length * 2 > ultimas.length;
+}
+
+/** Lo que mide la cámara en un instante, para decidir qué corrección decir primero (A-180). */
+export interface Lectura {
+  /** El mensaje de encuadre si la cara no está bien en el óvalo (tamaño o lugar); null si está bien. */
+  encuadre: string | null;
+  luz: Luz;
+  obstruido: boolean;
+  ojosBorrosos: boolean;
+  telefono: 'bajo' | 'alto' | null;
+  /** La corrección de postura del paso (gira más, gira menos, endereza…); null si está bien. */
+  postura: string | null;
+}
+
+/**
+ * La corrección que toca decir, UNA a la vez y en este orden (A-180): 1) la cara dentro del óvalo y a buen tamaño, 2) luz,
+ * 3) que nada tape la cara, 4) ojos que se vean, 5) altura del teléfono, 6) la postura del paso. Cada una solo se dice si las
+ * anteriores ya están bien: así «muy cerca» ya no se confunde con «cara tapada» y no se juntan mensajes de cosas que todavía no
+ * toca arreglar. Null si todo está bien.
+ */
+export function mensajeCorreccion(l: Lectura): string | null {
+  if (l.encuadre) return l.encuadre;
+  if (l.luz === 'oscuro') return 'Hay poca luz: busca un lugar más iluminado';
+  if (l.luz === 'reflejo') return 'Hay demasiado reflejo: aléjate de la ventana o la luz';
+  if (l.luz === 'cara_oscura') return 'Tu cara se ve oscura: busca más luz o voltéate hacia la luz';
+  if (l.obstruido) return 'Algo tapa tu cara: despéjala';
+  if (l.ojosBorrosos) return 'No se ven bien tus ojos: busca más luz';
+  if (l.telefono) return `${l.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos`;
+  return l.postura;
 }

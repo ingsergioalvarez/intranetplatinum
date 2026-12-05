@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ScanFace, User } from 'lucide-react';
 import { PERMISOS, ROL_DESCRIPCIONES, type Usuario } from '@platinum/shared';
-import { Badge } from '../../components/ui';
+import { Badge, cn } from '../../components/ui';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { asistenciaService } from '../asistencia/asistencia.service';
 import { EstadoRostroBadge } from '../asistencia/RevisionRostro';
@@ -22,11 +22,22 @@ export function PerfilEncabezado({ usuario }: { usuario: Usuario }) {
   });
   const estado = estadoUsuario(usuario);
   const foto = rostro.data?.fotoUrl;
+  const rechazado = rostro.data?.estado === 'rechazado';
 
   return (
     <div className="mb-3 flex items-center gap-3">
       {foto ? (
-        <img src={foto} alt={`Rostro registrado de ${usuario.nombre}`} className="size-16 shrink-0 rounded-full object-cover ring-2 ring-slate-200" />
+        <div className="relative shrink-0">
+          {/* Un rostro rechazado no vale: la foto sale con borde rojo y en tonos grises, no como si estuviera aprobado (A-185). */}
+          <img
+            src={foto}
+            alt={`Rostro registrado de ${usuario.nombre}${rechazado ? ' (rechazado)' : ''}`}
+            className={cn('size-16 rounded-full object-cover', rechazado ? 'opacity-70 ring-[3px] ring-red-500 grayscale' : 'ring-2 ring-slate-200')}
+          />
+          {rechazado && (
+            <span className="absolute inset-x-0 -bottom-1.5 mx-auto w-fit rounded-full bg-red-600 px-1.5 py-px text-[10px] leading-tight font-semibold text-white">Rechazado</span>
+          )}
+        </div>
       ) : (
         <div className="grid size-16 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-400 ring-2 ring-slate-200" aria-label="Sin rostro registrado">
           {conRostro ? <ScanFace className="size-8" aria-hidden /> : <User className="size-8" aria-hidden />}

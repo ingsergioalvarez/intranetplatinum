@@ -31,6 +31,7 @@ import {
   correccionPrincipal,
   evaluarPose,
   geometriaOvalo,
+  mensajeCorreccion,
   LECTURAS_LENTES,
   lentesPorVotos,
   pareceTenerLentes,
@@ -741,8 +742,9 @@ export function EscanerRostro({
           objetivoRef.current,
         );
         giroRef.current = pose.giro;
-        const posicion: Posicion =
-          pose.posicion === 'obstruido' ? 'obstruido' : encuadre.ok ? 'ok' : 'ajustar';
+        // Primero el óvalo (A-180): una cara muy cerca o fuera de lugar daba «obstruido» y tapaba el «Aléjate». Solo si la cara está
+        // bien en el óvalo se revisa si algo la tapa.
+        const posicion: Posicion = !encuadre.ok ? 'ajustar' : pose.posicion === 'obstruido' ? 'obstruido' : 'ok';
         // Teléfono abajo apuntando a la cara (DA-44): por el sensor, o porque la cara se ve desde abajo.
         const inclinacion = inclinacionRef.current;
         const vertical = cabeceo(puntos, h);
@@ -822,6 +824,22 @@ export function EscanerRostro({
         // Cuenta regresiva visible mientras se queda quieto antes de la foto (solo en el registro: con titular sigue el gesto).
         const cuenta = !titularRef.current && listo && !armado ? segundosRestantes(listoDesdeRef.current, ahora, ESTABLE_MS) : null;
 
+        // Registro: una sola corrección a la vez y en orden (óvalo, luz, obstrucción, ojos, teléfono, postura; A-180).
+        const instruccionRegistro =
+          correccionVisible(
+            correccionDesdeRef,
+            mensajeCorreccion({
+              encuadre: encuadre.ok ? null : encuadre.instruccion,
+              luz,
+              obstruido: pose.posicion === 'obstruido',
+              ojosBorrosos,
+              telefono,
+              postura: pose.instruccion,
+            }),
+            ahora,
+            textoDelPaso(objetivoRef.current),
+          ) ?? (armado ? '¡Listo! Tomando foto…' : listo ? textoQuieto(objetivoRef.current) : textoDelPaso(objetivoRef.current));
+
         siguiente = {
           luz,
           posicion,
@@ -830,7 +848,9 @@ export function EscanerRostro({
           armado,
           cuenta,
           telefono,
-          instruccion: pantallaRef.current
+          instruccion: !titularRef.current
+            ? instruccionRegistro
+            : pantallaRef.current
             ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
             : retoActual
               ? retoActual.detector.regresando
@@ -1002,7 +1022,9 @@ export function EscanerRostro({
                   ? 'border-red-500'
                   : calidad.posicion === 'ok'
                     ? 'border-emerald-400'
-                    : 'border-white',
+                    : calidad.posicion === null
+                      ? 'border-white'
+                      : 'border-amber-400',
               )}
               style={{
                 left: ovalo.cx - ovalo.rx,

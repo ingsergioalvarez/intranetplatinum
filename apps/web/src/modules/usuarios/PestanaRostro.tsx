@@ -144,11 +144,17 @@ export function PestanaRostro({ usuario }: { usuario: Usuario }) {
               Sin rostro registrado. Se le pedirá registrarlo la primera vez que marque; mientras tanto sus marcas llevan la alerta «Sin rostro registrado».
             </p>
           )}
+          {registrado?.estado === 'rechazado' && (
+            <p className="flex gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              Mientras esté rechazado, no vale para checar: se le pedirá registrar su rostro de nuevo.
+            </p>
+          )}
           {(puedeRegistrar || (registrado && puedeEliminar)) && (
             <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 md:flex-row">
               {puedeRegistrar && (
                 <Button
-                  variant="secondary"
+                  variant={registrado?.estado === 'rechazado' ? 'primary' : 'secondary'}
                   icon={<ScanFace className="size-4" />}
                   onClick={() => {
                     setError(null);
@@ -160,7 +166,7 @@ export function PestanaRostro({ usuario }: { usuario: Usuario }) {
               )}
               {registrado && puedeEliminar && (
                 <Button variant="ghost" className="text-red-700 hover:bg-red-50" icon={<Trash2 className="size-4" />} onClick={() => setConfirmarBorrado(true)}>
-                  Eliminar rostro
+                  {registrado.estado === 'rechazado' ? 'Borrar este registro' : 'Eliminar rostro'}
                 </Button>
               )}
             </div>
