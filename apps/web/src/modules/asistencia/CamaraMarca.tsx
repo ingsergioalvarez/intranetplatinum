@@ -52,6 +52,8 @@ export function CamaraMarca({
   const [paso, setPaso] = useState<Paso>({ tipo: registrarRostro ? 'registro' : 'camara' });
   const [enviandoRegistro, setEnviandoRegistro] = useState(false);
   const [intento, setIntento] = useState(1);
+  /** Ya se la reconoció en esta marca: al repetir la foto no se vuelve a reconocer ni a saludar (A-192). */
+  const [reconocido, setReconocido] = useState(false);
   const idRef = useRef('');
   const nombre = useAuthStore((s) => s.user?.nombre ?? '');
   const titulo = TIPO_MARCACION_LABEL[tipo];
@@ -216,7 +218,11 @@ export function CamaraMarca({
         titulo={titulo}
         onCerrar={onCerrar}
         titular={titular}
-        onCaptura={(c) => setPaso({ tipo: 'confirmar', captura: c })}
+        yaReconocido={reconocido}
+        onCaptura={(c) => {
+          setReconocido(true);
+          setPaso({ tipo: 'confirmar', captura: c });
+        }}
       />
     );
   }

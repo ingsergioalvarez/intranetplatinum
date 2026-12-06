@@ -104,6 +104,8 @@ interface Props {
    * foto; en lugar del parpadeo se pide un gesto al azar.
    */
   titular?: Titular;
+  /** Ya se la reconoció en esta checada (repetir la foto): se salta «Perfecto» y el saludo y va directo al gesto (A-192). */
+  yaReconocido?: boolean;
 }
 
 type Identidad = 'buscando' | 'titular' | 'no_titular';
@@ -136,6 +138,9 @@ interface Calidad {
   cuenta: number | null;
   /** Teléfono abajo apuntando hacia arriba, o muy arriba apuntando hacia abajo (DA-44). */
   telefono: 'bajo' | 'alto' | null;
+  /** Fase del checador (null en el registro) y si óvalo, puntos y mensaje van en verde a la vez (A-192). */
+  fase: FaseChecar | null;
+  verde: boolean;
 }
 
 /**
@@ -175,14 +180,35 @@ const VERIFICAR_CADA_MS = 900;
 const TITULAR_SEGUIDAS = 2;
 /** Verificaciones de "no es el titular" antes de guardar la evidencia y avisar. */
 const NO_TITULAR_PARA_AVISO = 3;
-/** Sin cara este tiempo, puede ser otra persona: se vuelve a buscar al titular. */
-const SIN_CARA_REINICIA_MS = 600;
+/** Sin cara este tiempo (5 s, A-192), puede ser otra persona: se vuelve a empezar y a buscar al titular. */
+const SIN_CARA_REINICIA_MS = 5000;
 /** Los primeros instantes con la cara a la vista solo se dibuja la malla (lo demás espera). */
 const PRIORIDAD_MALLA_MS = 500;
 /** Mensaje cuando la foto final no pasa la revisión. */
 const RECHAZO_MS = 1800;
-/** Antes de pedir el gesto basta un instante con la cara bien puesta (A-191): la cuenta «No te muevas» es la de antes de la foto. */
-const ESTABLE_ANTES_GESTO_MS = 1000;
+/**
+ * Ritmo del checador (A-192): una fase a la vez y sin prisa, para que la persona alcance a entender qué pasa. Las fases solo avanzan:
+ * colocarse → «Perfecto» y reconocerla → saludo → gesto → «¡Bien!» → regresar al frente → cuenta → foto.
+ */
+type FaseChecar = 'colocar' | 'reconocer' | 'saludo' | 'gesto' | 'bien' | 'regreso' | 'cuenta';
+/** Cuánto debe estar bien puesta para pasar de colocarse a «Perfecto, no te muevas». */
+const BIEN_MS = 1500;
+/** «Perfecto, no te muevas» se queda al menos esto mientras se la reconoce. */
+const PERFECTO_MS = 2000;
+/** Si el reconocimiento tarda más, se sigue igual (la checada queda con «Verificación baja»). */
+const RECONOCER_MAX_MS = 5000;
+/** El saludo «Hola, Luis» se queda esto antes de pedir el gesto. */
+const SALUDO_MS = 2000;
+/** «¡Bien!» se queda esto antes de pedir que regrese al frente. */
+const BIEN_GESTO_MS = 2000;
+/** Ya en el frente, debe estar bien puesta esto antes de la cuenta. */
+const REGRESO_MS = 1500;
+/** Cuenta «3, 2, 1» antes de la foto. */
+const CUENTA_MS = 3000;
+/** Si en la cuenta se sale de la posición esto, vuelve a «regresa al frente» (no se reinicia nada más). */
+const CUENTA_PERDIDA_MS = 800;
+/** Un mensaje del checador se queda al menos esto en pantalla antes de cambiar (no parpadea aunque la mano tiemble). */
+const MENSAJE_MIN_MS = 2000;
 /** Detector de pantalla (DA-30): por debajo es pantalla o foto; entre ambos, duda (segundo gesto). */
 const UMBRAL_PANTALLA = 0.2;
 const UMBRAL_DUDA = 0.8;
@@ -246,6 +272,7 @@ export function EscanerRostro({
   textoAyuda = '¿Problemas con la cámara? Pide a tu supervisor o a RH que te registren en persona.',
   children,
   titular,
+  yaReconocido = false,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const visorRef = useRef<HTMLDivElement>(null);
@@ -268,7 +295,7 @@ export function EscanerRostro({
   const objetivoRef = useRef(objetivo);
   const ayudaTimerRef = useRef(0);
   const titularRef = useRef(titular);
-  const identidadRef = useRef<Identidad>('buscando');
+  const identidadRef = useRef<Identidad>(yaReconocido ? 'titular' : 'buscando');
   const verificandoRef = useRef(false);
   const ultimaVerificacionRef = useRef(0);
   const seguidasRef = useRef({ titular: 0, otro: 0 });
@@ -287,8 +314,12 @@ export function EscanerRostro({
   const baseRef = useRef<Medidas | null>(null);
   /** Gestos completados antes de la foto en curso (con duda se exigen dos). */
   const gestosHechosRef = useRef(0);
-  /** Ya hizo el gesto (la prueba de vida): falta regresar al frente, la cuenta y la foto (A-191). */
-  const pruebaHechaRef = useRef(false);
+  /** Fase del checador (A-192) y desde cuándo se cumple lo que esa fase espera. */
+  const faseChecarRef = useRef<{ fase: FaseChecar; desde: number | null }>({ fase: 'colocar', desde: null });
+  /** Mensaje que se está mostrando y desde cuándo (para que dure al menos MENSAJE_MIN_MS). */
+  const mensajeFijoRef = useRef<{ texto: string; desde: number; fase: FaseChecar | null }>({ texto: '', desde: 0, fase: null });
+  /** Se salta reconocer y saludar (ya se la reconoció en esta checada). */
+  const omitirReconocerRef = useRef(yaReconocido);
   /** Lo último que se mostró de "regresa al frente" (para actualizar la vista solo al cambiar). */
   const regresandoVistoRef = useRef(false);
   const retoRef = useRef<{
@@ -297,8 +328,6 @@ export function EscanerRostro({
     hechos: number;
     total: number;
     usados: Gesto[];
-    /** Ya salió la ayuda suave de este gesto. */
-    ayuda?: boolean;
   } | null>(null);
 
   const [fase, setFase] = useState<Fase>({ tipo: 'cargando', progreso: 0 });
@@ -307,6 +336,8 @@ export function EscanerRostro({
     posicion: null,
     mirada: null,
     instruccion: 'Coloca tu cara dentro del óvalo',
+    fase: null,
+    verde: false,
     listo: false,
     armado: false,
     cuenta: null,
@@ -328,7 +359,7 @@ export function EscanerRostro({
   /** Inclinación del teléfono (beta, grados: 90 = vertical); null si no hay sensor. */
   const inclinacionRef = useRef<number | null>(null);
   const [intento, setIntento] = useState(0);
-  const [identidad, setIdentidad] = useState<Identidad>('buscando');
+  const [identidad, setIdentidad] = useState<Identidad>(yaReconocido ? 'titular' : 'buscando');
   const [reportados, setReportados] = useState<MotivoCamara[]>([]);
   const [pantalla, setPantalla] = useState(false);
   const [reto, setReto] = useState<RetoVista | null>(null);
@@ -396,7 +427,8 @@ export function EscanerRostro({
     generacionRef.current++;
     seguidasRef.current = { titular: 0, otro: 0 };
     baseRef.current = null;
-    pruebaHechaRef.current = false;
+    faseChecarRef.current = { fase: 'colocar', desde: null };
+    omitirReconocerRef.current = false;
     cancelarReto();
     if (identidadRef.current !== 'buscando') fijarIdentidad('buscando');
   }, [fijarIdentidad, cancelarReto]);
@@ -590,6 +622,9 @@ export function EscanerRostro({
           }
           if (vida < UMBRAL_DUDA && gestosHechosRef.current < 2) {
             dudaRef.current = true;
+            // Se vuelve a la guía y a un gesto (dos esta vez), sin reconocer ni saludar otra vez (A-192).
+            omitirReconocerRef.current = true;
+            faseChecarRef.current = { fase: 'colocar', desde: null };
             rechazar('Falta un gesto más para confirmar');
             return;
           }
@@ -713,6 +748,8 @@ export function EscanerRostro({
           armado: false,
           cuenta: null,
           telefono: null,
+          fase: titularRef.current ? faseChecarRef.current.fase : null,
+          verde: false,
           instruccion:
             luz === 'oscuro'
               ? 'Hay poca luz: busca un lugar más iluminado'
@@ -769,33 +806,27 @@ export function EscanerRostro({
         ) {
           void verificarEnVivo(puntos);
         }
-        const esTitular = !titularRef.current || identidadRef.current === 'titular';
-        const valido = esTitular && !pantallaRef.current;
+        // Quien checa no tiene que estar «confirmado» para avanzar de fase: la fase «reconocer» espera el resultado y, si tarda,
+        // sigue y la checada queda con «Verificación baja» (A-192). Solo frena una pantalla o la cara de otro usuario.
+        const valido = !pantallaRef.current && identidadRef.current !== 'no_titular';
         const listo = enPose && valido && ahora >= bloqueoHastaRef.current;
-        const r = retoRef.current;
-        let armado: boolean;
-        // Antes del gesto basta un instante; la cuenta completa es la de antes de la foto (A-191).
-        const estableMs = titularRef.current && !pruebaHechaRef.current ? ESTABLE_ANTES_GESTO_MS : ESTABLE_MS;
+        let armado = false;
+        let cuenta: number | null = null;
+        let verde = listo;
+        // La corrección del momento (una sola, en orden): óvalo, luz, obstrucción, ojos, teléfono y postura (A-180).
+        const correccion = mensajeCorreccion({
+          encuadre: encuadre.ok ? null : encuadre.instruccion,
+          luz,
+          obstruido: pose.posicion === 'obstruido',
+          ojosBorrosos,
+          telefono,
+          postura: pose.instruccion,
+        });
+        let instruccion: string;
+        let faseVista: FaseChecar | null = null;
 
-        if (r) {
-          // Gesto en curso (DA-29): la cabeza se mueve, así que no se exige estar de frente.
-          armado = true;
-          if (r.detector.actualizar(puntos, w, h)) {
-            if (++r.hechos < r.total) {
-              nuevoGesto(ahora);
-            } else {
-              // Hizo el gesto y ya regresó al frente: falta la cuenta «No te muevas» y la foto (A-191).
-              gestosHechosRef.current = r.total;
-              pruebaHechaRef.current = true;
-              cancelarReto();
-            }
-          } else if (r.detector.regresando !== regresandoVistoRef.current || (!r.detector.regresando && ahora - r.inicio > AYUDA_GESTO_MS && !r.ayuda)) {
-            // Sin límite de tiempo: solo la ayuda suave si se atora (A-191).
-            if (!r.detector.regresando && ahora - r.inicio > AYUDA_GESTO_MS) r.ayuda = true;
-            mostrarReto();
-          }
-        } else {
-          // Estabilidad: listo durante 1 s seguido (un fallo de menos de 0.4 s no la reinicia).
+        if (!titularRef.current) {
+          // ---- Registro: estabilidad de 2 s y foto sola ----
           if (listo) {
             noListoDesdeRef.current = null;
             listoDesdeRef.current ??= ahora;
@@ -806,44 +837,159 @@ export function EscanerRostro({
               parpadeoRef.current.reiniciar();
             }
           }
-          armado = listoDesdeRef.current !== null && ahora - listoDesdeRef.current >= estableMs;
-          if (armado && titularRef.current && !pruebaHechaRef.current) {
-            baseRef.current ??= medidasRostro(puntos, w, h);
-            nuevoGesto(ahora);
-          } else if (armado && titularRef.current) {
-            // Ya hizo el gesto y estuvo quieto de frente: foto sola, sin esperar ojos (A-191).
+          armado = listoDesdeRef.current !== null && ahora - listoDesdeRef.current >= ESTABLE_MS;
+          if (armado) {
             void capturar(false);
-          } else if (armado) {
-            void capturar(false);
-          } else if (!armado && listo) {
+          } else if (listo) {
             // Mientras se estabiliza se aprenden la apertura normal de los ojos y las medidas de la cara.
             parpadeoRef.current.actualizar(aperturaOjos(puntos, w, h));
             parpadeoRef.current.reiniciar();
             baseRef.current = mezclarMedidas(baseRef.current, medidasRostro(puntos, w, h));
           }
-        }
-        const retoActual = retoRef.current;
-        // Cuenta regresiva visible mientras se queda quieto antes de la foto (solo en el registro: con titular sigue el gesto).
-        const cuenta =
-          listo && !armado && (!titularRef.current || pruebaHechaRef.current)
-            ? segundosRestantes(listoDesdeRef.current, ahora, estableMs)
-            : null;
+          cuenta = listo && !armado ? segundosRestantes(listoDesdeRef.current, ahora, ESTABLE_MS) : null;
+          instruccion =
+            correccionVisible(correccionDesdeRef, correccion, ahora, textoDelPaso(objetivoRef.current)) ??
+            (armado ? '¡Listo! Tomando foto…' : listo ? textoQuieto(objetivoRef.current) : textoDelPaso(objetivoRef.current));
+        } else {
+          // ---- Checador (A-192): una fase a la vez, sin prisa, y solo avanza ----
+          const f = faseChecarRef.current;
+          const ir = (fase: FaseChecar) => {
+            f.fase = fase;
+            f.desde = ahora;
+            noListoDesdeRef.current = null;
+          };
+          // Cuánto lleva cumpliéndose «listo» (un fallo de menos de 0.4 s no la reinicia); 0 si no se cumple.
+          const sostenida = (ok: boolean) => {
+            if (ok) {
+              noListoDesdeRef.current = null;
+              f.desde ??= ahora;
+            } else {
+              noListoDesdeRef.current ??= ahora;
+              if (ahora - noListoDesdeRef.current >= TOLERANCIA_NO_LISTO_MS) f.desde = null;
+            }
+            return f.desde === null ? 0 : ahora - f.desde;
+          };
+          const empezarGesto = () => {
+            baseRef.current ??= medidasRostro(puntos, w, h);
+            nuevoGesto(ahora);
+            ir('gesto');
+          };
+          const identificado = identidadRef.current === 'titular';
+          const rr = retoRef.current;
+          let t = 0;
 
-        // Registro: una sola corrección a la vez y en orden (óvalo, luz, obstrucción, ojos, teléfono, postura; A-180).
-        const instruccionRegistro =
-          correccionVisible(
-            correccionDesdeRef,
-            mensajeCorreccion({
-              encuadre: encuadre.ok ? null : encuadre.instruccion,
-              luz,
-              obstruido: pose.posicion === 'obstruido',
-              ojosBorrosos,
-              telefono,
-              postura: pose.instruccion,
-            }),
-            ahora,
-            textoDelPaso(objetivoRef.current),
-          ) ?? (armado ? '¡Listo! Tomando foto…' : listo ? textoQuieto(objetivoRef.current) : textoDelPaso(objetivoRef.current));
+          // 1) Transiciones (todas antes de decidir qué se dice, para que mensaje y fase vayan juntos).
+          switch (f.fase) {
+            case 'colocar':
+              t = sostenida(listo);
+              if (listo) baseRef.current = mezclarMedidas(baseRef.current, medidasRostro(puntos, w, h));
+              if (t >= BIEN_MS) {
+                if (omitirReconocerRef.current) empezarGesto();
+                else ir('reconocer');
+              }
+              break;
+            case 'reconocer':
+              t = sostenida(listo);
+              if (listo) baseRef.current = mezclarMedidas(baseRef.current, medidasRostro(puntos, w, h));
+              if (t >= PERFECTO_MS && identificado) ir('saludo');
+              else if (t >= RECONOCER_MAX_MS) empezarGesto();
+              break;
+            case 'saludo':
+              if (f.desde !== null && ahora - f.desde >= SALUDO_MS) empezarGesto();
+              break;
+            case 'gesto':
+              if (!rr) {
+                empezarGesto();
+              } else {
+                rr.detector.actualizar(puntos, w, h);
+                if (rr.detector.regresando) {
+                  rr.hechos++;
+                  ir('bien');
+                  mostrarReto();
+                }
+              }
+              break;
+            case 'bien':
+              if (f.desde !== null && ahora - f.desde >= BIEN_GESTO_MS) {
+                if (rr && rr.hechos < rr.total) {
+                  nuevoGesto(ahora);
+                  ir('gesto');
+                } else {
+                  gestosHechosRef.current = rr?.total ?? 1;
+                  cancelarReto();
+                  ir('regreso');
+                }
+              }
+              break;
+            case 'regreso':
+              t = sostenida(listo);
+              if (t >= REGRESO_MS) ir('cuenta');
+              break;
+            case 'cuenta':
+              t = sostenida(listo);
+              if (!listo && noListoDesdeRef.current !== null && ahora - noListoDesdeRef.current >= CUENTA_PERDIDA_MS) {
+                ir('regreso');
+              } else if (t >= CUENTA_MS) {
+                armado = true;
+                ir('regreso');
+                void capturar(false);
+              }
+              break;
+          }
+
+          // 2) Qué se dice y qué se ve, según la fase en la que quedó.
+          faseVista = f.fase;
+          let texto: string;
+          switch (f.fase) {
+            case 'colocar':
+              texto = correccion ?? (listo ? 'Perfecto, así' : textoDelPaso(objetivoRef.current));
+              verde = listo;
+              break;
+            case 'reconocer':
+              texto = correccion ?? 'Perfecto, no te muevas';
+              verde = listo;
+              break;
+            case 'saludo':
+              texto = `Hola, ${titularRef.current?.nombre.split(' ')[0] ?? ''}`.trim();
+              verde = true;
+              break;
+            case 'gesto': {
+              const g = retoRef.current;
+              texto = g ? (ahora - g.inicio > AYUDA_GESTO_MS ? AYUDA_GESTO[g.detector.gesto] : TEXTO_GESTO[g.detector.gesto]) : 'Hazlo con calma';
+              verde = true;
+              break;
+            }
+            case 'bien':
+              texto = '¡Bien!';
+              verde = true;
+              break;
+            case 'regreso':
+              texto = correccion ?? (listo ? 'Muy bien, quédate así' : 'Ahora regresa al frente con calma');
+              verde = listo;
+              break;
+            case 'cuenta':
+              texto = armado ? '¡Listo! Tomando foto…' : listo ? 'No te muevas' : (correccion ?? 'Vuelve al óvalo y quédate quieto');
+              verde = listo || armado;
+              cuenta = listo && !armado ? Math.max(1, Math.ceil((CUENTA_MS - t) / 1000)) : null;
+              break;
+          }
+
+          // 3) Un mensaje dura al menos MENSAJE_MIN_MS; al cambiar de fase cambia al instante (A-192).
+          const fijo = mensajeFijoRef.current;
+          if (fijo.fase !== f.fase || fijo.texto === '') {
+            fijo.fase = f.fase;
+            fijo.texto = texto;
+            fijo.desde = ahora;
+          } else if (texto !== fijo.texto && ahora - fijo.desde >= MENSAJE_MIN_MS) {
+            fijo.texto = texto;
+            fijo.desde = ahora;
+          }
+          instruccion = pantallaRef.current
+            ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
+            : identidadRef.current === 'no_titular'
+              ? 'El rostro frente a la cámara no es el titular de esta cuenta'
+              : fijo.texto;
+        }
 
         siguiente = {
           luz,
@@ -853,50 +999,20 @@ export function EscanerRostro({
           armado,
           cuenta,
           telefono,
-          instruccion: !titularRef.current
-            ? instruccionRegistro
-            : pantallaRef.current
-              ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
-              : retoActual
-                ? retoActual.detector.regresando
-                  ? '¡Bien! Ahora regresa al frente'
-                  : !retoActual.detector.regresando && ahora - retoActual.inicio > AYUDA_GESTO_MS
-                    ? AYUDA_GESTO[retoActual.detector.gesto]
-                    : TEXTO_GESTO[retoActual.detector.gesto]
-                : // Misma guía que el registro: una sola corrección a la vez y en orden (A-191).
-                  (correccionVisible(
-                    correccionDesdeRef,
-                    mensajeCorreccion({
-                      encuadre: encuadre.ok ? null : encuadre.instruccion,
-                      luz,
-                      obstruido: pose.posicion === 'obstruido',
-                      ojosBorrosos,
-                      telefono,
-                      postura: pose.instruccion,
-                    }),
-                    ahora,
-                    textoDelPaso(objetivoRef.current),
-                  ) ??
-                  (!esTitular
-                    ? identidadRef.current === 'no_titular'
-                      ? 'El rostro frente a la cámara no es el titular de esta cuenta'
-                      : 'Un momento, te estoy reconociendo…'
-                    : armado
-                      ? '¡Listo! Tomando foto…'
-                      : listo
-                        ? pruebaHechaRef.current
-                          ? textoQuieto(objetivoRef.current)
-                          : 'Perfecto, así'
-                        : textoDelPaso(objetivoRef.current))),
+          fase: faseVista,
+          verde: titularRef.current ? verde : listo,
+          instruccion,
         };
       }
-      dibujarMalla(mallaRef.current, puntos, w, h, siguiente.listo);
+      dibujarMalla(mallaRef.current, puntos, w, h, siguiente.verde);
       setCalidad((prev) =>
         prev.luz === siguiente.luz &&
         prev.posicion === siguiente.posicion &&
         prev.mirada === siguiente.mirada &&
         prev.instruccion === siguiente.instruccion &&
         prev.listo === siguiente.listo &&
+        prev.fase === siguiente.fase &&
+        prev.verde === siguiente.verde &&
         prev.armado === siguiente.armado &&
         prev.cuenta === siguiente.cuenta &&
         prev.telefono === siguiente.telefono
@@ -976,43 +1092,47 @@ export function EscanerRostro({
 
   // Un solo mensaje a la vez en la zona de arriba (registro): lo más urgente primero (A-179).
   type AvisoZona = { tono: 'verde' | 'ambar' | 'oscuro'; texto: string; icono?: ReactNode; cuenta?: number | null };
+  const iconoCabeza =
+    objetivo.tipo === 'vertical' ? (
+      <CabezaVertical desplazamiento={objetivo.sentido === 'arriba' ? '-4px' : '4px'} />
+    ) : objetivo.tipo === 'lado' ? (
+      <CabezaGirando signo={objetivo.signo} />
+    ) : undefined;
   const avisoZona: AvisoZona | null =
     !activo || capturando || pausado || !ovalo || (!!titular && (pantalla || noTitular))
       ? null
-      : titular && reto
-        ? {
-            // El gesto pedido va en la misma zona fija, sin límite de tiempo (A-191).
-            tono: reto.regresando ? 'verde' : 'ambar',
-            texto: calidad.instruccion,
-            icono: <IconoGesto gesto={reto.gesto} regresando={reto.regresando} />,
-          }
-      : calidad.telefono
-        ? {
-            tono: 'ambar',
-            texto: `${calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos`,
-            icono: <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />,
-          }
-        : calidad.posicion === null
+      : titular
+        ? calidad.posicion === null && (calidad.fase === 'colocar' || calidad.fase === 'regreso' || calidad.fase === 'cuenta')
           ? { tono: 'oscuro', texto: 'No veo tu cara: ponla en el óvalo' }
-          : calidad.armado
-            ? { tono: 'oscuro', texto: '¡Listo! Tomando foto…', icono: <CircleCheck className="size-6 shrink-0 text-emerald-400" /> }
-            : calidad.listo
-              ? {
-                  tono: 'verde',
-                  texto: titular && calidad.cuenta === null ? 'Perfecto, así' : textoQuieto(objetivo),
-                  icono: <CircleCheck className="size-6 shrink-0" />,
-                  cuenta: calidad.cuenta,
-                }
-              : {
-                  tono: 'ambar',
-                  texto: calidad.instruccion,
-                  icono:
-                    objetivo.tipo === 'vertical' ? (
-                      <CabezaVertical desplazamiento={objetivo.sentido === 'arriba' ? '-4px' : '4px'} />
-                    ) : objetivo.tipo === 'lado' ? (
-                      <CabezaGirando signo={objetivo.signo} />
-                    ) : undefined,
-                };
+          : {
+              // Una fase a la vez, con su mensaje y todo en verde junto (A-192).
+              tono: calidad.verde ? 'verde' : 'ambar',
+              texto: calidad.instruccion,
+              cuenta: calidad.cuenta,
+              icono:
+                calidad.fase === 'gesto' || calidad.fase === 'bien' ? (
+                  reto ? <IconoGesto gesto={reto.gesto} regresando={calidad.fase === 'bien'} /> : undefined
+                ) : calidad.fase === 'reconocer' ? (
+                  <Spinner className="size-5 shrink-0" />
+                ) : calidad.fase === 'saludo' ? (
+                  <UserCheck className="size-6 shrink-0" />
+                ) : calidad.verde ? (
+                  <CircleCheck className="size-6 shrink-0" />
+                ) : undefined,
+            }
+        : calidad.telefono
+          ? {
+              tono: 'ambar',
+              texto: `${calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos`,
+              icono: <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />,
+            }
+          : calidad.posicion === null
+            ? { tono: 'oscuro', texto: 'No veo tu cara: ponla en el óvalo' }
+            : calidad.armado
+              ? { tono: 'oscuro', texto: '¡Listo! Tomando foto…', icono: <CircleCheck className="size-6 shrink-0 text-emerald-400" /> }
+              : calidad.listo
+                ? { tono: 'verde', texto: textoQuieto(objetivo), icono: <CircleCheck className="size-6 shrink-0" />, cuenta: calidad.cuenta }
+                : { tono: 'ambar', texto: calidad.instruccion, icono: iconoCabeza };
 
   return (
     <PantallaCamara
@@ -1035,7 +1155,7 @@ export function EscanerRostro({
                 'pointer-events-none absolute rounded-[50%] border-4 border-dashed transition-colors',
                 noTitular || pantalla
                   ? 'border-red-500'
-                  : calidad.posicion === 'ok'
+                  : (titular ? calidad.verde : calidad.posicion === 'ok')
                     ? 'border-emerald-400'
                     : calidad.posicion === null
                       ? 'border-white'
@@ -1052,16 +1172,9 @@ export function EscanerRostro({
             />
           )}
 
-          {activo && titular && !capturando && ovalo && (
+          {activo && titular && !capturando && ovalo && (pantalla || noTitular) && (
             <div
-              className={cn(
-                'pointer-events-none absolute left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-lg',
-                pantalla || noTitular
-                  ? 'bg-red-600'
-                  : identidad === 'titular'
-                    ? 'bg-emerald-600'
-                    : 'bg-slate-950/75',
-              )}
+              className="pointer-events-none absolute left-1/2 flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg"
               style={{ top: Math.max(8, ovalo.cy - ovalo.ry - 20) }}
               role="status"
             >
@@ -1069,23 +1182,15 @@ export function EscanerRostro({
                 <>
                   <SmartphoneNfc className="size-5 shrink-0" /> Parece una pantalla o foto
                 </>
-              ) : identidad === 'titular' ? (
-                <>
-                  <UserCheck className="size-5 shrink-0" /> Hola, {titular.nombre.split(' ')[0]}
-                </>
-              ) : noTitular ? (
-                <>
-                  <ShieldAlert className="size-5 shrink-0" /> No eres el titular de esta cuenta
-                </>
               ) : (
                 <>
-                  <Spinner className="size-4 shrink-0" /> Buscando al titular…
+                  <ShieldAlert className="size-5 shrink-0" /> No eres el titular de esta cuenta
                 </>
               )}
             </div>
           )}
 
-          {activo && !capturando && ovalo && calidad.telefono && !reto && (
+          {activo && !capturando && ovalo && calidad.telefono && !reto && (!titular || calidad.fase === 'colocar' || calidad.fase === 'regreso') && (
             <FlechaGuia direccion={calidad.telefono === 'bajo' ? 'arriba' : 'abajo'} ovalo={ovalo} />
           )}
 
@@ -1195,6 +1300,7 @@ export function EscanerRostro({
           )}
           {activo && !pausado && (
             <>
+              {!titular && (
               <div className="flex flex-wrap justify-center gap-1.5 text-xs font-medium">
                 <Indicador icono={<Lightbulb className="size-3.5" />} texto="Luz" ok={calidad.luz === 'ok'} />
                 <Indicador icono={<Eye className="size-3.5" />} texto={objetivo.tipo === 'frente' ? 'Mira al frente' : 'Postura'} ok={calidad.mirada === 'ok'} />
@@ -1203,15 +1309,9 @@ export function EscanerRostro({
                   texto="Posición"
                   ok={calidad.posicion === 'ok'}
                 />
-                {titular && (
-                  <Indicador
-                    icono={<UserCheck className="size-3.5" />}
-                    texto="Titular"
-                    ok={identidad === 'titular'}
-                  />
-                )}
                 {lentes && <Indicador icono={<Glasses className="size-3.5" />} texto="Con lentes" ok />}
               </div>
+              )}
               {pantalla ? (
                 <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-1.5 text-sm text-red-800">
                   <SmartphoneNfc className="size-4 shrink-0" />
@@ -1228,18 +1328,7 @@ export function EscanerRostro({
                     {reportados.includes('no_titular') && ' Se avisó a tu supervisor.'}
                   </span>
                 </p>
-              ) : titular ? (
-                <p
-                  role="status"
-                  className={cn(
-                    'flex min-h-6 items-center justify-center gap-1.5 text-center text-base font-semibold',
-                    calidad.armado ? 'text-emerald-600' : 'text-slate-700',
-                  )}
-                >
-                  {calidad.armado && <CircleCheck className="size-5" />}
-                  {calidad.instruccion}
-                </p>
-              ) : null /* en el registro el mensaje sale arriba, en la zona fija (A-179) */}
+              ) : null /* el mensaje sale una sola vez, arriba, en la zona fija (A-179, A-192) */}
               {lentes && (
                 <p className="flex items-center justify-center gap-1.5 text-center text-sm text-slate-500">
                   <Glasses className="size-4 shrink-0" /> Si puedes, quítate los lentes: se reconoce mejor.

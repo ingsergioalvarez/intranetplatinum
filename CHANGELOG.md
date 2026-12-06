@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Checador por fases, con calma y con revisión (A-192)
+
+- Cambiado (A-192): el checador ya no hace todo a la vez. Va **una fase a la vez y solo avanza**: 1) colocarse (guía de posición; cada mensaje dura al menos 2 s y no parpadea aunque la mano tiemble; 1.5 s bien puesto para pasar), 2) «Perfecto, no te muevas» (≥ 2 s) mientras se la reconoce; si el reconocimiento tarda 5 s sigue igual y la checada queda con «Verificación baja», 3) saludo «Hola, Luis» 2 s, 4) un gesto sencillo al azar con su flecha, sin tiempo límite y sin regaños por la posición, 5) «¡Bien!» 2 s y «Ahora regresa al frente con calma», 6) cuenta **3, 2, 1** con la cara de verdad en posición (si se sale 0.8 s vuelve a «regresa al frente»), 7) foto y revisión con **Registrar / Repetir foto** (ya existía; ahora repetir no vuelve a reconocer ni a saludar).
+- Cambiado: óvalo, puntos y mensaje se ponen **verdes a la vez**; el mensaje sale **una sola vez**, arriba (se quitan los indicadores y el texto repetido de abajo en el checador). El saludo ya no es una etiqueta aparte (tapaba la flecha); solo quedan las alertas rojas de pantalla o de otra persona.
+- Cambiado: salirse un poco del óvalo solo pausa la fase; solo se reinicia si la cámara no ve la cara 5 s (antes 0.6 s). Quien checa ya no necesita estar «confirmado» para avanzar: lo frena una pantalla o la cara de otro usuario.
+- Caso: al probar A-191 los mensajes parpadeaban, el gesto arrancaba a media corrección (el reconocimiento terminaba de pronto) y la flecha tapaba el mensaje.
+- Pendiente: probarlo con la cámara real; los tiempos (`BIEN_MS`, `PERFECTO_MS`, `SALUDO_MS`, `BIEN_GESTO_MS`, `REGRESO_MS`, `CUENTA_MS`, `MENSAJE_MIN_MS` en `EscanerRostro.tsx`) se ajustan según la prueba.
+
 ### Sesión 2026-12-05 — El checador usa la misma guía del registro (A-191)
 
 - Cambiado (A-191): al checar, la cámara usa la **misma zona fija de mensajes del registro**, una corrección a la vez y en orden (óvalo, luz, obstrucción, ojos, teléfono, postura): «Acércate», «Aléjate», «Busca más luz», «Pon tu cara dentro del óvalo». Antes el checador tenía su propia lista y por eso no decía nada de distancia.
