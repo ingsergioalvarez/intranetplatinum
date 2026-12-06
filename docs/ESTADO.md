@@ -15,7 +15,8 @@
 
 ## Siguiente paso
 
-0. **Reiniciar los roles en producción y bajar a Zamora (A-212, A-211):** subir, correr `reiniciar-roles.ts` en modo «solo mirar», revisar la lista con el usuario y recién entonces `--aplicar` (guardando la copia). Después, en Roles y permisos cada rol debe decir «Está como se recomienda».
+00. **Acomodo de Zamora, Erika y RH (A-213):** subir, correr `acomodar-permisos.ts` en modo «solo mirar», revisar con el usuario y recién entonces `--aplicar` (guardando la copia).
+0. **Roles y permisos (A-206 a A-212): hecho y en producción.** Los roles quedaron en lo recomendado y Zamora es administrador; el usuario es el único super administrador. Falta que el usuario encienda, con calma, lo que necesite cada rol y cada persona (Rocío Sánchez y Erika Velázquez perdieron sus ajustes por persona). Copia de lo anterior: `~/respaldo-roles-2026-12-06.json` en el servidor A.
 1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
 2. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
 3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.

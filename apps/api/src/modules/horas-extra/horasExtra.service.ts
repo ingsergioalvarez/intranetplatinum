@@ -1,5 +1,6 @@
 import {
   HORAS_ESCALAR_EXTRA,
+  PERMISOS,
   HORAS_PREGUNTA_EXTRA,
   JORNADA_MAX_HORAS,
   ROLES,
@@ -236,7 +237,7 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
       ruta: '/marcar',
     });
     // RH se entera de cada decisión (quién decidió y el motivo), sin botón: lo revisa en el anexo del reporte (A-205).
-    await this.avisar((await this.repo.rh()).filter((u) => u !== ctx.actorId), {
+    await this.avisar((await this.repo.conPermiso(PERMISOS.INFORMES_TIEMPO_EXTRA)).filter((u) => u !== ctx.actorId), {
       tipo: 'horas_extra',
       titulo: `Para tu información: horas extra ${aprueba ? 'aprobadas' : 'rechazadas'}`,
       mensaje: `${nueva.resueltoPor ?? 'Un jefe'} ${aprueba ? 'aprobó' : 'rechazó'} ${t} de horas extra de ${r.guardia.nombre} (${fechaCorta(r.fecha)}, ${r.sitio.nombre})${nota ? `. Motivo: ${nota}` : ''}`,
@@ -682,7 +683,7 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
     // 3. El supervisor no responde: el aviso sube a los admins y a RH, que desde ahora también puede decidirlas (A-202).
     const antes = new Date(ahora.getTime() - HORAS_ESCALAR_EXTRA * HORA);
     for (const r of await this.repo.sinResponder(antes)) {
-      const destino = [...new Set([...(await this.repo.admins({ guardiaId: r.guardia.id, sitioId: r.sitio.id })), ...(await this.repo.rh())])];
+      const destino = [...new Set([...(await this.repo.admins({ guardiaId: r.guardia.id, sitioId: r.sitio.id })), ...(await this.repo.conPermiso(PERMISOS.HORAS_EXTRA_DESATORAR))])];
       await this.avisar(destino, {
         tipo: 'horas_extra',
         titulo: 'Horas extra sin respuesta',

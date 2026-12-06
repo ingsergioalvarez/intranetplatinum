@@ -85,7 +85,7 @@ class MemoryHorasExtraRepository extends HorasExtraRepository {
   async admins() {
     return [1];
   }
-  async rh() {
+  async conPermiso() {
     return [20];
   }
   async crear(d: NuevaHoraExtra) {

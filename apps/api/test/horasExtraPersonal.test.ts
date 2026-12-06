@@ -90,8 +90,9 @@ class Memoria extends HorasExtraPersonalRepository {
   async sinResponder(antes: Date) {
     return this.filas.filter((f) => ['por_aprobar', 'sin_salida'].includes(f.estado) && !f.escaladaEn && f.createdAt < antes);
   }
-  async usuariosDeRol(rol: Rol, excluirId?: number) {
-    return this.gente.filter((p) => p.rol === rol && p.id !== excluirId).map((p) => p.id);
+  /** Como la base: personal de oficina (no supervisores ni guardias) con el permiso de su rol (A-213). */
+  async conPermiso(permiso: string, excluirId?: number) {
+    return this.gente.filter((p) => p.rol !== ROLES.SUPERVISOR && p.rol !== ROLES.GUARDIA && ((PERMISOS_POR_ROL as Record<string, readonly string[]>)[p.rol]).includes(permiso) && p.id !== excluirId).map((p) => p.id);
   }
 }
 

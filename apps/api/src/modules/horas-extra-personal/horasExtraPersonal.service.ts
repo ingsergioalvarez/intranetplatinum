@@ -1,6 +1,7 @@
 import {
   HORAS_ESCALAR_EXTRA,
   JORNADA_MAX_HORAS,
+  PERMISOS,
   ROLES,
   TOLERANCIA_EXTRA_MIN,
   duracionExtra,
@@ -51,13 +52,14 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
   }
 
   /**
-   * A quién le toca decidir primero (A-202): los administradores (el jefe de los supervisores) para las de un supervisor, de otro
-   * administrador o de RH; RH nunca decide de primera línea ni las suyas. Solo si no hay otro administrador, pasan a RH. Si nadie
-   * responde en 12 horas, RH también puede decidirlas.
+   * A quién le toca decidir primero (A-202, A-213): quien tenga `horas_extra.decidir` (el jefe de los supervisores) para las de un
+   * supervisor, de otro administrador o de RH; RH nunca decide de primera línea ni las suyas. Solo si no hay nadie con ese permiso,
+   * pasan a quien tenga `horas_extra.desatorar`. Si nadie responde en 12 horas, RH también puede decidirlas. Se mira el permiso, no el
+   * rol: quien no lo tiene no recibe el aviso.
    */
   private async decisores(p: { id: number; rol: string }): Promise<number[]> {
-    const a = await this.repo.usuariosDeRol(ROLES.ADMIN, p.id);
-    return a.length > 0 ? a : this.repo.usuariosDeRol(ROLES.RH, p.id);
+    const a = await this.repo.conPermiso(PERMISOS.HORAS_EXTRA_DECIDIR, p.id);
+    return a.length > 0 ? a : this.repo.conPermiso(PERMISOS.HORAS_EXTRA_DESATORAR, p.id);
   }
 
   private aHora(r: HoraExtraPersonalRow): HoraExtraPersonal {
@@ -154,7 +156,7 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
       ruta: '/checar',
     });
     // RH se entera de cada decisión (quién decidió y el motivo), sin botón: lo revisa en el anexo del reporte (A-205).
-    const rh = (await this.repo.usuariosDeRol(ROLES.RH, r.usuarioId)).filter((u) => u !== ctx.actorId);
+    const rh = (await this.repo.conPermiso(PERMISOS.INFORMES_TIEMPO_EXTRA, r.usuarioId)).filter((u) => u !== ctx.actorId);
     await this.avisar(rh, {
       tipo: 'horas_extra',
       titulo: `Para tu información: horas extra ${aprueba ? 'aprobadas' : 'rechazadas'}`,
@@ -203,7 +205,7 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
 
     // 3. Nadie responde: el aviso sube a RH y a los administradores.
     for (const r of await this.repo.sinResponder(new Date(ahora.getTime() - HORAS_ESCALAR_EXTRA * HORA))) {
-      const destino = [...(await this.repo.usuariosDeRol(ROLES.RH, r.usuarioId)), ...(await this.repo.usuariosDeRol(ROLES.ADMIN, r.usuarioId))];
+      const destino = [...new Set([...(await this.repo.conPermiso(PERMISOS.HORAS_EXTRA_DESATORAR, r.usuarioId)), ...(await this.repo.conPermiso(PERMISOS.HORAS_EXTRA_DECIDIR, r.usuarioId))])];
       await this.avisar(destino, {
         tipo: 'horas_extra',
         titulo: 'Horas extra sin respuesta',

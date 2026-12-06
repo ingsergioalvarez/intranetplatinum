@@ -2,7 +2,7 @@ import { PERMISOS } from '@platinum/shared';
 import type { EstadoHoraExtra, OrigenHoraExtra, Rol } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
-import { adminsDe, type ContextoDueno } from '../avisos/duenos';
+import { adminsDe, oficinaConPermiso, type ContextoDueno } from '../avisos/duenos';
 import type { Prisma } from '../../generated/prisma/client';
 
 export interface Persona {
@@ -92,8 +92,8 @@ export abstract class HorasExtraRepository {
   abstract sitiosActivos(): Promise<Persona[]>;
   /** Admins activos (a quienes sube el aviso si el sitio no tiene supervisor o no responde). */
   abstract admins(contexto?: ContextoDueno): Promise<number[]>;
-  /** Personal de Recursos Humanos activo (recibe lo que decide cada jefe y lo que lleva 12 h sin respuesta, A-202). */
-  abstract rh(excluirId?: number): Promise<number[]>;
+  /** Personal de oficina activo con ese permiso, el de su rol o el suyo propio (A-213): a quien le toca enterarse de lo que decide cada jefe y de lo que lleva 12 h sin respuesta. */
+  abstract conPermiso(permiso: string, excluirId?: number): Promise<number[]>;
   abstract crear(d: NuevaHoraExtra): Promise<HoraExtraRow>;
   abstract findById(id: number): Promise<HoraExtraRow | null>;
   abstract porEntrada(entradaId: number): Promise<HoraExtraRow | null>;
@@ -227,12 +227,8 @@ export class PrismaHorasExtraRepository extends HorasExtraRepository {
     return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
   }
 
-  async rh(excluirId?: number) {
-    const rows = await getPrisma().usuario.findMany({
-      where: { activo: true, deletedAt: null, rol: { clave: 'rh' }, ...(excluirId !== undefined && { id: { not: excluirId } }) },
-      select: { id: true },
-    });
-    return rows.map((u) => u.id);
+  async conPermiso(permiso: string, excluirId?: number) {
+    return (await oficinaConPermiso(permiso)).filter((id) => id !== excluirId);
   }
 
   async crear(d: NuevaHoraExtra) {

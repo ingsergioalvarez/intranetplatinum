@@ -1,7 +1,8 @@
-import type { DiasTurno, EstadoHoraExtra, Rol } from '@platinum/shared';
+import type { DiasTurno, EstadoHoraExtra } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
+import { oficinaConPermiso } from '../avisos/duenos';
 import { diasDeDb, diasSelect } from '../turnos/dias';
 
 /** Quien checa en zonas, con su turno del catálogo si lo tiene. */
@@ -73,8 +74,8 @@ export abstract class HorasExtraPersonalRepository {
   abstract abiertas(): Promise<HoraExtraPersonalRow[]>;
   /** Por aprobar o sin salida, creadas antes de `antes` y sin haberse escalado. */
   abstract sinResponder(antes: Date): Promise<HoraExtraPersonalRow[]>;
-  /** Usuarios activos de ese rol (sin contar a `excluirId`). */
-  abstract usuariosDeRol(rol: Rol, excluirId?: number): Promise<number[]>;
+  /** Personal de oficina activo con ese permiso, el de su rol o el suyo propio (sin contar a `excluirId`): a quien le toca enterarse (A-213). */
+  abstract conPermiso(permiso: string, excluirId?: number): Promise<number[]>;
 }
 
 const personaSelect = {
@@ -201,11 +202,7 @@ export class PrismaHorasExtraPersonalRepository extends HorasExtraPersonalReposi
     return rows.map(aRow);
   }
 
-  async usuariosDeRol(rol: Rol, excluirId?: number) {
-    const rows = await getPrisma().usuario.findMany({
-      where: { activo: true, deletedAt: null, rol: { clave: rol }, ...(excluirId !== undefined && { id: { not: excluirId } }) },
-      select: { id: true },
-    });
-    return rows.map((u) => u.id);
+  async conPermiso(permiso: string, excluirId?: number) {
+    return (await oficinaConPermiso(permiso)).filter((id) => id !== excluirId);
   }
 }
