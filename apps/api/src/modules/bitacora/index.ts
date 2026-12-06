@@ -27,6 +27,7 @@ import {
   requirePermission,
   validate,
   type AppModule,
+  tienePermiso,
 } from '../../core';
 import { alcanceConPrisma, type AlcanceFn } from '../sitios/alcance';
 import { atencionConPrisma, type AvisosAtencion } from '../avisos/atencion';
@@ -54,6 +55,7 @@ class BitacoraController extends BaseController {
         this.params<IdParam>(req).id,
         this.query<BitacoraQuery>(req).mes,
         await this.alcance(req),
+        tienePermiso(this.currentUser(req), PERMISOS.INFORMES_TIEMPO_EXTRA),
       ),
     );
 

@@ -15,13 +15,11 @@
 
 ## Siguiente paso
 
-00. **Acomodo de Zamora, Erika y RH (A-213):** subir, correr `acomodar-permisos.ts` en modo «solo mirar», revisar con el usuario y recién entonces `--aplicar` (guardando la copia).
-0. **Roles y permisos (A-206 a A-212): hecho y en producción.** Los roles quedaron en lo recomendado y Zamora es administrador; el usuario es el único super administrador. Falta que el usuario encienda, con calma, lo que necesite cada rol y cada persona (Rocío Sánchez y Erika Velázquez perdieron sus ajustes por persona). Copia de lo anterior: `~/respaldo-roles-2026-12-06.json` en el servidor A.
+0. **Roles y permisos (A-206 a A-212): hecho y en producción.** Los roles quedaron en lo recomendado y Zamora es administrador; el usuario es el único super administrador. Falta que el usuario encienda, con calma, lo que necesite cada rol y cada persona (Rocío Sánchez y Erika Velázquez perdieron sus ajustes por persona). Copias de lo anterior en el servidor A: `~/respaldo-roles-2026-12-06.json` y `~/respaldo-acomodo-2026-12-06.json`. Ya acomodados Zamora (jefe de supervisores), Erika (jefa) y el rol RH (A-213); los avisos de jornada extraordinaria van por permiso.
 1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
 2. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
 3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
 4. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
-5. Decidir si las líneas de «Horas extra» de la bitácora del guardia se ocultan al supervisor y al administrador (hoy se ven).
 
 ## Cómo se sube a producción
 

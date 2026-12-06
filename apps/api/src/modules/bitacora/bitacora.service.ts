@@ -91,16 +91,20 @@ export class BitacoraService extends BaseService {
     return this.medidas.delGuardia(usuarioId);
   }
 
-  /** Eventos del mes `AAAA-MM` (zona del negocio), del más nuevo al más viejo. */
+  /**
+   * Eventos del mes `AAAA-MM` (zona del negocio), del más nuevo al más viejo. Las líneas de jornada extraordinaria (horas extra)
+   * solo las ve quien tiene `informes.tiempo_extra` (RH): quien decide solo ve lo pendiente, no el historial (A-214).
+   */
   async delGuardia(
     usuarioId: number,
     mes: string,
     alcance: Alcance | null = null,
+    conJornadaExtra = false,
   ): Promise<EventoBitacora[]> {
     exigirGuardia(alcance, usuarioId);
     if (!(await this.repo.existeGuardia(usuarioId))) throw HttpError.notFound('Guardia no encontrado');
     const rows = await this.repo.eventos(usuarioId, ...rangoDelMes(mes));
-    return rows.map(aEvento);
+    return rows.filter((r) => conJornadaExtra || r.tipo !== 'horas_extra').map(aEvento);
   }
 
   /**

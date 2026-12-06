@@ -188,6 +188,14 @@ describe('bitácora del guardia (DA-41)', () => {
     expect((await sup().get('/guardias/99?mes=2026-10')).status).toBe(404);
   });
 
+  it('las líneas de jornada extraordinaria solo las ve RH (informes.tiempo_extra); el supervisor y el administrador no (A-214)', async () => {
+    repo.eventosGuardados.push(evento(8, 'horas_extra', '2026-10-06T15:00:00.000Z'));
+    const ids = (res: { body: { data: { id: number }[] } }) => res.body.data.map((e) => e.id);
+    expect(ids(await sup().get('/guardias/10?mes=2026-10'))).toEqual([2, 1]);
+    expect(ids(await como(ROLES.ADMIN).get('/guardias/10?mes=2026-10'))).toEqual([2, 1]);
+    expect(ids(await como(ROLES.RH).get('/guardias/10?mes=2026-10'))).toEqual([2, 8, 1]);
+  });
+
   it('comenta cualquier evento y queda en auditoría', async () => {
     const res = await sup().post('/eventos/2/comentarios', { texto: '  Se le explicó el horario  ' });
     expect(res.status).toBe(201);

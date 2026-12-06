@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
-import type { BitacoraPerfilQuery, IdParam, UsuarioCreate, UsuarioFiltro, UsuarioUpdate } from '@platinum/shared';
-import { BaseController } from '../../core';
+import { PERMISOS, type BitacoraPerfilQuery, type IdParam, type UsuarioCreate, type UsuarioFiltro, type UsuarioUpdate } from '@platinum/shared';
+import { BaseController, tienePermiso } from '../../core';
 import type { BitacoraPerfilService } from './bitacoraPerfil';
 import type { UsuariosService } from './usuarios.service';
 
@@ -20,7 +20,7 @@ export class UsuariosController extends BaseController {
 
   /** Bitácora completa del perfil (A-166). */
   bitacora = async (req: Request, res: Response) =>
-    this.paginated(res, await this.bitacoraPerfil.delUsuario(this.params<IdParam>(req).id, this.query<BitacoraPerfilQuery>(req)));
+    this.paginated(res, await this.bitacoraPerfil.delUsuario(this.params<IdParam>(req).id, this.query<BitacoraPerfilQuery>(req), tienePermiso(this.currentUser(req), PERMISOS.INFORMES_TIEMPO_EXTRA)));
 
   create = async (req: Request, res: Response) =>
     this.created(

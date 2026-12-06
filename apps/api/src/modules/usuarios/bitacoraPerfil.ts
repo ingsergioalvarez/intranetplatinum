@@ -269,9 +269,11 @@ export function armarLinea(f: FilasPerfil, usuarioId: number): EntradaPerfil[] {
 export class BitacoraPerfilService {
   constructor(private readonly puerto: BitacoraPerfilPuerto = bitacoraPerfilConPrisma) {}
 
-  async delUsuario(usuarioId: number, { categoria, page, limit }: BitacoraPerfilQuery): Promise<Paginated<EntradaPerfil>> {
+  async delUsuario(usuarioId: number, { categoria, page, limit }: BitacoraPerfilQuery, conJornadaExtra = false): Promise<Paginated<EntradaPerfil>> {
     const filas = await this.puerto.filas(usuarioId);
     if (!filas) throw HttpError.notFound('Usuario no encontrado');
+    // La jornada extraordinaria (horas extra) solo la ve quien tiene `informes.tiempo_extra` (RH, A-214).
+    if (!conJornadaExtra) filas.eventos = filas.eventos.filter((e) => e.tipo !== 'horas_extra');
     const todas = armarLinea(filas, usuarioId).filter((e) => !categoria || e.categoria === categoria);
     return { items: todas.slice((page - 1) * limit, page * limit), total: todas.length, page, limit };
   }
