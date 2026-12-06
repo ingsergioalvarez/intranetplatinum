@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Lock, RotateCcw, TriangleAlert } from 'lucide-react';
+import { RotateCcw, TriangleAlert } from 'lucide-react';
 import {
   MODULOS_PERMISOS,
-  PERMISOS_BASE_POR_ROL,
   PERMISOS_OCULTOS,
   PERMISOS_META,
-  PERMISOS_OPCIONALES_POR_ROL,
+  PERMISOS_POR_ROL,
   PERMISO_DESCRIPCIONES,
+  permisosDisponibles,
   type Permiso,
   type RolConPermisos,
 } from '@platinum/shared';
@@ -19,22 +19,32 @@ import { rolesService } from './roles.service';
 
 const ORDEN_PERMISOS = Object.keys(PERMISOS_META) as Permiso[];
 
-/** Lo que el panel de un rol muestra de un módulo: sus permisos base (con candado) y los opcionales (con casilla). */
+/**
+ * El panel de un rol (A-209): todos los permisos disponibles son casillas. Los que el rol trae de partida llevan «Recomendado»; lo que
+ * se aparta de eso (encendido sin ser recomendado o apagado siendo recomendado) se marca, y apagar un recomendado pide confirmar.
+ */
 function PanelRol({ rol }: { rol: RolConPermisos }) {
   const qc = useQueryClient();
-  const base = PERMISOS_BASE_POR_ROL[rol.clave];
-  const opcionales = PERMISOS_OPCIONALES_POR_ROL[rol.clave];
-  const inicial = useMemo(() => new Set(opcionales.filter((p) => rol.activos.includes(p))), [opcionales, rol.activos]);
+  const recomendados = useMemo(() => new Set<Permiso>(PERMISOS_POR_ROL[rol.clave]), [rol.clave]);
+  const disponibles = useMemo(() => new Set<Permiso>(permisosDisponibles(rol.clave)), [rol.clave]);
+  const inicial = useMemo(() => new Set<Permiso>(rol.activos), [rol.activos]);
   const [elegidos, setElegidos] = useState<Set<Permiso>>(inicial);
   const [confirmando, setConfirmando] = useState<'guardar' | 'restablecer' | null>(null);
 
   const cambiado = elegidos.size !== inicial.size || [...elegidos].some((p) => !inicial.has(p));
-  const delicadosNuevos = [...elegidos].filter((p) => !inicial.has(p) && PERMISOS_META[p].delicado);
+  const delicadosNuevos = [...elegidos].filter((p) => !inicial.has(p) && PERMISOS_META[p]?.delicado);
+  const recomendadosApagados = [...inicial].filter((p) => recomendados.has(p) && !elegidos.has(p) && !PERMISOS_OCULTOS.includes(p));
+  const pideConfirmar = delicadosNuevos.length > 0 || recomendadosApagados.length > 0;
+  // Cuántos permisos se apartan de lo recomendado con lo que está marcado ahora (los que ninguna pantalla pide no cuentan).
+  const visibles = (p: Permiso) => !PERMISOS_OCULTOS.includes(p);
+  const aparte = [
+    ...[...elegidos].filter((p) => !recomendados.has(p) && visibles(p)),
+    ...[...recomendados].filter((p) => !elegidos.has(p) && visibles(p)),
+  ].length;
 
   const refrescar = () => qc.invalidateQueries({ queryKey: rolesService.keys.todos });
   const guardar = useMutation({
-    // Los permisos base siguen encendidos en esta pantalla hasta que se quiten los candados (A-209); el servidor ya acepta apagarlos.
-    mutationFn: () => rolesService.guardar(rol.clave, [...base, ...elegidos]),
+    mutationFn: () => rolesService.guardar(rol.clave, [...elegidos]),
     onSuccess: () => {
       void refrescar();
       setConfirmando(null);
@@ -68,23 +78,32 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
 
   const modulos = MODULOS_PERMISOS.map((modulo) => ({
     modulo,
-    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && !PERMISOS_OCULTOS.includes(p) && (base.includes(p) || opcionales.includes(p))),
+    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && visibles(p) && (disponibles.has(p) || inicial.has(p))),
   })).filter((m) => m.permisos.length > 0);
+
+  const avisoConfirmar = [
+    recomendadosApagados.length > 0 ? `Vas a apagar permisos recomendados: ${recomendadosApagados.map((p) => PERMISO_DESCRIPCIONES[p]).join('; ')}.` : '',
+    delicadosNuevos.length > 0 ? `Vas a encender permisos delicados: ${delicadosNuevos.map((p) => PERMISO_DESCRIPCIONES[p]).join('; ')}.` : '',
+    `Quien tenga el rol ${rol.nombre} lo notará en cuanto renueve su sesión.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
     <div className="space-y-4">
       <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <p className="text-sm text-slate-600">
-          <span className="inline-flex items-center gap-1 font-medium text-slate-800">
-            <Lock className="size-3.5" aria-hidden /> Base
-          </span>{' '}
-          es lo que el rol necesita para funcionar y no se puede quitar. Las casillas son opcionales.
-        </p>
-        {opcionales.length > 0 && (
-          <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setConfirmando('restablecer')}>
-            Restablecer a lo recomendado
-          </Button>
-        )}
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm text-slate-600">
+            Todos los permisos se pueden encender o apagar. <span className="font-medium text-slate-800">Recomendado</span> es lo que el rol trae de
+            partida.
+          </p>
+          <p className={cn('text-sm font-medium', aparte > 0 ? 'text-amber-700' : 'text-emerald-700')}>
+            {aparte === 0 ? 'Está como se recomienda.' : `${aparte} ${aparte === 1 ? 'permiso distinto' : 'permisos distintos'} a lo recomendado.`}
+          </p>
+        </div>
+        <Button variant="secondary" icon={<RotateCcw className="size-4" />} onClick={() => setConfirmando('restablecer')}>
+          Restablecer a lo recomendado
+        </Button>
       </Card>
 
       {modulos.map(({ modulo, permisos }) => (
@@ -92,27 +111,26 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
           <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">{modulo}</h3>
           <ul className="divide-y divide-slate-100">
             {permisos.map((p) => {
-              const esBase = base.includes(p);
               const delicado = PERMISOS_META[p].delicado;
+              const recomendado = recomendados.has(p);
+              const encendido = elegidos.has(p);
+              const extra = encendido && !recomendado;
+              const apagado = !encendido && recomendado;
               return (
                 <li key={p}>
-                  {esBase ? (
-                    <div className="flex items-start gap-3 py-2">
-                      <Lock className="mt-0.5 size-5 shrink-0 text-slate-400" aria-label="Base: no se puede quitar" />
-                      <span className="text-sm text-slate-700">{PERMISO_DESCRIPCIONES[p]}</span>
-                    </div>
-                  ) : (
-                    <Checkbox
-                      checked={elegidos.has(p)}
-                      onChange={(e) => alternar(p, e.target.checked)}
-                      label={
-                        <span className="inline-flex flex-wrap items-center gap-2">
-                          {PERMISO_DESCRIPCIONES[p]}
-                          {delicado && <Badge tone="danger">Delicado</Badge>}
-                        </span>
-                      }
-                    />
-                  )}
+                  <Checkbox
+                    checked={encendido}
+                    onChange={(e) => alternar(p, e.target.checked)}
+                    label={
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        {PERMISO_DESCRIPCIONES[p]}
+                        {recomendado && <Badge tone="neutral">Recomendado</Badge>}
+                        {delicado && <Badge tone="danger">Delicado</Badge>}
+                        {extra && <Badge tone="warning">Extra: no es recomendado</Badge>}
+                        {apagado && <Badge tone="warning">Apagado: es recomendado</Badge>}
+                      </span>
+                    }
+                  />
                 </li>
               );
             })}
@@ -120,37 +138,25 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
         </Card>
       ))}
 
-      {opcionales.length === 0 && (
-        <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">
-          Este rol no tiene permisos opcionales: todo lo que necesita ya viene como base.
+      <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur">
+        <p className="inline-flex items-start gap-2 text-xs text-slate-500">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
+          Se aplica a las personas de este rol cuando renueven su sesión (hasta 15 minutos). Queda en la auditoría.
         </p>
-      )}
-
-      {opcionales.length > 0 && (
-        <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-1 py-3 backdrop-blur">
-          <p className="inline-flex items-start gap-2 text-xs text-slate-500">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
-            Se aplica a las personas de este rol cuando renueven su sesión (hasta 15 minutos). Queda en la auditoría.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled={!cambiado} onClick={() => setElegidos(new Set(inicial))}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={!cambiado}
-              loading={guardar.isPending}
-              onClick={() => (delicadosNuevos.length > 0 ? setConfirmando('guardar') : guardar.mutate())}
-            >
-              Guardar cambios
-            </Button>
-          </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" disabled={!cambiado} onClick={() => setElegidos(new Set(inicial))}>
+            Cancelar
+          </Button>
+          <Button disabled={!cambiado} loading={guardar.isPending} onClick={() => (pideConfirmar ? setConfirmando('guardar') : guardar.mutate())}>
+            Guardar cambios
+          </Button>
         </div>
-      )}
+      </div>
 
       <ConfirmDialog
         open={confirmando === 'guardar'}
-        title="Vas a encender permisos delicados"
-        description={`${delicadosNuevos.map((p) => PERMISO_DESCRIPCIONES[p]).join('; ')}. Quien tenga este rol podrá hacerlo en cuanto renueve su sesión.`}
+        title="Vas a cambiar permisos importantes"
+        description={avisoConfirmar}
         confirmLabel="Guardar"
         loading={guardar.isPending}
         onConfirm={() => guardar.mutate()}
@@ -159,7 +165,7 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
       <ConfirmDialog
         open={confirmando === 'restablecer'}
         title="¿Restablecer a lo recomendado?"
-        description={`Los permisos opcionales de ${rol.nombre} vuelven a como vienen de partida. Se pierde lo que hayas cambiado.`}
+        description={`Los permisos de ${rol.nombre} vuelven a como vienen de partida. Se pierde lo que hayas cambiado.`}
         confirmLabel="Restablecer"
         loading={restablecer.isPending}
         onConfirm={() => restablecer.mutate()}
