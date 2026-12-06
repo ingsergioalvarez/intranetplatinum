@@ -814,6 +814,8 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
     await marcar(10, marca('entrada'), { descriptor: baja });
     expect(avisos()).toHaveLength(1);
     expect(avisos()[0].mensaje).toMatch(/Juan Pérez \(Guardia\): sus últimas 3 checadas salieron con verificación baja/);
+    // Solo RH y administradores; el supervisor (5) no (A-194).
+    expect(avisos()[0].usuarioIds).toEqual([1]);
   });
 
   it('si el detector de pantalla duda, la checada pasa con «Posible pantalla» y el puntaje queda en la auditoría (A-193)', async () => {
@@ -833,6 +835,7 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
     await marcar(10, marca('entrada', PLAZA, 15, duda), { descriptor: CARA_JUAN_HOY });
     expect(avisos()).toHaveLength(1);
     expect(avisos()[0].mensaje).toMatch(/sus últimas 3 checadas salieron marcadas como posible pantalla/);
+    expect(avisos()[0].usuarioIds).toEqual([1]);
     avanzar(5);
     await marcar(10, marca('inicio_comida'));
     avanzar(1);
@@ -1263,6 +1266,8 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     expect(repo.avisos[0]).toMatchObject({
       tipo: 'rostro_duplicado',
       mensaje: 'Rosa Gil (Guardia) al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de Juan Pérez. No se guardó',
+      // Es de identidad: solo RH y administradores, no el supervisor del sitio (A-194).
+      usuarioIds: [1],
     });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'registro_duplicado', tipoMarca: null });
     expect(audit.acciones()).toContain('asistencia.incidencia_rostro');
@@ -1311,6 +1316,7 @@ describe('asistencia: rostro que ya está en otra cuenta (A-164)', () => {
     expect(repo.incidenciasGuardadas[0]!.reclamoEn).toBeInstanceOf(Date);
     const avisos = repo.avisos.filter((a) => a.titulo === 'Dice que no es esa persona');
     expect(avisos).toHaveLength(1);
+    expect(avisos[0]!.usuarioIds).toEqual([1]); // solo RH y administradores (A-194)
     expect(avisos[0]!.mensaje).toBe('Rosa Gil dice que no es Juan Pérez. Revísalo en persona y, si son personas distintas, regístrale el rostro.');
     expect(audit.acciones()).toContain('asistencia.rostro_no_soy');
     // Repetirlo no duplica el aviso.
@@ -1521,6 +1527,8 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     await reportar(11, 'no_titular', { descriptor: CARA_JUAN_HOY });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'rostro_de_otro', rostroDeId: 10 });
     expect(revisores()[0].mensaje).toBe('Rosa Gil (Guardia) · Entrada: el rostro corresponde a Juan Pérez');
+    // Caso fuerte: RH y administradores (1) y también el supervisor del sitio (5), que puede actuar al momento (A-194).
+    expect(revisores()[0].usuarioIds).toEqual([1, 5]);
   });
 
   it('si la cara sí es del titular (o es dudosa) no se reporta nada; "no titular" exige el vector', async () => {

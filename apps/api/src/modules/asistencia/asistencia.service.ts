@@ -1045,10 +1045,8 @@ export class AsistenciaService extends BaseService {
             titulo: 'Posible pantalla o foto al checar',
             mensaje: `${nombre}: sus últimas 3 checadas salieron marcadas como posible pantalla o foto. Revisa sus fotos: puede ser un intento de engaño o que el detector falla con su cara (lentes, luz).`,
           };
-    await this.avisarRevisores(
-      { sitioId: null, guardiaId: usuarioId },
-      { tipo: 'marca_alerta', ...aviso, ruta: `/asistencia/guardias/${usuarioId}?vista=bitacora` },
-    );
+    // Es de identidad y biometría: solo RH (A-194). La pantalla de Rostros, que RH sí puede abrir, muestra a la persona y sus fotos.
+    await this.avisarRH(usuarioId, { tipo: 'marca_alerta', ...aviso, ruta: '/asistencia/rostros' });
   }
 
   /**
@@ -1150,16 +1148,13 @@ export class AsistenciaService extends BaseService {
       incidenciaId,
       sitioId: i.sitio?.id ?? null,
     });
-    await this.avisarRevisores(
-      { sitioId: i.sitio?.id ?? null, guardiaId: usuarioId },
-      {
-        tipo: 'rostro_duplicado',
-        titulo: 'Dice que no es esa persona',
-        mensaje: `${i.usuario.nombre} dice que no es ${i.rostroDe.nombre}. Revísalo en persona y, si son personas distintas, regístrale el rostro.`,
-        ruta: `/asistencia/incidencias?id=${incidenciaId}`,
-        entidad: { tipo: 'incidencia', id: incidenciaId },
-      },
-    );
+    await this.avisarRH(usuarioId, {
+      tipo: 'rostro_duplicado',
+      titulo: 'Dice que no es esa persona',
+      mensaje: `${nombreConRol(i.usuario.nombre, i.usuario.rol)} dice que no es ${nombreConRol(i.rostroDe.nombre, i.rostroDe.rol)}. Revísalo en persona y, si son personas distintas, regístrale el rostro.`,
+      ruta: `/asistencia/incidencias?id=${incidenciaId}`,
+      entidad: { tipo: 'incidencia', id: incidenciaId },
+    });
   }
 
   /** Última incidencia reportada por guardia y motivo (memoria del proceso: basta para no saturar). */
@@ -1596,20 +1591,20 @@ export class AsistenciaService extends BaseService {
       reto_fallido: 'Gesto no completado',
       registro_duplicado: 'Rostro ya registrado en otra cuenta',
     };
-    await this.avisarRevisores(
-      { sitioId, guardiaId: usuarioId },
-      {
-        tipo: AVISO_DE[motivo],
-        titulo: tituloIncidencia[motivo],
-        mensaje:
-          motivo === 'registro_duplicado'
-            ? `${guardia} ${detalle[motivo]}`
-            : `${guardia} · ${tipo ? TIPO_MARCACION_LABEL[tipo] : 'Registro'}: ${detalle[motivo]}`,
-        ruta: `/asistencia/incidencias?id=${id}`,
-        fotoClave,
-        entidad: { tipo: 'incidencia', id },
-      },
-    );
+    const avisoIncidencia: AvisoAsistencia = {
+      tipo: AVISO_DE[motivo],
+      titulo: tituloIncidencia[motivo],
+      mensaje:
+        motivo === 'registro_duplicado'
+          ? `${guardia} ${detalle[motivo]}`
+          : `${guardia} · ${tipo ? TIPO_MARCACION_LABEL[tipo] : 'Registro'}: ${detalle[motivo]}`,
+      ruta: `/asistencia/incidencias?id=${id}`,
+      fotoClave,
+      entidad: { tipo: 'incidencia', id },
+    };
+    // Un rostro ya registrado en otra cuenta es de identidad: solo RH. Pantalla o cara de otro al checar: RH y el supervisor (A-194).
+    if (motivo === 'registro_duplicado') await this.avisarRH(usuarioId, avisoIncidencia);
+    else await this.avisarRHyRevisores({ sitioId, guardiaId: usuarioId }, usuarioId, avisoIncidencia);
     // La persona cuya cara apareció en otra cuenta también se entera, sin acusar: la cámara no sabe quién estaba (A-164).
     if (motivo === 'registro_duplicado' && rostroDe) {
       await this.avisarGuardia(rostroDe.id, {
@@ -1755,6 +1750,28 @@ export class AsistenciaService extends BaseService {
       await this.repo.avisar(await this.repo.revisoresDe(destino), aviso);
     } catch (err) {
       // Un aviso que no se pudo crear no debe impedir la operación.
+      console.error('[asistencia] No se pudo crear el aviso', err);
+    }
+  }
+
+  /**
+   * Avisa a Recursos Humanos (identidad, biometría y privacidad son de RH, A-194): quien tenga el permiso de revisar rostros en la
+   * oficina, es decir RH y administradores; sin ellos, a los super administradores. No le llega al supervisor del sitio.
+   */
+  private async avisarRH(usuarioId: number, aviso: AvisoAsistencia) {
+    try {
+      await this.repo.avisar(await this.repo.revisoresDeRostro(usuarioId), aviso);
+    } catch (err) {
+      console.error('[asistencia] No se pudo crear el aviso a RH', err);
+    }
+  }
+
+  /** Casos fuertes de engaño: a RH y también al supervisor del sitio, que está ahí y puede actuar al momento (A-194). */
+  private async avisarRHyRevisores(destino: DestinoRevision, usuarioId: number, aviso: AvisoAsistencia) {
+    try {
+      const ids = [...new Set([...(await this.repo.revisoresDeRostro(usuarioId)), ...(await this.repo.revisoresDe(destino))])];
+      await this.repo.avisar(ids, aviso);
+    } catch (err) {
       console.error('[asistencia] No se pudo crear el aviso', err);
     }
   }

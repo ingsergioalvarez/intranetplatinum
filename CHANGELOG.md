@@ -5,6 +5,14 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Los avisos de rostro pasan a RH (A-194)
+
+- Cambiado (A-194): lo de identidad, biometría y privacidad es de **Recursos Humanos**, no del supervisor del sitio. Van **solo a RH** (con administradores; sin ellos, a los super administradores): «Verificación baja» y «Posible pantalla» (el aviso por racha de 3), «Dice que no es esa persona» y el rostro que ya estaba registrado en otra cuenta.
+- Cambiado: los **casos fuertes de engaño** (pantalla con seguridad, cara casi idéntica a otro usuario) van a **RH y también al supervisor del sitio**, que está ahí y puede actuar al momento.
+- Sin cambio: lo operativo (retardos, faltas, fuera del sitio, comidas, cobertura, SOS) sigue con el supervisor; la revisión de rostros ya era de RH y administradores.
+- Nota: RH ya puede abrir Rostros e Incidencias (tiene `asistencia.rostros`). Pendiente (A-195): su pantalla propia y esconder las alertas biométricas al supervisor en las listas de checadas.
+- Pruebas: 1160 pasan (destinatarios comprobados en 4 casos).
+
 ### Sesión 2026-12-05 — El detector de pantalla ya no acusa con duda (A-193)
 
 - Cambiado (A-193): el detector de pantalla o foto **solo bloquea y avisa cuando está muy seguro** (puntaje < 0.1) **y de forma sostenida** (5 lecturas seguidas en vivo, 3 al tomar la foto). Con duda (puntaje < 0.2) la checada **pasa** con la alerta nueva **«Posible pantalla o foto»** y su foto; ya no sale el rojo ni se avisa al supervisor. El puntaje queda en la auditoría (`asistencia.posible_pantalla`) para calibrar el detector con casos reales.
