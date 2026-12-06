@@ -9,6 +9,8 @@ import type {
   EstadoChecadaZona,
   RostroRegistro,
   TableroChecadas,
+  GrupoPersonal,
+  PersonalDelDia,
 } from '@platinum/shared';
 import { ApiError, api } from '../../core/api';
 import { useAuthStore } from '../../core/auth/authStore';
@@ -47,6 +49,7 @@ export const checadasService = {
     all: ['checadas'] as const,
     estado: ['checadas', 'estado'] as const,
     tablero: (fecha: string, zonaId: string, q: string) => ['checadas', 'tablero', { fecha, zonaId, q }] as const,
+    personal: (q: unknown) => ['checadas', 'personal', q] as const,
     ajustes: ['checadas', 'ajustes'] as const,
   },
   estado: estadoConRespaldo,
@@ -67,6 +70,9 @@ export const checadasService = {
     if (q.trim()) params.set('q', q.trim());
     return api.get<TableroChecadas>(`/checadas/tablero?${params.toString()}`);
   },
+  /** Asistencia de todo el personal en una sola tabla (A-197): guardias y oficina, para RH y administradores. */
+  personal: (query: { fecha: string; q?: string; soloAlertas?: boolean; grupo: GrupoPersonal; page: number; limit: number }) =>
+    api.get<PersonalDelDia>('/checadas/personal', { query }),
   ajustes: () => api.get<AjustesChecadas>('/checadas/ajustes'),
   guardarConfig: (data: ConfigChecadasInput) => api.put<ConfigChecadas>('/checadas/ajustes/config', data),
   agregarDia: (data: DiaSinTrabajoInput) => api.post<DiaSinTrabajo>('/checadas/ajustes/dias-sin-trabajo', data),

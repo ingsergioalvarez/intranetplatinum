@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, type ConfigChecadas, type DiaSinTrabajo, type Rol } from '@platinum/shared';
+import { PERMISOS_POR_ROL, ROLES, type ConfigChecadas, type DiaSinTrabajo, type FilaAsistencia, type Rol } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createChecadasModule } from '../src/modules/checadas';
@@ -384,5 +384,93 @@ describe('quién checó dónde: ajustes (A-119c)', () => {
     expect((await put(SUP, '/ajustes/config', CONFIG_CHECADAS_BASE)).status).toBe(403);
     expect((await get(GUARDIA, '/ajustes')).status).toBe(403);
     expect((await patch(OTRO_ADMIN, '/ajustes/personas/7/no-checa', { noChecaZona: true })).status).toBe(200);
+  });
+});
+
+describe('asistencia de todo el personal en una sola tabla (A-197)', () => {
+  const RH = token(30, ROLES.RH);
+  const guardia = (id: number, nombre: string): FilaAsistencia => ({
+    guardia: { id, nombre, email: `${nombre.split(' ')[0].toLowerCase()}@x.mx`, rol: ROLES.GUARDIA, foto: null },
+    sitio: { id: 1, nombre: 'Plaza Norte' },
+    jornada: null,
+    turno: { entrada: hora('07:00').toISOString(), estado: 'falta', horas: 12 },
+  });
+  const GUARDIAS = [guardia(20, 'Juan López'), guardia(21, 'Carlos Ruiz')];
+  const personal = (t: string, query = '') => get(t, `/personal${query}`);
+
+  beforeEach(() => {
+    app = createApp([
+      createChecadasModule({
+        repo: new ChecadasVacio(),
+        tablero: repo,
+        audit: new MemoryAuditLogger(),
+        avisos: { checadaOficina: async () => undefined },
+        rostros: {} as never,
+        ahora: () => ahora,
+        // La asistencia de los guardias (la de siempre) se simula: aquí solo se prueba cómo se junta con la oficina.
+        guardiasDelDia: async ({ q }) => GUARDIAS.filter((g) => !q || g.guardia.nombre.toLowerCase().includes(q.toLowerCase())),
+      }),
+    ]);
+    // Ana llegó tarde (9:22), Luis a tiempo (9:02); el resto de la oficina no checó y ya pasó su hora de salida.
+    repo.filas.push(checada(5, 'Ana Pérez', ROLES.SUPERVISOR, 'entrada', '09:22'), checada(6, 'Luis Mora', ROLES.SUPERVISOR, 'entrada', '09:02'));
+  });
+
+  const nombres = (r: { body: { data: { items: { tipo: string; fila: { guardia?: { nombre: string }; persona?: { nombre: string } } }[] } } }) =>
+    r.body.data.items.map((i) => (i.tipo === 'guardia' ? i.fila.guardia!.nombre : i.fila.persona!.nombre));
+
+  it('junta a los guardias con la oficina, ordenados por nombre, cada uno con el estado que ya tiene en su pantalla', async () => {
+    const r = await personal(JEFA, `?fecha=${dia}`);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ total: 8, page: 1, fecha: dia, esDiaLaboral: true, diaSinTrabajo: null });
+    expect(nombres(r)).toEqual(['Admin Dos', 'Admin Uno', 'Ana Pérez', 'Carlos Ruiz', 'Juan López', 'Luis Mora', 'Marta Gil', 'Pedro Ajeno']);
+    const ana = r.body.data.items.find((i: { tipo: string; fila: { persona?: { id: number } } }) => i.fila.persona?.id === 5);
+    expect(ana).toMatchObject({ tipo: 'oficina', fila: { estado: 'tarde', minutosTarde: 22 } });
+    const luis = r.body.data.items.find((i: { tipo: string; fila: { persona?: { id: number } } }) => i.fila.persona?.id === 6);
+    expect(luis.fila.estado).toBe('a_tiempo');
+    const juan = r.body.data.items.find((i: { tipo: string }) => i.tipo === 'guardia');
+    expect(juan.fila.turno.estado).toBe('falta');
+  });
+
+  it('por grupo: solo los guardias, o solo la oficina', async () => {
+    const g = await personal(JEFA, `?fecha=${dia}&grupo=guardias`);
+    expect(nombres(g)).toEqual(['Carlos Ruiz', 'Juan López']);
+    expect(g.body.data.items.every((i: { tipo: string }) => i.tipo === 'guardia')).toBe(true);
+    const o = await personal(JEFA, `?fecha=${dia}&grupo=oficina`);
+    expect(o.body.data.total).toBe(6);
+    expect(o.body.data.items.every((i: { tipo: string }) => i.tipo === 'oficina')).toBe(true);
+  });
+
+  it('búsqueda y «solo con alerta»: la oficina con alerta es quien llegó tarde o faltó', async () => {
+    expect(nombres(await personal(JEFA, `?fecha=${dia}&q=ana`))).toEqual(['Ana Pérez']);
+    expect(nombres(await personal(JEFA, `?fecha=${dia}&q=juan`))).toEqual(['Juan López']);
+    const alertas = await personal(JEFA, `?fecha=${dia}&grupo=oficina&soloAlertas=true`);
+    // Luis llegó a tiempo y sigue en su jornada: no sale. Ana (tarde) y los que no checaron (falta) sí.
+    expect(nombres(alertas)).not.toContain('Luis Mora');
+    expect(nombres(alertas)).toContain('Ana Pérez');
+    expect(nombres(alertas)).toContain('Marta Gil');
+  });
+
+  it('se pagina sobre la lista junta', async () => {
+    const p1 = await personal(JEFA, `?fecha=${dia}&limit=3&page=1`);
+    const p3 = await personal(JEFA, `?fecha=${dia}&limit=3&page=3`);
+    expect(p1.body.data).toMatchObject({ total: 8, limit: 3 });
+    expect(nombres(p1)).toEqual(['Admin Dos', 'Admin Uno', 'Ana Pérez']);
+    expect(nombres(p3)).toEqual(['Marta Gil', 'Pedro Ajeno']);
+  });
+
+  it('en un día sin trabajo lo dice (para que «Falta» no engañe)', async () => {
+    repo.dias.push({ id: 1, fecha: dia, nombre: 'Día de prueba' });
+    const r = await personal(JEFA, `?fecha=${dia}&grupo=oficina`);
+    expect(r.body.data).toMatchObject({ esDiaLaboral: false, diaSinTrabajo: 'Día de prueba' });
+    expect(r.body.data.items.every((i: { fila: { estado: string } }) => i.fila.estado === 'dia_sin_trabajo' || i.fila.estado === 'a_tiempo' || i.fila.estado === 'tarde')).toBe(true);
+  });
+
+  it('solo RH y administradores; el supervisor, el guardia y quien no entró, no', async () => {
+    expect((await personal(RH, `?fecha=${dia}`)).status).toBe(200);
+    expect((await personal(ADMIN, `?fecha=${dia}`)).status).toBe(200);
+    expect((await personal(SUP, `?fecha=${dia}`)).status).toBe(403);
+    expect((await personal(GUARDIA, `?fecha=${dia}`)).status).toBe(403);
+    expect((await request(app).get('/api/checadas/personal')).status).toBe(401);
+    expect((await personal(JEFA, '?grupo=otro')).status).toBe(400);
   });
 });

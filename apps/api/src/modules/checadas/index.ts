@@ -8,6 +8,7 @@ import {
   diaSinTrabajoSchema,
   idParamSchema,
   noChecaZonaSchema,
+  personalDelDiaQuerySchema,
   rostroRegistroSchema,
   tableroChecadasFiltroSchema,
   type ChecadaOficinaCreateData,
@@ -15,6 +16,7 @@ import {
   type ConfigChecadas,
   type DiaSinTrabajoInput,
   type IdParam,
+  type PersonalDelDiaQuery,
   type RostroRegistroInput,
   type TableroChecadasFiltro,
 } from '@platinum/shared';
@@ -26,6 +28,7 @@ import {
   StorageService,
   authenticate,
   carteraDe,
+  hoyISO,
   requestContext,
   requirePermission,
   uploadImages,
@@ -47,6 +50,7 @@ import { ChecadasRepository, PrismaChecadasRepository } from './checadas.reposit
 import { ChecadasService, type AvisosPuerto, type RostrosPuerto } from './checadas.service';
 import { PrismaTableroRepository, TableroRepository } from './tablero.repository';
 import { TableroChecadasService } from './tablero.service';
+import { PersonalDelDiaService, type GuardiasDelDia } from './personal.service';
 
 class ChecadasController extends BaseController {
   constructor(private readonly service: ChecadasService) {
@@ -68,6 +72,16 @@ class ChecadasController extends BaseController {
   /** Comida: JSON. Entrada y salida: multipart con `foto`. */
   checar = async (req: Request, res: Response) =>
     this.created(res, await this.service.checar(this.currentUser(req).id, this.body<ChecadaZonaCreateData>(req), req.file, requestContext(req)));
+}
+
+/** Asistencia de todo el personal en una sola tabla (A-197). */
+class PersonalController extends BaseController {
+  constructor(private readonly service: PersonalDelDiaService) {
+    super();
+  }
+
+  personal = async (req: Request, res: Response) =>
+    this.ok(res, await this.service.personal(this.query<PersonalDelDiaQuery>(req), carteraDe(this.currentUser(req))));
 }
 
 /** Quién checó dónde y sus ajustes (A-119c): para la jefa y los administradores. */
@@ -134,6 +148,8 @@ interface ChecadasModuleDeps {
   ahora?: () => Date;
   /** ¿Aceptó el aviso de privacidad? Sin aceptarlo no puede checar con su rostro (A-68); en pruebas, siempre. */
   avisoAceptado?: AvisoAceptado;
+  /** Los guardias del día para la tabla de todo el personal (A-197); por omisión, la asistencia de los guardias. */
+  guardiasDelDia?: GuardiasDelDia;
 }
 
 /** Checadas de supervisores y administradores en zonas (A-119a): solo quien tiene `asistencia.checar_zona`. */
@@ -146,13 +162,23 @@ export function createChecadasModule({
   rostros,
   ahora,
   avisoAceptado = avisoAceptadoConPrisma,
+  guardiasDelDia,
   horasExtraPersonal = repo instanceof PrismaChecadasRepository ? crearServicioHorasExtraPersonal() : sinHorasExtraPersonal,
 }: ChecadasModuleDeps = {}): AppModule {
-  const asistencia = rostros && avisos ? null : asistenciaDe(storage, audit);
+  let asistencia = rostros && avisos ? null : asistenciaDe(storage, audit);
   const puertoRostros = rostros ?? rostrosDeAsistencia(asistencia!);
   const puertoAvisos = avisos ?? { checadaOficina: (usuarioId, tipo, motivo) => asistencia!.avisarChecadaOficina(usuarioId, tipo, motivo) };
   const c = new ChecadasController(new ChecadasService(repo, puertoRostros, storage, ahora, puertoAvisos, horasExtraPersonal));
-  const t = new TableroController(new TableroChecadasService(tablero, audit, ahora));
+  const servicioTablero = new TableroChecadasService(tablero, audit, ahora);
+  const t = new TableroController(servicioTablero);
+  // La tabla de todo el personal junta a los guardias (su asistencia de siempre) con la oficina (este tablero), sin calcular nada propio.
+  const losGuardias: GuardiasDelDia =
+    guardiasDelDia ??
+    (async ({ fecha, q, soloAlertas }) => {
+      asistencia ??= asistenciaDe(storage, audit);
+      return (await asistencia.dia({ fecha, q, soloAlertas, page: 1, limit: 5000 }, null)).items;
+    });
+  const p = new PersonalController(new PersonalDelDiaService(losGuardias, servicioTablero, ahora && (() => hoyISO(undefined, ahora()))));
   const checar = requirePermission(PERMISOS.ASISTENCIA_CHECAR_ZONA);
   const ver = requirePermission(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA);
   // Los guardias checan en las oficinas con su permiso de marcar (A-119b).
@@ -165,6 +191,8 @@ export function createChecadasModule({
   router.get('/estado', checar, c.estado);
   // Quién checó dónde (A-119c): la jefa y los administradores.
   router.get('/tablero', ver, validate({ query: tableroChecadasFiltroSchema }), t.tablero);
+  // Asistencia de todo el personal (A-197): guardias y oficina en una sola tabla, para RH y administradores.
+  router.get('/personal', ver, validate({ query: personalDelDiaQuerySchema }), p.personal);
   router.get('/ajustes', ver, t.ajustes);
   router.put('/ajustes/config', ver, validate({ body: configChecadasSchema }), t.guardarConfig);
   router.post('/ajustes/dias-sin-trabajo', ver, validate({ body: diaSinTrabajoSchema }), t.agregarDia);

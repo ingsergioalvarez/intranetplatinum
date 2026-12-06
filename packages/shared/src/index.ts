@@ -23,6 +23,7 @@ export * from './schemas/zonas';
 export * from './schemas/rutas';
 export * from './schemas/checadas';
 export * from './schemas/tableroChecadas';
+export * from './schemas/personalDelDia';
 export * from './schemas/carga';
 export * from './schemas/bitacora';
 export * from './schemas/bitacoraPerfil';

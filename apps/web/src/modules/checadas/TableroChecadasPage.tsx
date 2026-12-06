@@ -27,7 +27,7 @@ import { checadasService } from './checadas.service';
 import { VistaMapaChecadas } from './VistaMapaChecadas';
 
 /** Una checada en la tabla: foto chica, hora y dónde estaba. */
-function Celda({ c }: { c: ChecadaZona | null }) {
+export function Celda({ c }: { c: ChecadaZona | null }) {
   if (!c) return <span className="text-slate-400">—</span>;
   return (
     <div className="flex items-start gap-2">
@@ -40,7 +40,7 @@ function Celda({ c }: { c: ChecadaZona | null }) {
   );
 }
 
-function EstadoBadge({ fila }: { fila: FilaChecadasZona }) {
+export function EstadoBadge({ fila }: { fila: FilaChecadasZona }) {
   return (
     <div className="flex flex-wrap items-center gap-1">
       <Badge tone={TONO_ESTADO[fila.estado]}>
