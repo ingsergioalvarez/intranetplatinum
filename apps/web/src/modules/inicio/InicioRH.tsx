@@ -61,7 +61,7 @@ export function InicioRH() {
     refetchInterval: 60_000,
   });
   const alertas = useQuery({ queryKey: alertasRostroService.keys.lista({}), queryFn: () => alertasRostroService.lista({}), refetchInterval: 60_000 });
-  const privacidad = useQuery({ queryKey: privacidadService.keys.guardias('pendientes'), queryFn: () => privacidadService.guardias('pendientes'), refetchInterval: 5 * 60_000 });
+  const privacidad = useQuery({ queryKey: privacidadService.keys.personal('pendientes'), queryFn: () => privacidadService.personal('pendientes'), refetchInterval: 5 * 60_000 });
   const horasExtra = useQuery({
     queryKey: horasExtraPersonalService.keys.lista('por_aprobar'),
     queryFn: () => horasExtraPersonalService.list('por_aprobar'),

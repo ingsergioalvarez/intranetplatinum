@@ -1,5 +1,7 @@
 import {
   AVISO_PRIVACIDAD_VERSION,
+  ROLES,
+  nombreConRol,
   type AceptarAvisoData,
   type AvisoPrivacidadLista,
   type EstadoAvisoPrivacidad,
@@ -11,6 +13,7 @@ import { sinAvisos, type AvisarUsuarios } from '../avisos/avisar';
 import type { AceptacionFila, PrivacidadRepository } from './privacidad.repository';
 
 const RUTA_GUARDIA = '/marcar';
+const RUTA_PERSONAL = '/checar';
 const RUTA_ADMIN = '/privacidad';
 
 const estadoDe = (a: AceptacionFila | null | undefined): EstadoAvisoPrivacidad => ({
@@ -22,8 +25,8 @@ const estadoDe = (a: AceptacionFila | null | undefined): EstadoAvisoPrivacidad =
 });
 
 /**
- * Aviso de privacidad por el uso del rostro (A-68). El guardia lo lee y lo acepta; sin ninguna aceptación el
- * servidor no le deja checar ni registrar su rostro. Si el texto cambia (nueva versión) se le muestra de nuevo,
+ * Aviso de privacidad por el uso del rostro (A-68). Quien checa (guardia, supervisor, administrador o RH, A-189) lo lee y lo
+ * acepta; sin ninguna aceptación el servidor no le deja checar ni registrar su rostro. Si el texto cambia (nueva versión) se le muestra de nuevo,
  * pero no se le bloquea el checador: solo se bloquea a quien nunca aceptó. Al guardia y a su admin les llega un
  * aviso de campanita mientras falte, que se marca atendido cuando acepta.
  */
@@ -62,16 +65,20 @@ export class PrivacidadService extends BaseService {
     return estadoDe(await this.repo.ultimaAceptacion(user.id));
   }
 
-  /** Quién ya aceptó y quién falta: todos para el administrador; los de sus sitios para un supervisor (A-163). */
+  /**
+   * Quién ya aceptó y quién falta: todo el personal que checa para RH y administradores (A-189); los guardias de sus sitios para
+   * un supervisor al que se le dé el permiso (A-163).
+   */
   async guardias(actor: AuthUser, filtro: FiltroAvisoPrivacidad = 'todos'): Promise<AvisoPrivacidadLista> {
-    const guardias = await this.repo.guardias(supervisorDe(actor));
-    const aceptaciones = await this.repo.ultimasAceptaciones(guardias.map((g) => g.id));
-    const items = guardias
+    const personas = await this.repo.personas(supervisorDe(actor));
+    const aceptaciones = await this.repo.ultimasAceptaciones(personas.map((g) => g.id));
+    const items = personas
       .map((g) => {
         const e = estadoDe(aceptaciones.get(g.id));
         return {
           id: g.id,
           nombre: g.nombre,
+          rol: g.rol,
           aceptada: e.aceptada,
           vigente: e.vigente,
           versionAceptada: e.versionAceptada,
@@ -94,15 +101,16 @@ export class PrivacidadService extends BaseService {
       tipo: 'asignacion',
       titulo: 'Acepta el aviso de privacidad',
       mensaje: 'Para poder checar necesitas leer y aceptar el aviso de privacidad por el uso de tu rostro.',
-      ruta: RUTA_GUARDIA,
+      // Los guardias checan en el Checador; el resto del personal, en las zonas (A-189).
+      ruta: user.rol === ROLES.GUARDIA ? RUTA_GUARDIA : RUTA_PERSONAL,
       entidad,
     });
     const admins = await this.repo.adminsDe({ guardiaId: user.id });
     const nombre = await this.repo.nombreDe(user.id);
     await this.avisar(admins, {
       tipo: 'asignacion',
-      titulo: 'Guardia sin aceptar el aviso de privacidad',
-      mensaje: `${nombre ?? 'Un guardia'} aún no acepta el aviso de privacidad y no puede checar.`,
+      titulo: 'Persona sin aceptar el aviso de privacidad',
+      mensaje: `${nombre ? nombreConRol(nombre, user.rol) : 'Una persona'} aún no acepta el aviso de privacidad y no puede checar.`,
       ruta: RUTA_ADMIN,
       entidad,
     });

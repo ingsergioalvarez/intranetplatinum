@@ -14,10 +14,15 @@ export interface NuevaAceptacion {
   userAgent?: string | null;
 }
 
-export interface GuardiaFila {
+export interface PersonaFila {
   id: number;
   nombre: string;
+  /** Clave del rol. */
+  rol: string;
 }
+
+/** Quienes checan con su rostro y por eso deben aceptar el aviso (A-189). */
+const ROLES_QUE_CHECAN = [ROLES.GUARDIA, ROLES.SUPERVISOR, ROLES.ADMIN, ROLES.RH];
 
 /** Aceptaciones del aviso de privacidad (A-68). */
 export abstract class PrivacidadRepository {
@@ -25,9 +30,9 @@ export abstract class PrivacidadRepository {
   abstract ultimaAceptacion(usuarioId: number): Promise<AceptacionFila | null>;
   /** Guarda la aceptación; si ya aceptó esa versión no duplica. */
   abstract aceptar(data: NuevaAceptacion): Promise<void>;
-  /** Guardias activos; con `cartera`, solo los de ese admin dueño. */
+  /** Las personas activas que checan con rostro (guardias, supervisores, administradores y RH, A-189). */
   /** Con `supervisorId`, solo los guardias de los sitios de ese supervisor y sus comodines (A-163). */
-  abstract guardias(supervisorId: number | undefined): Promise<GuardiaFila[]>;
+  abstract personas(supervisorId: number | undefined): Promise<PersonaFila[]>;
   /** Última aceptación de cada usuario de la lista. */
   abstract ultimasAceptaciones(ids: number[]): Promise<Map<number, AceptacionFila>>;
   /** ¿Ya hay un aviso de campanita sin atender para este guardia? Evita repetirlo. */
@@ -53,17 +58,20 @@ export class PrismaPrivacidadRepository extends PrivacidadRepository {
     });
   }
 
-  async guardias(supervisorId: number | undefined) {
-    return getPrisma().usuario.findMany({
+  async personas(supervisorId: number | undefined) {
+    const filas = await getPrisma().usuario.findMany({
       where: {
         activo: true,
         deletedAt: null,
-        rol: { clave: ROLES.GUARDIA },
-        ...(supervisorId !== undefined && { OR: [{ sitio: { supervisorId } }, { esComodin: true, supervisorId }] }),
+        // Un supervisor (si alguien le da el permiso) solo ve a los guardias de sus sitios; RH y administradores, a todos.
+        ...(supervisorId !== undefined
+          ? { rol: { clave: ROLES.GUARDIA }, OR: [{ sitio: { supervisorId } }, { esComodin: true, supervisorId }] }
+          : { rol: { clave: { in: ROLES_QUE_CHECAN } } }),
       },
-      select: { id: true, nombre: true },
+      select: { id: true, nombre: true, rol: { select: { clave: true } } },
       orderBy: { nombre: 'asc' },
     });
+    return filas.map((f) => ({ id: f.id, nombre: f.nombre, rol: f.rol.clave }));
   }
 
   async ultimasAceptaciones(ids: number[]) {

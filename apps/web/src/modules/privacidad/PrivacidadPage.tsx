@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ScrollText } from 'lucide-react';
-import { AVISO_PRIVACIDAD_ES_BORRADOR, type FiltroAvisoPrivacidad, type GuardiaAvisoPrivacidad } from '@platinum/shared';
+import { AVISO_PRIVACIDAD_ES_BORRADOR, ROL_DESCRIPCIONES, type FiltroAvisoPrivacidad, type GuardiaAvisoPrivacidad, type Rol } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Badge, Card, EmptyState, Spinner, type BadgeTone } from '../../components/ui';
 import { formatFechaHora } from '../../core/format/fechas';
@@ -16,15 +16,15 @@ function estadoDe(g: GuardiaAvisoPrivacidad): { texto: string; tono: BadgeTone }
 }
 
 /**
- * Aviso de privacidad por el uso del rostro (A-68): quién de los guardias ya lo aceptó y quién falta, y el texto
- * vigente. Admin y supervisor ven los de su cartera.
+ * Aviso de privacidad por el uso del rostro (A-68, A-189): quién de todo el personal que checa (guardias, supervisores,
+ * administradores y RH) ya lo aceptó y quién falta, y el texto vigente.
  */
 export function PrivacidadPage() {
   const [filtro, setFiltro] = useState<FiltroAvisoPrivacidad>('pendientes');
   const [verTexto, setVerTexto] = useState(false);
   const lista = useQuery({
-    queryKey: privacidadService.keys.guardias(filtro),
-    queryFn: () => privacidadService.guardias(filtro),
+    queryKey: privacidadService.keys.personal(filtro),
+    queryFn: () => privacidadService.personal(filtro),
     refetchInterval: 60_000,
   });
   const data = lista.data;
@@ -37,7 +37,7 @@ export function PrivacidadPage() {
       />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Chips
-          label="Guardias"
+          label="Personal"
           todas="Pendientes"
           opciones={[['todos', 'Todos'] as const]}
           valor={filtro === 'todos' ? 'todos' : null}
@@ -66,11 +66,11 @@ export function PrivacidadPage() {
       ) : data!.items.length === 0 ? (
         <EmptyState
           icon={<ScrollText className="size-10" />}
-          title={filtro === 'pendientes' ? 'Nadie pendiente' : 'Sin guardias'}
+          title={filtro === 'pendientes' ? 'Nadie pendiente' : 'Sin personal'}
           description={
             filtro === 'pendientes'
-              ? 'Todos los guardias aceptaron la versión vigente del aviso.'
-              : 'Aún no hay guardias.'
+              ? 'Todas las personas aceptaron la versión vigente del aviso.'
+              : 'Aún no hay personal.'
           }
         />
       ) : (
@@ -82,6 +82,7 @@ export function PrivacidadPage() {
                 <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-900">{g.nombre}</p>
+                    <p className="text-xs text-slate-600">{ROL_DESCRIPCIONES[g.rol as Rol] ?? g.rol}</p>
                     <p className="text-xs text-slate-500">
                       {g.aceptadaEn
                         ? `Aceptó ${g.versionAceptada} · ${formatFechaHora(g.aceptadaEn)}`

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { Router } from 'express';
-import { AVISO_PRIVACIDAD_VERSION, PERMISOS_POR_ROL, ROLES, type Rol } from '@platinum/shared';
+import { AVISO_PRIVACIDAD_VERSION, PERMISOS, PERMISOS_POR_ROL, ROLES, type Rol } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { authenticate, signAccessToken, type AuthUser } from '../src/core';
 import { requireAvisoAceptado } from '../src/modules/privacidad/aceptado';
@@ -13,9 +13,11 @@ import {
 } from '../src/modules/privacidad/privacidad.repository';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
-const NOMBRES: Record<number, string> = { 10: 'Juan Pérez', 11: 'Ana Ruiz', 12: 'Luis Soto', 13: 'Eva Gil' };
+const NOMBRES: Record<number, string> = { 10: 'Juan Pérez', 11: 'Ana Ruiz', 12: 'Luis Soto', 13: 'Eva Gil', 14: 'Ana Torres' };
+/** Quién es quién: cuatro guardias y una persona de RH (A-189). */
+const ROL_DE: Record<number, string> = { 10: 'guardia', 11: 'guardia', 12: 'guardia', 13: 'guardia', 14: 'rh' };
 /** Guardias de cada admin: 1 (Ada) tiene 10, 11 y 12; 2 (Beto) tiene 13. */
-const DUENO: Record<number, number> = { 10: 1, 11: 1, 12: 1, 13: 2 };
+const DUENO: Record<number, number> = { 10: 1, 11: 1, 12: 1, 13: 2, 14: 1 };
 /** Supervisor de cada guardia (por su sitio, A-163). */
 const SUPERVISOR_DE: Record<number, number> = { 10: 5, 12: 5, 13: 9 };
 
@@ -33,11 +35,12 @@ class Memoria extends PrivacidadRepository {
     if (this.aceptaciones.some((a) => a.usuarioId === d.usuarioId && a.version === d.version)) return;
     this.aceptaciones.push({ ...d, aceptadaEn: new Date('2026-11-09T18:00:00.000Z') });
   }
-  async guardias(supervisorId: number | undefined) {
+  async personas(supervisorId: number | undefined) {
+    // Un supervisor solo ve a los guardias de sus sitios; RH y administradores, a todo el personal.
     return Object.keys(NOMBRES)
       .map(Number)
-      .filter((id) => supervisorId === undefined || SUPERVISOR_DE[id] === supervisorId)
-      .map((id) => ({ id, nombre: NOMBRES[id] }));
+      .filter((id) => (supervisorId === undefined ? true : ROL_DE[id] === 'guardia' && SUPERVISOR_DE[id] === supervisorId))
+      .map((id) => ({ id, nombre: NOMBRES[id], rol: ROL_DE[id] }));
   }
   async ultimasAceptaciones(ids: number[]) {
     const m = new Map<number, AceptacionFila>();
@@ -84,6 +87,9 @@ const adminAda = () => como({ id: 1, rol: ROLES.ADMIN });
 const adminBeto = () => como({ id: 2, rol: ROLES.ADMIN });
 const superAdmin = () => como({ id: 3, rol: ROLES.ADMIN, esSuperAdmin: true });
 const sup = () => como({ id: 5, rol: ROLES.SUPERVISOR, propietarioId: 1 });
+/** Un supervisor al que se le dio el permiso aparte (el supervisor ya no lo trae de partida, A-189). */
+const supConPermiso = () => como({ id: 5, rol: ROLES.SUPERVISOR, propietarioId: 1, permisos: [...PERMISOS_POR_ROL.supervisor, PERMISOS.PRIVACIDAD_VER] });
+const rh = () => como({ id: 14, rol: ROLES.RH });
 const cliente = () => como({ id: 20, rol: ROLES.CLIENTE, clienteId: 1 });
 
 beforeEach(() => {
@@ -120,6 +126,15 @@ describe('GET /privacidad/estado', () => {
     expect(avisos[0]).toMatchObject({ usuarioIds: [10], ruta: '/marcar', entidad: { tipo: 'aviso_privacidad', id: 10 } });
     expect(avisos[1]).toMatchObject({ usuarioIds: [1], ruta: '/privacidad', entidad: { tipo: 'aviso_privacidad', id: 10 } });
     expect(avisos[1].mensaje).toContain('Juan Pérez');
+  });
+
+  it('una persona de RH que nunca aceptó: el aviso la lleva a Checador y a RH le dice quién es, con su rol (A-189)', async () => {
+    const res = await rh().get('/estado');
+    expect(res.status).toBe(200);
+    expect(avisos).toHaveLength(2);
+    expect(avisos[0]).toMatchObject({ usuarioIds: [14], ruta: '/checar', entidad: { tipo: 'aviso_privacidad', id: 14 } });
+    expect(avisos[1]).toMatchObject({ usuarioIds: [1], titulo: 'Persona sin aceptar el aviso de privacidad', ruta: '/privacidad' });
+    expect(avisos[1].mensaje).toContain('Ana Torres (Recursos Humanos)');
   });
 
   it('no repite el aviso si ya hay uno sin atender', async () => {
@@ -190,7 +205,7 @@ describe('POST /privacidad/aceptar', () => {
   });
 });
 
-describe('GET /privacidad/guardias', () => {
+describe('GET /privacidad/personal (A-189)', () => {
   beforeEach(() => {
     repo.aceptaciones.push(
       { usuarioId: 10, version: AVISO_PRIVACIDAD_VERSION, aceptadaEn: new Date('2026-11-09T17:00:00.000Z') },
@@ -198,35 +213,42 @@ describe('GET /privacidad/guardias', () => {
     );
   });
 
-  it('el admin ve todos los guardias, con los pendientes primero (A-150)', async () => {
-    const res = await adminAda().get('/guardias');
+  it('el admin ve a todo el personal que checa, con su rol y los pendientes primero (A-150, A-189)', async () => {
+    const res = await adminAda().get('/personal');
     expect(res.status).toBe(200);
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12, 10]);
-    expect(res.body.data).toMatchObject({ versionVigente: AVISO_PRIVACIDAD_VERSION, sinAceptar: 2, pendientes: 3 });
-    expect(res.body.data.items[3]).toMatchObject({ id: 10, aceptada: true, vigente: true });
+    // Pendientes por nombre: Ana Ruiz (versión vieja), Ana Torres (RH, sin aceptar), Eva Gil y Luis Soto; al final Juan, que ya aceptó.
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 14, 13, 12, 10]);
+    expect(res.body.data).toMatchObject({ versionVigente: AVISO_PRIVACIDAD_VERSION, sinAceptar: 3, pendientes: 4 });
+    expect(res.body.data.items[4]).toMatchObject({ id: 10, rol: 'guardia', aceptada: true, vigente: true });
     expect(res.body.data.items[0]).toMatchObject({ id: 11, aceptada: true, vigente: false, versionAceptada: 'v-vieja' });
-    expect(res.body.data.items[2]).toMatchObject({ id: 12, aceptada: false, vigente: false });
+    expect(res.body.data.items[1]).toMatchObject({ id: 14, rol: 'rh', aceptada: false, vigente: false });
   });
 
-  it('otro admin ve los mismos guardias (A-150)', async () => {
-    const res = await adminBeto().get('/guardias');
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12, 10]);
+  it('RH también ve la lista, y `/guardias` sigue respondiendo lo mismo para la versión anterior de la app', async () => {
+    expect((await rh().get('/personal')).body.data.items).toHaveLength(5);
+    expect((await rh().get('/guardias')).body.data.items).toHaveLength(5);
+  });
+
+  it('otro admin ve las mismas personas (A-150)', async () => {
+    const res = await adminBeto().get('/personal');
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 14, 13, 12, 10]);
   });
 
   it('el super admin los ve todos', async () => {
-    const res = await superAdmin().get('/guardias');
-    expect(res.body.data.items).toHaveLength(4);
+    const res = await superAdmin().get('/personal');
+    expect(res.body.data.items).toHaveLength(5);
   });
 
-  it('el supervisor ve solo los guardias de sus sitios (A-163)', async () => {
-    const res = await sup().get('/guardias');
+  it('el supervisor ya no trae el permiso; si se le da, ve solo los guardias de sus sitios (A-163, A-189)', async () => {
+    expect((await sup().get('/personal')).status).toBe(403);
+    const res = await supConPermiso().get('/personal');
     expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([12, 10]);
   });
 
   it('el filtro "pendientes" quita a quien ya aceptó la versión vigente', async () => {
-    const res = await adminAda().get('/guardias?filtro=pendientes');
-    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 13, 12]);
-    expect(res.body.data.pendientes).toBe(3);
+    const res = await adminAda().get('/personal?filtro=pendientes');
+    expect(res.body.data.items.map((g: { id: number }) => g.id)).toEqual([11, 14, 13, 12]);
+    expect(res.body.data.pendientes).toBe(4);
   });
 
   it('guardia y cliente no entran', async () => {

@@ -23,9 +23,12 @@ export interface EstadoAvisoPrivacidad {
 
 export type FiltroAvisoPrivacidad = 'todos' | 'pendientes';
 
+/** Una persona de la lista de Privacidad (A-189: guardias y también supervisores, administradores y RH). */
 export interface GuardiaAvisoPrivacidad {
   id: number;
   nombre: string;
+  /** Clave del rol (`guardia`, `supervisor`, `admin`, `rh`). */
+  rol: string;
   /** Aceptó alguna versión. */
   aceptada: boolean;
   /** Aceptó la versión vigente. */
@@ -37,8 +40,8 @@ export interface GuardiaAvisoPrivacidad {
 export interface AvisoPrivacidadLista {
   versionVigente: string;
   items: GuardiaAvisoPrivacidad[];
-  /** Guardias que nunca han aceptado (no pueden checar). */
+  /** Personas que nunca han aceptado (no pueden checar). */
   sinAceptar: number;
-  /** Guardias que no han aceptado la versión vigente (incluye los que nunca aceptaron). */
+  /** Personas que no han aceptado la versión vigente (incluye las que nunca aceptaron). */
   pendientes: number;
 }

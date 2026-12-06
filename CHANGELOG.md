@@ -5,6 +5,23 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Aviso de privacidad para todo el personal (A-189)
+
+- Cambiado (A-189): la lista de **Privacidad** y su conteo (la tarjeta de RH «Sin aviso de privacidad» y el botón de Asistencia) cubren a **guardias, supervisores, administradores y RH**, cada uno con su rol (antes solo guardias). API nueva `GET /api/privacidad/personal`; `/guardias` sigue respondiendo lo mismo por si alguien tiene abierta la versión anterior de la app.
+- Cambiado: el aviso de campanita a quien no ha aceptado lleva a **Checador** (`/checar`) si no es guardia, y el que le llega a RH y a los administradores dice «**Persona** sin aceptar el aviso de privacidad» con su nombre y rol.
+- Cambiado: el **supervisor ya no tiene `privacidad.ver`** de partida (es de RH y administradores). En producción el rol Supervisor ya creado lo conserva hasta que un super administrador lo quite en «Roles y permisos» (el seed agrega permisos, no los quita); quien lo conserve ve solo a los guardias de sus sitios.
+- El candado no cambia: supervisores, administradores y RH ya no podían checar sin aceptar; ahora además se ve quién les falta.
+- Pruebas: 1185 pasan (la lista con el rol, RH la ve, el supervisor sin permiso no entra y con permiso ve solo a sus guardias, el aviso lleva a Checador a quien no es guardia).
+- Aclaración: lo que se cambió antes en esta jornada fue el **texto** del aviso (ya no menciona al supervisor); a quién cubre la lista se resolvió aquí.
+
+### Sesión 2026-12-05 — Asistencia de todo el personal en una sola tabla, Fase 2 (A-197)
+
+- Añadido (A-197): en **Asistencia**, un selector **Todo el personal / Guardias / Oficina** para RH y administradores (abren en **Todo el personal**). Una fila por persona, ordenadas por nombre, con su **rol**, su **lugar** (el sitio, o la zona donde checó), entrada, comidas, salida, horas y estado. Los **guardias** se ven con las mismas celdas de siempre (foto de la checada, alertas, turno) y los botones «Enviar a cubrir» y «Cerrar jornada» para quien opera; la **oficina** (supervisores, administradores y RH) con las de Checadas de zonas. Al tocar a un guardia se abre su ficha; a alguien de oficina, su detalle del día (solo lectura). Búsqueda por nombre (y correo o sitio), «Solo con alerta» (en la oficina: tarde, falta, sin salida, comida larga o alerta en alguna checada), paginación y el aviso «Día sin trabajo» cuando toca.
+- Añadido: API `GET /api/checadas/personal` (permiso `asistencia.ver_checadas_zona`: RH y administradores). No calcula nada propio: junta la asistencia de los guardias con el tablero de oficina, así que una persona no aparece con un estado distinto aquí y allá. Sin migraciones.
+- Sin cambio: el supervisor sigue viendo solo a sus guardias, sin selector. «Falta» y «Sin checar aún» de la oficina se quedan como estaban. **Checadas de zonas** sigue como botón de Asistencia, con sus ajustes.
+- Pruebas: 1183 pasan (junta guardias y oficina con el estado de cada pantalla, por grupo, búsqueda y alertas, paginación, día sin trabajo, permisos). Verificado en pantalla a 360 px y 1440 px con RH, administrador y supervisor.
+- **Pendiente nuevo (A-201):** definir bien los horarios de todo el personal (hoy los guardias llevan turno por sitio y la oficina un horario base de 9:00 a 18:00 o su turno del catálogo); se ve en detalle después.
+
 ### Sesión 2026-12-05 — Escalamiento de ausencias y contador de Incidencias (A-199, A-200)
 
 - Añadido (A-199): si una **solicitud de ausencia** lleva **24 horas** sin que el supervisor la resuelva, se le avisa **una sola vez** al administrador («Solicitud de ausencia sin atender», con aviso ligado). Se marca atendido solo cuando alguien la resuelve o la cancela. Corre cada minuto junto con las demás revisiones de turnos (`EscalamientoAusencias`). Un guardia sin supervisor ya manda su aviso al administrador desde el principio; en ese caso el aviso a las 24 h funciona como recordatorio.

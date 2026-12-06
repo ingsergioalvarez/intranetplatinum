@@ -6,10 +6,11 @@ export const privacidadService = {
   keys: {
     all: ['privacidad'] as const,
     estado: ['privacidad', 'estado'] as const,
-    guardias: (filtro: FiltroAvisoPrivacidad) => ['privacidad', 'guardias', filtro] as const,
+    personal: (filtro: FiltroAvisoPrivacidad) => ['privacidad', 'personal', filtro] as const,
   },
   estado: () => api.get<EstadoAvisoPrivacidad>('/privacidad/estado'),
   aceptar: (version: string) => api.post<EstadoAvisoPrivacidad>('/privacidad/aceptar', { version }),
-  guardias: (filtro: FiltroAvisoPrivacidad) =>
-    api.get<AvisoPrivacidadLista>(`/privacidad/guardias${filtro === 'pendientes' ? '?filtro=pendientes' : ''}`),
+  /** Quién aceptó y quién falta: todo el personal que checa (A-189). */
+  personal: (filtro: FiltroAvisoPrivacidad) =>
+    api.get<AvisoPrivacidadLista>(`/privacidad/personal${filtro === 'pendientes' ? '?filtro=pendientes' : ''}`),
 };

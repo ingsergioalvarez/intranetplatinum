@@ -320,7 +320,7 @@ Los avisos llegan a la **campanita** (y como notificación del celular). **Todos
 | **"Horas extra sin respuesta"** | Pasaron **más de 12 horas** y el supervisor no decidió. |
 | **"Incidencias sin atender"** | Un **solo aviso** que se actualiza (no se acumulan): a las 8:00 y a las 14:00 trae el total de retardos y faltas que nadie ha decidido y, si alguna lleva **más de 24 h**, también cuántas. Se resuelve solo cuando ya no hay pendientes. El celular suena una vez al día, a las 8:00. |
 | **"Sitio sin guardia"** | Un supervisor mandó a casa a un guardia y dejó el sitio solo. |
-| **"Guardia sin aceptar el aviso de privacidad"** | Un guardia intentó checar sin aceptarlo. |
+| **"Persona sin aceptar el aviso de privacidad"** | Alguien (guardia, supervisor, administrador o RH) abrió la app sin haber aceptado el aviso y no puede checar. Dice quién es y su rol. |
 | **"Reporte URGENTE de un cliente"** | Una queja urgente (y las demás, si el sitio no tiene supervisor). |
 | **"Reporte nuevo"** y comentarios | De cualquier sitio, según la regla de avisos del cliente (sección 12). |
 | **"Te pasaron una cartera"** | El super administrador te pasó clientes o usuarios. |
@@ -354,7 +354,7 @@ Ves lo mismo que el supervisor, pero de **toda la empresa**: la tarjeta **"Lo qu
 
 - **Quejas** (reportes de clientes): ves **todas**, no solo las de un sitio. Puedes **"Tomar a revisión"** y **"Resolver"** cualquiera, igual que el supervisor. Ves también las **fotos** que el cliente adjuntó (hasta 5). Si eliminas un cliente, un sitio o un usuario, también se borran las fotos de sus quejas. Te llega el aviso de las **urgentes** siempre, y el de las demás **solo si el sitio no tiene supervisor**.
 - **Reportes** (de los guardias): ves todos. No hay diferencia con el supervisor.
-- **Privacidad:** ves la misma lista que el supervisor, pero **el aviso de que un guardia no aceptó solo te llega a ti**, no al supervisor.
+- **Privacidad (A-189):** la lista cubre a **todo el personal que checa con rostro**: guardias, supervisores, administradores y RH, cada uno con su rol. El aviso de que alguien no aceptó llega a **RH y a los administradores**, no al supervisor (el supervisor ya no tiene esta pantalla). Quien no es guardia acepta el aviso al abrir su Checador.
 - **Catálogos y Turnos:** son los mismos para todos. Para **borrar un turno** que usan sitios de otro supervisor hace falta que lo borre quien tenga ese alcance.
 - **Reportes de asistencia y horarios PDF:** incluyen **todos los sitios y guardias**.
 

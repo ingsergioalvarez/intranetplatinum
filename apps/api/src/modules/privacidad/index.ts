@@ -44,8 +44,8 @@ export interface PrivacidadDeps {
 }
 
 /**
- * Aviso de privacidad por el uso del rostro (A-68): el guardia consulta y acepta; admin y supervisor ven quién
- * falta (dentro de su cartera). El candado que impide checar sin aceptar vive en `aceptado.ts`.
+ * Aviso de privacidad por el uso del rostro (A-68): quien checa consulta y acepta; RH y administradores ven quién
+ * falta (todo el personal, A-189). El candado que impide checar sin aceptar vive en `aceptado.ts`.
  */
 export function createPrivacidadModule({
   repo = new PrismaPrivacidadRepository(),
@@ -58,6 +58,8 @@ export function createPrivacidadModule({
   router.use(authenticate);
   router.get('/estado', requireAnyPermission(PERMISOS.ASISTENCIA_MARCAR, PERMISOS.ASISTENCIA_CHECAR_ZONA), c.estado);
   router.post('/aceptar', requireAnyPermission(PERMISOS.ASISTENCIA_MARCAR, PERMISOS.ASISTENCIA_CHECAR_ZONA), validate({ body: aceptarAvisoSchema }), c.aceptar);
+  // `/personal` es la lista de todo el personal que checa (A-189); `/guardias` se queda por si alguien tiene abierta la versión anterior.
+  router.get('/personal', requirePermission(PERMISOS.PRIVACIDAD_VER), c.guardias);
   router.get('/guardias', requirePermission(PERMISOS.PRIVACIDAD_VER), c.guardias);
   return { name: 'privacidad', basePath: 'privacidad', router };
 }

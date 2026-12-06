@@ -144,8 +144,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
     enabled: verCobertura,
   });
   const privacidad = useQuery({
-    queryKey: privacidadService.keys.guardias('pendientes'),
-    queryFn: () => privacidadService.guardias('pendientes'),
+    queryKey: privacidadService.keys.personal('pendientes'),
+    queryFn: () => privacidadService.personal('pendientes'),
     refetchInterval: 5 * 60_000,
     enabled: verPrivacidad,
   });
