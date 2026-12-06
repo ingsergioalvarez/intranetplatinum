@@ -255,6 +255,15 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
   [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.PRIVACIDAD_VER, P.USUARIOS_VER, P.USUARIOS_PERFIL, P.USUARIOS_EDITAR, P.ASISTENCIA_ROSTROS],
 };
 
+/**
+ * Nombre de una persona con su rol entre paréntesis, tomado del nombre del rol: «Luis Adrián (Administrador)». Sin rol conocido,
+ * solo el nombre. Así los textos no dicen «guardia» cuando la persona es otra cosa y un rol nuevo sale solo (A-187).
+ */
+export function nombreConRol(nombre: string, rol?: string | null): string {
+  const descripcion = rol ? (ROL_DESCRIPCIONES as Record<string, string | undefined>)[rol] : undefined;
+  return descripcion ? `${nombre} (${descripcion})` : nombre;
+}
+
 export const ROL_DESCRIPCIONES: Record<Rol, string> = {
   [ROLES.ADMIN]: 'Administrador',
   [ROLES.SUPERVISOR]: 'Supervisor',

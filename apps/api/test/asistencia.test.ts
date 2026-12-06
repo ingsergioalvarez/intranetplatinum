@@ -53,6 +53,13 @@ class MemoryAsistenciaRepository extends AsistenciaRepository {
   async findByIdCliente(idCliente: string) {
     return this.marcas.find((m) => m.idCliente === idCliente) ?? null;
   }
+  async ultimasAlertasConFoto(usuarioId: number, cuantas: number) {
+    return this.marcas
+      .filter((m) => m.usuarioId === usuarioId && m.fotoClave)
+      .slice(-cuantas)
+      .reverse()
+      .map((m) => m.alertas as string[]);
+  }
   async ultimaJornada(usuarioId: number) {
     const entrada = this.marcas.filter((m) => m.usuarioId === usuarioId && m.tipo === 'entrada').at(-1);
     return entrada ? this.marcas.filter((m) => m.id === entrada.id || m.entradaId === entrada.id) : [];
@@ -758,19 +765,62 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
     expect(storage.archivos.size).toBe(1);
   });
 
-  it('no coincide: se rechaza siempre, sin guardar nada (ya no se registra con alerta)', async () => {
-    for (const intento of [1, 2, 3, 4]) {
-      const res = await marcar(10, marca('entrada', PLAZA, 15, { intento }), { descriptor: CARA_OTRO });
-      expect(res.status).toBe(422);
-      expect(res.body.error.code).toBe('ROSTRO_NO_COINCIDE');
-    }
-    expect(repo.marcas).toHaveLength(0);
-    expect(storage.archivos.size).toBe(0);
+  it('un parecido bajo no bloquea ni acusa: se registra con la alerta de verificación baja y su foto (A-188)', async () => {
+    const res = await marcar(10, marca('entrada', PLAZA, 15, { intento: 1 }), { descriptor: CARA_OTRO });
+    expect(res.status).toBe(201);
+    expect(res.body.data.alertas).toContain('rostro_no_coincide');
+    expect(repo.marcas).toHaveLength(1);
+    expect(storage.archivos.size).toBe(1);
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
   });
 
-  it('si no se pudo leer el rostro cuenta como no coincide', async () => {
+  it('si no se pudo leer el rostro tampoco bloquea: queda con verificación baja', async () => {
     const res = await marcar(10, marca('entrada'), { descriptor: null });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(201);
+    expect(res.body.data.alertas).toContain('rostro_no_coincide');
+  });
+
+  it('«rostro de otra persona» solo con un parecido casi idéntico a otro usuario (A-188)', async () => {
+    // Rosa se registra; la cara que llega queda a ≈ 0.45 de Rosa y a ≈ 0.64 de Juan (antes acusaba a Rosa, como el caso Luis→Samir).
+    await autoregistrar(11, [vector(0.2066), vector(0.2076), vector(0.2056)]);
+    // A ≈ 0.23 de Rosa sí es evidencia fuerte: se bloquea y se reporta.
+    const fuerte = await marcar(10, marca('entrada'), { descriptor: vector(0.1866) });
+    expect(fuerte.status).toBe(409);
+    expect(fuerte.body.error.code).toBe('ROSTRO_DE_OTRO');
+    expect(repo.incidenciasGuardadas).toHaveLength(1);
+    const debil = await marcar(10, marca('entrada'), { descriptor: vector(0.1666) });
+    expect(debil.status).toBe(201);
+    expect(debil.body.data.alertas).toContain('rostro_no_coincide');
+    expect(repo.incidenciasGuardadas).toHaveLength(1);
+  });
+
+  /** Una jornada completa de Juan (entrada, comida, salida) con el vector que llega en la entrada y en la salida. */
+  const jornadaDeJuan = async (enEntrada: number[], enSalida: number[]) => {
+    await marcar(10, marca('entrada'), { descriptor: enEntrada });
+    avanzar(5);
+    await marcar(10, marca('inicio_comida'));
+    avanzar(1);
+    await marcar(10, marca('fin_comida'));
+    avanzar(2);
+    await marcar(10, marca('salida'), { descriptor: enSalida });
+    avanzar(12);
+  };
+
+  it('3 checadas seguidas con verificación baja avisan una sola vez a quien revisa (A-188)', async () => {
+    const baja = vector(0.16); // ≈ 0.57 del titular
+    const avisos = () => repo.avisos.filter((a) => a.titulo === 'Verificación baja al checar');
+    await jornadaDeJuan(baja, baja);
+    expect(avisos()).toHaveLength(0);
+    await marcar(10, marca('entrada'), { descriptor: baja });
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0].mensaje).toMatch(/Juan Pérez \(Guardia\): sus últimas 3 checadas salieron con verificación baja/);
+  });
+
+  it('una checada buena corta la racha de verificación baja', async () => {
+    const avisos = () => repo.avisos.filter((a) => a.titulo === 'Verificación baja al checar');
+    await jornadaDeJuan(vector(0.16), vector(0.16));
+    await jornadaDeJuan(CARA_JUAN_HOY, vector(0.16));
+    expect(avisos()).toHaveLength(0);
   });
 
   it('sin rostro registrado: se registra con alerta y foto (opción a)', async () => {
@@ -1149,7 +1199,7 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     expect(repo.avisos[0]).toMatchObject({
       tipo: 'rostro_suplantacion',
       ruta: '/asistencia/incidencias?id=1',
-      mensaje: 'Rosa Gil · Entrada: el rostro corresponde a Juan Pérez',
+      mensaje: 'Rosa Gil (Guardia) · Entrada: el rostro corresponde a Juan Pérez',
       fotoClave: foto,
     });
   });
@@ -1183,7 +1233,7 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     expect(res.body.error.message).toBe('Este rostro ya está registrado en la cuenta de Juan Pérez');
     expect(repo.avisos[0]).toMatchObject({
       tipo: 'rostro_duplicado',
-      mensaje: 'Rosa Gil al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de Juan Pérez. No se guardó',
+      mensaje: 'Rosa Gil (Guardia) al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de Juan Pérez. No se guardó',
     });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'registro_duplicado', tipoMarca: null });
     expect(audit.acciones()).toContain('asistencia.incidencia_rostro');
@@ -1206,7 +1256,7 @@ describe('asistencia: rostro que ya está en otra cuenta (A-164)', () => {
     expect(repo.incidenciasGuardadas[0]!.distancia).toBeLessThan(0.1);
     const aJuan = repo.avisos.find((a) => a.titulo === 'Tu rostro apareció en otra cuenta');
     expect(aJuan).toMatchObject({ usuarioIds: [10], tipo: 'cuenta_intento' });
-    expect(aJuan!.mensaje).toMatch(/Al registrar la cuenta de Rosa Gil, la cámara reconoció tu cara\. No se guardó nada\./);
+    expect(aJuan!.mensaje).toMatch(/Al registrar la cuenta de Rosa Gil \(Guardia\), la cámara reconoció tu cara\. No se guardó nada\./);
   });
 
   it('el detalle de la incidencia muestra el rostro de la persona con quien coincidió y el parecido', async () => {
@@ -1358,7 +1408,8 @@ describe('asistencia: verificación en vivo del titular (DA-28)', () => {
     const resultado = async (id: number, d: number[]) => (await verificar(id, d)).body.data.resultado;
     expect(await resultado(10, CARA_JUAN_HOY)).toBe('titular');
     expect(await resultado(10, vector(0.16))).toBe('dudoso'); // ≈ 0.57
-    expect(await resultado(10, CARA_OTRO)).toBe('no_titular');
+    // Un parecido bajo, aunque sea muy bajo, ya no es «no titular»: solo lo es la cara casi idéntica a otro usuario (A-188).
+    expect(await resultado(10, CARA_OTRO)).toBe('dudoso');
     expect(await resultado(11, vector(0.5))).toBe('sin_rostro');
     // Sin rostro propio, pero la cara es de otro guardia registrado.
     expect(await resultado(11, CARA_JUAN_HOY)).toBe('no_titular');
@@ -1367,7 +1418,7 @@ describe('asistencia: verificación en vivo del titular (DA-28)', () => {
     expect(audit.eventos).toHaveLength(0);
   });
 
-  it('con lentes el margen es un poco más amplio, pero otro guardia cercano bloquea (A-50)', async () => {
+  it('con lentes el margen es un poco más amplio y un parecido débil con otro usuario no lo bloquea (A-50, A-188)', async () => {
     const conLentes = async (id: number, d: number[], lentes: boolean) =>
       (
         await request(app)
@@ -1378,22 +1429,21 @@ describe('asistencia: verificación en vivo del titular (DA-28)', () => {
     const algo = vector(0.158); // ≈ 0.54 del titular: pasa con lentes, dudoso sin ellos
     expect(await conLentes(10, algo, false)).toBe('dudoso');
     expect(await conLentes(10, algo, true)).toBe('titular');
-    // ≈ 0.62: sin lentes ya no es el titular; con lentes todavía se sigue buscando.
-    expect(await conLentes(10, vector(0.165), false)).toBe('no_titular');
+    // ≈ 0.62: pasa del margen en los dos casos, pero ya no se acusa: solo es «dudoso».
+    expect(await conLentes(10, vector(0.165), false)).toBe('dudoso');
     expect(await conLentes(10, vector(0.165), true)).toBe('dudoso');
-    // Rosa se registra con una cara a ≈ 0.55 de esa: con lentes se parece casi igual a ella, no pasa.
+    // Rosa se registra con una cara a ≈ 0.55 de esa: un parecido débil con otra persona ya no cuenta como «rostro de otra persona».
     await autoregistrar(11, [vector(0.2066), vector(0.2076), vector(0.2056)]);
     expect(await conLentes(10, algo, false)).toBe('dudoso');
-    expect(await conLentes(10, algo, true)).toBe('no_titular');
+    expect(await conLentes(10, algo, true)).toBe('titular');
   });
 
   it('al marcar con lentes se acepta una distancia un poco mayor, sin alerta de lentes (A-50)', async () => {
     const dudosa = vector(0.158);
-    const sin = await marcar(10, marca('entrada'), { descriptor: dudosa });
-    expect(sin.body.error.code).toBe('ROSTRO_NO_COINCIDE');
     const con = await marcar(10, { ...marca('entrada'), conLentes: 'true' }, { descriptor: dudosa });
     expect(con.status).toBe(201);
     expect(con.body.data.alertas).not.toContain('sin_lentes_declarado');
+    expect(con.body.data.alertas).not.toContain('rostro_no_coincide');
   });
 
   it('solo quien checa (marcar o checar en zonas) y con un vector válido', async () => {
@@ -1431,33 +1481,17 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
   const sup = (path: string) =>
     request(app).get(`/api/asistencia${path}`).set('Authorization', token(5, 'supervisor'));
 
-  it('cara desconocida: guarda la foto, crea la incidencia y avisa una sola vez cada 2 minutos', async () => {
+  it('una cara desconocida ya no crea incidencia: sin evidencia fuerte de otro usuario no se acusa a nadie (A-188)', async () => {
     expect((await reportar(10, 'no_titular', { descriptor: CARA_OTRO })).status).toBe(204);
-    expect([...storage.archivos.keys()][0]).toMatch(/^intentos\//);
-    expect(repo.incidenciasGuardadas[0]).toMatchObject({
-      motivo: 'no_titular',
-      rostroDeId: null,
-      sitioId: 1,
-    });
-    expect(revisores()).toEqual([
-      expect.objectContaining({
-        tipo: 'rostro_suplantacion',
-        ruta: '/asistencia/incidencias?id=1',
-        mensaje: 'Juan Pérez · Entrada: el rostro no corresponde al titular',
-      }),
-    ]);
-
-    await reportar(10, 'no_titular', { descriptor: CARA_OTRO });
-    expect(revisores()).toHaveLength(1);
-    avanzar(0.05); // 3 minutos
-    await reportar(10, 'no_titular', { descriptor: CARA_OTRO, tipo: 'salida' });
-    expect(revisores()).toHaveLength(2);
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
+    expect(revisores()).toHaveLength(0);
+    expect(storage.archivos.size).toBe(0);
   });
 
   it('cara de otro guardia: queda como "rostro de otro" y dice de quién es', async () => {
     await reportar(11, 'no_titular', { descriptor: CARA_JUAN_HOY });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'rostro_de_otro', rostroDeId: 10 });
-    expect(revisores()[0].mensaje).toBe('Rosa Gil · Entrada: el rostro corresponde a Juan Pérez');
+    expect(revisores()[0].mensaje).toBe('Rosa Gil (Guardia) · Entrada: el rostro corresponde a Juan Pérez');
   });
 
   it('si la cara sí es del titular (o es dudosa) no se reporta nada; "no titular" exige el vector', async () => {
@@ -1468,12 +1502,11 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     expect((await reportar(10, 'no_titular')).status).toBe(400);
   });
 
-  it('pantalla y gesto no completado: cada uno con su aviso', async () => {
+  it('pantalla avisa; el gesto no completado ya no es evidencia y se ignora (A-188)', async () => {
     await reportar(10, 'pantalla');
-    await reportar(10, 'reto_fallido');
+    expect((await reportar(10, 'reto_fallido')).status).toBe(204);
     expect(revisores().map((a) => [a.tipo, a.mensaje])).toEqual([
-      ['rostro_pantalla', 'Juan Pérez · Entrada: parece una pantalla o foto frente a la cámara'],
-      ['rostro_reto', 'Juan Pérez · Entrada: no completó el gesto pedido'],
+      ['rostro_pantalla', 'Juan Pérez (Guardia) · Entrada: parece una pantalla o foto frente a la cámara'],
     ]);
   });
 
@@ -1574,7 +1607,7 @@ describe('asistencia: avisos al guardia (DA-34)', () => {
     await reportar('pantalla');
     expect(delGuardia(10)[0]).toMatchObject({ tipo: 'cuenta_intento', ruta: '/marcar' });
     await reportar('no_titular', CARA_OTRO);
-    expect(delGuardia(10)).toHaveLength(2);
+    expect(delGuardia(10)).toHaveLength(1);
   });
 });
 
@@ -2200,10 +2233,8 @@ describe('asistencia: marcas hechas sin conexión (AS2-02, AS2-04)', () => {
     );
   });
 
-  it('sin conexión, un rostro que no coincide se registra con alerta (y en línea se rechaza)', async () => {
+  it('sin conexión, un rostro que no coincide se registra con alerta', async () => {
     const otro = CARA_DE[11] ?? CARA_DE[10].map((x) => x + 1);
-    const enLinea = await marcar(10, marca('entrada'), { descriptor: otro });
-    expect(enLinea.status).toBeGreaterThanOrEqual(409);
     const sinConexion = await marcar(10, marca('entrada', PLAZA, 15, { capturadaEn: hora(-5) }), {
       descriptor: otro,
     });

@@ -13,14 +13,12 @@ import {
   esTurnoJornada,
   horaLegible,
   ROLES,
+  nombreConRol,
   SIGUIENTES_MARCAS,
   CONCLUSION_INCIDENCIA_LABEL,
   TIPO_MARCACION_LABEL,
   TIPOS_CON_FOTO,
-  MARGEN_OTRO_LENTES,
   UMBRAL_BLOQUEO_SIN_ROSTRO,
-  UMBRAL_NO_TITULAR,
-  UMBRAL_NO_TITULAR_LENTES,
   MUESTRAS_ROSTRO_MIN,
   UMBRAL_ROSTRO,
   UMBRAL_ROSTRO_LENTES,
@@ -550,9 +548,10 @@ export class AsistenciaService extends BaseService {
     };
   }
 
-  /** Avisa en la campanita al guardia y a quien lo revisa (su supervisor; sin supervisor, su administrador) que checó en las oficinas (A-119b). */
+  /** Avisa en la campanita a la persona y a quien la revisa (su jefe; sin jefe, RH o administrador) que checó en las oficinas (A-119b). */
   async avisarChecadaOficina(usuarioId: number, tipo: 'entrada' | 'salida', motivo: string) {
-    const nombre = (await this.repo.findUsuarioRostro(usuarioId))?.nombre ?? 'Un guardia';
+    const quien = await this.repo.findUsuarioRostro(usuarioId);
+    const nombre = quien ? nombreConRol(quien.nombre, quien.rol) : 'Una persona';
     await this.avisarGuardia(usuarioId, {
       tipo: 'marca_alerta',
       titulo: 'Checaste en las oficinas',
@@ -563,7 +562,7 @@ export class AsistenciaService extends BaseService {
       { sitioId: null, guardiaId: usuarioId },
       {
         tipo: 'marca_alerta',
-        titulo: 'Un guardia checó en las oficinas',
+        titulo: 'Una persona checó en las oficinas',
         mensaje: `${nombre} registró su ${tipo} en las oficinas: ${motivo}`,
         ruta: '/asistencia',
       },
@@ -747,11 +746,11 @@ export class AsistenciaService extends BaseService {
       if (!propio) {
         alertas.push('sin_rostro_registrado');
       } else {
+        // Un parecido bajo (lluvia, poca luz, otro gesto) ya no bloquea ni acusa (A-188): la marca se registra con la alerta
+        // «Verificación baja» y su foto; si pasa varias veces seguidas se avisa una vez a quien revisa.
         if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
-          if (!sinConexion) {
-            throw new HttpError(422, 'ROSTRO_NO_COINCIDE', 'No pudimos confirmar que seas el titular');
-          }
           if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
+          await this.avisarVerificacionBaja(usuarioId, await this.repo.ultimasAlertasConFoto(usuarioId, 5));
         }
         if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
       }
@@ -993,7 +992,34 @@ export class AsistenciaService extends BaseService {
     if (otro) return 'no_titular';
     if (!propio || distancia === null) return 'sin_rostro';
     if (distancia <= (conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) return 'titular';
-    return distancia > (conLentes ? UMBRAL_NO_TITULAR_LENTES : UMBRAL_NO_TITULAR) ? 'no_titular' : 'dudoso';
+    // «No titular» solo cuando la cara es casi idéntica a la de otro usuario (arriba). Un parecido bajo con su propio rostro es
+    // «dudoso» y no frena la marca (A-188).
+    return 'dudoso';
+  }
+
+  /**
+   * Verificación baja (A-188): el parecido con su propio rostro salió bajo. No bloquea ni acusa; queda la alerta y la foto en la
+   * marca. Si pasa en 3 checadas seguidas (y de 3 en 3) se avisa una sola vez a quien revisa para que vea las fotos o actualice
+   * su registro. `previas` son las alertas de sus marcas anteriores con foto, de la más nueva a la más vieja.
+   */
+  async avisarVerificacionBaja(usuarioId: number, previas: string[][]) {
+    let seguidas = 1;
+    for (const alertas of previas) {
+      if (!alertas.includes('rostro_no_coincide')) break;
+      seguidas++;
+    }
+    if (seguidas % 3 !== 0) return;
+    const quien = await this.repo.findUsuarioRostro(usuarioId);
+    const nombre = quien ? nombreConRol(quien.nombre, quien.rol) : 'Una persona';
+    await this.avisarRevisores(
+      { sitioId: null, guardiaId: usuarioId },
+      {
+        tipo: 'marca_alerta',
+        titulo: 'Verificación baja al checar',
+        mensaje: `${nombre}: sus últimas ${seguidas} checadas salieron con verificación baja. Revisa sus fotos o actualiza su registro de rostro.`,
+        ruta: `/asistencia/guardias/${usuarioId}?vista=bitacora`,
+      },
+    );
   }
 
   /**
@@ -1008,6 +1034,8 @@ export class AsistenciaService extends BaseService {
     foto: ArchivoSubido | undefined,
     ctx: RequestContext,
   ): Promise<void> {
+    // Fallar un gesto ya no es evidencia de nada (A-188): los clientes viejos todavía lo mandan y se ignora.
+    if (motivo === 'reto_fallido') return;
     const mime = foto && detectarImagen(foto.buffer);
     if (!foto || !mime) throw errorFoto('Falta la foto del intento');
     if (motivo === 'no_titular' && !descriptor) throw errorFoto('Falta el vector facial', 'descriptor');
@@ -1043,7 +1071,8 @@ export class AsistenciaService extends BaseService {
     const filas = await this.repo.intentosDePersona(usuarioId, 30);
     return filas.map((f) => {
       const propio = f.usuario.id === usuarioId;
-      const otro = f.rostroDe?.nombre ?? 'otra persona';
+      const otro = f.rostroDe ? nombreConRol(f.rostroDe.nombre, f.rostroDe.rol) : 'otra persona';
+      const cuenta = nombreConRol(f.usuario.nombre, f.usuario.rol);
       const texto = propio
         ? ({
             registro_duplicado: `Intentó registrar su rostro, pero la cámara vio una cara que ya está registrada en la cuenta de ${otro}. No se guardó.`,
@@ -1053,8 +1082,8 @@ export class AsistenciaService extends BaseService {
             reto_fallido: 'No completó el gesto que pide la cámara al checar.',
           } as Record<MotivoIncidencia, string>)[f.motivo]
         : f.motivo === 'registro_duplicado'
-          ? `La cámara reconoció su cara al registrar la cuenta de ${f.usuario.nombre}. No se guardó nada.`
-          : `La cámara reconoció su cara al checar con la cuenta de ${f.usuario.nombre}. No se registró la marca.`;
+          ? `La cámara reconoció su cara al registrar la cuenta de ${cuenta}. No se guardó nada.`
+          : `La cámara reconoció su cara al checar con la cuenta de ${cuenta}. No se registró la marca.`;
       return {
         id: f.id,
         incidenciaId: f.id,
@@ -1173,7 +1202,7 @@ export class AsistenciaService extends BaseService {
    * Compara la cara con el rostro del titular y con los demás registrados (1 a N). `otro` es el
    * guardia al que corresponde si se parece más a él que al titular.
    */
-  private async identificar(usuarioId: number, descriptor: number[] | undefined, conLentes = false) {
+  private async identificar(usuarioId: number, descriptor: number[] | undefined, _conLentes = false) {
     const propio = vigente(await this.repo.rostroActual(usuarioId));
     const distancia = propio && descriptor ? menorDistancia(descriptor, propio.descriptores) : null;
     let otro: OtroRostro | null = null;
@@ -1183,15 +1212,11 @@ export class AsistenciaService extends BaseService {
         if (!otro || d < otro.distancia) otro = { usuario: o.usuario, distancia: d };
       }
     }
-    // Con lentes el margen es más amplio, pero otro guardia bloquea con más facilidad: basta que quede
-    // cerca del propio (A-50), así el margen extra nunca deja pasar a un compañero.
-    const umbral = conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO;
-    const margen = conLentes ? MARGEN_OTRO_LENTES : 0;
+    // «Rostro de otra persona» solo con evidencia fuerte (A-188): la cara es casi idéntica a la de otro usuario (distancia menor
+    // a UMBRAL_BLOQUEO_SIN_ROSTRO) y más cercana a esa persona que a la propia. Un parecido normal (0.5, lentes, ojos cerrados) ya
+    // no acusa a nadie: esa marca solo queda con «verificación baja». Misma regla con o sin rostro propio (antes: A-170 solo sin él).
     const esOtro =
-      otro !== null && otro.distancia <= umbral && (distancia === null || otro.distancia < distancia + margen);
-    // Quien aún no tiene rostro propio no se bloquea por un simple parecido (A-170): solo si la cara es casi igual a la de otra
-    // persona. Con rostro propio todo funciona exactamente igual que antes.
-    if (esOtro && !propio && otro!.distancia > UMBRAL_BLOQUEO_SIN_ROSTRO) return { propio, distancia, otro: null };
+      otro !== null && otro.distancia <= UMBRAL_BLOQUEO_SIN_ROSTRO && (distancia === null || otro.distancia < distancia);
     return { propio, distancia, otro: esOtro ? otro : null };
   }
 
@@ -1327,7 +1352,7 @@ export class AsistenciaService extends BaseService {
   /** Quien revisa el rostro de esta persona: su administrador dueño o la jefa; para los demás, la persona no existe (A-119d). */
   private async exigirRevisor(usuarioId: number, ctx: AccionCtx) {
     const usuario = await this.repo.findUsuarioRostro(usuarioId);
-    if (!usuario || !puedeRevisarRostro(ctx.actor, usuario.propietarioId)) throw HttpError.notFound('Guardia no encontrado');
+    if (!usuario || !puedeRevisarRostro(ctx.actor, usuario.propietarioId)) throw HttpError.notFound('Persona no encontrada');
   }
 
   /** Aprueba el rostro pendiente: solo el administrador dueño de la persona o la jefa (A-119d). */
@@ -1348,9 +1373,9 @@ export class AsistenciaService extends BaseService {
    */
   async eliminarRostro(usuarioId: number, ctx: AccionCtx): Promise<void> {
     const usuario = await this.repo.findUsuarioRostro(usuarioId);
-    if (!usuario) throw HttpError.notFound('Guardia no encontrado');
+    if (!usuario) throw HttpError.notFound('Persona no encontrada');
     const fotos = await this.repo.eliminarRostros(usuarioId);
-    if (fotos.length === 0) throw HttpError.notFound('El guardia no tiene rostro registrado');
+    if (fotos.length === 0) throw HttpError.notFound('Esta persona no tiene rostro registrado');
     await Promise.all(fotos.map((f) => this.storage.eliminar(f).catch(() => undefined)));
     await this.audit.registrarAccion(ctx, 'asistencia.eliminar_rostro', 'usuarios', usuarioId, {
       guardia: usuario.nombre,
@@ -1423,7 +1448,7 @@ export class AsistenciaService extends BaseService {
   ): Promise<RostroRegistro> {
     const actual = await this.repo.rostroActual(usuarioId);
     if (!actual || actual.estado !== 'pendiente') {
-      throw HttpError.conflict('Este guardia no tiene un rostro pendiente de revisión');
+      throw HttpError.conflict('Esta persona no tiene un rostro pendiente de revisión');
     }
     // El guardia checa en /marcar; supervisores y administradores, en /checar.
     const rutaChecar = (await this.repo.findUsuarioRostro(usuarioId))?.rol === ROLES.GUARDIA ? '/marcar' : '/checar';
@@ -1482,7 +1507,7 @@ export class AsistenciaService extends BaseService {
       distancia = null,
     }: {
       motivo: MotivoIncidencia;
-      rostroDe: { id: number; nombre: string } | null;
+      rostroDe: { id: number; nombre: string; rol?: string } | null;
       tipo: TipoMarcacion | null;
       sitioId: number | null;
       /** Qué tan cerca quedó la cara de la de `rostroDe` (A-164). */
@@ -1491,7 +1516,10 @@ export class AsistenciaService extends BaseService {
     foto: { buffer: Buffer; mime: string },
     ctx: RequestContext,
   ): Promise<number> {
-    const guardia = (await this.repo.findUsuarioRostro(usuarioId))?.nombre ?? 'Un guardia';
+    // Quien intentó, con su rol («Luis Adrián (Administrador)»): no siempre es un guardia (A-187).
+    const quienIntento = await this.repo.findUsuarioRostro(usuarioId);
+    const guardia = quienIntento ? nombreConRol(quienIntento.nombre, quienIntento.rol) : 'Una persona';
+    const deOtro = rostroDe ? nombreConRol(rostroDe.nombre, rostroDe.rol) : null;
     const fotoClave = await this.storage.guardar(foto.buffer, foto.mime, 'intentos');
     const id = await this.repo.crearIncidencia({
       usuarioId,
@@ -1513,10 +1541,10 @@ export class AsistenciaService extends BaseService {
     const sitioNombre = sitioId ? await this.repo.nombreSitio(sitioId) : null;
     const enBitacora: Record<MotivoIncidencia, string> = {
       pantalla: 'Intentó marcar con una pantalla o foto',
-      rostro_de_otro: `${rostroDe?.nombre ?? 'Otro guardia'} intentó marcar con su cuenta`,
+      rostro_de_otro: `${deOtro ?? 'Otra persona'} intentó marcar con su cuenta`,
       no_titular: 'Otra persona apareció frente a la cámara',
       reto_fallido: 'No completó el gesto al marcar',
-      registro_duplicado: `Rostro no guardado: la cámara vio una cara que ya está registrada en la cuenta de ${rostroDe?.nombre ?? 'otra persona'}`,
+      registro_duplicado: `Rostro no guardado: la cámara vio una cara que ya está registrada en la cuenta de ${deOtro ?? 'otra persona'}`,
     };
     await this.bitacora({
       usuarioIds: [usuarioId],
@@ -1527,10 +1555,10 @@ export class AsistenciaService extends BaseService {
     });
     const detalle: Record<MotivoIncidencia, string> = {
       pantalla: 'parece una pantalla o foto frente a la cámara',
-      rostro_de_otro: `el rostro corresponde a ${rostroDe?.nombre}`,
+      rostro_de_otro: `el rostro corresponde a ${deOtro}`,
       no_titular: 'el rostro no corresponde al titular',
       reto_fallido: 'no completó el gesto pedido',
-      registro_duplicado: `al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de ${rostroDe?.nombre}. No se guardó`,
+      registro_duplicado: `al registrar su rostro, la cámara vio una cara que ya está registrada en la cuenta de ${deOtro}. No se guardó`,
     };
     const tituloIncidencia: Record<MotivoIncidencia, string> = {
       pantalla: 'Pantalla o foto al checar',
@@ -1558,7 +1586,7 @@ export class AsistenciaService extends BaseService {
       await this.avisarGuardia(rostroDe.id, {
         tipo: 'cuenta_intento',
         titulo: 'Tu rostro apareció en otra cuenta',
-        mensaje: `Al registrar la cuenta de ${guardia}, la cámara reconoció tu cara. No se guardó nada. Si fuiste tú ayudando, esa persona debe registrarse con su propia cara. Si no fuiste tú, avisa a tu administrador.`,
+        mensaje: `Al registrar la cuenta de ${guardia}, la cámara reconoció tu cara. No se guardó nada. Si fuiste tú ayudando, esa persona debe registrarse con su propia cara. Si no fuiste tú, avisa a RH o a tu administrador.`,
         ruta: '/inicio',
       });
     }
@@ -1572,9 +1600,10 @@ export class AsistenciaService extends BaseService {
             : 'Intento con tu cuenta: otra persona',
         mensaje:
           motivo === 'pantalla'
-            ? 'Se detectó un intento de checar con tu cuenta usando una foto o pantalla. Si no fuiste tú, avisa a tu supervisor.'
-            : 'Se detectó un intento de checar con tu cuenta con el rostro de otra persona. Si no fuiste tú, avisa a tu supervisor.',
-        ruta: '/marcar',
+            ? 'Se detectó un intento de checar con tu cuenta usando una foto o pantalla. Si no fuiste tú, avisa a RH o a tu jefe.'
+            : 'Se detectó un intento de checar con tu cuenta con el rostro de otra persona. Si no fuiste tú, avisa a RH o a tu jefe.',
+        // Los guardias checan en Checador; el resto del personal, en las zonas (A-187).
+        ruta: quienIntento?.rol === ROLES.GUARDIA ? '/marcar' : '/checar',
       });
     }
     return id;
@@ -1590,7 +1619,7 @@ export class AsistenciaService extends BaseService {
 
   private async guardiaActivo(usuarioId: number, cualquierRol = false) {
     const usuario = await this.repo.findUsuarioRostro(usuarioId);
-    if (!usuario || usuario.deletedAt || !usuario.activo) throw HttpError.notFound('Guardia no encontrado');
+    if (!usuario || usuario.deletedAt || !usuario.activo) throw HttpError.notFound('Persona no encontrada');
     if (!cualquierRol && usuario.rol !== ROLES.GUARDIA) throw HttpError.badRequest('Solo se registra el rostro de guardias');
     return usuario;
   }

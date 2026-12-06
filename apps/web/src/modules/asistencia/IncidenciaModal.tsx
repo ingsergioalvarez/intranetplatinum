@@ -7,6 +7,7 @@ import {
   MOTIVOS_GRAVES,
   MOTIVO_INCIDENCIA_LABEL,
   NIVEL_PARECIDO_LABEL,
+  nombreConRol,
   TIPO_MARCACION_LABEL,
   type ConclusionIncidencia,
   type IncidenciaRostro,
@@ -58,11 +59,13 @@ const cuando = (i: IncidenciaRostro) => `${formatDia(i.creadaEn)} · ${formatHor
 /** Qué pasó, en una frase y sin acusar: la cámara no sabe quién estaba frente a ella (A-164). */
 function queSePaso(i: IncidenciaRostro): string | null {
   if (!i.rostroDe) return null;
+  const quien = nombreConRol(i.guardia.nombre, i.guardia.rol);
+  const otra = nombreConRol(i.rostroDe.nombre, i.rostroDe.rol);
   if (i.motivo === 'registro_duplicado') {
-    return `Al registrar la cuenta de ${i.guardia.nombre}, la cámara vio una cara que ya está registrada en la cuenta de ${i.rostroDe.nombre}. No se guardó. Pudo ser ${i.rostroDe.nombre} frente a la cámara, o un parecido.`;
+    return `Al registrar la cuenta de ${quien}, la cámara vio una cara que ya está registrada en la cuenta de ${otra}. No se guardó. Pudo ser ${i.rostroDe.nombre} frente a la cámara, o un parecido.`;
   }
   if (i.motivo === 'rostro_de_otro') {
-    return `Al checar con la cuenta de ${i.guardia.nombre}, la cámara vio la cara de ${i.rostroDe.nombre}, no la del titular. No se registró la marca.`;
+    return `Al checar con la cuenta de ${quien}, la cámara vio la cara de ${otra}, no la del titular. No se registró la marca.`;
   }
   return null;
 }
@@ -87,8 +90,8 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
     onSuccess: (r) => {
       toast.success(
         r.conclusion === 'confirmada'
-          ? 'Incidencia cerrada como confirmada: quedó en rojo en el historial del guardia'
-          : 'Incidencia cerrada como falsa alarma: quedó en verde en el historial del guardia',
+          ? 'Incidencia cerrada como confirmada: quedó en rojo en el historial de la persona'
+          : 'Incidencia cerrada como falsa alarma: quedó en verde en el historial de la persona',
       );
       setConfirmando(null);
       setNota('');
@@ -112,7 +115,7 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
               to={`/asistencia/guardias/${i.guardia.id}?mes=${i.creadaEn.slice(0, 7)}&vista=bitacora&cat=incidencias`}
               className="inline-flex h-11 items-center rounded-lg px-4 text-sm font-medium text-slate-700 ring-1 ring-slate-300 ring-inset hover:bg-slate-50"
             >
-              Ver guardia
+              Ver perfil
             </Link>
             {!i.revisadaEn && (
               <>
@@ -185,7 +188,7 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
                 </div>
               )}
               <figcaption className="text-center text-xs text-slate-500">
-                {i.rostroRegistradoDe ? `Rostro registrado de ${i.rostroRegistradoDe.nombre}` : `${i.guardia.nombre} (registrado)`}
+                {i.rostroRegistradoDe ? `Rostro registrado de ${nombreConRol(i.rostroRegistradoDe.nombre, i.rostroRegistradoDe.rol)}` : `${i.guardia.nombre} (registrado)`}
               </figcaption>
             </figure>
           </div>
@@ -222,8 +225,8 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
               </p>
             )}
             <div className="flex gap-2">
-              <dt className="text-slate-500">Guardia:</dt>
-              <dd className="text-slate-900">{i.guardia.nombre}</dd>
+              <dt className="text-slate-500">Persona:</dt>
+              <dd className="text-slate-900">{nombreConRol(i.guardia.nombre, i.guardia.rol)}</dd>
             </div>
             {i.sitio && (
               <div className="flex items-center gap-2">
@@ -259,7 +262,7 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
                 value={nota}
                 maxLength={255}
                 onChange={(e) => setNota(e.target.value)}
-                placeholder="Ej. Se habló con el guardia, era una prueba…"
+                placeholder="Ej. Se habló con la persona, era una prueba…"
               />
             </FormField>
           )}
@@ -278,18 +281,18 @@ export function IncidenciaModal({ id, onClose }: { id: number | null; onClose: (
             {confirmando === 'confirmada' ? (
               <p>
                 Significa que <strong>sí hubo un problema real</strong>, por ejemplo que otra persona intentó
-                marcar por el guardia o que el rostro no era el suyo.
+                marcar por esa persona o que el rostro no era el suyo.
               </p>
             ) : (
               <p>
-                Significa que <strong>no hubo problema</strong>: era el guardia y la cámara o el gesto
+                Significa que <strong>no hubo problema</strong>: era la persona y la cámara o el gesto
                 fallaron.
               </p>
             )}
             <ul className="list-disc space-y-1 pl-5">
               <li>La incidencia se cierra y deja de salir como "sin atender".</li>
               <li>
-                Queda {confirmando === 'confirmada' ? 'en rojo' : 'en verde'} en el historial del guardia con
+                Queda {confirmando === 'confirmada' ? 'en rojo' : 'en verde'} en el historial de la persona con
                 tu nombre y la hora.
               </li>
               {nota.trim() && <li>Se guarda tu nota: “{nota.trim()}”.</li>}

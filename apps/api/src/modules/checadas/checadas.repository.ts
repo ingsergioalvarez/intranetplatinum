@@ -54,6 +54,8 @@ export abstract class ChecadasRepository {
   abstract findByIdCliente(idCliente: string): Promise<ChecadaRow | null>;
   /** La jornada más reciente: su entrada y lo que sigue, en orden (vacío si nunca ha checado). */
   abstract ultimaJornada(usuarioId: number): Promise<ChecadaRow[]>;
+  /** Las alertas de las últimas checadas con foto de la persona, de la más nueva a la más vieja (A-188). */
+  abstract ultimasAlertasConFoto(usuarioId: number, cuantas: number): Promise<string[][]>;
   abstract crear(data: NuevaChecada): Promise<ChecadaRow>;
   /** Zonas activas con su forma; `orden` es la posición entre todas (da el color). */
   abstract zonasActivas(): Promise<ZonaParaChecar[]>;
@@ -113,6 +115,16 @@ export class PrismaChecadasRepository extends ChecadasRepository {
       select,
     });
     return rows.map(aRow);
+  }
+
+  async ultimasAlertasConFoto(usuarioId: number, cuantas: number) {
+    const rows = await getPrisma().checadaZona.findMany({
+      where: { usuarioId, fotoClave: { not: null } },
+      orderBy: [{ registradaEn: 'desc' }, { id: 'desc' }],
+      take: cuantas,
+      select: { alertas: true },
+    });
+    return rows.map((r) => (Array.isArray(r.alertas) ? (r.alertas as string[]) : []));
   }
 
   async crear(data: NuevaChecada) {

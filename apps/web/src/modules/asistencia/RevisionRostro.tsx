@@ -72,7 +72,7 @@ export function RevisionRostro({
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <EstadoRostroBadge estado={rostro.estado} />
         <span className="text-slate-600">
-          {rostro.autoregistro ? 'Lo registró el guardia' : `Registrado por ${rostro.registradoPor}`} ·{' '}
+          {rostro.autoregistro ? 'Lo registró la propia persona' : `Registrado por ${rostro.registradoPor}`} ·{' '}
           {formatFechaHora(rostro.registradoEn)}
         </span>
       </div>
@@ -164,7 +164,7 @@ export function RevisionRostro({
         onClose={() => setRechazando(false)}
         size="sm"
         title={`Rechazar rostro de ${guardia.nombre}`}
-        description="El guardia verá el motivo y deberá registrarse de nuevo al marcar."
+        description="La persona verá el motivo y deberá registrarse de nuevo al marcar."
         footer={
           <>
             <Button variant="secondary" onClick={() => setRechazando(false)} disabled={rechazar.isPending}>

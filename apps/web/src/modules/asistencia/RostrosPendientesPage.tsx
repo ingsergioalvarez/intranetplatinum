@@ -36,7 +36,7 @@ export function RostrosPendientesPage() {
         <EmptyState
           icon={<ScanFace className="size-10" />}
           title="Nada por revisar"
-          description="Cuando un guardia registre su rostro aparecerá aquí."
+          description="Cuando alguien registre su rostro aparecerá aquí."
         />
       ) : (
         <div className="grid max-w-4xl gap-3 md:grid-cols-2">

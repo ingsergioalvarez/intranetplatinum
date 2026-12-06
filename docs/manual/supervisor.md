@@ -77,7 +77,7 @@ Debajo de la hora de entrada o salida hay una etiqueta con la hora que le tocaba
 | **Sin salida** | Pasó mucho tiempo y no checó salida. |
 | **Completa** | Ya checó entrada y salida. |
 | **Mandado a casa** | Lo mandaste a casa por llegar tarde. |
-| **Retardo, Salida anticipada, Fuera del sitio, Rostro no confirmado…** | Alertas de esa checada. Si hay varias dice "N alertas". |
+| **Retardo, Salida anticipada, Fuera del sitio, Verificación baja…** | Alertas de esa checada. Si hay varias dice "N alertas". |
 
 Toca una fila para abrir la **ficha del guardia** (sección 7).
 

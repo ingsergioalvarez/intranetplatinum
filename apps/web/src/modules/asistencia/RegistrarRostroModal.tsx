@@ -87,7 +87,7 @@ export function RegistrarRostroModal({
       onClose={onClose}
       size="md"
       title={`Rostro · ${guardia.nombre}`}
-      description="Normalmente el guardia lo registra él mismo la primera vez que marca; aquí se revisa."
+      description="Normalmente cada persona registra su rostro la primera vez que marca; aquí se revisa."
       footer={
         viendoConsejos ? (
           <>
@@ -114,7 +114,7 @@ export function RegistrarRostroModal({
       {viendoConsejos ? (
         <div className="space-y-4">
           <p className="text-sm text-slate-600">
-            Para que el guardia sea reconocido a la primera, toma las fotos en las condiciones en que marcará:
+            Para que la persona sea reconocida a la primera, toma las fotos en las condiciones en que marcará:
           </p>
           <ListaConsejos />
         </div>

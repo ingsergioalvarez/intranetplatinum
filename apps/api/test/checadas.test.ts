@@ -15,6 +15,13 @@ class Memoria extends ChecadasRepository {
   async findByIdCliente(id: string) {
     return this.filas.find((f) => f.idCliente === id) ?? null;
   }
+  async ultimasAlertasConFoto(usuarioId: number, cuantas: number) {
+    return this.filas
+      .filter((f) => f.usuarioId === usuarioId && f.fotoClave)
+      .slice(-cuantas)
+      .reverse()
+      .map((f) => f.alertas as string[]);
+  }
   async ultimaJornada(usuarioId: number) {
     const propias = this.filas.filter((f) => f.usuarioId === usuarioId);
     const entrada = [...propias].reverse().find((f) => f.tipo === 'entrada');
@@ -72,6 +79,7 @@ class RostrosDeMentira implements RostrosPuerto {
   distancia: number | null = 0.1;
   otro: { usuario: { id: number; nombre: string }; distancia: number } | null = null;
   incidencias: unknown[] = [];
+  avisosVerificacionBaja = 0;
   rechazado = false;
   registros: number[] = [];
   async miRostro() {
@@ -88,6 +96,14 @@ class RostrosDeMentira implements RostrosPuerto {
   }
   async incidencia(_u: number, datos: unknown) {
     this.incidencias.push(datos);
+  }
+  async verificacionBaja(_u: number, previas: string[][]) {
+    let seguidas = 1;
+    for (const a of previas) {
+      if (!a.includes('rostro_no_coincide')) break;
+      seguidas++;
+    }
+    if (seguidas % 3 === 0) this.avisosVerificacionBaja++;
   }
 }
 
@@ -304,13 +320,14 @@ describe('checadas en zonas: la jornada y el rostro (A-119a)', () => {
     expect(r.body.data.alertas).toContain('sin_rostro_registrado');
   });
 
-  it('si el rostro no es el del titular no checa (con señal) y no se guarda la foto', async () => {
+  it('un parecido bajo con su propio rostro ya no bloquea: checa con la alerta de verificación baja y su foto (A-188)', async () => {
     rostros.distancia = 0.9;
     const r = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE });
-    expect(r.status).toBe(422);
-    expect(r.body.error.code).toBe('ROSTRO_NO_COINCIDE');
-    expect(repo.filas).toHaveLength(0);
-    expect(storage.archivos.size).toBe(0);
+    expect(r.status).toBe(201);
+    expect(r.body.data.alertas).toContain('rostro_no_coincide');
+    expect(repo.filas).toHaveLength(1);
+    expect(storage.archivos.size).toBe(1);
+    expect(rostros.incidencias).toHaveLength(0);
   });
 
   it('si la cara es de otra persona se bloquea y se reporta; sin conexión checa con alerta', async () => {

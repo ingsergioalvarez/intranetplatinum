@@ -83,7 +83,7 @@ export const ALERTA_MARCACION_LABEL: Record<AlertaMarcacion, string> = {
   fuera_de_rango: `Fuera del sitio (más de ${RADIO_GEOCERCA_M} m)`,
   sitio_sin_ubicacion: 'El sitio no tiene ubicación registrada',
   gps_impreciso: 'Ubicación poco precisa',
-  rostro_no_coincide: 'Rostro no confirmado',
+  rostro_no_coincide: 'Verificación baja',
   sin_rostro_registrado: 'Sin rostro registrado',
   rostro_pendiente: 'Rostro pendiente de aprobación',
   rostro_rechazado: 'El rostro con el que marcó fue rechazado',
@@ -253,7 +253,7 @@ export type MotivoIncidencia = (typeof MOTIVOS_INCIDENCIA)[number];
 
 export const MOTIVO_INCIDENCIA_LABEL: Record<MotivoIncidencia, string> = {
   pantalla: 'Pantalla o foto',
-  rostro_de_otro: 'Rostro de otro guardia',
+  rostro_de_otro: 'Rostro de otra persona',
   no_titular: 'No es el titular',
   reto_fallido: 'No completó el gesto',
   registro_duplicado: 'Rostro ya registrado',
@@ -318,9 +318,9 @@ export interface IncidenciaRostro {
   /** Rostro para comparar (URL firmada): el de la persona con quien coincidió, o el del guardia si no coincidió con nadie. */
   rostroRegistrado: string | null;
   /** De quién es el rostro que se muestra a la derecha (solo rostro de otro y registro duplicado). */
-  rostroRegistradoDe: { id: number; nombre: string } | null;
-  /** Guardia al que corresponde la cara (rostro de otro / registro duplicado). */
-  rostroDe: { id: number; nombre: string } | null;
+  rostroRegistradoDe: { id: number; nombre: string; rol?: string } | null;
+  /** Persona a la que corresponde la cara (rostro de otro / registro duplicado). */
+  rostroDe: { id: number; nombre: string; rol?: string } | null;
   /** Qué tan parecida quedó la cara con la de `rostroDe`. */
   parecido: { nivel: NivelParecido; distancia: number } | null;
   /** Intentos iguales en la media hora alrededor de este (solo en el detalle). */
@@ -657,6 +657,8 @@ export interface GuardiaResumen {
   id: number;
   nombre: string;
   email: string;
+  /** Rol de la persona (clave), cuando se conoce: para decir «Luis (Administrador)» en vez de «guardia» (A-187). */
+  rol?: string;
   foto?: string | null;
   /** Si `foto` es la de referencia del registro: ¿está aprobada? El portal del cliente solo muestra las aprobadas (A-53). */
   fotoAprobada?: boolean;

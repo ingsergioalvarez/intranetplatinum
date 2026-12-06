@@ -71,7 +71,7 @@ El sistema compara tu cara cada vez que checas la entrada y la salida. Para eso 
    Cada uno viene marcado como **"✓ Conforme"**. Si algo no está bien, cámbialo a **"! Con novedad"** (ver más abajo).
 4. Toca **"Confirmar y checar entrada"**.
 5. Si aparecen **consejos de cámara** ("Lentes: es mejor sin ellos, pero no es obligatorio…"), toca **"Entendido, abrir cámara"**.
-6. **Verificación con la cámara:** pon tu cara dentro del óvalo y mira al frente. El borde se pone **verde**. Después te pedirá **un gesto** al azar, por ejemplo "Sonríe", "Abre la boca", "Cierra y abre los ojos" o girar la cabeza hacia la flecha. Tienes **15 segundos** para hacerlo. Así el sistema sabe que eres tú y no una foto.
+6. **Verificación con la cámara:** pon tu cara dentro del óvalo y mira al frente. El borde se pone **verde**. Después te pedirá **un gesto** al azar: girar la cabeza hacia la flecha (a un lado o al otro), mirar hacia arriba o bajar la cabeza, y **regresar al frente**. Es distinto cada vez. Si no alcanzas, te lo vuelve a pedir sin problema. Al volver al frente la foto se toma sola ("No te muevas"). Si por la luz o la lluvia el sistema no está seguro de que eres tú, **tu checada se registra igual**; solo queda anotada con su foto para que RH la revise.
 7. Se toma tu foto y ves **"¿Registrar tu entrada?"** con tu foto, el sitio y la hora. Toca **"Registrar"** (o **"Repetir foto"** si no salió bien).
 8. Verás **"Entrada checada"** con la hora y el sitio. Toca **"Listo"**.
 

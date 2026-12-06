@@ -36,7 +36,7 @@ type Vista = 'guardias' | 'todas';
 const columnas: Column<IncidenciasDeGuardia>[] = [
   {
     key: 'guardia',
-    header: 'Guardia',
+    header: 'Persona',
     mobile: 'title',
     render: ({ guardia }) => (
       <span className="flex items-center gap-3">
@@ -138,7 +138,7 @@ export function IncidenciasPage() {
       </Link>
       <PageHeader
         title="Incidencias"
-        subtitle="Lo que salió mal con los guardias: asistencia y rostro"
+        subtitle="Lo que salió mal con las personas: asistencia y rostro"
         actions={
           <div className="flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200 ring-inset">
             <Button
@@ -169,7 +169,7 @@ export function IncidenciasPage() {
             <div role="tablist" aria-label="Vista" className="flex gap-1 rounded-xl bg-slate-100 p-1">
               {(
                 [
-                  ['guardias', 'Por guardia'],
+                  ['guardias', 'Por persona'],
                   ['todas', 'Todas'],
                 ] as const
               ).map(([v, label]) => (
@@ -192,7 +192,7 @@ export function IncidenciasPage() {
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
               <Input
                 type="search"
-                placeholder={vista === 'guardias' ? 'Buscar guardia' : 'Guardia o sitio'}
+                placeholder={vista === 'guardias' ? 'Buscar persona' : 'Persona o sitio'}
                 aria-label="Buscar"
                 value={busqueda}
                 onChange={(e) => {
@@ -234,7 +234,7 @@ export function IncidenciasPage() {
               onRowClick={(f) =>
                 navigate(`/asistencia/guardias/${f.guardia.id}?mes=${mes}&vista=bitacora&cat=incidencias`)
               }
-              emptyTitle="Sin guardias"
+              emptyTitle="Sin personas"
               emptyDescription={texto ? 'Prueba con otro nombre.' : undefined}
             />
           )

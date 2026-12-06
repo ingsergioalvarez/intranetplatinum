@@ -71,7 +71,7 @@ export function DispositivosModal({ guardia, onClose }: { guardia: Usuario; onCl
         <EmptyState
           icon={<Smartphone className="size-10" />}
           title="Sin celulares"
-          description="Este guardia no tiene perfil rápido en ningún celular."
+          description="Esta persona no tiene perfil rápido en ningún celular."
         />
       ) : (
         <ul className="divide-y divide-slate-100">

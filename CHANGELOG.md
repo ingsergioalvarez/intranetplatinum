@@ -5,6 +5,22 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Checador natural y sin falsas acusaciones (A-188)
+
+- Cambiado (A-188): los gestos al checar son solo **girar a un lado u otro, mirar arriba o bajar la cabeza** (al azar, sin repetir el anterior); se quitan sonreír, parpadear y abrir la boca. Si no lo hace a tiempo se vuelve a pedir el mismo, sin incidencia.
+- Cambiado: **un parecido bajo con su propio rostro ya no bloquea ni acusa.** La checada se registra (guardias y zonas) con la alerta **«Verificación baja»** (antes «Rostro no confirmado») y su foto. La verificación en vivo ya no frena: «dudoso» deja seguir.
+- Cambiado: **«rostro de otra persona» solo con evidencia fuerte**: la cara es casi idéntica a la de otro usuario (distancia < 0.35) y más cercana a esa persona que a la propia, con o sin rostro propio. Antes bastaba 0.5 (caso Luis Adrián → Samir con 0.49 y ojos cerrados).
+- Añadido: si la persona lleva **3 checadas seguidas con verificación baja** (y de 3 en 3) se manda **un solo aviso** a quien revisa, con el nombre y su rol.
+- Quitado: fallar el gesto ya no crea incidencia (el servidor ignora `reto_fallido` de clientes viejos). El único bloqueo que queda es el detector de pantalla o foto y la cara casi idéntica a otro usuario.
+- Docs: `docs/manual/guardia.md` con el nuevo flujo. Las filas viejas de `docs/ASISTENCIA.md` (DA-22 a DA-29) quedan como historia.
+- Pruebas: 1153 pasan. **Falta probarlo con la cámara real** (gestos, flecha, «regresa al frente», foto sola).
+
+### Sesión 2026-12-05 — Textos por rol (A-187)
+
+- Cambiado (A-187): los textos que hablan de cualquier persona que checa o tiene rostro dicen «persona» y llevan el **rol junto al nombre** («Luis Adrián (Administrador)»), con la función compartida `nombreConRol` (sale del nombre del rol, así un rol nuevo aparece solo). Incidencias de rostro (motivo «Rostro de otra persona», bitácora, avisos, «Persona:», «Ver perfil»), intentos del perfil, avisos de checada en oficinas, registro y revisión de rostros, lista de incidencias y mensajes de error de rostro. El aviso de rostro lleva a `/checar` si la persona no es guardia. Lo propio de guardias (turnos, sitios, cobertura, comidas, ausencias) no se tocó.
+- API: las incidencias y los intentos traen el rol de las dos personas (sin migración).
+- Pruebas: 1150 pasan (textos con rol actualizados en `asistencia.test.ts`).
+
 ### Sesión 2026-11-30 #102 — Platinum se muda al servidor A (A-155)
 
 - Cambiado (A-155): Platinum corre ahora en el servidor **A** (`/opt/apps/platinum`, usuario `platinum` con llave, proyecto Docker `platinum`). Se movió el mismo túnel de Cloudflare, así que `platinum.grupocomunicalo.mx` y las apps instaladas siguen igual. Se hizo con respaldo (base: 103 usuarios y 57 tablas; 25 fotos), ensayo sin túnel ni notificaciones y corte con la app detenida. El servidor viejo quedó apagado, sin borrar.

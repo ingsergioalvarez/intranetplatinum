@@ -166,7 +166,7 @@ export interface IncidenciaRow {
   fotoClave: string;
   /** Foto de referencia para comparar: la de la persona con quien coincidió (rostro de otro / registro duplicado) o, si no, la del guardia. */
   rostroRegistrado: string | null;
-  rostroDe: { id: number; nombre: string } | null;
+  rostroDe: { id: number; nombre: string; rol?: string } | null;
   /** Distancia entre la cara del intento y la de `rostroDe` (A-164). */
   distancia: number | null;
   /** Cuando quien intentó dijo «no soy esa persona». */
@@ -188,8 +188,8 @@ export interface IntentoPersonaRow {
   createdAt: Date;
   fotoClave: string;
   distancia: number | null;
-  usuario: { id: number; nombre: string };
-  rostroDe: { id: number; nombre: string } | null;
+  usuario: { id: number; nombre: string; rol?: string };
+  rostroDe: { id: number; nombre: string; rol?: string } | null;
 }
 
 export interface NuevaIncidencia {
@@ -236,6 +236,8 @@ export abstract class AsistenciaRepository {
   abstract findByIdCliente(idCliente: string): Promise<MarcacionRow | null>;
   /** Última entrada del usuario y las marcas de esa jornada, en orden. Vacío si nunca ha marcado. */
   abstract ultimaJornada(usuarioId: number): Promise<MarcacionRow[]>;
+  /** Las alertas de las últimas marcas con foto de la persona, de la más nueva a la más vieja (A-188: racha de verificación baja). */
+  abstract ultimasAlertasConFoto(usuarioId: number, cuantas: number): Promise<string[][]>;
   /** Marcas de las jornadas cuya entrada cae en [desde, hasta). */
   abstract jornadasEntre(usuarioId: number, desde: Date, hasta: Date): Promise<MarcacionRow[]>;
   /** Coordenadas y radio de la geocerca; null si el sitio no tiene coordenadas. */
@@ -401,6 +403,16 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
       select,
     });
     return rows.map(toRow);
+  }
+
+  async ultimasAlertasConFoto(usuarioId: number, cuantas: number) {
+    const rows = await getPrisma().marcacion.findMany({
+      where: { usuarioId, fotoClave: { not: null } },
+      orderBy: [{ registradaEn: 'desc' }, { id: 'desc' }],
+      take: cuantas,
+      select: { alertas: true },
+    });
+    return rows.map((r) => (Array.isArray(r.alertas) ? (r.alertas as string[]) : []));
   }
 
   async jornadasEntre(usuarioId: number, desde: Date, hasta: Date) {
@@ -585,9 +597,9 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
         usuarioId: { not: usuarioId },
         usuario: { deletedAt: null },
       },
-      select: { descriptores: true, usuario: { select: { id: true, nombre: true } } },
+      select: { descriptores: true, usuario: { select: { id: true, nombre: true, rol: { select: { clave: true } } } } },
     });
-    return rows.map((r) => ({ usuario: r.usuario, descriptores: r.descriptores as number[][] }));
+    return rows.map((r) => ({ usuario: { id: r.usuario.id, nombre: r.usuario.nombre, rol: r.usuario.rol.clave }, descriptores: r.descriptores as number[][] }));
   }
 
   async findUsuarioRostro(usuarioId: number) {
@@ -813,11 +825,15 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
         createdAt: true,
         fotoClave: true,
         distancia: true,
-        usuario: { select: { id: true, nombre: true } },
-        rostroDe: { select: { id: true, nombre: true } },
+        usuario: { select: { id: true, nombre: true, rol: { select: { clave: true } } } },
+        rostroDe: { select: { id: true, nombre: true, rol: { select: { clave: true } } } },
       },
     });
-    return rows;
+    return rows.map((r) => ({
+      ...r,
+      usuario: { id: r.usuario.id, nombre: r.usuario.nombre, rol: r.usuario.rol.clave },
+      rostroDe: r.rostroDe && { id: r.rostroDe.id, nombre: r.rostroDe.nombre, rol: r.rostroDe.rol.clave },
+    }));
   }
 
   async reclamarIncidencia(id: number, en: Date) {
@@ -853,6 +869,7 @@ const incidenciaSelect = {
       id: true,
       nombre: true,
       email: true,
+      rol: { select: { clave: true } },
       rostros: {
         where: { reemplazadoEn: null },
         orderBy: { id: 'desc' },
@@ -865,6 +882,7 @@ const incidenciaSelect = {
     select: {
       id: true,
       nombre: true,
+      rol: { select: { clave: true } },
       rostros: { where: { reemplazadoEn: null }, orderBy: { id: 'desc' }, take: 1, select: { fotoClave: true } },
     },
   },
@@ -888,8 +906,8 @@ function toIncidencia({
   nota: string | null;
   distancia: number | null;
   reclamoEn: Date | null;
-  usuario: GuardiaResumen & { rostros: { fotoClave: string }[] };
-  rostroDe: { id: number; nombre: string; rostros: { fotoClave: string }[] } | null;
+  usuario: Omit<GuardiaResumen, 'rol'> & { rol: { clave: string }; rostros: { fotoClave: string }[] };
+  rostroDe: { id: number; nombre: string; rol: { clave: string }; rostros: { fotoClave: string }[] } | null;
   sitio: { id: number; nombre: string } | null;
   revisadaPor: { nombre: string } | null;
 }): IncidenciaRow {
@@ -897,8 +915,8 @@ function toIncidencia({
   const referencia = rostroDe && (r.motivo === 'rostro_de_otro' || r.motivo === 'registro_duplicado') ? rostroDe.rostros[0]?.fotoClave : rostros[0]?.fotoClave;
   return {
     ...r,
-    usuario,
-    rostroDe: rostroDe && { id: rostroDe.id, nombre: rostroDe.nombre },
+    usuario: { ...usuario, rol: usuario.rol.clave },
+    rostroDe: rostroDe && { id: rostroDe.id, nombre: rostroDe.nombre, rol: rostroDe.rol.clave },
     rostroRegistrado: referencia ?? null,
     intentos: null,
     revisadaPor: revisadaPor?.nombre ?? null,

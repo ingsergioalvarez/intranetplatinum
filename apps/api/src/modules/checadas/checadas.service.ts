@@ -48,6 +48,8 @@ export interface RostrosPuerto {
     otro: { usuario: { id: number; nombre: string }; distancia: number } | null;
   }>;
   registrar(usuarioId: number, input: RostroRegistroInput, archivos: FotoDeRostro[] | undefined, ctx: RequestContext): Promise<RostroRegistro>;
+  /** Avisa una vez a quien revisa cuando la persona lleva 3 checadas seguidas con verificación baja (A-188). */
+  verificacionBaja(usuarioId: number, previas: string[][]): Promise<void>;
   incidencia(
     usuarioId: number,
     datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null; distancia?: number | null },
@@ -193,9 +195,10 @@ export class ChecadasService extends BaseService {
     if (!propio) {
       alertas.push('sin_rostro_registrado');
     } else {
+      // Un parecido bajo ya no bloquea ni acusa (A-188): se registra con la alerta «Verificación baja» y su foto.
       if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
-        if (!sinConexion) throw new HttpError(422, 'ROSTRO_NO_COINCIDE', 'No pudimos confirmar que seas el titular');
         if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
+        await this.rostros.verificacionBaja(usuarioId, await this.repo.ultimasAlertasConFoto(usuarioId, 5));
       }
       if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
     }

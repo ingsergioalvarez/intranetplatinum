@@ -72,7 +72,7 @@ export interface Captura {
 }
 
 /** Intentos rechazados que detecta la cámara (DA-31). */
-export type MotivoCamara = 'pantalla' | 'no_titular' | 'reto_fallido';
+export type MotivoCamara = 'pantalla' | 'no_titular';
 
 /** Verificación en vivo del dueño de la cuenta (marcas, DA-28 a DA-30). */
 export interface Titular {
@@ -182,8 +182,6 @@ const PRIORIDAD_MALLA_MS = 500;
 const RECHAZO_MS = 1800;
 /** Tiempo para hacer el gesto pedido (DA-29; A-37: 15 s, a varios guardias 6 s les quedaba corto). */
 const TIEMPO_GESTO_MS = 15_000;
-/** Gestos no completados a tiempo antes de reportar la incidencia. */
-const FALLOS_PARA_AVISO = 3;
 /** Detector de pantalla (DA-30): por debajo es pantalla o foto; entre ambos, duda (segundo gesto). */
 const UMBRAL_PANTALLA = 0.2;
 const UMBRAL_DUDA = 0.8;
@@ -290,7 +288,6 @@ export function EscanerRostro({
     inicio: number;
     hechos: number;
     total: number;
-    fallos: number;
     usados: Gesto[];
   } | null>(null);
 
@@ -360,19 +357,20 @@ export function EscanerRostro({
     );
   }, []);
 
-  /** Pide un gesto nuevo (distinto de los ya pedidos en esta marca). */
+  /**
+   * Pide un gesto nuevo (distinto de los ya pedidos en esta marca), o vuelve a pedir el mismo si `repetir` (no lo hizo a tiempo:
+   * sin regaño y sin incidencia, A-188).
+   */
   const nuevoGesto = useCallback(
-    (ahora: number) => {
+    (ahora: number, repetir?: Gesto) => {
       const r = retoRef.current;
-      // Con lentes no se pide parpadear: los reflejos hacen poco confiable ese gesto (A-50).
-      const gesto = sortearGesto([...(r?.usados ?? []), ...(lentesBloqueanRef.current ? (['parpadear'] as Gesto[]) : [])]);
+      const gesto = repetir ?? sortearGesto(r?.usados ?? []);
       retoRef.current = {
-        detector: new DetectorGesto(gesto, baseRef.current!, parpadeoRef.current),
+        detector: new DetectorGesto(gesto, baseRef.current!),
         inicio: ahora,
         hechos: r?.hechos ?? 0,
         total: r?.total ?? (dudaRef.current ? 2 : 1),
-        fallos: r?.fallos ?? 0,
-        usados: [...(r?.usados ?? []), gesto],
+        usados: repetir ? (r?.usados ?? []) : [...(r?.usados ?? []), gesto],
       };
       mostrarReto();
     },
@@ -501,7 +499,9 @@ export function EscanerRostro({
         const resultado = await t.verificar(descriptor, lentesBloqueanRef.current);
         if (generacion !== generacionRef.current) return;
         const seguidas = seguidasRef.current;
-        if (resultado === 'titular' || resultado === 'sin_rostro') {
+        // «Dudoso» (el parecido salió bajo por luz, lluvia, etc.) ya no frena a nadie: la marca se registra y la bitácora lo anota
+        // como verificación baja (A-188). Solo «no_titular» (casi idéntico a otro usuario) detiene.
+        if (resultado === 'titular' || resultado === 'dudoso' || resultado === 'sin_rostro') {
           seguidas.otro = 0;
           seguidas.titular++;
           if (seguidas.titular >= TITULAR_SEGUIDAS || resultado === 'sin_rostro') fijarIdentidad('titular');
@@ -511,13 +511,6 @@ export function EscanerRostro({
           fijarIdentidad('no_titular');
           cancelarReto();
           if (seguidas.otro >= NO_TITULAR_PARA_AVISO) reportar('no_titular', foto, descriptor);
-        } else {
-          // Dudoso (luz, distancia): se sigue buscando.
-          seguidas.titular = 0;
-          if (identidadRef.current === 'titular') {
-            fijarIdentidad('buscando');
-            cancelarReto();
-          }
         }
       } catch {
         // Sin conexión o error del servidor: se reintenta en la siguiente vuelta.
@@ -593,13 +586,13 @@ export function EscanerRostro({
             return;
           }
           const resultado = descriptor ? await t.verificar(descriptor, lentesBloqueanRef.current).catch(() => null) : null;
-          if (resultado !== 'titular' && resultado !== 'sin_rostro') {
+          if (resultado !== 'titular' && resultado !== 'dudoso' && resultado !== 'sin_rostro') {
             if (resultado === 'no_titular') fijarIdentidad('no_titular');
             else reiniciarIdentidad();
             rechazar(
               resultado === null
                 ? 'No se pudo verificar: revisa tu conexión'
-                : 'No pudimos confirmar que seas el titular',
+                : 'No pudimos verificar tu rostro: intenta de nuevo',
             );
             return;
           }
@@ -786,8 +779,8 @@ export function EscanerRostro({
               void capturar(true);
             }
           } else if (ahora - r.inicio > TIEMPO_GESTO_MS) {
-            if (++r.fallos >= FALLOS_PARA_AVISO) reportar('reto_fallido', fotoDelVideo(video), null);
-            nuevoGesto(ahora);
+            // No lo hizo a tiempo: se vuelve a pedir el mismo, sin incidencia (A-188).
+            nuevoGesto(ahora, r.detector.gesto);
           } else if (r.detector.regresando !== regresandoVistoRef.current) {
             mostrarReto();
           }
@@ -1332,9 +1325,6 @@ const ANIMACIONES = `
 
 /** Hacia dónde se mueve la cabeza en cada gesto (en el espejo de la cámara); null si no se mueve. */
 const DIRECCION_GESTO: Record<Gesto, DireccionGuia | null> = {
-  parpadear: null,
-  sonreir: null,
-  abrir_boca: null,
   girar_izq: 'izq',
   girar_der: 'der',
   mirar_arriba: 'arriba',
@@ -1407,8 +1397,6 @@ function TelefonoMoviendo({ sube }: { sube: boolean }) {
 function IconoGesto({ gesto, regresando }: { gesto: Gesto; regresando: boolean }) {
   if (regresando) return <CircleCheck className="size-8 shrink-0 text-emerald-400" />;
   switch (gesto) {
-    case 'parpadear':
-      return <OjoParpadeando />;
     case 'girar_izq':
       return <CabezaGirando signo={1} />;
     case 'girar_der':
@@ -1417,16 +1405,6 @@ function IconoGesto({ gesto, regresando }: { gesto: Gesto; regresando: boolean }
       return <CabezaVertical desplazamiento="-4px" />;
     case 'asentir':
       return <CabezaVertical desplazamiento="4px" />;
-    default:
-      return (
-        <span
-          className="shrink-0 text-3xl"
-          style={{ animation: 'escaner-latido 1.2s ease-in-out infinite' }}
-          aria-hidden="true"
-        >
-          {gesto === 'sonreir' ? '😁' : '😮'}
-        </span>
-      );
   }
 }
 
@@ -1454,24 +1432,6 @@ function CabezaVertical({ desplazamiento }: { desplazamiento: string }) {
         <circle cx="14.5" cy="10" r="1" fill="currentColor" />
         <path d="M12 11.5v2.5" />
         <path d="M9.5 16.5h5" />
-      </g>
-    </svg>
-  );
-}
-
-function OjoParpadeando() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="size-7"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      aria-hidden="true"
-    >
-      <g style={{ transformOrigin: '12px 12px', animation: 'escaner-parpado 1.6s ease-in-out infinite' }}>
-        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" />
-        <circle cx="12" cy="12" r="3" fill="currentColor" />
       </g>
     </svg>
   );

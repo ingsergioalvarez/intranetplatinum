@@ -11,6 +11,9 @@ import { CONFIG_CHECADAS_BASE } from '@platinum/shared';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
 class ChecadasVacio extends ChecadasRepository {
+  async ultimasAlertasConFoto() {
+    return [];
+  }
   async findByIdCliente() {
     return null;
   }
