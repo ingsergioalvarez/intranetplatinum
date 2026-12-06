@@ -68,8 +68,9 @@ describe('menú por rol (A-83)', () => {
   it('RH (A-195, A-196): Inicio, Asistencia, Alertas y Checador abajo; Rostros, Usuarios, Documentos y Privacidad en «Más»', () => {
     const m = ordenarMenu(ROLES.RH, visibles(ROLES.RH));
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Alertas', 'Checador']);
-    expect(m.grupos.map((g) => g.titulo)).toEqual(['Personal']);
+    expect(m.grupos.map((g) => g.titulo)).toEqual(['Personal', 'Operación', 'Administración']);
     expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Rostros', 'Usuarios', 'Documentos', 'Privacidad']);
+    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Clientes', 'Zonas', 'Turnos']);
     // Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones de Asistencia, no del menú.
     for (const ruta of ['/checadas-zona', '/horas-extra-personal', '/asistencia/incidencias']) {
       expect(rutas(m.todos), ruta).not.toContain(ruta);

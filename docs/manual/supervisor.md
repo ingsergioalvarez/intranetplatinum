@@ -4,7 +4,7 @@
 
 ## 1. Tu día en la app
 
-Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo trae lo de uso diario: **Inicio, Asistencia, Reportes y Quejas**. Lo demás está en **"Más"** (los tres puntos), ordenado con títulos: **Operación** (Clientes, Grupos, Turnos), **Administración** (Usuarios, Catálogos) y **Consulta** (Documentos, Bitácora C2). En la computadora todo está en la barra de la izquierda, en ese mismo orden; la puedes ocultar con la flecha de su borde.
+Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo trae lo de uso diario: **Inicio, Asistencia, Reportes y Quejas**. Lo demás está en **"Más"** (los tres puntos), ordenado con títulos: **Operación** (Clientes, Grupos, Turnos), **Administración** (Catálogos) y **Consulta** (Documentos). También tienes **Escáner PDR** (sección 26). En la computadora todo está en la barra de la izquierda, en ese mismo orden; la puedes ocultar con la flecha de su borde.
 
 | Opción | Para qué sirve |
 |---|---|
@@ -15,19 +15,19 @@ Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo
 | **Asistencia** | Quién checó hoy, y desde aquí casi todo lo que decides sobre tus guardias. |
 | **Clientes** | Clientes, sitios y a quién tiene asignado cada sitio. |
 | **Grupos** | Cuadrillas de guardias que entran juntos. |
-| **Usuarios** | La lista de personas (solo consulta). |
 | **Turnos** | Los horarios que se asignan a los sitios. |
 | **Catálogos** | Las categorías de los reportes. |
+| **Escáner PDR** | Entrar al sistema de inspección con tu sesión de Platinum, como inspector (sección 26). |
 
 Arriba están la **campanita** (avisos), el **signo de interrogación** (ayuda: este manual) y el icono de **usuario**, con tu nombre, **"Acceso rápido (PIN)"**, **"Cambiar contraseña"** y **"Cerrar sesión"**. Abajo a la derecha está el botón rojo **SOS**.
 
-**Qué ves y qué no.** En **Asistencia** ves solo **tus sitios y los guardias asignados a ellos** (los que alguien te puso como supervisor). En **Clientes, Grupos, Usuarios y Reportes** ves toda la **cartera de tu administrador**. En **Quejas** ves solo las de los sitios donde tú eres el supervisor.
+**Qué ves y qué no.** En **Asistencia** ves solo **tus sitios y los guardias asignados a ellos** (los que alguien te puso como supervisor). En **Clientes, Grupos y Reportes** ves toda la **cartera de tu administrador**. En **Quejas** ves solo las de los sitios donde tú eres el supervisor.
 
 {{captura:S01-inicio|Pantalla de Inicio del supervisor con las cinco tarjetas y "Requiere tu atención"}}
 
 ## 2. Inicio: tu tablero
 
-Arriba dice **"Hola, tu nombre"** y el día de hoy. Debajo hay seis tarjetas con un número. Cada una es un botón que te lleva a donde se atiende:
+Arriba dice **"Hola, tu nombre"** y el día de hoy. Debajo hay cinco tarjetas con un número. Cada una es un botón que te lleva a donde se atiende:
 
 | Tarjeta | Qué cuenta |
 |---|---|
@@ -36,7 +36,6 @@ Arriba dice **"Hola, tu nombre"** y el día de hoy. Debajo hay seis tarjetas con
 | **Comidas sin cierre** | Guardias que salieron a comer y no regresan. |
 | **Incidencias sin atender** | Retardos, faltas y alertas de rostro del mes que aún no decides. Es **un solo aviso que se actualiza** (a las 8:00 y a las 14:00) con el total de ahora, y se resuelve solo cuando ya no tienes pendientes; no se acumulan. |
 | **Reportes abiertos** | Reportes que siguen abiertos. |
-| **Hoy en el C2** | Cuántas cosas registró el C2 hoy sobre tus sitios (notas, avisos, reportes y respuestas a SOS). Toca la tarjeta para abrir la **Bitácora C2**. |
 
 Más abajo está **"Requiere tu atención"**, que se actualiza sola cada minuto. Cada fila es una persona (toca su nombre para abrir su ficha) con una frase que dice qué pasa, por ejemplo:
 
@@ -84,7 +83,7 @@ Toca una fila para abrir la **ficha del guardia** (sección 7).
 
 {{captura:S02-asistencia|Pantalla Asistencia con los filtros, la botonera y la lista de guardias}}
 
-Arriba de la lista están las demás pantallas: **Incidencias**, **Cambios de turno**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
+Arriba de la lista están las demás pantallas: **Incidencias**, **Cambios de turno**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**, más **Horas extra por decidir** cuando tienes algo pendiente. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. **Horas extra por decidir**, Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
 
 ## 4. Un guardia no llegó
 
@@ -201,7 +200,7 @@ Toca el nombre del guardia en **Asistencia**, en **Inicio** o en una incidencia.
 | **"Agregar nota"** | Dejas un comentario interno (máximo 500 letras). **No cambia nada**: el evento sigue contando. Solo lo ven supervisores y administradores. |
 | **"Justificar"** | Para que deje de contar (retardo, salida anticipada, comida fuera del sitio, falta, no se presentó). |
 | **"Confirmar falta"** | Para una falta sin atender. |
-| **"Revisar y atender"** | Para una incidencia de rostro (sección 8). |
+| **"Revisar y atender"** | Para una incidencia de rostro: lo usan RH y los administradores (sección 8). |
 
 Abajo de la ficha ves **"Reportes emitidos"** (los reportes de asistencia de este guardia) y **"Medidas disciplinarias"** (su historial: *Llamada de atención verbal* o *Amonestación por escrito*). Con **3 salidas sin marcar en un mes** la app sugiere una amonestación.
 
@@ -209,30 +208,18 @@ Abajo de la ficha ves **"Reportes emitidos"** (los reportes de asistencia de est
 
 {{captura:S05-ficha-guardia|Ficha del guardia con el resumen del mes y la bitácora}}
 
-## 8. Rostros (los aprueba el administrador)
+## 8. Rostros (los revisan administración y RH)
 
-**Tú ya no apruebas ni rechazas rostros**, ni los de tus guardias: lo hace **el administrador dueño de tu cartera** (y la jefa de la empresa, como respaldo). Cuando un guardia registra su rostro queda **"Pendiente de revisión"** y el aviso le llega a tu administrador, no a ti. Mientras tanto el guardia puede checar con normalidad, pero sus checadas llevan una alerta.
+**Tú no apruebas ni rechazas rostros**, ni los de tus guardias: lo hacen **los administradores y Recursos Humanos** (permiso «Revisar rostros», que el supervisor no trae de partida). Cuando un guardia registra su rostro queda **"Pendiente de revisión"** y el aviso les llega a ellos, no a ti. Mientras tanto el guardia puede checar con normalidad, pero sus checadas llevan una alerta.
 
-- En **Asistencia** ya no aparece **"Rostros por revisar"**, y en la ficha del guardia ves el estado de su rostro (**Pendiente, Aprobado, Rechazado**) sin botones.
-- En **Usuarios**, el botón **"Rostro"** ya no está: registrar en persona también deja el rostro aprobado, así que lo hace el administrador.
-- **Tu propio rostro** lo registras tú la primera vez que quieras checar (sección 23); lo aprueba tu administrador y, cuando lo hace, te llega **"Tu rostro fue aprobado"**. Mientras está en revisión ya puedes checar.
-- Lo que sí sigues atendiendo son las **incidencias de rostro** (alguien intentó checar con otra cara), aquí abajo.
+- En **Asistencia** no aparece **"Rostros por revisar"**, y en la ficha del guardia ves el estado de su rostro (**Pendiente, Aprobado, Rechazado**) sin botones.
+- **Tu propio rostro** lo registras tú la primera vez que quieras checar (sección 23); lo revisan los administradores o RH y, cuando lo aprueban, te llega **"Tu rostro fue aprobado"**. Mientras está en revisión ya puedes checar.
 
-### Incidencias de rostro
+### Cuando alguien intenta checar con otra cara
 
-Cuando alguien intenta checar con una cara que no coincide, recibes un aviso con la foto: *"Pantalla o foto al checar"*, *"Rostro de otra persona al checar"*, *"Rostro no corresponde al titular"*, *"Gesto no completado"* o *"Rostro ya registrado en otra cuenta"*.
+Si en uno de tus sitios la cámara ve una **pantalla o foto**, o **la cara de otra persona**, te llega un aviso con la foto (*"Pantalla o foto al checar"* o *"Rostro de otra persona al checar"*) para que sepas qué pasó en tu sitio. **Revisarla y concluirla le toca a RH o al administrador**: ellos ven la foto junto al rostro registrado y deciden si fue falsa alarma o confirmada. Los demás casos (*Verificación baja*, *Posible pantalla*, *Rostro ya registrado en otra cuenta*) son de identidad y solo les llegan a RH y a los administradores.
 
-1. Toca el aviso, o entra a **Asistencia → "Incidencias"**. Se abre la ventana de la incidencia con la foto del **"Intento"** junto al rostro registrado.
-2. Revisa el **"Motivo"** (los rojos son los graves: *Pantalla o foto, Rostro de otro guardia, Rostro ya registrado*).
-3. Escribe una **"Nota (opcional)"** si quieres.
-4. Elige una conclusión:
-   - **"Falsa alarma"**: no hubo problema; era el guardia y falló la cámara o el gesto. Queda en **verde** en su historial.
-   - **"Confirmada"**: sí hubo un problema real (otra persona intentó checar o el rostro no era el suyo). Queda en **rojo**.
-5. Confirma con **"Sí, falsa alarma"** o **"Sí, confirmada"**.
-
-> **IMPORTANTE:** una nota **no cierra** la incidencia. Hasta que marcas "Falsa alarma" o "Confirmada" sigue **"Sin atender"**. Y la conclusión **no se puede deshacer**.
-
-Desde **Asistencia → "Incidencias"** ves el mes completo, con las pestañas **"Por guardia"** (cuántas tiene cada uno) y **"Todas"** (la lista, con filtros). La app te recuerda las pendientes a las **8:00 a.m.** y a las **2:00 p.m.**
+En **Asistencia → "Incidencias"** tú ves la pestaña **"Asistencia"** (retardos, faltas, salidas antes y comida fuera). La pestaña **"Rostro"** solo la ven RH y los administradores. El número de cada pestaña cuenta **solo lo que sigue sin atender** y desaparece cuando ya no hay pendientes. La app te recuerda las pendientes a las **8:00 a.m.** y a las **2:00 p.m.**
 
 ## 9. Cambios de turno
 
@@ -326,7 +313,7 @@ En Asistencia aparece el botón **"Horas extra por decidir"** (con el número en
 - **"Cambiar hora de salida"** (en "Por aprobar") o **"Fijar hora de salida"** (en "Abierta" o "Sin salida"): indica en **"Terminaron"** la hora real y escribe el **"Motivo"** (obligatorio). Después quedan **"Por aprobar"**.
 - **"Capturar horas"** (botón de arriba): para registrar horas que nadie checó. Eliges el **"Guardia"**, el **"Día de la jornada"**, **"Desde"** y **"Hasta"** y el **"Motivo"**. Quedan **aprobadas** y se avisa al guardia y a RH.
 
-> **NOTA:** si no respondes en **12 horas**, el aviso sube a los administradores y a RH, y RH puede decidir esas horas. Las horas extra de **supervisores, administradores y RH** no las decides tú.
+> **NOTA:** si no respondes en **12 horas**, el aviso sube a los administradores y a RH, y RH puede decidir esas horas. Las horas extra de **supervisores, administradores y RH** no las decides tú. Tampoco ves el historial: la **bitácora del guardia no muestra las líneas de horas extra**; eso lo ve RH, que también baja el reporte.
 
 ## 13. Ausencias
 
@@ -369,15 +356,13 @@ La pantalla **Emergencias** tiene dos filtros, **"Activas"** y **"Todas"**, y gu
 
 ### Lo que hace el C2 sobre tus sitios
 
-El **C2** (centro de monitoreo) vigila con cámaras que los sitios tengan guardia y atiende los SOS. Todo lo que hace sobre **tus sitios** lo ves tú, sin entrar a su pantalla:
+El **C2** (centro de monitoreo) vigila con cámaras que los sitios tengan guardia y atiende los SOS. **Ya no ves su bitácora ni sus notas**: no tienes la opción **"Bitácora C2"** en el menú, ni la tarjeta **"Lo que hizo el C2 hoy"** en Inicio, ni la nota del C2 bajo el sitio en Asistencia. Lo que sí te llega por tus sitios:
 
-- **En Inicio**, la tarjeta **"Lo que hizo el C2 hoy"**: sus notas, avisos, reportes y respuestas a SOS, con la hora y quién lo hizo. **"Ver la bitácora"** abre el día completo.
-- **En el menú, "Bitácora C2"** (solo lectura): por día, con filtros SOS / Acciones del C2 y buscador. Ahí ves los SOS de tus sitios y lo que hizo el C2 (los días anteriores al cambio también traen cuándo un sitio quedó solo o parcial).
-- **En Asistencia del día**, bajo el sitio, la **última nota del C2** de hoy ("Nota del C2 · Carla 2:24 p.m.: Llamé a Pedro…").
-- **En la campanita**, "**Aviso del C2**" cuando te avisa de un sitio, "**Respuesta del C2**" cuando registra algo sobre un SOS y "**Reporte del C2**" cuando levanta un reporte. Los reportes del C2 llevan la etiqueta **C2** en la lista; los ven tú y el administrador, no el cliente ni los guardias.
+- **En la campanita**, "**Aviso del C2**" cuando te avisa de un sitio, "**Respuesta del C2**" cuando registra algo sobre un SOS y "**Reporte del C2**" cuando levanta un reporte.
+- **En Reportes**, los reportes internos que levanta el C2 sobre tus sitios. Llevan la etiqueta **C2** en la lista; los ven tú y el administrador, no el cliente ni los guardias.
 - **En un SOS**, debajo de la emergencia, **"Lo que ya se hizo"**: quién la atiende y lo que registró el C2 (llamó al guardia, avisó al supervisor, pidió apoyo externo…), con la hora.
 
-Tú solo **lees** esto; no escribes en la bitácora. Las notas del C2 **no te llegan como aviso** (solo se ven en los lugares de arriba); para lo urgente el C2 usa **"Avisar al supervisor"**, que sí te llega.
+Para lo urgente el C2 usa **"Avisar al supervisor"**, que sí te llega como aviso.
 
 ## 15. Reportes de los guardias
 
@@ -653,17 +638,13 @@ Las categorías **no se borran**: se desactivan.
 
 ## 22. Usuarios
 
-### Usuarios: solo consulta
+### Usuarios
 
-En **Usuarios** ves la lista de personas de tu cartera (y tu propia cuenta), con su correo, rol, estado y último acceso. Puedes buscar por **nombre, correo o teléfono** y filtrar por **rol** y por **activos o de baja**.
+El supervisor **ya no tiene la pantalla Usuarios** (abrir el perfil de una persona es de RH y de los administradores). Tú ves a tus guardias en **Asistencia** y en su **ficha**, con su sitio, su turno y el estado de su rostro.
 
-**Estados:** **"Activo"**, **"Contraseña temporal"** (aún no la cambia), **"Bloqueado"** y **"De baja"**. Si un **guardia** de tus sitios se bloquea por escribir mal su contraseña, te llega el aviso **"Cuenta bloqueada"** y su cuenta **no se desbloquea sola**: pídele al administrador que **restablezca su contraseña**. Un guardia o supervisor **sin teléfono** lleva la insignia **"Sin teléfono"**.
+Si un **guardia** de tus sitios se bloquea por escribir mal su contraseña, te llega el aviso **"Cuenta bloqueada"** y su cuenta **no se desbloquea sola**: pídele al administrador que **restablezca su contraseña**.
 
-En un **guardia** ves también su **sitio** (o **"Comodín"** con su supervisor) y la insignia **"Pendiente de turno"** si todavía no tiene turno.
-
-Al tocar una persona ves sus datos **en solo lectura**. El rostro de un guardia lo registra él mismo y lo aprueba el administrador (sección 8).
-
-> **IMPORTANTE:** **tú no das de alta usuarios, ni los das de baja, ni los reactivas, ni restableces contraseñas.** Todo eso lo hace el administrador. Si un guardia olvidó su contraseña o necesitas un guardia nuevo, pídeselo a tu administrador.
+> **IMPORTANTE:** **tú no das de alta usuarios, ni los das de baja, ni los reactivas, ni restableces contraseñas.** Eso lo hacen RH y los administradores. Si un guardia olvidó su contraseña o necesitas un guardia nuevo, pídeselo a ellos.
 
 > **Privacidad** ya no es tuya: quién aceptó el aviso de privacidad lo ve **Recursos Humanos**. Si un guardia tuyo no puede checar por eso, avísale a RH.
 
@@ -740,5 +721,9 @@ Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **
 | **No me llegan avisos** | Revisa que las notificaciones estén activadas (parte común, sección 3). |
 | **Una pantalla dice "No se pudo cargar"** | Revisa tu conexión y toca **"Reintentar"**. |
 | **Un sitio muestra "Sin ubicación"** | Agrega su latitud y longitud (sección 18). Mientras tanto, las checadas de ese sitio llevarán alerta. |
-| **Un guardia dice que no puede checar** | Revisa **Privacidad** (¿aceptó el aviso?) y **su ficha** (¿su rostro fue rechazado?; si es así, el administrador debe revisarlo). |
+| **Un guardia dice que no puede checar** | Avísale a **RH** para que revise si aceptó el aviso de privacidad, y mira **su ficha** (¿su rostro fue rechazado?; si es así, los administradores o RH deben revisarlo). |
 | **No oigo la alerta de SOS** | En **Emergencias**, toca **"Probar sonido"**; sube el volumen y quita el modo silencio. |
+
+## 26. Escáner PDR (entrar con tu sesión de Platinum)
+
+Tienes el permiso **«Escáner: inspeccionar»** de partida, así que aparece el botón **Escáner PDR** en el menú (en el celular, en **Más**). Al tocarlo entras a Escáner **sin otra contraseña**, como **inspector** (solo la app de inspección). Tu nombre y tu correo los manda Platinum. Si te quitan el permiso o te dan de baja, ya no puedes entrar desde ahí. El panel de administración de Escáner no es para el supervisor: es del administrador.

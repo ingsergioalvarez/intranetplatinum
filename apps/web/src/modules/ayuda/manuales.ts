@@ -12,6 +12,7 @@ const textos = import.meta.glob(
     '../../../../../docs/manual/admin.md',
     '../../../../../docs/manual/cliente.md',
     '../../../../../docs/manual/c2.md',
+    '../../../../../docs/manual/rh.md',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
@@ -47,6 +48,7 @@ const PARTES: { clave: string; etiqueta: string }[] = [
   { clave: 'admin', etiqueta: 'Administrador' },
   { clave: 'cliente', etiqueta: 'Cliente' },
   { clave: 'c2', etiqueta: 'C2' },
+  { clave: 'rh', etiqueta: 'Recursos Humanos' },
 ];
 
 /** Qué ve cada rol: la parte común y lo suyo. El administrador ve todo. */
@@ -55,7 +57,7 @@ const POR_ROL: Record<Rol, string[]> = {
   [ROLES.SUPERVISOR]: ['comun', 'supervisor'],
   [ROLES.CLIENTE]: ['comun', 'cliente'],
   [ROLES.C2]: ['comun', 'c2'],
-  [ROLES.RH]: ['comun'],
+  [ROLES.RH]: ['comun', 'rh'],
   [ROLES.ADMIN]: PARTES.map((p) => p.clave),
 };
 

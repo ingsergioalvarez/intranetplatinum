@@ -52,9 +52,9 @@ El sistema compara tu cara cada vez que checas la entrada y la salida. Para eso 
 5. Cuando termines ves las fotos. Si alguna no te gusta, toca **"De nuevo"**. Si todo está bien, toca **"Enviar"**. (Con menos de 3 fotos aparece "Faltan N fotos".)
 6. Verás: *"¡Listo! Tu rostro quedó registrado; ya puedes checar"*.
 
-**Tu rostro queda "en revisión".** Mientras tanto **puedes checar normalmente**; tu supervisor lo aprobará pronto. Tus checadas llevarán una alerta de "Rostro pendiente de aprobación", y no pasa nada contigo.
+**Tu rostro queda "en revisión".** Mientras tanto **puedes checar normalmente**; RH o un administrador lo revisará pronto. Tus checadas llevarán una alerta de "Rostro pendiente de aprobación", y no pasa nada contigo.
 
-**Si tu supervisor lo rechaza**, verás "Tu registro de rostro fue rechazado" con el motivo. Toca **"Registrar mi rostro"** y repítelo. Hasta entonces no podrás checar.
+**Si lo rechazan RH o un administrador**, verás "Tu registro de rostro fue rechazado" con el motivo. Toca **"Registrar mi rostro"** y repítelo. Hasta entonces no podrás checar.
 
 {{captura:G02-bienvenida-rostro|Ventana "Hola" con los consejos para registrar el rostro}}
 {{captura:G03-camara-registro|Cámara del registro con el óvalo y la indicación de la foto}}
@@ -71,7 +71,7 @@ El sistema compara tu cara cada vez que checas la entrada y la salida. Para eso 
    Cada uno viene marcado como **"✓ Conforme"**. Si algo no está bien, cámbialo a **"! Con novedad"** (ver más abajo).
 4. Toca **"Confirmar y checar entrada"**.
 5. Si aparecen **consejos de cámara** ("Lentes: es mejor sin ellos, pero no es obligatorio…"), toca **"Entendido, abrir cámara"**.
-6. **Verificación con la cámara, paso a paso y sin prisa.** Un mensaje fijo arriba te guía **uno a la vez** y cada uno se queda al menos 2 segundos: "Acércate un poco", "Aléjate un poco", "Busca más luz", "Pon tu cara dentro del óvalo". Cuando estás bien puesto, el óvalo, los puntos y el mensaje se ponen **verdes juntos** y dice "Perfecto, no te muevas" mientras te reconoce. Luego te saluda ("Hola, tu nombre") y te pide **un movimiento** al azar con una flecha: girar la cabeza hacia la flecha, mirar hacia arriba o bajar la cabeza. **No hay tiempo límite**; si te atoras unos segundos te ayuda. Al lograrlo dice "¡Bien!" y después "Ahora regresa al frente con calma". Cuando de verdad estás en posición aparece "No te muevas… 3, 2, 1" y la foto se toma sola. Si te sales un poco del óvalo, solo te pide volver: **no se reinicia nada**. Solo se reinicia si la cámara no te ve por 5 segundos. Al final ves tu foto y tocas **Registrar**, o **Repetir foto** (no te vuelve a reconocer). Si por la luz o la lluvia el sistema no está seguro de que eres tú, **tu checada se registra igual**; solo queda anotada con su foto para que RH la revise.
+6. **Verificación con la cámara, paso a paso y sin prisa.** Un mensaje fijo arriba te guía **uno a la vez** y cada uno se queda al menos 2 segundos: "Acércate un poco", "Aléjate un poco", "Busca más luz", "Pon tu cara dentro del óvalo". Cuando estás bien puesto, el óvalo, los puntos y el mensaje se ponen **verdes juntos** y dice "Perfecto, no te muevas" mientras te reconoce. Luego te saluda ("Hola, tu nombre") y te pide **un movimiento** al azar con una flecha: girar la cabeza hacia la flecha, mirar hacia arriba o bajar la cabeza. **No hay tiempo límite**; si te atoras unos segundos te ayuda. Al lograrlo dice "¡Bien!" y después "Ahora regresa al frente con calma". Cuando de verdad estás en posición aparece "No te muevas… 3, 2, 1" y la foto se toma sola. Si te sales un poco del óvalo, solo te pide volver: **no se reinicia nada**. Solo se reinicia si la cámara no te ve por 5 segundos. Al final ves tu foto y tocas **Registrar**, o **Repetir foto** (no te vuelve a reconocer). Si por la luz o la lluvia el sistema no está seguro de que eres tú, **tu checada se registra igual**; solo queda anotada con su foto para que RH la revise. Lo mismo si la cámara duda de que sea una pantalla o una foto: te deja checar y queda anotado. Solo cuando está segura de que es una pantalla o una foto no te deja pasar (mira la sección *Si algo sale mal*).
 7. Se toma tu foto y ves **"¿Registrar tu entrada?"** con tu foto, el sitio y la hora. Toca **"Registrar"** (o **"Repetir foto"** si no salió bien).
 8. Verás **"Entrada checada"** con la hora y el sitio. Toca **"Listo"**.
 
@@ -118,7 +118,7 @@ Debes estar dentro del radio del sitio (normalmente **100 metros**) para checar 
 
 Cuando pasa tu hora de salida y sigues en el sitio, aparece **"¿Sigues en turno?"**.
 
-- Toca **"Sí, sigo aquí"** si te quedas. Tu supervisor recibe el aviso y esas horas se registran como **horas extra** que él revisa. Puedes escribir algo en *"¿Algo que tu supervisor deba saber?"*.
+- Toca **"Sí, sigo aquí"** si te quedas. Tu supervisor recibe el aviso y esas horas se registran como **horas extra** que él aprueba o rechaza. Puedes escribir algo en *"¿Algo que tu supervisor deba saber?"*. Cuando decide, te llega el aviso **"Horas extra aprobadas"** o **"Horas extra rechazadas"** (con su motivo si las rechaza).
 - Toca **"No, ya terminé"** si ya terminaste. Después, si cambias de opinión, queda el botón **"Extender mi horario"**.
 - Si **no puedes quedarte**, toca **"No puedo quedarme"**, elige el motivo (por ejemplo "Tengo otro compromiso" o "Cuestión de salud") y **"Avisar a mi supervisor"**. Quédate en tu puesto hasta que llegue tu relevo.
 
@@ -144,7 +144,7 @@ Lo que conviene saber:
 - **Abre la app una vez con señal antes de entrar a una zona sin cobertura.** Así queda lista para funcionar sin conexión.
 - **Entrar a la app sin internet:** si no cerraste sesión, entras directo. Si cerraste sesión, toca tu nombre y escribe tu **PIN** (se comprueba en el celular). No cierres sesión sin necesidad. Ver la sección de tu PIN en la guía común.
 - No borres los datos de la app ni la desinstales mientras tengas checadas pendientes: se perderían. Cerrarla sin más no pasa nada.
-- Lo dudoso (por ejemplo, un rostro que no se pudo confirmar) **no se rechaza**: queda con una alerta para tu supervisor.
+- Lo dudoso (por ejemplo, un rostro que no se pudo confirmar) **no se rechaza**: queda anotado, con su foto, para que RH lo revise.
 - Si pasan **más de 72 horas** sin enviarse, o la hora de tu celular está muy distinta a la real, la checada lleva una alerta de hora.
 - **Si el servidor rechaza una checada pendiente**, ves el motivo en rojo y el botón **"Descartar"**. Las siguientes esperan. Avisa a tu supervisor o descártala.
 - **El botón SOS sí necesita internet.** Sin conexión, llama directo a tu supervisor o al 911.
@@ -165,13 +165,13 @@ Lo que conviene saber:
 | **"Falta registrar tu rostro"** | Toca **"Registrar mi rostro"** (sección 2). |
 | **"No pudimos reconocerte"** | Quítate la gorra, el cubrebocas o los lentes oscuros, busca mejor luz y mira de frente. Toca **"Intentar de nuevo"**. Solo el titular de la cuenta puede checar. |
 | **"Parece una pantalla o foto: pon tu cara real."** | Usa tu cara real frente a la cámara. Nunca uses fotos ni pantallas. |
-| **"No eres el titular de esta cuenta"** | La cámara reconoció a otra persona. **Se avisó a tu supervisor.** Checa solo con tu propia cuenta. |
+| **"No eres el titular de esta cuenta"** | La cámara reconoció a otra persona. **Se avisó a RH y a tu supervisor.** Checa solo con tu propia cuenta. |
 | **"Primero registra tu comida"** | Registra tu comida antes de la salida. |
 | **"Permite el acceso a la cámara…"** / "La cámara está ocupada" | Permite la cámara o cierra otra app que la esté usando. |
 
 **Sobre los lentes:** el sistema reconoce mejor tu cara **sin lentes**, pero **no es obligatorio** quitártelos: si los necesitas para ver la pantalla, déjatelos. Al **registrar tu rostro**, las 5 fotos deben salir **igual**: todas con lentes o todas sin ellos. Si la cámara detecta que los traes al checar, te lo dice ("Si puedes, quítate los lentes: se reconoce mejor") y aun así puede reconocerte.
 
-**Cuando la cámara rechaza un intento**, el sistema manda a tu supervisor una foto del intento, sin que tú tengas que hacer nada. Si fue un error (por ejemplo, mala luz), él lo revisa y lo marca como falsa alarma. Si te llega el aviso *"Se detectó un intento de checar con tu cuenta…"* y **no fuiste tú**, avisa a tu supervisor.
+**Cuando la cámara rechaza un intento**, el sistema manda a RH, a los administradores y a tu supervisor una foto del intento, sin que tú tengas que hacer nada. Si fue un error (por ejemplo, mala luz), RH o un administrador lo revisa y lo marca como falsa alarma. Si te llega el aviso *"Se detectó un intento de checar con tu cuenta…"* y **no fuiste tú**, avisa a tu supervisor.
 
 ## 9. Botón SOS: emergencias
 
@@ -320,7 +320,7 @@ Además de lo que ya se explicó, en la campanita recibes avisos como:
 - **Reportes:** "Reporte nuevo" (de un compañero en tu sitio), "Reporte actualizado" y "Nuevo comentario en un reporte".
 - **Ausencias:** "Tu ausencia fue aprobada", "Ausencia rechazada", "Ausencia cancelada" y "Pidieron una ausencia por ti".
 - **Cambios de turno:** "Cambio de turno aprobado", "rechazado" o "cancelado".
-- **Rostro:** cuando tu supervisor aprueba o rechaza tu registro de rostro, o cuando hubo un intento de checar con tu cuenta.
+- **Rostro:** cuando RH o un administrador aprueba o rechaza tu registro de rostro, o cuando hubo un intento de checar con tu cuenta.
 
 Toca el aviso para ir directo a esa pantalla.
 

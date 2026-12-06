@@ -10,14 +10,14 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 | Crear usuarios (`usuarios.crear`) | sí | apagado (opc.) | sí | — | — | — |  |
 | Editar usuarios y asignar roles (`usuarios.editar`) | sí | apagado (opc.) | sí | — | — | — |  |
 | Dar de baja / reactivar usuarios (`usuarios.baja`) | sí | apagado (opc.) | sí | — | — | — |  |
-| Ver y quitar los celulares de un guardia (`usuarios.dispositivos`) | sí | — | — | — | — | — |  |
+| Ver y quitar los celulares de un guardia (`usuarios.dispositivos`) | sí | — | sí | — | — | — |  |
 | Abrir el perfil de una persona (datos, rostro y bitácora) (`usuarios.perfil`) | sí | — | sí | — | — | — |  |
 
 ## Clientes y sitios
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Ver clientes (`clientes.ver`) | sí | sí | — | — | — | — |  |
+| Ver clientes (`clientes.ver`) | sí | sí | sí | — | — | — |  |
 | Crear clientes (`clientes.crear`) | sí | sí (opc.) | — | — | — | — |  |
 | Editar clientes, contactos y sitios (`clientes.editar`) | sí | sí (opc.) | — | — | — | — |  |
 | Dar de baja clientes (`clientes.baja`) | sí | sí (opc.) | — | — | — | — |  |
@@ -38,7 +38,7 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Ver los reportes de los clientes (quejas) (`quejas.ver`) | sí | sí | — | — | — | sí |  |
+| Ver los reportes de los clientes (quejas) (`quejas.ver`) | sí | sí | sí | — | — | sí |  |
 | Levantar un reporte como cliente (`quejas.crear`) | — | — | — | — | — | sí | Solo cliente (herramienta del puesto). |
 | Atender los reportes de los clientes (`quejas.gestionar`) | sí | sí | — | — | — | — |  |
 
@@ -51,10 +51,10 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 | Registrar el rostro de los guardias (`asistencia.rostros`) | sí | sí (opc.) | sí | — | — | — |  |
 | Revisar rostros: aprobar o rechazar los registros, ver los pendientes y las incidencias de rostro (`asistencia.revisar_rostros`) | sí | — | sí | — | — | — |  |
 | Ver el tablero del día, cerrar jornadas, decidir retardos, y vista previa de ausencias (`asistencia.gestionar`) | sí | sí | — | — | — | — |  |
-| Borrar el rostro registrado de un guardia (`asistencia.eliminar_rostros`) | sí | — | — | — | — | — |  |
+| Borrar el rostro registrado de un guardia (`asistencia.eliminar_rostros`) | sí | — | sí | — | — | — |  |
 | Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura (`coberturas.gestionar`) | sí | sí | — | — | — | — |  |
 | Reportes oficiales de asistencia: generarlos, verlos y descargarlos (`informes.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
-| Generar el horario de guardias en PDF (`horarios.administrar`) | sí | sí (opc.) | — | — | — | — |  |
+| Generar el horario de guardias en PDF (`horarios.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
 | Solicitar o gestionar ausencias (el guardia las pide; supervisor y admin las ven y las registran) (`ausencias.usar`) | sí | sí | — | sí | — | — |  |
 | Ver las ausencias de los guardias ya resueltas, solo lectura (sin pedir ni resolver) (`ausencias.ver`) | — | — | sí | — | — | — |  |
 | Resolver las solicitudes de ausencia (`ausencias.resolver`) | sí | sí | — | — | — | — |  |
@@ -84,7 +84,7 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Lanzar el botón SOS (`emergencias.lanzar`) | sí | sí | — | sí | — | — |  |
+| Lanzar el botón SOS (`emergencias.lanzar`) | sí | sí | sí | sí | — | — |  |
 | Recibir las emergencias y responder "estamos atendiendo" (`emergencias.atender`) | sí | sí | — | — | sí | — |  |
 | Cerrar una emergencia y ver todas (`emergencias.cerrar`) | sí | sí | — | — | — | — |  |
 
@@ -109,14 +109,14 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Administrar categorías y catálogos (`catalogos.administrar`) | sí | sí (opc.) | — | — | — | — |  |
+| Administrar categorías y catálogos (`catalogos.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
 | Administrar grupos de guardias (`grupos.administrar`) | sí | sí | — | — | — | — |  |
 
 ## Zonas
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa (`zonas.gestionar`) | sí | — | — | — | — | — |  |
+| Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa (`zonas.gestionar`) | sí | — | sí | — | — | — |  |
 
 ## Rutas
 

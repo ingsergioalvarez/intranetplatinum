@@ -1587,6 +1587,11 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     expect(detalle.foto).toMatch(/^\/api\/archivos\/intentos\/.+\?exp=\d+&sig=/);
     expect(detalle.rostroRegistrado).toMatch(/^\/api\/archivos\/rostros\//);
 
+    // El supervisor sin el permiso de revisar abre el detalle desde su aviso (A-194), pero no lista ni marca revisadas (A-207).
+    expect((await request(app).get('/api/asistencia/incidencias/1').set('Authorization', token(5, 'supervisor'))).status).toBe(200);
+    expect((await request(app).get('/api/asistencia/incidencias').set('Authorization', token(5, 'supervisor'))).status).toBe(403);
+    expect((await request(app).post('/api/asistencia/incidencias/1/revisar').set('Authorization', token(5, 'supervisor')).send({ conclusion: 'falsa_alarma' })).status).toBe(403);
+
     const revisar = () =>
       request(app)
         .post('/api/asistencia/incidencias/1/revisar')

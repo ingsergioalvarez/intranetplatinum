@@ -303,6 +303,16 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.DOCUMENTOS_EMITIR,
     P.ASISTENCIA_ROSTROS,
     P.ASISTENCIA_REVISAR_ROSTROS,
+    // Lo que el usuario le sumó en producción el 2026-12-06 y ya es parte de su rol (A-213): turnos y horario en PDF, ver clientes y
+    // quejas, borrar rostros, celulares de un guardia, zonas y lanzar SOS.
+    P.CATALOGOS_ADMINISTRAR,
+    P.HORARIOS_ADMINISTRAR,
+    P.CLIENTES_VER,
+    P.QUEJAS_VER,
+    P.ASISTENCIA_ELIMINAR_ROSTROS,
+    P.USUARIOS_DISPOSITIVOS,
+    P.ZONAS_GESTIONAR,
+    P.EMERGENCIAS_LANZAR,
   ],
 };
 

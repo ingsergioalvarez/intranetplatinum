@@ -39,6 +39,11 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   // Privacidad en «Más». Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones dentro de Asistencia.
   [ROLES.RH]: {
     barra: ['/', '/asistencia', '/alertas-rostro', '/checar', '/escaner'],
-    mas: [{ titulo: 'Personal', rutas: ['/asistencia/rostros', '/usuarios', '/documentos', '/privacidad'] }],
+    mas: [
+      { titulo: 'Personal', rutas: ['/asistencia/rostros', '/usuarios', '/documentos', '/privacidad'] },
+      // Lo que su rol trae además (A-213): clientes y zonas para ubicar a la gente, y Turnos y Catálogos para los horarios.
+      { titulo: 'Operación', rutas: ['/clientes', '/zonas', '/catalogos/turnos'] },
+      { titulo: 'Administración', rutas: ['/catalogos/categorias'] },
+    ],
   },
 };

@@ -4,7 +4,7 @@
 
 ## 1. Tu papel como administrador
 
-Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, Asistencia, Reportes y Clientes**; lo demás está en **"Más"**, con títulos: **Seguimiento** (C2, Quejas), **Operación** (Grupos, Turnos), **Administración** (Usuarios, Catálogos y, si eres super administrador, Mis administradores) y **Consulta** (Privacidad). En tu Inicio, la tarjeta **"Hoy en el C2"** cuenta lo que hizo el C2 hoy en tu cartera y te lleva a su bitácora. Lo que te distingue del supervisor:
+Lo que puedes hacer depende de tus **permisos**: el administrador trae de partida casi todo lo de la operación (el super administrador los ajusta por rol o por persona en **Roles y permisos**), así que si algo de este manual no te aparece, pídele al super administrador que lo revise. Lo que se ve es lo que trae tu rol de partida. En el celular, la barra de abajo trae **Inicio, Asistencia, Reportes y Clientes** (y **Escáner PDR**, si lo tienes); lo demás está en **"Más"**, con títulos: **Mi jornada** (Checador), **Operación del sitio** (Grupos, Turnos, Zonas), **Seguimiento** (C2, Quejas, Documentos) y **Administración** (Usuarios, Catálogos y, si eres super administrador, Roles y permisos, Cargar datos y Correo). Privacidad, Rostros y Alertas de rostro están dentro de **Asistencia** (botones del grupo **Personal**). En tu Inicio, la tarjeta **"Hoy en el C2"** cuenta lo que hizo el C2 hoy y te lleva a su bitácora. Lo que te distingue del supervisor:
 
 | Solo tú puedes… | Dónde |
 |---|---|
@@ -19,7 +19,7 @@ Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, A
 | **Elegir quién cubre** una solicitud de cobertura | **Asistencia → "Solicitudes de cobertura"** |
 | **Revertir una decisión** (justificar, confirmar falta, aceptar retardo) | Bitácora del guardia |
 
-**Todos los administradores ven lo mismo (A-150).** Ya no hay carteras que limiten lo que ves: todos los administradores ven y administran **todos** los usuarios, clientes, sitios, grupos, reportes, quejas, ausencias y solicitudes de la empresa. A cada cosa se le sigue guardando su **dueño** (quien la creó), pero solo sirve para decidir **a quién le llega primero un aviso**, por ejemplo las horas extra de un supervisor. Tus **supervisores** siguen viendo lo de su administrador y lo de sus sitios.
+**Los administradores ven lo mismo (A-150), salvo lo que el super administrador les ajuste.** Ya no hay carteras que limiten lo que ves: todos los administradores ven y administran **todos** los usuarios, clientes, sitios, grupos, reportes, quejas, ausencias y solicitudes de la empresa. A cada cosa se le sigue guardando su **dueño** (quien la creó), pero solo sirve para decidir **a quién le llega primero un aviso**, por ejemplo las horas extra de un supervisor. Tus **supervisores** siguen viendo lo de su administrador y lo de sus sitios.
 
 En **Asistencia, Inicio, Calendario, Casos, Cambios, Incidencias y Rostros** ves **todos los sitios de tus clientes**, de cualquier supervisor, y a tus guardias aunque todavía no tengan sitio. El supervisor, en cambio, ve solo los sitios donde él es el supervisor.
 
@@ -185,11 +185,11 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 **Todo el personal en la misma tabla (A-197).** Arriba de la tabla del día eliges **Todo el personal** (se abre así), **Guardias** u **Oficina**. Cada fila trae el **rol** y el **lugar** donde checó; los guardias se ven como siempre y la oficina (supervisores, administradores y RH) como en **Checadas de zonas**. Al tocar a un guardia ves su ficha; a una persona de oficina, el detalle de su día. El horario base y quién no checa se siguen ajustando en **Checadas de zonas**.
 
-**Asistencia en dos grupos (A-196).** Arriba de la tabla del día los botones van en **Operación** (Cambios de turno, Horas extra de guardias, Calendario y cobertura, Emergencias, Horarios PDF) y **Personal** (Incidencias, Ausencias, Reportes oficiales, Horas extra del personal, Checadas de zonas, Rostros, Alertas de rostro y Privacidad). **Incidencias** tiene dos pestañas: **Asistencia** (retardos, faltas, salidas antes, comida fuera) y **Rostro**; el número rojo de cada una cuenta solo lo que falta por atender y desaparece cuando todo está atendido. **Recursos Humanos** ve esta misma pantalla **en solo lectura** (no decide, no confirma faltas ni manda a cubrir), ve las **ausencias ya resueltas** y genera los **reportes oficiales**; las ausencias las resuelven el supervisor (las de sus guardias) y el administrador.
+**Asistencia en dos grupos (A-196).** Arriba de la tabla del día los botones van en **Operación** (Cambios de turno, Horas extra por decidir —solo aparece si hay algo pendiente—, Calendario y cobertura, Emergencias, Horarios PDF) y **Personal** (Incidencias, Ausencias, Reportes oficiales, Horas extra del personal por decidir —también solo si hay algo—, Checadas de zonas, Rostros, Alertas de rostro y Privacidad). **Incidencias** tiene dos pestañas: **Asistencia** (retardos, faltas, salidas antes, comida fuera) y **Rostro**; el número rojo de cada una cuenta solo lo que falta por atender y desaparece cuando todo está atendido. **Recursos Humanos** ve esta misma pantalla **en solo lectura** (no decide, no confirma faltas ni manda a cubrir), ve las **ausencias ya resueltas** y genera los **reportes oficiales**; las ausencias las resuelven el supervisor (las de sus guardias) y el administrador.
 
 **Alertas de rostro (RH y administradores):** en **Más → Consulta → Alertas** (RH la tiene en la barra) ves a las personas con checadas que pasaron con **"Verificación baja"** o **"Posible pantalla"** y nadie ha revisado (últimos 30 días). Al tocar a una persona ves la foto de cada checada junto a las de su registro. Si es ella, toca **"Marcar revisadas"** (queda quién y cuándo; solo vuelve a aparecer si hay una alerta nueva) o **"Actualizar su registro"** si su cara cambió. Estas alertas no las ve el supervisor.
 
-**Los rostros los aprueba cualquier administrador** (guardias, supervisores y RH), y la jefa también; los supervisores no. El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros"** (pestañas Por revisar, Aprobado, Rechazado y Sin rostro, con fotos, buscador y filtros de rol y sitio) apruebas o rechazas (con motivo); al tocar a alguien se abre su perfil en la pestaña Rostro. **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
+**Los rostros los aprueban los administradores y RH** (guardias, supervisores y RH) con el permiso **«Revisar rostros»**; los supervisores registran el rostro de sus guardias pero no lo aprueban (a menos que el super administrador les dé ese permiso). El aviso **"Rostro por revisar"** te llega a ti y en **Asistencia → "Rostros"** (pestañas Por revisar, Aprobado, Rechazado y Sin rostro, con fotos, buscador y filtros de rol y sitio) apruebas o rechazas (con motivo); al tocar a alguien se abre su perfil en la pestaña Rostro. **Tu propio rostro** lo registras tú (Más → Mi jornada → Checador) y **queda aprobado solo**: a la jefa le llega un aviso con tu foto y queda en auditoría.
 
 En **Usuarios**, al tocar a una persona se abre su perfil; la pestaña **"Bitácora"** cuenta, en orden, todo lo que le ha pasado (cuenta, rostro, accesos, asistencia y sitio) y quién lo hizo, con filtros por categoría. En la pestaña **"Rostro"** de un guardia (antes, el botón **"Rostro"**) está su ventana. Ahí revisas el rostro (aprobar o rechazar) y además puedes:
 
@@ -311,13 +311,14 @@ Si un supervisor (o tú) se equivocó al **justificar**, **confirmar una falta**
 
 ## 16. Avisos que te llegan
 
-Los avisos llegan a la **campanita** (y como notificación del celular). **Todos los administradores reciben los mismos avisos** (A-150): ya no importa quién creó al guardia o al cliente. **Lo que llega al supervisor del sitio, a los administradores solo les llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** les llegan:
+Los avisos llegan a la **campanita** (y como notificación del celular). Cada aviso le llega a **quien tiene el permiso de esa función** (A-168, A-213): si tu rol o tu cuenta no tiene un permiso, tampoco te llegan sus avisos, y así el super administrador puede dejar a alguien sin ruido. Ya no importa quién creó al guardia o al cliente. **Lo que llega al supervisor del sitio, a los administradores solo les llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** les llegan:
 
 | Aviso | Cuándo |
 |---|---|
 | **"Solicitud de ausencia"** | Cuando un guardia o un supervisor pide una ausencia. |
 | **"Solicitud de cobertura"** y **"sin atender"** | Sección 14. |
-| **"Horas extra sin respuesta"** | Pasaron **más de 12 horas** y el supervisor no decidió. |
+| **"Horas extra por aprobar"** y **"Horas extra sin respuesta"** | Si tienes **«Decidir la jornada extraordinaria»**: las de un supervisor (o de un administrador o RH con turno) llegan **a ti, no a RH**, y las de un guardia solo si su sitio no tiene supervisor o ya pasaron **12 horas** sin respuesta. |
+| **"Para tu información: horas extra aprobadas / rechazadas"** | Si tienes **«Reporte de jornada extraordinaria»**: quién decidió y el motivo, sin botón. |
 | **"Incidencias sin atender"** | Un **solo aviso** que se actualiza (no se acumulan): a las 8:00 y a las 14:00 trae el total de retardos y faltas que nadie ha decidido y, si alguna lleva **más de 24 h**, también cuántas. Se resuelve solo cuando ya no hay pendientes. El celular suena una vez al día, a las 8:00. |
 | **"Sitio sin guardia"** | Un supervisor mandó a casa a un guardia y dejó el sitio solo. |
 | **"Persona sin aceptar el aviso de privacidad"** | Alguien (guardia, supervisor, administrador o RH) abrió la app sin haber aceptado el aviso y no puede checar. Dice quién es y su rol. |
@@ -415,14 +416,16 @@ La **contraseña se guarda cifrada y no se vuelve a mostrar**: después solo dic
 
 ### Roles y permisos
 
-Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: **Administrador, Supervisor, Guardia, Operador C2, Cliente o Recursos Humanos**, con cuántas personas lo tienen. Cada rol muestra sus permisos agrupados por módulo (Usuarios, Clientes y sitios, Reportes, Asistencia, C2, Documentos…):
+Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: **Administrador, Supervisor, Guardia, Operador C2, Cliente o Recursos Humanos**, con cuántas personas lo tienen. Cada rol muestra sus permisos agrupados por módulo (Usuarios, Clientes y sitios, Reportes, Asistencia, **Jornada extraordinaria**, Bitácora, Emergencias, C2, Documentos…):
 
-- **Candado ("Base"):** lo que el rol necesita para funcionar. **No se puede quitar.**
-- **Casilla (opcional):** se enciende o se apaga. Los permisos marcados **"Delicado"** (eliminar, dar de baja, revertir) piden confirmar al encenderlos.
-- **"Restablecer a lo recomendado"** devuelve los opcionales de ese rol a como vienen de partida.
-- Un permiso que no aparece en un rol **no se le puede conceder** (por ejemplo, un guardia no puede borrar usuarios).
+- **Todos los permisos son casillas.** Ya no hay candados (A-209): se pueden encender y apagar. Un permiso que el rol **no puede tener** no aparece (los de los puestos de guardia y cliente —marcar asistencia, portal del cliente y levantar quejas— solo los tiene su rol).
+- **«Recomendado»:** marca lo que el rol trae de partida. Lo recomendado es el punto de referencia, no una obligación.
+- **«Extra: no es recomendado»** y **«Apagado: es recomendado»** señalan lo que se aparta de lo recomendado. Arriba del rol, un resumen dice **«Está como se recomienda»** o **«N permisos distintos a lo recomendado»**.
+- Los marcados **«Delicado»** (eliminar, dar de baja, revertir) piden confirmar al encenderlos. Si **apagas un permiso recomendado**, también te muestra la lista y pide confirmar antes de guardar.
+- **"Restablecer a lo recomendado"** deja el rol exactamente como viene de partida.
+- Los permisos que ninguna pantalla pide hoy no se muestran.
 
-Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
+Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Un despliegue o actualización del sistema **no vuelve a encender** lo que apagaste. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
 
 **Permisos de una sola persona (pestaña "Por persona").** Arriba de la pantalla hay dos pestañas: **"Por rol"** (lo de arriba) y **"Por persona"**. Ahí ves la lista de personas (con buscador y filtro por rol; los super administradores también aparecen). Al tocar a alguien ves sus permisos y puedes **agregarle** permisos que su rol no trae, o **apagarle** cualquiera de los que su rol sí trae (todos salen encendidos y se pueden apagar y volver a prender), **sin tocar a los demás de su rol**. Cuidado: si apagas lo que sostiene su puesto (por ejemplo «marcar asistencia» a un guardia), esa persona ya no podrá hacerlo.
 
@@ -434,7 +437,7 @@ Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renuev
 - **Si le cambias el rol a alguien** (en Usuarios), **se borran sus permisos personalizados**: la app lo avisa antes de guardar.
 - No se pueden agregar los permisos de los puestos de guardia y cliente (marcar asistencia, portal y quejas): son herramientas de ese puesto, no un nivel de acceso.
 
-**Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado.
+**Dar o quitar el super administrador:** en **Usuarios**, abre a un administrador activo y toca **"Hacer super administrador"** (o **"Quitar super administrador"**). Es la forma de entregar el control de la plataforma. **Siempre debe quedar al menos un super administrador**, y quien lo quita queda registrado. Quien deja de ser super administrador queda como **administrador** con los permisos de su rol (más los ajustes por persona que le des), y ya no ve **Roles y permisos, Cargar datos, Correo ni Mis administradores**; su sesión abierta conserva el poder hasta 15 minutos, así que conviene que cierre sesión y vuelva a entrar.
 
 ### Cargar datos desde el Excel
 
@@ -590,7 +593,9 @@ En Asistencia aparece **"Horas extra del personal por decidir"** (con el número
 | Un supervisor | **Los administradores** (eres el jefe de los supervisores) |
 | Otro administrador o alguien de RH | **Los demás administradores** (si no hay otro, RH) |
 
-**RH nunca decide de primera línea ni las suyas.** Si **pasan 12 horas** sin respuesta, el aviso sube a RH y a los administradores y **RH ya puede decidirlas**.
+**RH nunca decide de primera línea ni las suyas.** Si **pasan 12 horas** sin respuesta, el aviso sube a RH y a quien decide, y **RH ya puede decidirlas**. El aviso llega solo a quien tiene el permiso de **«Decidir la jornada extraordinaria»** (no a todos los administradores).
+
+**Reporte de jornada extraordinaria (anexo).** Si el super administrador te da el permiso **«Reporte de jornada extraordinaria»**, en **Reportes oficiales → Nuevo reporte** aparece la casilla **«Agregar el anexo de jornada extraordinaria»**: todo el tiempo extra del periodo, con su estado, quién decidió y el motivo, de uso interno. El reporte normal cuenta, como máximo, lo que dura el turno de cada día; lo que pasa de la hora de salida va solo al anexo. La bitácora del guardia y la del perfil **no muestran** las líneas de horas extra a quien no tiene ese permiso.
 
 **Qué haces**
 - **"Aprobar"** (solo las "Por aprobar"): puedes agregar una nota.
@@ -630,4 +635,4 @@ Para que no lo busques en vano, hoy **no existen en la app**:
 
 ## Escáner PDR (entrar con tu sesión de Platinum)
 
-Si tienes el permiso **«Escáner: inspeccionar»** o **«Escáner: administrar»** (los das en **Roles y permisos**, por rol o por persona; vienen apagados para todos), aparece el botón **Escáner PDR** en la barra (en el celular, en **Más**). Al tocarlo entras a Escáner **sin otra contraseña**: como inspector (solo la app) o como administrador del cliente Platinum (panel y app; si tienes los dos permisos, administrador). Tu nombre y tu correo los manda Platinum. Si te quitan el permiso o te dan de baja, ya no puedes entrar desde ahí. El super administrador de Escáner es aparte y no se hereda de Platinum.
+Si tienes el permiso **«Escáner: inspeccionar»** o **«Escáner: administrar»** (el **administrador** trae «administrar» de partida y el **supervisor** «inspeccionar»; los demás roles lo traen apagado y se dan en **Roles y permisos**, por rol o por persona), aparece el botón **Escáner PDR** en la barra (en el celular, en **Más**). Al tocarlo entras a Escáner **sin otra contraseña**: como inspector (solo la app) o como administrador del cliente Platinum (panel y app; si tienes los dos permisos, administrador). Tu nombre y tu correo los manda Platinum. Si te quitan el permiso o te dan de baja, ya no puedes entrar desde ahí. El super administrador de Escáner es aparte y no se hereda de Platinum.

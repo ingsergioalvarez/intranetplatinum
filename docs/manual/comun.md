@@ -124,6 +124,8 @@ En la parte de arriba hay una **campanita**. Si tiene un número rojo, tienes av
 
 Cuando alguien atiende algo de lo que te avisaron, el aviso se pone **verde** y dice quién lo atendió y qué resultó.
 
+Algunos avisos son solo **informativos**: empiezan con **"Para tu información"** y no llevan una pantalla a la que ir, porque no tienes nada que decidir (por ejemplo, a RH le llega así cuando un jefe aprueba o rechaza unas horas extra).
+
 ### Las burbujas rojas del menú
 
 Cada opción del menú (Asistencia, Usuarios, Reportes…) lleva una **burbuja roja con un número** cuando tiene avisos sin leer. Al entrar a esa sección, arriba aparece una franja **"Nuevo en esta sección"** que te dice **qué avisos son**, con su título, su mensaje y la hora:
@@ -151,9 +153,9 @@ En el celular, toca el icono de **usuario** (el muñequito) en la parte de arrib
 
 Cerrar sesión **no borra** tu perfil del celular: en tu siguiente entrada seguirás viendo tu nombre, y **seguirás recibiendo tus avisos** en ese celular. Si no habías guardado tu perfil, al cerrar sesión dejas de recibirlos ahí.
 
-## 9. Aviso de privacidad (guardias)
+## 9. Aviso de privacidad (todo el personal que checa)
 
-Si eres guardia, la primera vez que entres verás el **"Aviso de privacidad"**. Explica cómo se usa tu rostro para checar.
+Si eres guardia, supervisor, administrador o de Recursos Humanos, la primera vez que vayas a checar verás el **"Aviso de privacidad"**. Explica cómo se usa tu rostro para checar y quién lo ve: Recursos Humanos y la administración lo revisan, y tu supervisor ve la foto y la ubicación de tus checadas. Recursos Humanos ve quién ya lo aceptó y quién falta.
 
 1. Lee el **resumen** ("En corto") o toca **"Leer el aviso completo"**.
 2. Marca la casilla **"Leí el aviso de privacidad y acepto el uso de mi rostro para checar mi asistencia"**.
@@ -177,6 +179,7 @@ Si el aviso cambia más adelante, te lo mostraremos de nuevo; mientras tanto pue
 | **Este perfil ya no está disponible en este celular. Entra con tu contraseña.** | Alguien quitó tu perfil de ese celular. Entra con correo y contraseña. |
 | **Tu usuario está dado de baja. Contacta al administrador.** | Tu cuenta fue desactivada. Habla con el administrador. |
 | **No se pudo iniciar sesión. Intenta de nuevo.** | Revisa tu conexión y vuelve a intentar. Si sigue, avisa a tu supervisor. |
+| **El menú o una pantalla se ven como antes de una actualización** | La app guarda una copia para funcionar sin conexión. Ciérrala **por completo** (quítala de las apps abiertas) y ábrela de nuevo: se carga la versión nueva. |
 
 **Si olvidaste tu contraseña:** la app no tiene "Olvidé mi contraseña". Avisa a tu **supervisor o al administrador**: te darán una contraseña temporal y repetirás el paso de la sección 4.
 

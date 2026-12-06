@@ -183,7 +183,8 @@ export function createAsistenciaModule({
   );
   // Incidencias de rostro: intentos rechazados con su foto (DA-31).
   router.get('/incidencias', revisar, validate({ query: incidenciasQuerySchema }), c.incidencias);
-  router.get('/incidencias/:id', revisar, validate({ params: idParamSchema }), c.incidencia);
+  // El detalle también lo abre el supervisor del sitio desde su aviso de pantalla o cara de otro (A-194); revisar y listar son de RH y administradores.
+  router.get('/incidencias/:id', verRostro, validate({ params: idParamSchema }), c.incidencia);
   router.post(
     '/incidencias/:id/revisar',
     revisar,
