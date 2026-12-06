@@ -14,6 +14,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Cambiado: el **supervisor ya no ve** «Verificación baja» ni «Posible pantalla» en la lista del día ni en la ficha del guardia (se esconden en el servidor, como al cliente); lo operativo no cambia.
 - Sin permiso nuevo: se usa `usuarios.perfil` (RH y administradores) para las alertas de rostro y el menú de RH usa rol y permiso, como ya hacía la ruta de Rostros.
 - Pruebas: 1170 pasan (módulo nuevo, menú de RH, alertas escondidas al supervisor). Verificado en pantalla a 360 px y 1440 px con datos de prueba.
+- Cambiado: el **aviso de privacidad** (borrador) dice cómo funciona hoy: el resumen, los intentos rechazados, la alternativa si no acepta y la sección «Quién puede ver tus datos» hablan de **Recursos Humanos y la administración** (rostro, fotos de registro y alertas) y de que el supervisor ve la foto y la ubicación de las checadas; y avisa que una verificación dudosa se registra con una alerta que revisa RH. No se subió la versión del texto (`borrador-0`): a quien ya aceptó no se le vuelve a pedir; se sube cuando el abogado entregue el texto final.
 - Pendiente: probarlo con una cuenta de RH real; A-189 (aviso de privacidad para todo el personal; la tarjeta «Sin aviso de privacidad» cuenta hoy solo guardias).
 
 ### Sesión 2026-12-05 — Los avisos de rostro pasan a RH (A-194)

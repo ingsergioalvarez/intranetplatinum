@@ -36,7 +36,7 @@ export const AVISO_PRIVACIDAD: AvisoPrivacidadTexto = {
     'Para checar usamos tu rostro: guardamos las medidas de tu cara (no es un dibujo de ella) y fotos tuyas.',
     'Te tomamos 5 fotos al registrar tu rostro, y una foto en cada entrada y cada salida.',
     'También guardamos tu ubicación y datos del teléfono al checar.',
-    'Solo lo ven tu supervisor y la administración, y es para saber que tú checaste en tu sitio.',
+    'Lo revisan Recursos Humanos y la administración; tu supervisor ve la foto y la ubicación de tus checadas. Es para saber que tú checaste en tu sitio.',
     'Puedes pedir ver, corregir o borrar tus datos, y retirar tu permiso cuando quieras.',
   ],
   introduccion: [
@@ -50,8 +50,8 @@ export const AVISO_PRIVACIDAD: AvisoPrivacidadTexto = {
       puntos: [
         '**Datos biométricos (datos personales sensibles).** Las características de tu rostro: al registrarlo, la aplicación calcula en tu teléfono una serie de números (una "huella facial" de 128 valores por foto) a partir de 5 fotografías (mínimo 3). Esos números permiten saber si quien checa es la misma persona; no son una imagen y no sirven para reconstruir tu cara por sí solos. Se guardan junto con las fotografías del registro, que pueden incluir tomas con y sin lentes.',
         '**Fotografías al checar.** Una fotografía en cada entrada, en cada salida y en la salida final después de horas extra. La fotografía se compara con tu rostro registrado y se guarda como comprobante. Al registrar el inicio y el fin de la comida no se toma fotografía.',
-        '**Fotografías de intentos rechazados.** Cuando el sistema detecta algo irregular (otra persona frente a la cámara, una foto o una pantalla en lugar de tu rostro, o que el gesto de verificación no se completó), guarda la fotografía como evidencia para que un supervisor o administrador la revise.',
-        '**Resultado de la verificación.** Qué tan parecida fue la fotografía a tu rostro registrado, con qué rostro se comparó y cuántos intentos se necesitaron. No se graba video: durante la verificación la cámara solo captura imágenes fijas.',
+        '**Fotografías de intentos rechazados.** Cuando el sistema detecta algo irregular (otra persona frente a la cámara, una foto o una pantalla en lugar de tu rostro, o que el gesto de verificación no se completó), guarda la fotografía como evidencia para que Recursos Humanos o un administrador la revise.',
+        '**Resultado de la verificación.** Qué tan parecida fue la fotografía a tu rostro registrado, con qué rostro se comparó y cuántos intentos se necesitaron. Si la verificación sale dudosa (por poca luz, lentes u otra causa), tu checada se registra igual y queda con una alerta que revisa Recursos Humanos. No se graba video: durante la verificación la cámara solo captura imágenes fijas.',
         '**Ubicación al checar.** Las coordenadas GPS del teléfono en el momento de checar, su precisión y la distancia al sitio asignado. Solo se guardan al checar o al usar el botón de emergencia. Mientras tienes abierta la pantalla del Checador, la aplicación consulta tu ubicación para decirte si estás dentro del sitio, pero esa consulta no se guarda ni se envía: no hay rastreo continuo.',
         '**Datos del dispositivo y la conexión.** Fecha y hora del servidor y del teléfono (para detectar relojes alterados), dirección IP, y tipo de dispositivo y navegador. Si usas el botón de emergencia (SOS), también el nivel de batería.',
         '**Datos de identificación y de la relación laboral.** Nombre, correo electrónico, teléfono de contacto (y personal, si lo das), sitio y turno asignados, y tu foto de perfil, que es la fotografía aprobada de tu registro de rostro.',
@@ -81,7 +81,7 @@ export const AVISO_PRIVACIDAD: AvisoPrivacidadTexto = {
       titulo: '4. Consentimiento',
       parrafos: [
         'Los datos biométricos son datos personales sensibles. Para tratarlos necesitamos tu consentimiento expreso, que otorgas al marcar la casilla y presionar "Aceptar y continuar" en la aplicación. Se registra la fecha y hora (del servidor), la versión de este aviso, tu dirección IP y el dispositivo desde el que aceptas.',
-        'Si no aceptas, no podrás usar el control de asistencia con reconocimiento facial. Tu supervisor te indicará cómo registrar tu asistencia mientras tanto. [Alternativa por definir con el abogado y la empresa.]',
+        'Si no aceptas, no podrás usar el control de asistencia con reconocimiento facial. Recursos Humanos o tu supervisor te indicarán cómo registrar tu asistencia mientras tanto. [Alternativa por definir con el abogado y la empresa.]',
         'Si este aviso cambia, te lo mostraremos de nuevo en la aplicación. Puedes retirar tu consentimiento cuando quieras (sección 8).',
       ],
     },
@@ -98,7 +98,7 @@ export const AVISO_PRIVACIDAD: AvisoPrivacidadTexto = {
     {
       titulo: '6. Quién puede ver tus datos',
       parrafos: [
-        'Dentro de la empresa: tu supervisor, los administradores y el personal que autorice el Responsable. Cada persona ve solo lo que su cargo requiere. Tu rostro, tus fotografías y tu ubicación no se publican ni se muestran a otros guardias. Los clientes de seguridad, solo en los sitios donde estás asignado, ven tu nombre y correo, tu foto de referencia, tu horario, la hora a la que checas (con tus retardos y faltas confirmadas) y la foto y la ubicación de cada checada. No ven tu teléfono ni el resultado del reconocimiento facial.',
+        'Dentro de la empresa: Recursos Humanos y los administradores, que revisan tu rostro, tus fotografías de registro y las alertas del reconocimiento facial; tu supervisor, que ve la fotografía, la ubicación y la hora de tus checadas en los sitios que supervisa; y el personal que autorice el Responsable. Cada persona ve solo lo que su cargo requiere. Tu rostro, tus fotografías y tu ubicación no se publican ni se muestran a otros guardias. Los clientes de seguridad, solo en los sitios donde estás asignado, ven tu nombre y correo, tu foto de referencia, tu horario, la hora a la que checas (con tus retardos y faltas confirmadas) y la foto y la ubicación de cada checada. No ven tu teléfono ni el resultado del reconocimiento facial.',
         'El centro de monitoreo (C2) vigila que cada sitio tenga guardia y atiende los avisos de emergencia. Para eso ve tu nombre, tu foto de referencia, tu horario y la hora a la que checas en los sitios; y, si pides ayuda con el botón SOS, tu ubicación y tus teléfonos (el de la empresa y el personal). No ve el resultado del reconocimiento facial.',
         'Las fotografías se muestran mediante enlaces temporales firmados, no públicos.',
       ],
