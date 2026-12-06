@@ -84,17 +84,22 @@ describe('entrar al Escáner PDR (A-171)', () => {
   it('sin el permiso no entra, aunque tenga sesión; sin sesión, 401', async () => {
     const { app, audit } = crear();
     expect((await pedir(app, null)).status).toBe(401);
-    for (const [rol, permisos] of [[ROLES.GUARDIA, PERMISOS_POR_ROL.guardia], [ROLES.SUPERVISOR, PERMISOS_POR_ROL.supervisor], [ROLES.ADMIN, PERMISOS_POR_ROL.admin], [ROLES.RH, PERMISOS_POR_ROL.rh], [ROLES.CLIENTE, PERMISOS_POR_ROL.cliente]] as const) {
+    for (const [rol, permisos] of [[ROLES.GUARDIA, PERMISOS_POR_ROL.guardia], [ROLES.RH, PERMISOS_POR_ROL.rh], [ROLES.C2, PERMISOS_POR_ROL.c2], [ROLES.CLIENTE, PERMISOS_POR_ROL.cliente]] as const) {
       expect((await pedir(app, token(1, rol, [...permisos]))).status, rol).toBe(403);
     }
     expect(audit.eventos).toHaveLength(0);
   });
 
-  it('el permiso viene apagado en todos los roles de partida', () => {
-    for (const rol of Object.values(ROLES)) {
+  it('de partida: el supervisor entra como inspector y el administrador como administrador; los demás roles lo traen apagado (A-212)', async () => {
+    expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).toContain(PERMISOS.ESCANER_INSPECCIONAR);
+    expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).not.toContain(PERMISOS.ESCANER_ADMINISTRAR);
+    expect(PERMISOS_POR_ROL[ROLES.ADMIN]).toContain(PERMISOS.ESCANER_ADMINISTRAR);
+    for (const rol of [ROLES.GUARDIA, ROLES.CLIENTE, ROLES.C2, ROLES.RH]) {
       expect(PERMISOS_POR_ROL[rol]).not.toContain(PERMISOS.ESCANER_INSPECCIONAR);
       expect(PERMISOS_POR_ROL[rol]).not.toContain(PERMISOS.ESCANER_ADMINISTRAR);
     }
+    const { app } = crear();
+    expect((await pedir(app, token(1, ROLES.SUPERVISOR, [...PERMISOS_POR_ROL.supervisor]))).status).toBe(200);
   });
 
   it('un super administrador entra como administrador del cliente, no como superadmin de Escáner', async () => {

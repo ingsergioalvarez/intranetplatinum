@@ -205,6 +205,8 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.USUARIOS_DISPOSITIVOS,
   P.USUARIOS_PERFIL,
   P.INICIO_VER,
+  // Escáner PDR como administrador del cliente Platinum (A-212).
+  P.ESCANER_ADMINISTRAR,
 ];
 
 export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
@@ -228,8 +230,6 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.ASISTENCIA_CHECAR_ZONA,
     // Recorre su ruta de sitios (A-131); a un administrador se le da por persona.
     P.RUTAS_HACER,
-    // Ve lo que hace el C2 sobre sus sitios, solo lectura (A-82).
-    P.C2_BITACORA,
     P.DOCUMENTOS_VER,
     P.DOCUMENTOS_CREAR,
     P.DOCUMENTOS_EMITIR,
@@ -251,6 +251,8 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.QUEJAS_GESTIONAR,
     P.CLIENTES_ACCESOS,
     P.INICIO_VER,
+    // Escáner PDR como inspector (A-212): el de administrar es del administrador.
+    P.ESCANER_INSPECCIONAR,
   ],
   [ROLES.GUARDIA]: [
     P.REPORTES_VER_PROPIOS,
@@ -293,6 +295,12 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.USUARIOS_VER,
     P.USUARIOS_PERFIL,
     P.USUARIOS_EDITAR,
+    // RH da de alta y de baja al personal y emite constancias y cartas (A-212).
+    P.USUARIOS_CREAR,
+    P.USUARIOS_BAJA,
+    P.DOCUMENTOS_VER,
+    P.DOCUMENTOS_CREAR,
+    P.DOCUMENTOS_EMITIR,
     P.ASISTENCIA_ROSTROS,
     P.ASISTENCIA_REVISAR_ROSTROS,
   ],

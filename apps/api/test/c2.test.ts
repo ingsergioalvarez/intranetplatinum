@@ -409,8 +409,8 @@ describe('lo que hace el C2, a la vista de supervisor y admin (A-82)', () => {
     expect((await servicio(repo, []).notasDelDia(null)).map((n) => n.sitioId)).toEqual([1, 2]);
   });
 
-  it('permisos: el supervisor solo lee la bitácora (no ve el monitoreo ni actúa); el C2 y el admin, todo', () => {
-    expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).toContain('c2.bitacora');
+  it('permisos: el supervisor ya no ve nada del C2 (A-212; sus reportes siguen en Reportes); el C2 y el admin, todo', () => {
+    expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).not.toContain('c2.bitacora');
     expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).not.toContain('c2.ver');
     expect(PERMISOS_POR_ROL[ROLES.SUPERVISOR]).not.toContain('c2.actuar');
     expect(PERMISOS_POR_ROL[ROLES.C2]).toEqual(expect.arrayContaining(['c2.ver', 'c2.actuar', 'c2.bitacora']));
@@ -425,11 +425,9 @@ describe('lo que hace el C2, a la vista de supervisor y admin (A-82)', () => {
     const con = (rol: Rol, id = 7) => `Bearer ${signAccessToken({ id, email: 'x@x.mx', rol, permisos: PERMISOS_POR_ROL[rol] })}`;
     const get = (ruta: string, rol: Rol) => request(app).get(`/api/c2${ruta}`).set('Authorization', con(rol));
 
-    it('el supervisor lee la bitácora, la actividad y las notas de sus sitios; el monitoreo en vivo no', async () => {
-      const b = await get('/bitacora?fecha=2026-11-12', ROLES.SUPERVISOR);
-      expect(b.status).toBe(200);
-      expect(b.body.data.items.map((i: { id: number }) => i.id)).toEqual([2]);
-      expect((await get('/actividad', ROLES.SUPERVISOR)).body.data.items.map((i: { id: number }) => i.id)).toEqual([2]);
+    it('el supervisor no entra a nada del C2: ni bitácora, ni actividad, ni monitoreo (A-212)', async () => {
+      expect((await get('/bitacora?fecha=2026-11-12', ROLES.SUPERVISOR)).status).toBe(403);
+      expect((await get('/actividad', ROLES.SUPERVISOR)).status).toBe(403);
       expect((await get('/tablero', ROLES.SUPERVISOR)).status).toBe(403);
       expect((await request(app).post('/api/c2/sitios/2/nota').set('Authorization', con(ROLES.SUPERVISOR)).send({ texto: 'hola mundo' })).status).toBe(403);
     });

@@ -7,9 +7,9 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
 | Ver usuarios (`usuarios.ver`) | sí | sí | sí | — | — | — |  |
-| Crear usuarios (`usuarios.crear`) | sí | apagado (opc.) | — | — | — | — |  |
+| Crear usuarios (`usuarios.crear`) | sí | apagado (opc.) | sí | — | — | — |  |
 | Editar usuarios y asignar roles (`usuarios.editar`) | sí | apagado (opc.) | sí | — | — | — |  |
-| Dar de baja / reactivar usuarios (`usuarios.baja`) | sí | apagado (opc.) | — | — | — | — |  |
+| Dar de baja / reactivar usuarios (`usuarios.baja`) | sí | apagado (opc.) | sí | — | — | — |  |
 | Ver y quitar los celulares de un guardia (`usuarios.dispositivos`) | sí | — | — | — | — | — |  |
 | Abrir el perfil de una persona (datos, rostro y bitácora) (`usuarios.perfil`) | sí | — | sí | — | — | — |  |
 
@@ -50,7 +50,7 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 | Ver las marcas de asistencia de todos los guardias (`asistencia.ver`) | sí | sí | sí | — | — | sí |  |
 | Registrar el rostro de los guardias (`asistencia.rostros`) | sí | sí (opc.) | sí | — | — | — |  |
 | Revisar rostros: aprobar o rechazar los registros, ver los pendientes y las incidencias de rostro (`asistencia.revisar_rostros`) | sí | — | sí | — | — | — |  |
-| Ver el tablero del día, cerrar jornadas, decidir retardos, revisar horas extra y vista previa de ausencias (`asistencia.gestionar`) | sí | sí | — | — | — | — |  |
+| Ver el tablero del día, cerrar jornadas, decidir retardos, y vista previa de ausencias (`asistencia.gestionar`) | sí | sí | — | — | — | — |  |
 | Borrar el rostro registrado de un guardia (`asistencia.eliminar_rostros`) | sí | — | — | — | — | — |  |
 | Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura (`coberturas.gestionar`) | sí | sí | — | — | — | — |  |
 | Reportes oficiales de asistencia: generarlos, verlos y descargarlos (`informes.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
@@ -94,15 +94,15 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 |---|---|---|---|---|---|---|---|
 | Ver la pantalla de monitoreo del C2 (`c2.ver`) | sí | — | — | — | sí | — |  |
 | Anotar, avisar al supervisor y reportar desde la pantalla del C2 (`c2.actuar`) | sí | — | — | — | sí | — |  |
-| Ver la bitácora y la actividad del C2 (de sus sitios) (`c2.bitacora`) | sí | sí | — | — | sí | — |  |
+| Ver la bitácora y la actividad del C2 (de sus sitios) (`c2.bitacora`) | sí | — | — | — | sí | — |  |
 
 ## Documentos
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Ver los documentos membretados (`documentos.ver`) | sí | sí | — | — | — | — |  |
-| Crear y editar borradores de documentos (`documentos.crear`) | sí | sí (opc.) | — | — | — | — |  |
-| Emitir documentos (folio y PDF) y corregirlos (`documentos.emitir`) | sí | sí (opc.) | — | — | — | — |  |
+| Ver los documentos membretados (`documentos.ver`) | sí | sí | sí | — | — | — |  |
+| Crear y editar borradores de documentos (`documentos.crear`) | sí | sí (opc.) | sí | — | — | — |  |
+| Emitir documentos (folio y PDF) y corregirlos (`documentos.emitir`) | sí | sí (opc.) | sí | — | — | — |  |
 | Eliminar documentos membretados (`documentos.eliminar`) | apagado (opc.) | — | — | — | — | — |  |
 
 ## Catálogos y grupos
@@ -129,8 +129,8 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Entrar al Escáner PDR como inspector (solo la app de inspección) (`escaner.inspeccionar`) | apagado (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | — |  |
-| Entrar al Escáner PDR como administrador del cliente Platinum (panel y app) (`escaner.administrar`) | apagado (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | — |  |
+| Entrar al Escáner PDR como inspector (solo la app de inspección) (`escaner.inspeccionar`) | apagado (opc.) | sí (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | — |  |
+| Entrar al Escáner PDR como administrador del cliente Platinum (panel y app) (`escaner.administrar`) | sí (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | apagado (opc.) | — |  |
 
 ## Sistema
 

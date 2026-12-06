@@ -15,6 +15,7 @@
 
 ## Siguiente paso
 
+0. **Reiniciar los roles en producción y bajar a Zamora (A-212, A-211):** subir, correr `reiniciar-roles.ts` en modo «solo mirar», revisar la lista con el usuario y recién entonces `--aplicar` (guardando la copia). Después, en Roles y permisos cada rol debe decir «Está como se recomienda».
 1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
 2. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
 3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
