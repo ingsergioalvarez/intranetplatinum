@@ -105,6 +105,8 @@ export function CamaraMarca({
       form.append('intento', String(intento));
       if (c.descriptor) form.append('descriptor', JSON.stringify(c.descriptor));
       if (c.conLentes) form.append('conLentes', 'true');
+      if (c.posiblePantalla) form.append('posiblePantalla', 'true');
+      if (c.vida != null) form.append('vidaPantalla', String(c.vida));
       form.append('foto', c.foto, 'marca.jpg');
       onRegistrada(await asistenciaService.marcarConFoto(form));
     } catch (err) {

@@ -120,6 +120,8 @@ export function CamaraChecada<C extends ContextoBase = ContextoChecada>({
       form.append('intento', String(intento));
       if (c.descriptor) form.append('descriptor', JSON.stringify(c.descriptor));
       if (c.conLentes) form.append('conLentes', 'true');
+      if (c.posiblePantalla) form.append('posiblePantalla', 'true');
+      if (c.vida != null) form.append('vidaPantalla', String(c.vida));
       form.append('foto', c.foto, 'checada.jpg');
       onRegistrada(await enviar(form));
     } catch (err) {

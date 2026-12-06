@@ -21,7 +21,8 @@ export function PantallaCamara({
   onCerrar: () => void;
   cerrarDeshabilitado?: boolean;
   fondo: ReactNode;
-  panel: ReactNode;
+  /** Sin panel no se dibuja la franja blanca de abajo (el checador no la necesita; A-193). */
+  panel?: ReactNode;
 }) {
   useEffect(() => {
     return bloquearScroll();
@@ -54,11 +55,15 @@ export function PantallaCamara({
 
       <div className="relative min-h-0 flex-1 overflow-hidden">{fondo}</div>
 
-      <div className="pb-safe rounded-t-xl bg-white text-slate-900 shadow-[0_-8px_24px_rgba(0,0,0,0.25)]">
-        <div className="mx-auto max-w-md space-y-2.5 px-3 pt-3 pb-3 [@media(max-height:720px)]:space-y-1.5 [@media(max-height:720px)]:pt-2 [@media(max-height:720px)]:pb-2">
-          {panel}
+      {panel ? (
+        <div className="pb-safe rounded-t-xl bg-white text-slate-900 shadow-[0_-8px_24px_rgba(0,0,0,0.25)]">
+          <div className="mx-auto max-w-md space-y-2.5 px-3 pt-3 pb-3 [@media(max-height:720px)]:space-y-1.5 [@media(max-height:720px)]:pt-2 [@media(max-height:720px)]:pb-2">
+            {panel}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="pb-safe bg-black" />
+      )}
     </div>,
     document.body,
   );

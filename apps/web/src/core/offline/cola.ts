@@ -13,6 +13,8 @@ export interface MarcaPendiente {
   intento: number;
   descriptor?: number[];
   conLentes?: boolean;
+  posiblePantalla?: boolean;
+  vida?: number;
   /** Foto de entrada o salida. */
   foto?: Blob;
   /** Reloj crudo del celular y hora estimada (reloj corregido) al checar. */

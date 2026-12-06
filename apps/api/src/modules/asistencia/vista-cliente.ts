@@ -16,6 +16,7 @@ import type { Alcance } from '../sitios/alcance';
 /** Alertas de reconocimiento facial: control interno de la empresa, no del cliente. */
 const ALERTAS_BIOMETRICAS: AlertaMarcacion[] = [
   'rostro_no_coincide',
+  'posible_pantalla',
   'sin_rostro_registrado',
   'rostro_pendiente',
   'rostro_rechazado',

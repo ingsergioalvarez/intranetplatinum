@@ -70,6 +70,9 @@ export interface Captura {
   cabeceo: number | null;
   /** Se detectaron lentes al tomar la foto (A-50): el servidor usa un margen un poco más amplio. */
   conLentes: boolean;
+  /** Puntaje del detector de pantalla al checar (0 a 1) y si salió dudoso: la checada pasa con la etiqueta «Posible pantalla» (A-193). */
+  vida?: number | null;
+  posiblePantalla?: boolean;
 }
 
 /** Intentos rechazados que detecta la cámara (DA-31). */
@@ -211,7 +214,15 @@ const CUENTA_PERDIDA_MS = 800;
 const MENSAJE_MIN_MS = 2000;
 /** Detector de pantalla (DA-30): por debajo es pantalla o foto; entre ambos, duda (segundo gesto). */
 const UMBRAL_PANTALLA = 0.2;
-const UMBRAL_DUDA = 0.8;
+/**
+ * Solo con un puntaje así de bajo, y varias lecturas seguidas, se bloquea y se avisa (A-193). Entre este y UMBRAL_PANTALLA la checada
+ * pasa con la etiqueta «Posible pantalla» y su foto: con lentes, poca luz o el celular en la mano el detector se equivocaba.
+ */
+const UMBRAL_PANTALLA_SEGURA = 0.1;
+/** Lecturas seguidas (una por segundo, más o menos) muy bajas para dar por hecho que es una pantalla en vivo. */
+const LECTURAS_PANTALLA_SEGURA = 5;
+/** Lecturas seguidas muy bajas que se exigen al tomar la foto para rechazarla como pantalla. */
+const LECTURAS_PANTALLA_AL_TOMAR = 3;
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /**
@@ -306,14 +317,12 @@ export function EscanerRostro({
   const caraDesdeRef = useRef<number | null>(null);
   const reportadosRef = useRef(new Set<MotivoCamara>());
   /** Resultados seguidos del detector de pantalla. */
-  const vidaRef = useRef({ bajas: 0, altas: 0 });
+  const vidaRef = useRef({ seguras: 0, altas: 0 });
   const pantallaRef = useRef(false);
   /** El detector tuvo duda en esta apertura: se piden dos gestos. */
-  const dudaRef = useRef(false);
   /** Medidas normales de la cara (aprendidas de frente) para detectar los gestos. */
   const baseRef = useRef<Medidas | null>(null);
   /** Gestos completados antes de la foto en curso (con duda se exigen dos). */
-  const gestosHechosRef = useRef(0);
   /** Fase del checador (A-192) y desde cuándo se cumple lo que esa fase espera. */
   const faseChecarRef = useRef<{ fase: FaseChecar; desde: number | null }>({ fase: 'colocar', desde: null });
   /** Mensaje que se está mostrando y desde cuándo (para que dure al menos MENSAJE_MIN_MS). */
@@ -407,7 +416,7 @@ export function EscanerRostro({
         detector: new DetectorGesto(gesto, baseRef.current!),
         inicio: ahora,
         hechos: r?.hechos ?? 0,
-        total: r?.total ?? (dudaRef.current ? 2 : 1),
+        total: r?.total ?? 1,
         usados: [...(r?.usados ?? []), gesto],
       };
       mostrarReto();
@@ -447,28 +456,24 @@ export function EscanerRostro({
 
   /**
    * Detector de pantalla o foto (DA-30). Dos resultados muy bajos seguidos → pantalla; tres
-   * normales seguidos la quitan. Un resultado intermedio marca duda (se pedirán dos gestos).
+   * normales seguidos la quitan. Un resultado intermedio ya no pide nada más (A-193).
    */
   const evaluarVida = useCallback(
     (vida: number, foto: HTMLCanvasElement, descriptor: number[] | null) => {
       const v = vidaRef.current;
-      if (vida < UMBRAL_PANTALLA) {
+      if (vida < UMBRAL_PANTALLA_SEGURA) {
         v.altas = 0;
-        v.bajas++;
-        if (v.bajas >= 2 && !pantallaRef.current) {
+        // Muy seguro y sostenido varias lecturas: ahí sí se bloquea y se avisa (A-193).
+        if (++v.seguras >= LECTURAS_PANTALLA_SEGURA && !pantallaRef.current) {
           fijarPantalla(true);
           cancelarReto();
           reportar('pantalla', foto, descriptor);
         }
         return;
       }
-      v.bajas = 0;
-      if (vida < UMBRAL_DUDA) {
-        dudaRef.current = true;
-        v.altas = 0;
-      } else if (++v.altas >= 3 && pantallaRef.current) {
-        fijarPantalla(false);
-      }
+      v.seguras = 0;
+      // Cualquier otra lectura (aunque sea dudosa) ya no cuenta como pantalla; tres normales seguidas quitan el bloqueo.
+      if (vida >= UMBRAL_PANTALLA && ++v.altas >= 3 && pantallaRef.current) fijarPantalla(false);
     },
     [fijarPantalla, cancelarReto, reportar],
   );
@@ -611,23 +616,20 @@ export function EscanerRostro({
         const { foto: canvas, puntos } = cuadro;
         const descriptor = await motor.vector(recortarRostro(canvas, puntos!));
         const t = titularRef.current;
+        let vidaFoto: number | null = null;
+        let posiblePantalla = false;
         if (t) {
-          // Pantalla o foto: se rechaza. Con duda, solo pasa si ya hizo dos gestos (DA-30).
+          // Pantalla o foto: solo se rechaza si el detector está muy seguro y lo estuvo en varias lecturas (A-193). Con duda la
+          // checada pasa con la etiqueta «Posible pantalla» y su foto; ya no se pide un segundo gesto.
           const vida = await motor.vida(canvas, puntos!);
-          if (vida < UMBRAL_PANTALLA) {
+          vidaFoto = Math.round(vida * 1000) / 1000;
+          if (vida < UMBRAL_PANTALLA_SEGURA && vidaRef.current.seguras >= LECTURAS_PANTALLA_AL_TOMAR) {
             fijarPantalla(true);
             reportar('pantalla', canvas, descriptor);
             rechazar('No pudimos confirmar que seas una persona real frente a la cámara');
             return;
           }
-          if (vida < UMBRAL_DUDA && gestosHechosRef.current < 2) {
-            dudaRef.current = true;
-            // Se vuelve a la guía y a un gesto (dos esta vez), sin reconocer ni saludar otra vez (A-192).
-            omitirReconocerRef.current = true;
-            faseChecarRef.current = { fase: 'colocar', desde: null };
-            rechazar('Falta un gesto más para confirmar');
-            return;
-          }
+          posiblePantalla = vida < UMBRAL_PANTALLA;
           const resultado = descriptor ? await t.verificar(descriptor, lentesBloqueanRef.current).catch(() => null) : null;
           if (resultado !== 'titular' && resultado !== 'dudoso' && resultado !== 'sin_rostro') {
             if (resultado === 'no_titular') fijarIdentidad('no_titular');
@@ -649,6 +651,8 @@ export function EscanerRostro({
           giro: giroRef.current,
           cabeceo: puntos ? cabeceo(puntos, canvas.height) : null,
           conLentes: lentesBloqueanRef.current,
+          vida: vidaFoto,
+          posiblePantalla,
         });
         if (descriptor) {
           // Una vibración corta avisa que la foto ya se tomó (A-175); no todos los celulares la tienen.
@@ -728,7 +732,7 @@ export function EscanerRostro({
       const luz: Luz =
         luzRef.current.luz === 'cara_oscura' && vistaToleradaRef.current ? 'ok' : luzRef.current.luz;
       // Con lentes los ojos se ven con reflejos: no se bloquea por eso (A-50).
-      const ojosBorrosos = ojosMalRef.current && !vistaToleradaRef.current && !lentesBloqueanRef.current;
+      const ojosBorrosos = !titularRef.current && ojosMalRef.current && !vistaToleradaRef.current && !lentesBloqueanRef.current;
 
       let siguiente: Calidad;
       if (!puntos) {
@@ -915,7 +919,6 @@ export function EscanerRostro({
                   nuevoGesto(ahora);
                   ir('gesto');
                 } else {
-                  gestosHechosRef.current = rr?.total ?? 1;
                   cancelarReto();
                   ir('regreso');
                 }
@@ -1294,6 +1297,7 @@ export function EscanerRostro({
         </div>
       }
       panel={
+        titular && !pantalla && !noTitular ? undefined : (
         <>
           {indicacion && (
             <p className="text-center text-base leading-tight font-semibold text-slate-900">{indicacion}</p>
@@ -1329,7 +1333,7 @@ export function EscanerRostro({
                   </span>
                 </p>
               ) : null /* el mensaje sale una sola vez, arriba, en la zona fija (A-179, A-192) */}
-              {lentes && (
+              {lentes && !titular && (
                 <p className="flex items-center justify-center gap-1.5 text-center text-sm text-slate-500">
                   <Glasses className="size-4 shrink-0" /> Si puedes, quítate los lentes: se reconoce mejor.
                 </p>
@@ -1344,6 +1348,7 @@ export function EscanerRostro({
           )}
           {children}
         </>
+        )
       }
     />
   );

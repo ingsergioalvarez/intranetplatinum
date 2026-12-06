@@ -750,9 +750,14 @@ export class AsistenciaService extends BaseService {
         // «Verificación baja» y su foto; si pasa varias veces seguidas se avisa una vez a quien revisa.
         if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
           if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
-          await this.avisarVerificacionBaja(usuarioId, await this.repo.ultimasAlertasConFoto(usuarioId, 5));
+          await this.alertaDeRostro(usuarioId, 'rostro_no_coincide', await this.repo.ultimasAlertasConFoto(usuarioId, 5), ctx);
         }
         if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
+      }
+      // El detector de pantalla dudó (A-193): pasa con la etiqueta y su foto; el puntaje queda en la auditoría para calibrarlo.
+      if (data.posiblePantalla) {
+        alertas.push('posible_pantalla');
+        await this.alertaDeRostro(usuarioId, 'posible_pantalla', await this.repo.ultimasAlertasConFoto(usuarioId, 5), ctx, data.vidaPantalla);
       }
       evidencia = {
         fotoClave: await this.storage.guardar(foto.buffer, mime, 'asistencia'),
@@ -998,27 +1003,51 @@ export class AsistenciaService extends BaseService {
   }
 
   /**
-   * Verificación baja (A-188): el parecido con su propio rostro salió bajo. No bloquea ni acusa; queda la alerta y la foto en la
-   * marca. Si pasa en 3 checadas seguidas (y de 3 en 3) se avisa una sola vez a quien revisa para que vea las fotos o actualice
-   * su registro. `previas` son las alertas de sus marcas anteriores con foto, de la más nueva a la más vieja.
+   * Alertas de rostro que NO bloquean (A-188, A-193): «Verificación baja» (el parecido con su propio rostro salió bajo) y «Posible
+   * pantalla» (el detector dudó). La checada se registra con la alerta y su foto. Solo si pasa en **3 checadas seguidas** se avisa **una
+   * sola vez** a quien revisa (no cada 3: a quien el detector falle todos los días no se le llena a RH de avisos); la racha se corta
+   * con una checada sin esa alerta. `previas` son las alertas de sus marcas anteriores con foto, de la más nueva a la más vieja.
+   * Con «posible pantalla», el puntaje del detector queda en la auditoría.
    */
-  async avisarVerificacionBaja(usuarioId: number, previas: string[][]) {
+  async alertaDeRostro(
+    usuarioId: number,
+    alerta: 'rostro_no_coincide' | 'posible_pantalla',
+    previas: string[][],
+    ctx: RequestContext,
+    vida?: number,
+  ) {
+    if (alerta === 'posible_pantalla') {
+      await this.audit.registrar({
+        usuarioId,
+        accion: 'asistencia.posible_pantalla',
+        entidad: 'usuarios',
+        entidadId: usuarioId,
+        datos: { vida: vida ?? null },
+        ip: ctx.ip,
+        userAgent: ctx.userAgent,
+      });
+    }
     let seguidas = 1;
     for (const alertas of previas) {
-      if (!alertas.includes('rostro_no_coincide')) break;
+      if (!alertas.includes(alerta)) break;
       seguidas++;
     }
-    if (seguidas % 3 !== 0) return;
+    if (seguidas !== 3) return;
     const quien = await this.repo.findUsuarioRostro(usuarioId);
     const nombre = quien ? nombreConRol(quien.nombre, quien.rol) : 'Una persona';
+    const aviso =
+      alerta === 'rostro_no_coincide'
+        ? {
+            titulo: 'Verificación baja al checar',
+            mensaje: `${nombre}: sus últimas 3 checadas salieron con verificación baja. Revisa sus fotos o actualiza su registro de rostro.`,
+          }
+        : {
+            titulo: 'Posible pantalla o foto al checar',
+            mensaje: `${nombre}: sus últimas 3 checadas salieron marcadas como posible pantalla o foto. Revisa sus fotos: puede ser un intento de engaño o que el detector falla con su cara (lentes, luz).`,
+          };
     await this.avisarRevisores(
       { sitioId: null, guardiaId: usuarioId },
-      {
-        tipo: 'marca_alerta',
-        titulo: 'Verificación baja al checar',
-        mensaje: `${nombre}: sus últimas ${seguidas} checadas salieron con verificación baja. Revisa sus fotos o actualiza su registro de rostro.`,
-        ruta: `/asistencia/guardias/${usuarioId}?vista=bitacora`,
-      },
+      { tipo: 'marca_alerta', ...aviso, ruta: `/asistencia/guardias/${usuarioId}?vista=bitacora` },
     );
   }
 

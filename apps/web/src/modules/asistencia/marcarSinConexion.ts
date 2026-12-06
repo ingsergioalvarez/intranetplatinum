@@ -15,6 +15,8 @@ export interface DatosSinConexion {
   foto?: Blob;
   descriptor?: number[];
   conLentes?: boolean;
+  posiblePantalla?: boolean;
+  vida?: number;
   intento?: number;
 }
 
@@ -33,6 +35,8 @@ export async function guardarSinConexion(d: DatosSinConexion): Promise<Marcacion
     intento: d.intento ?? 1,
     descriptor: d.descriptor,
     conLentes: d.conLentes,
+    posiblePantalla: d.posiblePantalla,
+    vida: d.vida,
     foto: d.foto,
     horaCelular: new Date().toISOString(),
     capturadaEn: horaEstimada().toISOString(),

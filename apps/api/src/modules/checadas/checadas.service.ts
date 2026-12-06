@@ -48,8 +48,8 @@ export interface RostrosPuerto {
     otro: { usuario: { id: number; nombre: string }; distancia: number } | null;
   }>;
   registrar(usuarioId: number, input: RostroRegistroInput, archivos: FotoDeRostro[] | undefined, ctx: RequestContext): Promise<RostroRegistro>;
-  /** Avisa una vez a quien revisa cuando la persona lleva 3 checadas seguidas con verificación baja (A-188). */
-  verificacionBaja(usuarioId: number, previas: string[][]): Promise<void>;
+  /** Alertas de rostro que no bloquean («Verificación baja», «Posible pantalla»): un solo aviso a quien revisa por racha de 3 (A-188, A-193). */
+  alertaDeRostro(usuarioId: number, alerta: 'rostro_no_coincide' | 'posible_pantalla', previas: string[][], ctx: RequestContext, vida?: number): Promise<void>;
   incidencia(
     usuarioId: number,
     datos: { motivo: MotivoIncidencia; rostroDe: { id: number; nombre: string } | null; tipo: TipoMarcacion | null; sitioId: number | null; distancia?: number | null },
@@ -167,7 +167,7 @@ export class ChecadasService extends BaseService {
    */
   private async verificarFoto(
     usuarioId: number,
-    data: { tipo: TipoMarcacion; descriptor?: number[]; conLentes?: boolean; intento: number },
+    data: { tipo: TipoMarcacion; descriptor?: number[]; conLentes?: boolean; posiblePantalla?: boolean; vidaPantalla?: number; intento: number },
     foto: ArchivoSubido | undefined,
     ctx: RequestContext,
     alertas: AlertaMarcacion[],
@@ -198,9 +198,14 @@ export class ChecadasService extends BaseService {
       // Un parecido bajo ya no bloquea ni acusa (A-188): se registra con la alerta «Verificación baja» y su foto.
       if (distancia === null || distancia > (data.conLentes ? UMBRAL_ROSTRO_LENTES : UMBRAL_ROSTRO)) {
         if (!alertas.includes('rostro_no_coincide')) alertas.push('rostro_no_coincide');
-        await this.rostros.verificacionBaja(usuarioId, await this.repo.ultimasAlertasConFoto(usuarioId, 5));
+        await this.rostros.alertaDeRostro(usuarioId, 'rostro_no_coincide', await this.repo.ultimasAlertasConFoto(usuarioId, 5), ctx);
       }
       if (propio.estado === 'pendiente') alertas.push('rostro_pendiente');
+    }
+    // El detector de pantalla dudó (A-193): pasa con la etiqueta y su foto.
+    if (data.posiblePantalla) {
+      alertas.push('posible_pantalla');
+      await this.rostros.alertaDeRostro(usuarioId, 'posible_pantalla', await this.repo.ultimasAlertasConFoto(usuarioId, 5), ctx, data.vidaPantalla);
     }
     return {
       fotoClave: await this.storage.guardar(foto.buffer, mime, 'asistencia'),

@@ -118,7 +118,7 @@ function rostrosDeAsistencia(asistencia: AsistenciaService): RostrosPuerto {
     registrar: (usuarioId, input, archivos, ctx) => asistencia.registrarMiRostro(usuarioId, input, archivos, ctx),
     identificar: (usuarioId, descriptor, conLentes) => asistencia.identificarRostro(usuarioId, descriptor, conLentes),
     incidencia: (usuarioId, datos, foto, ctx) => asistencia.incidenciaRostro(usuarioId, datos, foto, ctx),
-    verificacionBaja: (usuarioId, previas) => asistencia.avisarVerificacionBaja(usuarioId, previas),
+    alertaDeRostro: (usuarioId, alerta, previas, ctx, vida) => asistencia.alertaDeRostro(usuarioId, alerta, previas, ctx, vida),
   };
 }
 

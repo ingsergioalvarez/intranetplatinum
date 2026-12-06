@@ -59,6 +59,8 @@ export const ALERTAS_MARCACION = [
   'sitio_sin_ubicacion',
   'gps_impreciso',
   'rostro_no_coincide',
+  // El detector de pantalla tuvo duda al checar (A-193): la checada pasa con su foto para que RH la revise.
+  'posible_pantalla',
   'sin_rostro_registrado',
   'rostro_pendiente',
   'rostro_rechazado',
@@ -84,6 +86,7 @@ export const ALERTA_MARCACION_LABEL: Record<AlertaMarcacion, string> = {
   sitio_sin_ubicacion: 'El sitio no tiene ubicación registrada',
   gps_impreciso: 'Ubicación poco precisa',
   rostro_no_coincide: 'Verificación baja',
+  posible_pantalla: 'Posible pantalla o foto',
   sin_rostro_registrado: 'Sin rostro registrado',
   rostro_pendiente: 'Rostro pendiente de aprobación',
   rostro_rechazado: 'El rostro con el que marcó fue rechazado',
@@ -530,6 +533,9 @@ export const marcacionCreateSchema = z.object({
   sinLentes: z.stringbool().optional(),
   /** La cámara detectó lentes (A-50): se verifica con el margen ampliado. */
   conLentes: z.stringbool().optional(),
+  /** El detector de pantalla tuvo duda (A-193): la checada pasa con la alerta «Posible pantalla»; `vidaPantalla` es su puntaje. */
+  posiblePantalla: z.stringbool().optional(),
+  vidaPantalla: z.coerce.number().min(0).max(1).optional(),
   /** Hora del reloj del celular al checar (ISO); el servidor la compara con la suya (AS2-04). */
   horaCelular: z.iso.datetime({ offset: true }).optional(),
   /**

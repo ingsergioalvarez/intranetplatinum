@@ -5,13 +5,13 @@
 **Última actualización:** 2026-12-05.
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Rama de trabajo: `Alexis-Cambios` (chat de Platinum).
 
-**Última tarea (2026-12-05), lista para subir (sin migraciones):** A-187 textos por rol («persona» y el rol junto al nombre), A-188 checador sin falsas acusaciones (gestos solo de cabeza, parecido bajo no bloquea y queda como «Verificación baja», «rostro de otra persona» solo con parecido casi idéntico < 0.35, un aviso a RH tras 3 seguidas), A-190 precisión de la ubicación del sitio A-191 y **A-192: el checador por fases, con calma** (guía de posición con mensajes que duran 2 s, «Perfecto, no te muevas», reconocimiento y saludo, un gesto sin tiempo límite, «¡Bien!», regresar al frente, cuenta 3-2-1, foto y revisión con Registrar o Repetir). 1157 pruebas pasan.
+**Última tarea (2026-12-05), lista para subir (sin migraciones):** A-187 textos por rol («persona» y el rol junto al nombre), A-188 checador sin falsas acusaciones (gestos solo de cabeza, parecido bajo no bloquea y queda como «Verificación baja», «rostro de otra persona» solo con parecido casi idéntico < 0.35, un aviso a RH tras 3 seguidas), A-190 precisión de la ubicación del sitio A-191, A-193 (el detector de pantalla ya no acusa con duda: pasa con «Posible pantalla»; un aviso por racha) y **A-192: el checador por fases, con calma** (guía de posición con mensajes que duran 2 s, «Perfecto, no te muevas», reconocimiento y saludo, un gesto sin tiempo límite, «¡Bien!», regresar al frente, cuenta 3-2-1, foto y revisión con Registrar o Repetir). 1157 pruebas pasan.
 
 **Por probar con la cámara real (celular):** el checador completo de A-192 (fases y ritmo, mensajes que no parpadean, flecha, cuenta 3-2-1, repetir foto, lentes); si los tiempos se sienten lentos o rápidos, se ajustan en `EscanerRostro.tsx`, además de lo anterior del registro (A-175 a A-186).
 
 ## Siguiente paso
 
-1. Subir A-187, A-188, A-190, A-191 y A-192 (`git archive` + `scp` + `docker compose up -d --build api web`; ver `docs/DESPLIEGUE.md`).
+1. Subir A-187, A-188, A-190, A-191, A-192 y A-193 (`git archive` + `scp` + `docker compose up -d --build api web`; ver `docs/DESPLIEGUE.md`).
 2. **A-189:** aviso de privacidad para todo el personal que checa con rostro (hoy solo guardias).
 3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
 4. Documentar en el manual del guardia el flujo de revisión de fotos del registro.

@@ -795,14 +795,14 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
   });
 
   /** Una jornada completa de Juan (entrada, comida, salida) con el vector que llega en la entrada y en la salida. */
-  const jornadaDeJuan = async (enEntrada: number[], enSalida: number[]) => {
-    await marcar(10, marca('entrada'), { descriptor: enEntrada });
+  const jornadaDeJuan = async (enEntrada: number[], enSalida: number[], extra: Record<string, unknown> = {}) => {
+    await marcar(10, marca('entrada', PLAZA, 15, extra), { descriptor: enEntrada });
     avanzar(5);
     await marcar(10, marca('inicio_comida'));
     avanzar(1);
     await marcar(10, marca('fin_comida'));
     avanzar(2);
-    await marcar(10, marca('salida'), { descriptor: enSalida });
+    await marcar(10, marca('salida', PLAZA, 15, extra), { descriptor: enSalida });
     avanzar(12);
   };
 
@@ -814,6 +814,35 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
     await marcar(10, marca('entrada'), { descriptor: baja });
     expect(avisos()).toHaveLength(1);
     expect(avisos()[0].mensaje).toMatch(/Juan Pérez \(Guardia\): sus últimas 3 checadas salieron con verificación baja/);
+  });
+
+  it('si el detector de pantalla duda, la checada pasa con «Posible pantalla» y el puntaje queda en la auditoría (A-193)', async () => {
+    const r = await marcar(10, marca('entrada', PLAZA, 15, { posiblePantalla: 'true', vidaPantalla: 0.12 }));
+    expect(r.status).toBe(201);
+    expect(r.body.data.alertas).toContain('posible_pantalla');
+    expect(audit.eventos.find((e) => e.accion === 'asistencia.posible_pantalla')).toMatchObject({ usuarioId: 10, datos: { vida: 0.12 } });
+    expect(repo.incidenciasGuardadas).toHaveLength(0);
+    expect(repo.avisos.filter((a) => a.titulo === 'Posible pantalla o foto al checar')).toHaveLength(0);
+  });
+
+  it('«Posible pantalla» avisa a RH una sola vez por racha de 3, no cada 3 (A-193)', async () => {
+    const avisos = () => repo.avisos.filter((a) => a.titulo === 'Posible pantalla o foto al checar');
+    const duda = { posiblePantalla: 'true', vidaPantalla: 0.15 };
+    await jornadaDeJuan(CARA_JUAN_HOY, CARA_JUAN_HOY, duda);
+    expect(avisos()).toHaveLength(0);
+    await marcar(10, marca('entrada', PLAZA, 15, duda), { descriptor: CARA_JUAN_HOY });
+    expect(avisos()).toHaveLength(1);
+    expect(avisos()[0].mensaje).toMatch(/sus últimas 3 checadas salieron marcadas como posible pantalla/);
+    avanzar(5);
+    await marcar(10, marca('inicio_comida'));
+    avanzar(1);
+    await marcar(10, marca('fin_comida'));
+    avanzar(2);
+    await marcar(10, marca('salida', PLAZA, 15, duda), { descriptor: CARA_JUAN_HOY });
+    avanzar(12);
+    await jornadaDeJuan(CARA_JUAN_HOY, CARA_JUAN_HOY, duda);
+    // Seis o más seguidas: no se repite el aviso.
+    expect(avisos()).toHaveLength(1);
   });
 
   it('una checada buena corta la racha de verificación baja', async () => {

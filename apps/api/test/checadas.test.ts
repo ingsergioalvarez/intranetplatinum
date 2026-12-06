@@ -80,6 +80,7 @@ class RostrosDeMentira implements RostrosPuerto {
   otro: { usuario: { id: number; nombre: string }; distancia: number } | null = null;
   incidencias: unknown[] = [];
   avisosVerificacionBaja = 0;
+  avisosPosiblePantalla = 0;
   rechazado = false;
   registros: number[] = [];
   async miRostro() {
@@ -97,13 +98,16 @@ class RostrosDeMentira implements RostrosPuerto {
   async incidencia(_u: number, datos: unknown) {
     this.incidencias.push(datos);
   }
-  async verificacionBaja(_u: number, previas: string[][]) {
+  async alertaDeRostro(_u: number, alerta: 'rostro_no_coincide' | 'posible_pantalla', previas: string[][]) {
     let seguidas = 1;
     for (const a of previas) {
-      if (!a.includes('rostro_no_coincide')) break;
+      if (!a.includes(alerta)) break;
       seguidas++;
     }
-    if (seguidas % 3 === 0) this.avisosVerificacionBaja++;
+    if (seguidas === 3) {
+      if (alerta === 'rostro_no_coincide') this.avisosVerificacionBaja++;
+      else this.avisosPosiblePantalla++;
+    }
   }
 }
 
@@ -328,6 +332,13 @@ describe('checadas en zonas: la jornada y el rostro (A-119a)', () => {
     expect(repo.filas).toHaveLength(1);
     expect(storage.archivos.size).toBe(1);
     expect(rostros.incidencias).toHaveLength(0);
+  });
+
+  it('si el detector de pantalla duda, checa con la alerta «Posible pantalla» y no se bloquea (A-193)', async () => {
+    const r = await checar(SUP, { tipo: 'entrada', ...ENZONA_NORTE, posiblePantalla: true, vidaPantalla: 0.14 });
+    expect(r.status).toBe(201);
+    expect(r.body.data.alertas).toContain('posible_pantalla');
+    expect(repo.filas).toHaveLength(1);
   });
 
   it('si la cara es de otra persona se bloquea y se reporta; sin conexión checa con alerta', async () => {

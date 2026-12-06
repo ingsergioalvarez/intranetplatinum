@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — El detector de pantalla ya no acusa con duda (A-193)
+
+- Cambiado (A-193): el detector de pantalla o foto **solo bloquea y avisa cuando está muy seguro** (puntaje < 0.1) **y de forma sostenida** (5 lecturas seguidas en vivo, 3 al tomar la foto). Con duda (puntaje < 0.2) la checada **pasa** con la alerta nueva **«Posible pantalla o foto»** y su foto; ya no sale el rojo ni se avisa al supervisor. El puntaje queda en la auditoría (`asistencia.posible_pantalla`) para calibrar el detector con casos reales.
+- Cambiado: **un solo aviso a RH por racha** de 3 checadas seguidas con «Posible pantalla» o con «Verificación baja» (antes la de verificación baja repetía cada 3): una checada sin esa alerta corta la racha. Así a quien el detector falle cada día no se le llena a RH de avisos.
+- Quitado: el **segundo gesto** por duda del detector, el mensaje «No se ven bien tus ojos» en el checador (nunca frena la foto) y la franja blanca vacía de abajo (el panel solo sale con las alertas rojas).
+- Añadido: la alerta `posible_pantalla` (escondida al cliente) y los campos `posiblePantalla` y `vidaPantalla` en las checadas (guardias y zonas, también las hechas sin conexión).
+- Caso: al probar A-192 el detector dijo «Parece una pantalla o foto» dos veces con una cara real de frente (lentes, poca luz y celular en la mano) y avisó al supervisor.
+- Pruebas: 4 nuevas (alerta, auditoría con el puntaje, una sola vez por racha, zonas). **Falta probar con la cámara real** y, con los puntajes de la auditoría, calibrar los umbrales.
+
 ### Sesión 2026-12-05 — Checador por fases, con calma y con revisión (A-192)
 
 - Cambiado (A-192): el checador ya no hace todo a la vez. Va **una fase a la vez y solo avanza**: 1) colocarse (guía de posición; cada mensaje dura al menos 2 s y no parpadea aunque la mano tiemble; 1.5 s bien puesto para pasar), 2) «Perfecto, no te muevas» (≥ 2 s) mientras se la reconoce; si el reconocimiento tarda 5 s sigue igual y la checada queda con «Verificación baja», 3) saludo «Hola, Luis» 2 s, 4) un gesto sencillo al azar con su flecha, sin tiempo límite y sin regaños por la posición, 5) «¡Bien!» 2 s y «Ahora regresa al frente con calma», 6) cuenta **3, 2, 1** con la cara de verdad en posición (si se sale 0.8 s vuelve a «regresa al frente»), 7) foto y revisión con **Registrar / Repetir foto** (ya existía; ahora repetir no vuelve a reconocer ni a saludar).

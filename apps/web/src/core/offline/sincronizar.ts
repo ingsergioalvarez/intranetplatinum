@@ -22,6 +22,8 @@ function enviar(m: MarcaPendiente) {
   for (const [k, v] of Object.entries({ ...base, intento: m.intento })) form.append(k, String(v));
   if (m.descriptor) form.append('descriptor', JSON.stringify(m.descriptor));
   if (m.conLentes) form.append('conLentes', 'true');
+  if (m.posiblePantalla) form.append('posiblePantalla', 'true');
+  if (m.vida != null) form.append('vidaPantalla', String(m.vida));
   form.append('foto', m.foto, 'marca.jpg');
   return asistenciaService.marcarConFoto(form);
 }

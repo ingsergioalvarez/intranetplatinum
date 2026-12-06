@@ -29,6 +29,8 @@ export const checadaZonaCreateSchema = z
     descriptor: desdeJson(descriptorSchema).optional(),
     sinLentes: z.stringbool().optional(),
     conLentes: z.stringbool().optional(),
+    posiblePantalla: z.stringbool().optional(),
+    vidaPantalla: z.coerce.number().min(0).max(1).optional(),
     horaCelular: z.iso.datetime({ offset: true }).optional(),
     /** Solo si se checó sin conexión: hora estimada de la checada (nunca en el futuro ni más de 72 h atrás). */
     capturadaEn: z.iso.datetime({ offset: true }).optional(),
@@ -89,6 +91,8 @@ export const checadaOficinaCreateSchema = z
     descriptor: desdeJson(descriptorSchema).optional(),
     sinLentes: z.stringbool().optional(),
     conLentes: z.stringbool().optional(),
+    posiblePantalla: z.stringbool().optional(),
+    vidaPantalla: z.coerce.number().min(0).max(1).optional(),
     horaCelular: z.iso.datetime({ offset: true }).optional(),
     /** El motivo viaja en el mismo campo que el de las zonas para compartir la cámara. */
     motivoFuera: z.enum(MOTIVOS_OFICINA, 'Elige el motivo'),

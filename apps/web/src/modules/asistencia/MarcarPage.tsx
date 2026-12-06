@@ -531,6 +531,8 @@ export function MarcarPage() {
               foto: c.foto,
               descriptor: c.descriptor ?? undefined,
               conLentes: c.conLentes,
+              posiblePantalla: c.posiblePantalla,
+              vida: c.vida ?? undefined,
               intento,
             })
           }

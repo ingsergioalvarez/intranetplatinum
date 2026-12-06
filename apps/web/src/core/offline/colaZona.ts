@@ -16,6 +16,8 @@ export interface ChecadaPendiente extends Pendiente {
   intento: number;
   descriptor?: number[];
   conLentes?: boolean;
+  posiblePantalla?: boolean;
+  vida?: number;
   /** Foto de entrada o salida. */
   foto?: Blob;
   horaCelular: string;
@@ -55,6 +57,8 @@ function enviar(m: ChecadaPendiente) {
   for (const [k, v] of Object.entries({ ...base, intento: m.intento })) form.append(k, String(v));
   if (m.descriptor) form.append('descriptor', JSON.stringify(m.descriptor));
   if (m.conLentes) form.append('conLentes', 'true');
+  if (m.posiblePantalla) form.append('posiblePantalla', 'true');
+  if (m.vida != null) form.append('vidaPantalla', String(m.vida));
   form.append('foto', m.foto, 'checada.jpg');
   return checadasService.checarConFoto(form);
 }

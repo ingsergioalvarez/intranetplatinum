@@ -144,6 +144,8 @@ export function ChecadaZonaPage() {
     foto?: Blob;
     descriptor?: number[];
     conLentes?: boolean;
+    posiblePantalla?: boolean;
+    vida?: number;
     intento?: number;
   }): Promise<ChecadaZona> => {
     if (!user) throw new Error('No se pudo guardar la checada');
@@ -158,6 +160,8 @@ export function ChecadaZonaPage() {
       intento: d.intento ?? 1,
       descriptor: d.descriptor,
       conLentes: d.conLentes,
+      posiblePantalla: d.posiblePantalla,
+      vida: d.vida,
       foto: d.foto,
       horaCelular: new Date().toISOString(),
       capturadaEn,
@@ -415,7 +419,7 @@ export function ChecadaZonaPage() {
             setMotivoPara(tipo);
           }}
           guardarSinConexion={(c, ctx, intento, idCliente) =>
-            guardarLocal({ idCliente, tipo: camara, ctx, foto: c.foto, descriptor: c.descriptor ?? undefined, conLentes: c.conLentes, intento })
+            guardarLocal({ idCliente, tipo: camara, ctx, foto: c.foto, descriptor: c.descriptor ?? undefined, conLentes: c.conLentes, posiblePantalla: c.posiblePantalla, vida: c.vida ?? undefined, intento })
           }
           onRegistrada={alRegistrar}
         />
