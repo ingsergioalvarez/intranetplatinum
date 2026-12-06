@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '../../components/layout/AppShell';
 import { useVolverAsistencia } from '../asistencia/volverAsistencia';
-import { Badge, Button, Card, EmptyState, FormField, Modal, Spinner, Textarea, cn, toast, type BadgeTone } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, FormField, Modal, Spinner, Textarea, toast, type BadgeTone } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { formatFecha } from '../../core/format/fechas';
 import { horaDe } from '../checadas/tableroUtil';
@@ -81,7 +81,8 @@ function ResolverModal({ hora, decision, onClose }: { hora: HoraExtraPersonal; d
  */
 export function HorasExtraPersonalPage() {
   const volver = useVolverAsistencia();
-  const [vista, setVista] = useState<'por_aprobar' | 'todas'>('por_aprobar');
+  // Quien decide solo ve lo pendiente (A-202); el historial es del anexo del reporte.
+  const vista = 'por_aprobar' as const;
   const [resolviendo, setResolviendo] = useState<{ hora: HoraExtraPersonal; decision: 'aprobar' | 'rechazar' } | null>(null);
   const lista = useQuery({
     queryKey: horasExtraPersonalService.keys.lista(vista),
@@ -94,21 +95,7 @@ export function HorasExtraPersonalPage() {
       <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
         <ArrowLeft className="size-4" /> {volver.texto}
       </Link>
-      <PageHeader title="Horas extra del personal" subtitle="Supervisores, administradores y RH con turno" />
-      <div role="tablist" aria-label="Vista" className="mb-3 flex gap-1">
-        {(['por_aprobar', 'todas'] as const).map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="tab"
-            aria-selected={vista === v}
-            onClick={() => setVista(v)}
-            className={cn('rounded-lg px-4 py-1.5 text-sm font-medium', vista === v ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}
-          >
-            {v === 'por_aprobar' ? 'Por resolver' : 'Todas'}
-          </button>
-        ))}
-      </div>
+      <PageHeader title="Horas extra del personal por decidir" subtitle="Supervisores, administradores y RH con turno" />
 
       {lista.isLoading && (
         <div className="flex justify-center py-12">
@@ -119,7 +106,7 @@ export function HorasExtraPersonalPage() {
       {lista.data && lista.data.length === 0 && (
         <Card>
           <EmptyState
-            title={vista === 'por_aprobar' ? 'Nada por resolver' : 'Todavía no hay horas extra'}
+            title="Nada por decidir"
             description="Aquí aparecen las horas que trabajan de más quienes llevan un turno asignado."
           />
         </Card>

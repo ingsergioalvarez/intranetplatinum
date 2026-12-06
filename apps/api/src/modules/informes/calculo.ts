@@ -30,7 +30,7 @@ export const CRITERIOS_INFORME = [
   `Retardo: entrada con más de ${TOLERANCIA_RETARDO_MIN} minutos de tolerancia sobre la hora programada.`,
   `Salida anticipada: salida ${SALIDA_ANTICIPADA_MIN} minutos o más antes de la hora programada.`,
   `Falta: turno programado sin entrada; se marca a las ${MIN_FALTA / 60} horas de la hora de entrada. Si el supervisor acepta la asistencia, cuenta como asistencia.`,
-  'Horas trabajadas: de la entrada a la salida registradas (el tiempo de comida está incluido).',
+  'Horas trabajadas: de la entrada a la salida registradas (el tiempo de comida está incluido), hasta lo que dura el turno del día. Lo que pasa de la hora de salida del horario es tiempo extraordinario y no se suma aquí; un día sin turno programado cuenta completo.',
   `Comida: se muestra a título informativo (${COMIDA_MIN} minutos por comida).`,
   'Las horas de entrada, comida y salida las pone el servidor; no se pueden editar. Una jornada cerrada por un supervisor lo indica.',
   'Los retardos, salidas anticipadas y faltas justificados por el supervisor no cuentan como incidencias.',
@@ -372,14 +372,17 @@ function diaConJornada(
   if (ev) notas.push(ev.justificacion ? `Comida fuera del sitio, justificada: ${ev.justificacion}` : 'Comida fuera del sitio.');
   if (t?.coberturaId) notas.push(`Cobertura en ${t.sitio.nombre}`);
 
+  const dia = base(f, j, t, e);
+  // Tope (A-204): como máximo lo que dura el turno del día; lo demás es tiempo extraordinario y va al anexo.
+  const bruto = salidaIso ? minutos(entradaIso, salidaIso) : null;
   return {
-    ...base(f, j, t, e),
+    ...dia,
     entrada: entradaIso,
     retardoMin,
     salidaAnticipadaMin: j.salidaAnticipadaMin,
     comidas: j.comidas.map((c) => ({ inicio: c.inicio.registradaEn, fin: c.fin?.registradaEn ?? null })),
     salida: salidaIso,
-    minutos: salidaIso ? minutos(entradaIso, salidaIso) : null,
+    minutos: bruto !== null && dia.esperadosMin && dia.esperadosMin > 0 ? Math.min(bruto, dia.esperadosMin) : bruto,
     estado,
     notas,
   };

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import {
   DIAS_MAX_INFORME,
+  PERMISOS,
   TIPOS_INFORME,
   TIPO_INFORME_LABEL,
   atajosPeriodo,
@@ -13,6 +14,7 @@ import {
 } from '@platinum/shared';
 import { Button, Checkbox, FormField, Input, Modal, Select, cn, toast } from '../../components/ui';
 import { ApiError, mensajeDeError } from '../../core/api';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { hoyLocal } from '../../core/format/fechas';
 import { informesService, type FormatoInforme } from './informes.service';
 
@@ -51,6 +53,9 @@ export function NuevoInformeModal({
   const [[desde, hasta], setPeriodo] = useState<[string, string]>(atajos.quincena1[0] > hoy ? atajos.mesAnterior : atajos.mes);
   const [incluirFirmas, setIncluirFirmas] = useState(true);
   const [incluirDetalle, setIncluirDetalle] = useState(false);
+  const [incluirAnexo, setIncluirAnexo] = useState(false);
+  // Solo con el permiso «Revisar tiempo extraordinario» (A-204); desde un informe de incidencia no aplica.
+  const puedeAnexo = useAuthStore((s) => hasPermission(s.user, PERMISOS.INFORMES_TIEMPO_EXTRA)) && !alAnexar;
   const [errores, setErrores] = useState<Record<string, string>>({});
 
   const opciones = useQuery({
@@ -69,6 +74,7 @@ export function NuevoInformeModal({
         hasta,
         incluirFirmas,
         incluirDetalle: tipo === 'general' && incluirDetalle,
+        incluirAnexo: puedeAnexo && incluirAnexo,
       });
       const { informe, existente } = await informesService.emitir(datos);
       if (!alAnexar) await informesService.descargar(informe, formato, ventana);
@@ -244,7 +250,16 @@ export function NuevoInformeModal({
               onChange={(e) => setIncluirDetalle(e.target.checked)}
             />
           )}
+          {puedeAnexo && (
+            <Checkbox
+              label="Agregar el anexo de jornada extraordinaria"
+              description="Todo el tiempo extra del periodo y lo que decidió cada jefe. Solo para uso interno."
+              checked={incluirAnexo}
+              onChange={(e) => setIncluirAnexo(e.target.checked)}
+            />
+          )}
         </div>
+        {puedeAnexo && incluirAnexo && <p className="text-sm font-medium text-brand-700">+ Anexo de jornada extraordinaria</p>}
         {!sinExcel && (
           <p className="text-xs text-slate-500">
             El PDF es el documento oficial. El Excel es una copia de trabajo, marcada como no oficial.

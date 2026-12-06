@@ -8,7 +8,7 @@ import {
   type IdParam,
   type ResolverHoraExtraInput,
 } from '@platinum/shared';
-import { AuditLogger, BaseController, PrismaAuditLogger, authenticate, requirePermission, validate, type AppModule } from '../../core';
+import { AuditLogger, BaseController, PrismaAuditLogger, authenticate, requireAnyPermission, tienePermiso, validate, type AppModule } from '../../core';
 import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
 import { HorasExtraPersonalService } from './horasExtraPersonal.service';
 import { HorasExtraPersonalRepository, PrismaHorasExtraPersonalRepository } from './horasExtraPersonal.repository';
@@ -18,10 +18,15 @@ class HorasExtraPersonalController extends BaseController {
     super();
   }
 
-  listar = async (req: Request, res: Response) => this.ok(res, await this.service.listar(this.query<HorasExtraPersonalQuery>(req), this.currentUser(req)));
+  /** Decide quien tiene `horas_extra.decidir`; RH (`horas_extra.desatorar`) solo las que llevan 12 h sin respuesta (A-202). */
+  private soloEscaladas(req: Request) {
+    return !tienePermiso(this.currentUser(req), PERMISOS.HORAS_EXTRA_DECIDIR);
+  }
+
+  listar = async (req: Request, res: Response) => this.ok(res, await this.service.listar(this.query<HorasExtraPersonalQuery>(req), this.currentUser(req), this.soloEscaladas(req)));
 
   resolver = async (req: Request, res: Response) =>
-    this.ok(res, await this.service.resolver(this.params<IdParam>(req).id, this.body<ResolverHoraExtraInput>(req), this.accionCtx(req), this.currentUser(req)));
+    this.ok(res, await this.service.resolver(this.params<IdParam>(req).id, this.body<ResolverHoraExtraInput>(req), this.accionCtx(req), this.currentUser(req), this.soloEscaladas(req)));
 }
 
 export interface HorasExtraPersonalDeps {
@@ -44,7 +49,7 @@ export function crearServicioHorasExtraPersonal({
 /** Horas extra de supervisores, administradores y RH con turno (A-148): quien tiene `asistencia.horas_extra_personal`. */
 export function createHorasExtraPersonalModule(deps: HorasExtraPersonalDeps = {}): AppModule {
   const c = new HorasExtraPersonalController(crearServicioHorasExtraPersonal(deps));
-  const revisar = requirePermission(PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL);
+  const revisar = requireAnyPermission(PERMISOS.HORAS_EXTRA_DECIDIR, PERMISOS.HORAS_EXTRA_DESATORAR);
   const router = Router();
   router.use(authenticate);
   router.get('/', revisar, validate({ query: horasExtraPersonalQuerySchema }), c.listar);

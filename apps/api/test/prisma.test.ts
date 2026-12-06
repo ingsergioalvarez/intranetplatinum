@@ -58,6 +58,11 @@ describe('catálogo de permisos (datos del seed)', () => {
         // Solo lectura para RH (A-196): el admin ya puede leer con `bitacora.gestionar` y `ausencias.usar`.
         PERMISOS.BITACORA_VER,
         PERMISOS.AUSENCIAS_VER,
+        // Horas extra (A-202, A-204): RH baja el anexo y desatora lo que lleva 12 h sin respuesta; el administrador puede recibirlo.
+        // El permiso viejo de «horas extra del personal» ya no se usa.
+        PERMISOS.HORAS_EXTRA_DESATORAR,
+        PERMISOS.INFORMES_TIEMPO_EXTRA,
+        PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL,
       ].sort(),
     );
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.USUARIOS_CREAR);

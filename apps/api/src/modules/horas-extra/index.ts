@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import {
   PERMISOS,
+  ROLES,
   capturaHoraExtraSchema,
   cortarHoraExtraSchema,
   extenderHorarioSchema,
@@ -21,7 +22,9 @@ import {
   BaseController,
   PrismaAuditLogger,
   authenticate,
+  requireAnyPermission,
   requirePermission,
+  tienePermiso,
   validate,
   type AppModule,
 } from '../../core';
@@ -52,8 +55,22 @@ class HorasExtraController extends BaseController {
 
   opciones = async (req: Request, res: Response) => this.ok(res, await this.service.opciones(await this.alcance(req)));
 
-  listar = async (req: Request, res: Response) =>
-    this.ok(res, await this.service.listar(this.query<HorasExtraQuery>(req), await this.alcance(req)));
+  /** Solo decide quien tiene `horas_extra.decidir`; RH (`horas_extra.desatorar`) solo las que llevan 12 h sin respuesta (A-202). */
+  private soloEscaladas(req: Request) {
+    return !tienePermiso(this.currentUser(req), PERMISOS.HORAS_EXTRA_DECIDIR);
+  }
+
+  listar = async (req: Request, res: Response) => {
+    const u = this.currentUser(req);
+    const vista = tienePermiso(u, PERMISOS.HORAS_EXTRA_DECIDIR)
+      ? u.rol === ROLES.SUPERVISOR
+        ? 'por_decidir'
+        : 'por_decidir_jefe'
+      : tienePermiso(u, PERMISOS.HORAS_EXTRA_DESATORAR)
+        ? 'sin_respuesta'
+        : 'todo';
+    this.ok(res, await this.service.listar(this.query<HorasExtraQuery>(req), await this.alcance(req), vista));
+  };
 
   reporte = async (req: Request, res: Response) =>
     this.ok(res, await this.service.reporte(this.query<ReporteHorasExtraQuery>(req), await this.alcance(req)));
@@ -72,6 +89,7 @@ class HorasExtraController extends BaseController {
         this.body<ResolverHoraExtraInput>(req),
         this.accionCtx(req),
         await this.alcance(req),
+        this.soloEscaladas(req),
       ),
     );
 
@@ -83,6 +101,7 @@ class HorasExtraController extends BaseController {
         this.body<CortarHoraExtraInput>(req),
         this.accionCtx(req),
         await this.alcance(req),
+        this.soloEscaladas(req),
       ),
     );
 
@@ -132,11 +151,14 @@ export function createHorasExtraModule({ alcance = alcanceConPrisma, ...deps }: 
     validate({ body: extenderHorarioSchema }),
     c.extender,
   );
-  const revision = [requirePermission(PERMISOS.ASISTENCIA_GESTIONAR)];
-  router.get('/opciones', ...revision, c.opciones);
-  router.get('/reporte', ...revision, validate({ query: reporteHorasExtraQuerySchema }), c.reporte);
-  router.get('/', ...revision, validate({ query: horasExtraQuerySchema }), c.listar);
-  router.post('/', ...revision, validate({ body: capturaHoraExtraSchema }), c.capturar);
+  // A-202: decide quien tiene `decidir` (supervisor, administrador) y RH solo lo que lleva 12 h sin respuesta; el historial y el
+  // reporte son del anexo (`informes.tiempo_extra`), no de una pantalla.
+  const revision = [requireAnyPermission(PERMISOS.HORAS_EXTRA_DECIDIR, PERMISOS.HORAS_EXTRA_DESATORAR)];
+  const capturan = [requirePermission(PERMISOS.HORAS_EXTRA_DECIDIR)];
+  router.get('/opciones', ...capturan, c.opciones);
+  router.get('/reporte', requirePermission(PERMISOS.INFORMES_TIEMPO_EXTRA), validate({ query: reporteHorasExtraQuerySchema }), c.reporte);
+  router.get('/', requireAnyPermission(PERMISOS.HORAS_EXTRA_DECIDIR, PERMISOS.HORAS_EXTRA_DESATORAR, PERMISOS.INFORMES_TIEMPO_EXTRA), validate({ query: horasExtraQuerySchema }), c.listar);
+  router.post('/', ...capturan, validate({ body: capturaHoraExtraSchema }), c.capturar);
   router.post('/:id/resolver', ...revision, validate({ params: idParamSchema, body: resolverHoraExtraSchema }), c.resolver);
   router.post('/:id/cortar', ...revision, validate({ params: idParamSchema, body: cortarHoraExtraSchema }), c.cortar);
   return { name: 'horas-extra', basePath: 'horas-extra', router };

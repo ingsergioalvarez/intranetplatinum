@@ -21,7 +21,7 @@ Tienes **todos los permisos**. En el celular, la barra de abajo trae **Inicio, A
 
 **Todos los administradores ven lo mismo (A-150).** Ya no hay carteras que limiten lo que ves: todos los administradores ven y administran **todos** los usuarios, clientes, sitios, grupos, reportes, quejas, ausencias y solicitudes de la empresa. A cada cosa se le sigue guardando su **dueño** (quien la creó), pero solo sirve para decidir **a quién le llega primero un aviso**, por ejemplo las horas extra de un supervisor. Tus **supervisores** siguen viendo lo de su administrador y lo de sus sitios.
 
-En **Asistencia, Inicio, Calendario, Casos, Cambios, Horas extra, Incidencias y Rostros** ves **todos los sitios de tus clientes**, de cualquier supervisor, y a tus guardias aunque todavía no tengan sitio. El supervisor, en cambio, ve solo los sitios donde él es el supervisor.
+En **Asistencia, Inicio, Calendario, Casos, Cambios, Incidencias y Rostros** ves **todos los sitios de tus clientes**, de cualquier supervisor, y a tus guardias aunque todavía no tengan sitio. El supervisor, en cambio, ve solo los sitios donde él es el supervisor.
 
 > **NOTA:** el **super administrador** sigue teniendo lo que solo él hace (roles y permisos, cargar datos, correo, pasar carteras y dar de baja a otros administradores). Está en la sección 20.
 
@@ -573,29 +573,30 @@ También puede salir **"En curso"** (ya entró y no sale todavía), **"Sin salid
 
 ## 22 bis. Horas extra del personal
 
-Cuando un supervisor, un administrador o alguien de RH **lleva un turno** (campo "Turno de checadas" en Usuarios) y sigue trabajando pasada la hora de salida de su turno, lo que trabaja de más son **horas extra** y alguien debe aprobarlas. Quien **no lleva turno** no genera horas extra: no se sabe a qué hora termina.
+Cuando un supervisor, un administrador o alguien de RH **lleva un turno** (campo "Turno de checadas" en Usuarios) y sigue trabajando pasada la hora de salida de su turno, lo que trabaja de más son **horas extra** y alguien debe aprobarlas. Quien **no lleva turno** no genera horas extra: no se sabe cuándo se pasó de su hora.
 
-Entra a **Horas extra del personal** (menú **"Operación"**; en el celular, **"Más"**). Tienes dos pestañas: **"Por resolver"** y **"Todas"**.
+En Asistencia aparece **"Horas extra del personal por decidir"** (con el número) **solo cuando tienes algo pendiente**. Ves **solo lo pendiente que te toca**: ni historial ni reporte (eso es del **anexo de jornada extraordinaria** de RH).
 
 **Cuándo se generan**
 - Pasados **15 minutos** de la hora de salida de su turno sin que haya checado su salida, el sistema abre el registro (**"Abierta"**) y **te avisa** que sigue en turno.
 - Al checar su salida, si fue después de esos 15 minutos, quedan **"Por aprobar"** con las horas exactas.
 - Si pasan **30 horas** sin checar salida, queda **"Sin salida"**: se revisa con la persona y se puede rechazar.
 
-**A quién le llega primero**
+**A quién le llega (A-202)**
 
-| De quién | Le llega a |
+| De quién | Decide |
 |---|---|
-| Un supervisor | **Todos los administradores** (si no hay, a RH) |
-| Un administrador o RH | A RH (si no hay, a los demás administradores) |
+| Un guardia | Su supervisor (si el sitio no tiene supervisor, los administradores) |
+| Un supervisor | **Los administradores** (eres el jefe de los supervisores) |
+| Otro administrador o alguien de RH | **Los demás administradores** (si no hay otro, RH) |
 
-El aviso llega solo a quien decide primero. Si **pasan 12 horas** sin respuesta, sube también a RH y a los administradores. **RH siempre ve todas** y puede aprobar o rechazar cualquiera; un administrador ve las de su cartera; la jefa (super administrador) ve todas.
+**RH nunca decide de primera línea ni las suyas.** Si **pasan 12 horas** sin respuesta, el aviso sube a RH y a los administradores y **RH ya puede decidirlas**.
 
 **Qué haces**
 - **"Aprobar"** (solo las "Por aprobar"): puedes agregar una nota.
 - **"Rechazar"**: **el motivo es obligatorio** (se les muestra a la persona). También se rechazan las abiertas o sin salida.
 - Nadie aprueba ni rechaza sus propias horas extra.
-- La persona recibe un aviso con tu decisión y todo queda en la auditoría.
+- La persona y RH reciben un aviso con tu decisión y todo queda en la auditoría.
 
 ## 23. Lo que la app todavía no tiene
 

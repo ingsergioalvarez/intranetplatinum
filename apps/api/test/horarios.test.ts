@@ -5,7 +5,7 @@ import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import type { TurnoProgramado } from '../src/modules/asistencia/vigilancia';
 import { createHorariosModule } from '../src/modules/horarios';
-import { InformesRepository } from '../src/modules/informes/informes.repository';
+import { InformesRepository, type HoraExtraAnexoRow } from '../src/modules/informes/informes.repository';
 import type { Alcance } from '../src/modules/sitios/alcance';
 import { MemoryAuditLogger } from './helpers/memoryAudit';
 
@@ -67,6 +67,10 @@ class MemoriaInformes extends InformesRepository {
   }
   async supervisores() {
     return new Map<number, string>();
+  }
+  horasExtraDe: HoraExtraAnexoRow[] = [];
+  async horasExtra(_a?: unknown) {
+    return this.horasExtraDe;
   }
   async buscarPorHuella() {
     return null;

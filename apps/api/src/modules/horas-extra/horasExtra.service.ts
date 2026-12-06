@@ -52,6 +52,9 @@ const HORA = 3_600_000;
 const PENDIENTES: EstadoHoraExtra[] = ['por_aprobar', 'abierta', 'sin_salida'];
 const RUTA = '/asistencia/horas-extra';
 
+/** Qué ve quien abre la lista (A-202): lo que le toca decidir, lo que llegó a RH sin respuesta o todo (solo con el permiso del anexo). */
+export type VistaHorasExtra = 'por_decidir' | 'por_decidir_jefe' | 'sin_respuesta' | 'todo';
+
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
 const minutosEntre = (desde: Date, hasta: Date) => Math.floor((hasta.getTime() - desde.getTime()) / MIN);
@@ -159,7 +162,15 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
     };
   }
 
-  async listar(q: HorasExtraQuery, alcance: Alcance | null): Promise<HorasExtraPagina> {
+  async listar(q: HorasExtraQuery, alcance: Alcance | null, vista: VistaHorasExtra = 'todo'): Promise<HorasExtraPagina> {
+    if (vista !== 'todo') {
+      // Quien decide solo ve lo pendiente que le toca: nunca el historial (A-202). Un administrador ve lo de sitios sin supervisor
+      // y lo que ya subió por no tener respuesta; el supervisor, lo de sus sitios.
+      const { items } = await this.repo.listar({ alcance: this.alcanceDe(alcance), estados: PENDIENTES, soloEscaladas: vista === 'sin_respuesta' });
+      const suyas = vista === 'por_decidir_jefe' ? items.filter((r) => !r.sitio.supervisorId || r.escaladaEn) : items;
+      const pagina = suyas.slice((q.page - 1) * q.limit, q.page * q.limit);
+      return { items: pagina.map((r) => this.aHora(r)), total: suyas.length, page: q.page, limit: q.limit, pendientes: suyas.length };
+    }
     const estados = q.estado === 'pendientes' ? PENDIENTES : q.estado ? [q.estado] : undefined;
     const filtro = { alcance: this.alcanceDe(alcance) };
     const [{ items, total }, pendientes] = await Promise.all([
@@ -177,8 +188,14 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
     return { items: items.map((r) => this.aHora(r)), total, page: q.page, limit: q.limit, pendientes };
   }
 
-  async resolver(id: number, input: ResolverHoraExtraInput, ctx: AccionCtx, alcance: Alcance | null) {
+  /** RH solo decide las que ya subieron por llevar 12 h sin respuesta (A-202). */
+  private exigirDecidible(r: HoraExtraRow, soloEscaladas: boolean) {
+    if (soloEscaladas && !r.escaladaEn) throw HttpError.forbidden('Todavía le toca decidir a su supervisor');
+  }
+
+  async resolver(id: number, input: ResolverHoraExtraInput, ctx: AccionCtx, alcance: Alcance | null, soloEscaladas = false) {
     const r = await this.cargar(id, alcance);
+    this.exigirDecidible(r, soloEscaladas);
     const aprueba = input.decision === 'aprobar';
     if (aprueba && r.estado !== 'por_aprobar') {
       throw HttpError.conflict('Solo se aprueban las horas extra que ya terminaron');
@@ -218,12 +235,20 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
         : `Tus horas extra del ${fechaCorta(r.fecha)} en ${r.sitio.nombre} fueron rechazadas${nota ? `: ${nota}` : ''}`,
       ruta: '/marcar',
     });
+    // RH se entera de cada decisión (quién decidió y el motivo), sin botón: lo revisa en el anexo del reporte (A-205).
+    await this.avisar((await this.repo.rh()).filter((u) => u !== ctx.actorId), {
+      tipo: 'horas_extra',
+      titulo: `Para tu información: horas extra ${aprueba ? 'aprobadas' : 'rechazadas'}`,
+      mensaje: `${nueva.resueltoPor ?? 'Un jefe'} ${aprueba ? 'aprobó' : 'rechazó'} ${t} de horas extra de ${r.guardia.nombre} (${fechaCorta(r.fecha)}, ${r.sitio.nombre})${nota ? `. Motivo: ${nota}` : ''}`,
+      ruta: null,
+    });
     return this.aHora(nueva);
   }
 
   /** Fija la hora en que terminaron; quedan por aprobar. */
-  async cortar(id: number, input: CortarHoraExtraInput, ctx: AccionCtx, alcance: Alcance | null) {
+  async cortar(id: number, input: CortarHoraExtraInput, ctx: AccionCtx, alcance: Alcance | null, soloEscaladas = false) {
     const r = await this.cargar(id, alcance);
+    this.exigirDecidible(r, soloEscaladas);
     if (!['abierta', 'sin_salida', 'por_aprobar'].includes(r.estado)) {
       throw HttpError.conflict('Estas horas extra ya se resolvieron');
     }
@@ -654,10 +679,11 @@ export class HorasExtraService extends BaseService implements HorasExtraPuerto {
       });
     }
 
-    // 3. El supervisor no responde: el aviso sube a los admins.
+    // 3. El supervisor no responde: el aviso sube a los admins y a RH, que desde ahora también puede decidirlas (A-202).
     const antes = new Date(ahora.getTime() - HORAS_ESCALAR_EXTRA * HORA);
     for (const r of await this.repo.sinResponder(antes)) {
-      await this.avisar(await this.repo.admins({ guardiaId: r.guardia.id, sitioId: r.sitio.id }), {
+      const destino = [...new Set([...(await this.repo.admins({ guardiaId: r.guardia.id, sitioId: r.sitio.id })), ...(await this.repo.rh())])];
+      await this.avisar(destino, {
         tipo: 'horas_extra',
         titulo: 'Horas extra sin respuesta',
         mensaje: `${r.guardia.nombre} · ${r.sitio.nombre}: horas extra del ${fechaCorta(r.fecha)} llevan más de ${HORAS_ESCALAR_EXTRA} h sin respuesta`,

@@ -68,7 +68,7 @@ export abstract class HorasExtraPersonalRepository {
   abstract crear(data: HoraExtraPersonalNueva): Promise<HoraExtraPersonalRow>;
   abstract actualizar(id: number, cambios: HoraExtraPersonalCambios): Promise<HoraExtraPersonalRow>;
   /** `por_aprobar`: lo que sigue sin resolver; `todas`: también lo resuelto. `cartera` limita a la gente de ese administrador. */
-  abstract listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined): Promise<HoraExtraPersonalRow[]>;
+  abstract listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined, soloEscaladas?: boolean): Promise<HoraExtraPersonalRow[]>;
   /** Jornadas abiertas que siguen sin salida (para pasarlas a "sin salida"). */
   abstract abiertas(): Promise<HoraExtraPersonalRow[]>;
   /** Por aprobar o sin salida, creadas antes de `antes` y sin haberse escalado. */
@@ -178,8 +178,9 @@ export class PrismaHorasExtraPersonalRepository extends HorasExtraPersonalReposi
     return aRow(r);
   }
 
-  async listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined) {
+  async listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined, soloEscaladas = false) {
     const where: Prisma.HoraExtraPersonalWhereInput = {
+      ...(soloEscaladas && { escaladaEn: { not: null } }),
       ...(vista === 'por_aprobar' && { estado: { in: ['abierta', 'por_aprobar', 'sin_salida'] } }),
       ...(cartera !== undefined && { usuario: { OR: [{ propietarioId: cartera }, { id: cartera }] } }),
     };

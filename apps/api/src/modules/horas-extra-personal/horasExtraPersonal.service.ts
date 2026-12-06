@@ -51,18 +51,13 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
   }
 
   /**
-   * A quién le toca decidir primero (A-150, sin carteras): de un supervisor, los administradores; de un administrador o de RH,
-   * RH. Si no hay a quién, el otro grupo: RH para el supervisor y los administradores para los demás.
+   * A quién le toca decidir primero (A-202): los administradores (el jefe de los supervisores) para las de un supervisor, de otro
+   * administrador o de RH; RH nunca decide de primera línea ni las suyas. Solo si no hay otro administrador, pasan a RH. Si nadie
+   * responde en 12 horas, RH también puede decidirlas.
    */
   private async decisores(p: { id: number; rol: string }): Promise<number[]> {
-    const admins = () => this.repo.usuariosDeRol(ROLES.ADMIN, p.id);
-    const rh = () => this.repo.usuariosDeRol(ROLES.RH, p.id);
-    if (p.rol === ROLES.SUPERVISOR) {
-      const a = await admins();
-      return a.length > 0 ? a : rh();
-    }
-    const r = await rh();
-    return r.length > 0 ? r : admins();
+    const a = await this.repo.usuariosDeRol(ROLES.ADMIN, p.id);
+    return a.length > 0 ? a : this.repo.usuariosDeRol(ROLES.RH, p.id);
   }
 
   private aHora(r: HoraExtraPersonalRow): HoraExtraPersonal {
@@ -119,13 +114,18 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
     return c === undefined || r.propietarioId === c || r.usuarioId === c;
   }
 
-  async listar(q: HorasExtraPersonalQuery, actor: AuthUser): Promise<HoraExtraPersonal[]> {
-    return (await this.repo.listar(q.vista, this.cartera(actor))).map((r) => this.aHora(r));
+  /** Solo decide quien tiene `horas_extra.decidir` y no es supervisor; RH solo las que ya subieron por 12 h sin respuesta (A-202). */
+  async listar(_q: HorasExtraPersonalQuery, actor: AuthUser, soloEscaladas = false): Promise<HoraExtraPersonal[]> {
+    if (actor.rol === ROLES.SUPERVISOR) return [];
+    // Quien decide solo ve lo pendiente: el historial es del anexo del reporte.
+    return (await this.repo.listar('por_aprobar', this.cartera(actor), soloEscaladas)).filter((r) => r.usuarioId !== actor.id).map((r) => this.aHora(r));
   }
 
-  async resolver(id: number, input: ResolverHoraExtraInput, ctx: AccionCtx, actor: AuthUser): Promise<HoraExtraPersonal> {
+  async resolver(id: number, input: ResolverHoraExtraInput, ctx: AccionCtx, actor: AuthUser, soloEscaladas = false): Promise<HoraExtraPersonal> {
+    if (actor.rol === ROLES.SUPERVISOR) throw HttpError.forbidden('Las horas extra de supervisores y de oficina las decide un administrador');
     const r = await this.repo.findById(id);
     if (!r || !this.puedeVer(r, actor)) throw HttpError.notFound('Horas extra no encontradas');
+    if (soloEscaladas && !r.escaladaEn) throw HttpError.forbidden('Todavía le toca decidir a un administrador');
     if (r.usuarioId === actor.id) throw HttpError.forbidden('No puedes resolver tus propias horas extra');
     const aprueba = input.decision === 'aprobar';
     if (aprueba && r.estado !== 'por_aprobar') throw HttpError.conflict('Solo se aprueban las horas extra que ya terminaron');
@@ -152,6 +152,14 @@ export class HorasExtraPersonalService extends BaseService implements HorasExtra
         ? `Tus horas extra del ${fechaCorta(r.fecha)} (${t}) fueron aprobadas`
         : `Tus horas extra del ${fechaCorta(r.fecha)} fueron rechazadas${nota ? `: ${nota}` : ''}`,
       ruta: '/checar',
+    });
+    // RH se entera de cada decisión (quién decidió y el motivo), sin botón: lo revisa en el anexo del reporte (A-205).
+    const rh = (await this.repo.usuariosDeRol(ROLES.RH, r.usuarioId)).filter((u) => u !== ctx.actorId);
+    await this.avisar(rh, {
+      tipo: 'horas_extra',
+      titulo: `Para tu información: horas extra ${aprueba ? 'aprobadas' : 'rechazadas'}`,
+      mensaje: `${nueva.resueltoPorNombre ?? 'Un administrador'} ${aprueba ? 'aprobó' : 'rechazó'} ${t} de horas extra de ${r.usuarioNombre} (${fechaCorta(r.fecha)})${nota ? `. Motivo: ${nota}` : ''}`,
+      ruta: null,
     });
     return this.aHora(nueva);
   }

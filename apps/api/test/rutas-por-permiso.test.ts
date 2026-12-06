@@ -21,7 +21,7 @@ describe('rutas por permiso (A-88)', () => {
   });
 
   it('cada permiso tiene su descripción y alguien que lo trae o se concede aparte', () => {
-    const aparte = new Set<string>([PERMISOS.DATOS_ELIMINAR_DEFINITIVO, PERMISOS.DOCUMENTOS_ELIMINAR, PERMISOS.RUTAS_GESTIONAR, PERMISOS.RUTAS_HACER, PERMISOS.ESCANER_INSPECCIONAR, PERMISOS.ESCANER_ADMINISTRAR]);
+    const aparte = new Set<string>([PERMISOS.DATOS_ELIMINAR_DEFINITIVO, PERMISOS.DOCUMENTOS_ELIMINAR, PERMISOS.RUTAS_GESTIONAR, PERMISOS.RUTAS_HACER, PERMISOS.ESCANER_INSPECCIONAR, PERMISOS.ESCANER_ADMINISTRAR, PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL]); // el último ya no se usa (A-202)
     const traidos = new Set(Object.values(PERMISOS_POR_ROL).flat());
     for (const p of Object.values(PERMISOS)) {
       expect(PERMISO_DESCRIPCIONES[p], `descripción de ${p}`).toBeTruthy();

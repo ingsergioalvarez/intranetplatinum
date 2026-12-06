@@ -5,6 +5,25 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-06 — Horas extra: quién decide, quién ve y el anexo del reporte (A-202 a A-205)
+
+- **Cadena de decisión (A-202, opción C):** guardia → su supervisor; supervisor → los administradores (jefe de supervisores); administrador o RH con turno → los demás administradores (si no hay otro, RH). **RH ya no decide de primera línea ni las suyas:** solo puede decidir lo que lleva 12 horas sin respuesta.
+- **Permisos nuevos:** `horas_extra.decidir` (supervisor y administrador: solo aprueban o rechazan lo que les toca), `horas_extra.desatorar` (RH: las de 12 h sin respuesta) e `informes.tiempo_extra` (RH: el anexo del reporte; el administrador y el supervisor pueden recibirlo en Roles y permisos). `asistencia.horas_extra_personal` queda sin uso (no se borra; solo se puede conceder al administrador). El seed los agrega a los roles ya guardados.
+- **Quien decide ya no ve historial ni reportes (A-202, A-203):** las pantallas de horas extra de guardias y del personal son solo «Por decidir» (sin pestañas «Todas» ni «Reporte»); el servidor devuelve solo lo pendiente que le toca aunque pida otra cosa, y el reporte exige `informes.tiempo_extra`. El botón de Asistencia aparece solo si hay algo pendiente. Un administrador ve de los guardias lo de sitios sin supervisor y lo que ya subió por falta de respuesta. El supervisor no puede decidir las del personal. Las rutas no se borran.
+- **Avisos (A-205):** cada decisión le llega a RH como «Para tu información» (quién decidió y el motivo, sin enlace); a las 12 h sin respuesta el aviso sube a los administradores **y a RH**; en el Inicio de RH, dos tarjetas: «Horas extra sin respuesta» (personal) y «de guardias sin respuesta».
+- **Reporte normal con tope (A-204):** cada día cuenta como máximo lo que dura el turno; lo que pasa de la hora de salida ya no se suma como trabajado. Los días sin turno programado cuentan completos. **Las cifras del reporte normal bajan en los días con tiempo extra** (los reportes ya emitidos no cambian).
+- **Anexo de jornada extraordinaria (A-204):** casilla «Agregar el anexo de jornada extraordinaria» en «Nuevo reporte», solo con `informes.tiempo_extra`: todo el tiempo extra del periodo (guardias y personal) con persona, rol, día, horas, origen, estado (aprobada, rechazada, por decidir, sin respuesta), quién decidió y el motivo; en pantalla, Excel y PDF, de uso interno. El servidor no manda el anexo a quien no tiene el permiso. El personal de oficina solo entra en el reporte general.
+- Pruebas: 1192 pasan (nuevas: cadena, vista solo de lo pendiente, RH solo de lo escalado, aviso informativo a RH, tope, anexo y su permiso). Verificado: `tsc` y `eslint` limpios.
+- **No se hizo (queda claro):** las líneas de «Horas extra» de la bitácora del guardia siguen visibles para quien ve esa bitácora; la pantalla, el Excel y el PDF del anexo no se revisaron a ojo (solo que se generan sin error).
+
+### Sesión 2026-12-05 — Cierre
+
+- **En producción y funcionando** (comprobado por el usuario): A-187 a A-201, salvo la prueba del checador: textos por rol, avisos de rostro a RH, pantalla de RH (Inicio, Alertas de rostro), Asistencia ordenada por quién decide, el supervisor resuelve las ausencias de sus guardias con escalamiento a las 24 h, contador de Incidencias solo pendiente, tabla **Todo el personal** y aviso de privacidad para todo el personal. Ya no quedan como pendientes de prueba.
+- **Checador probado con la cámara real y aprobado por el usuario (registro muy bien):** el checador (A-188, A-191, A-192 y A-193: gestos, fases y ritmo, guía de posición, cuenta 3-2-1, repetir foto, detector de pantalla con duda).
+- Nota: si la barra de abajo del celular salía con el menú viejo de RH (Checador, Horas extra del personal, Usuarios y Privacidad), era la copia guardada de la app: al cerrarla por completo y abrirla de nuevo sale la nueva.
+- Hecho en producción: `privacidad.ver` quitado al rol Supervisor desde Roles y permisos (A-189).
+- **Siguiente:** A-201 (horarios de todo el personal), calibrar el detector de pantalla con los puntajes de la auditoría cuando haya casos, y A-178 (secuencia de fotos del registro).
+
 ### Sesión 2026-12-05 — Aviso de privacidad para todo el personal (A-189)
 
 - Cambiado (A-189): la lista de **Privacidad** y su conteo (la tarjeta de RH «Sin aviso de privacidad» y el botón de Asistencia) cubren a **guardias, supervisores, administradores y RH**, cada uno con su rol (antes solo guardias). API nueva `GET /api/privacidad/personal`; `/guardias` sigue respondiendo lo mismo por si alguien tiene abierta la versión anterior de la app.

@@ -1,10 +1,14 @@
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import {
+  ESTADOS_ANEXO_EXTRA,
+  ESTADO_ANEXO_EXTRA_LABEL,
   ESTADO_DIA_INFORME_LABEL,
   SALIDA_ANTICIPADA_MIN,
+  type EstadoAnexoExtra,
   type EstadoDiaInforme,
   type Informe,
+  type InformeAnexoExtra,
   type InformeDia,
   type InformeGuardia,
   type InformeResumen,
@@ -505,6 +509,63 @@ function resumenGeneral(l: Lienzo, i: Informe) {
   }
 }
 
+const TONO_ANEXO: Record<EstadoAnexoExtra, { fg: string; bg: string }> = {
+  aprobada: { fg: '#166534', bg: '#dcfce7' },
+  rechazada: { fg: '#991b1b', bg: '#fee2e2' },
+  por_decidir: { fg: '#92400e', bg: '#fef3c7' },
+  sin_respuesta: { fg: '#9a3412', bg: '#ffedd5' },
+};
+
+/** Hojas finales del reporte «con anexo» (A-204): todo el tiempo extraordinario del periodo, de uso interno. */
+function anexoExtra(l: Lienzo, a: InformeAnexoExtra) {
+  l.nuevaPagina();
+  l.texto('ANEXO · JORNADA EXTRAORDINARIA', MARGEN, l.y, { size: 11, font: 'Helvetica-Bold', color: C.brand });
+  l.y += 18;
+  l.caja('Uso interno, no es parte del reporte oficial', [
+    'Reúne todo el tiempo extraordinario del periodo, con lo que decidió cada jefe. Solo lo ve y lo baja quien tiene el permiso «Revisar tiempo extraordinario».',
+    'Solo cuenta como pagable lo aprobado; lo que está por decidir o sin respuesta va aparte.',
+  ]);
+  l.seccion('Resumen por estado');
+  l.tarjetas(
+    ESTADOS_ANEXO_EXTRA.map((e) => ({
+      valor: horasTxt(a.resumen[e].minutos),
+      etiqueta: `${ESTADO_ANEXO_EXTRA_LABEL[e]} (${a.resumen[e].registros})`,
+      tono: TONO_ANEXO[e].fg,
+    })),
+  );
+  l.seccion('Detalle de cada registro');
+  if (a.registros.length === 0) {
+    l.texto('No hubo tiempo extraordinario en este periodo.', MARGEN, l.y, { size: 9, color: C.suave });
+    l.y += 22;
+    return;
+  }
+  l.tabla(
+    [
+      { t: 'PERSONA', w: 0.18 },
+      { t: 'ROL', w: 0.09 },
+      { t: 'DÍA', w: 0.09 },
+      { t: 'DESDE – HASTA', w: 0.12 },
+      { t: 'TIEMPO', w: 0.07, align: 'right' },
+      { t: 'ORIGEN', w: 0.14 },
+      { t: 'ESTADO', w: 0.1, align: 'center' },
+      { t: 'DECIDIÓ', w: 0.21 },
+    ],
+    a.registros.map((r) => ({
+      celdas: [
+        { texto: r.persona, bold: true },
+        { texto: r.rol },
+        { texto: fechaDia(r.fecha) },
+        { texto: `${hora(r.desde)} – ${hora(r.hasta)}` },
+        { texto: hhmm(r.minutos), bold: true },
+        { texto: r.sitio ? `${r.origen} (${r.sitio})` : r.origen },
+        { texto: ESTADO_ANEXO_EXTRA_LABEL[r.estado], pill: TONO_ANEXO[r.estado] },
+        { texto: r.decidio ? `${r.decidio}${r.decididoEn ? ` · ${fechaHora(r.decididoEn)}` : ''}` : '—', color: r.decidio ? C.texto : C.suave },
+      ],
+      notas: r.nota ? [`Motivo: ${r.nota}`] : undefined,
+    })),
+  );
+}
+
 // ---------- Cabecera y pie (se dibujan al final, ya con el total de hojas) ----------
 
 /** Altura de la franja con folio, código y QR que va bajo el encabezado oficial de la primera hoja. */
@@ -720,6 +781,8 @@ export async function generarPdf(i: Informe, url: string): Promise<Buffer> {
       hojaGuardia(l, g);
     }
   }
+
+  if (d.anexoExtra) anexoExtra(l, d.anexoExtra);
 
   const { start, count } = doc.bufferedPageRange();
   for (let p = 0; p < count; p++) {

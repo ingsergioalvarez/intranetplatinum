@@ -10,6 +10,7 @@ import { alertasRostroService } from '../alertas-rostro/alertasRostro.service';
 import { asistenciaService } from '../asistencia/asistencia.service';
 import { formatDiaLargo } from '../asistencia/formato';
 import { checadasService } from '../checadas/checadas.service';
+import { horasExtraService } from '../horas-extra/horasExtra.service';
 import { horasExtraPersonalService } from '../horas-extra-personal/horasExtraPersonal.service';
 import { privacidadService } from '../privacidad/privacidad.service';
 
@@ -62,6 +63,12 @@ export function InicioRH() {
   });
   const alertas = useQuery({ queryKey: alertasRostroService.keys.lista({}), queryFn: () => alertasRostroService.lista({}), refetchInterval: 60_000 });
   const privacidad = useQuery({ queryKey: privacidadService.keys.personal('pendientes'), queryFn: () => privacidadService.personal('pendientes'), refetchInterval: 5 * 60_000 });
+  // Las de guardias que llevan 12 h sin respuesta del supervisor (RH solo ve esas, A-202).
+  const horasGuardias = useQuery({
+    queryKey: horasExtraService.keys.list({ estado: 'pendientes', page: 1, limit: 1 }),
+    queryFn: () => horasExtraService.list({ estado: 'pendientes', page: 1, limit: 1 }),
+    refetchInterval: 60_000,
+  });
   const horasExtra = useQuery({
     queryKey: horasExtraPersonalService.keys.lista('por_aprobar'),
     queryFn: () => horasExtraPersonalService.list('por_aprobar'),
@@ -101,7 +108,8 @@ export function InicioRH() {
         />
         <Tarjeta to="/alertas-rostro" icono={Eye} etiqueta="Alertas de rostro" detalle="Personas por revisar" n={alertas.data?.personas} cargando={alertas.isPending} />
         <Tarjeta to="/privacidad" icono={ScrollText} etiqueta="Sin aviso de privacidad" detalle="No pueden checar" n={privacidad.data?.sinAceptar} cargando={privacidad.isPending} />
-        <Tarjeta to="/horas-extra-personal" icono={Hourglass} etiqueta="Horas extra por aprobar" n={horasExtra.data?.length} cargando={horasExtra.isPending} />
+        <Tarjeta to="/horas-extra-personal" icono={Hourglass} etiqueta="Horas extra sin respuesta" n={horasExtra.data?.length} cargando={horasExtra.isPending} />
+        <Tarjeta to="/asistencia/horas-extra" icono={Timer} etiqueta="Horas extra de guardias sin respuesta" n={horasGuardias.data?.pendientes} cargando={horasGuardias.isPending} />
       </div>
 
       <Card>

@@ -61,7 +61,14 @@ export const PERMISOS = {
   ZONAS_GESTIONAR: 'zonas.gestionar',
   ASISTENCIA_CHECAR_ZONA: 'asistencia.checar_zona',
   ASISTENCIA_VER_CHECADAS_ZONA: 'asistencia.ver_checadas_zona',
+  /** Sin uso desde A-202 (sigue en el catálogo para no tocar roles ya guardados): las horas extra del personal las decide `horas_extra.decidir`. */
   ASISTENCIA_HORAS_EXTRA_PERSONAL: 'asistencia.horas_extra_personal',
+  /** Aprobar o rechazar solo lo que le toca decidir (A-202): supervisor y administrador. No ve historial, totales ni reporte. */
+  HORAS_EXTRA_DECIDIR: 'horas_extra.decidir',
+  /** Decidir las horas extra que llevan 12 h sin respuesta (A-202): RH. */
+  HORAS_EXTRA_DESATORAR: 'horas_extra.desatorar',
+  /** Revisar tiempo extraordinario: agregar el anexo de jornada extraordinaria a un reporte de asistencia y bajarlo (A-204). */
+  INFORMES_TIEMPO_EXTRA: 'informes.tiempo_extra',
   RUTAS_GESTIONAR: 'rutas.gestionar',
   RUTAS_HACER: 'rutas.hacer',
   // Escáner PDR (A-171): entrar a ese sistema con la sesión de Platinum. Apagados para todos; se asignan en Roles y permisos.
@@ -126,7 +133,10 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'inicio.ver': 'Ver la pantalla de Inicio (tablero)',
   'zonas.gestionar': 'Crear y editar las zonas donde checan supervisores y administradores, y verlas en el mapa',
   'asistencia.checar_zona': 'Checar entrada, comida y salida en zonas (supervisores y administradores), sin sitio ni turno',
-  'asistencia.horas_extra_personal': 'Ver y aprobar o rechazar las horas extra de supervisores, administradores y RH con turno (el administrador, las de su cartera; RH, todas)',
+  'asistencia.horas_extra_personal': 'Sin uso (las horas extra del personal las decide «Decidir horas extra»)',
+  'horas_extra.decidir': 'Decidir horas extra: aprobar o rechazar las que le tocan (las de sus guardias o de sus supervisores), sin ver historial ni reportes',
+  'horas_extra.desatorar': 'Decidir las horas extra que llevan más de 12 horas sin respuesta (RH)',
+  'informes.tiempo_extra': 'Revisar tiempo extraordinario: agregar el anexo de jornada extraordinaria a los reportes de asistencia y bajarlo (RH)',
   'rutas.gestionar': 'Planear las rutas: a qué sitios va cada persona cada día de la semana, ver el avance del día en el mapa y pasar un día a otro supervisor',
   'rutas.hacer': 'Recorrer una ruta de sitios: aparecer en la planeación de rutas, ver sus sitios del día y marcar su llegada',
   'escaner.inspeccionar': 'Entrar al Escáner PDR como inspector (solo la app de inspección)',
@@ -162,7 +172,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.ZONAS_GESTIONAR,
   P.ASISTENCIA_CHECAR_ZONA,
   P.ASISTENCIA_VER_CHECADAS_ZONA,
-  P.ASISTENCIA_HORAS_EXTRA_PERSONAL,
+  P.HORAS_EXTRA_DECIDIR,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
   P.C2_VER,
@@ -220,6 +230,8 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.DOCUMENTOS_CREAR,
     P.DOCUMENTOS_EMITIR,
     P.ASISTENCIA_GESTIONAR,
+    // Aprueba o rechaza las horas extra de sus guardias (A-202); no ve historial ni reportes.
+    P.HORAS_EXTRA_DECIDIR,
     P.COBERTURAS_GESTIONAR,
     P.BITACORA_GESTIONAR,
     P.INFORMES_ADMINISTRAR,
@@ -270,7 +282,9 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.INFORMES_ADMINISTRAR,
     P.ASISTENCIA_CHECAR_ZONA,
     P.ASISTENCIA_VER_CHECADAS_ZONA,
-    P.ASISTENCIA_HORAS_EXTRA_PERSONAL,
+    // Horas extra (A-202): decide solo las que llevan 12 h sin respuesta y baja el anexo del reporte (A-204).
+    P.HORAS_EXTRA_DESATORAR,
+    P.INFORMES_TIEMPO_EXTRA,
     P.PRIVACIDAD_VER,
     P.USUARIOS_VER,
     P.USUARIOS_PERFIL,
@@ -378,6 +392,9 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'asistencia.checar_zona': { modulo: 'Asistencia' },
   'asistencia.ver_checadas_zona': { modulo: 'Asistencia' },
   'asistencia.horas_extra_personal': { modulo: 'Asistencia' },
+  'horas_extra.decidir': { modulo: 'Asistencia' },
+  'horas_extra.desatorar': { modulo: 'Asistencia' },
+  'informes.tiempo_extra': { modulo: 'Asistencia' },
   'portal.cliente': { modulo: 'Sistema' },
   'datos.eliminar_definitivo': { modulo: 'Sistema', delicado: true },
 };
@@ -387,7 +404,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
  * que no está ni en la base ni aquí no se puede conceder a ese rol (por ejemplo, un guardia no puede borrar usuarios).
  */
 export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
-  [ROLES.ADMIN]: [P.DATOS_ELIMINAR_DEFINITIVO, P.DOCUMENTOS_ELIMINAR, P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
+  [ROLES.ADMIN]: [P.DATOS_ELIMINAR_DEFINITIVO, P.DOCUMENTOS_ELIMINAR, P.INFORMES_TIEMPO_EXTRA, P.HORAS_EXTRA_DESATORAR, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.ESCANER_INSPECCIONAR, P.ESCANER_ADMINISTRAR],
   [ROLES.SUPERVISOR]: [
     P.CLIENTES_CREAR,
     P.CLIENTES_EDITAR,
@@ -397,6 +414,7 @@ export const PERMISOS_OPCIONALES_POR_ROL: Record<Rol, Permiso[]> = {
     P.DOCUMENTOS_CREAR,
     P.DOCUMENTOS_EMITIR,
     P.INFORMES_ADMINISTRAR,
+    P.INFORMES_TIEMPO_EXTRA,
     P.HORARIOS_ADMINISTRAR,
     P.PRIVACIDAD_VER,
     P.USUARIOS_CREAR,

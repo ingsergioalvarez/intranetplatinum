@@ -32,6 +32,8 @@ export const nuevoInformeSchema = z
     incluirFirmas: z.boolean().default(true),
     /** General: anexar las hojas de cada guardia. */
     incluirDetalle: z.boolean().default(false),
+    /** Agregar el anexo de jornada extraordinaria (A-204): solo con el permiso `informes.tiempo_extra`. */
+    incluirAnexo: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
     if (v.tipo === 'personal' && !v.guardiaId) {
@@ -146,6 +148,43 @@ export interface InformeHecho {
   texto: string;
 }
 
+/** Cómo quedó cada registro de tiempo extraordinario en el anexo (A-204). */
+export const ESTADOS_ANEXO_EXTRA = ['aprobada', 'rechazada', 'por_decidir', 'sin_respuesta'] as const;
+export type EstadoAnexoExtra = (typeof ESTADOS_ANEXO_EXTRA)[number];
+export const ESTADO_ANEXO_EXTRA_LABEL: Record<EstadoAnexoExtra, string> = {
+  aprobada: 'Aprobada',
+  rechazada: 'Rechazada',
+  por_decidir: 'Por decidir',
+  sin_respuesta: 'Sin respuesta',
+};
+
+export interface InformeAnexoRegistro {
+  persona: string;
+  /** Nombre del rol (Guardia, Supervisor…). */
+  rol: string;
+  sitio: string | null;
+  /** `AAAA-MM-DD` del día de la jornada. */
+  fecha: string;
+  /** Instantes ISO: desde cuándo cuenta el tiempo extra y cuándo terminó (null si sigue abierto). */
+  desde: string;
+  hasta: string | null;
+  minutos: number | null;
+  origen: string;
+  estado: EstadoAnexoExtra;
+  /** Quién decidió y cuándo (null mientras nadie decide). */
+  decidio: string | null;
+  decididoEn: string | null;
+  /** Motivo o nota de la decisión (o de la captura). */
+  nota: string | null;
+}
+
+/** Anexo de jornada extraordinaria (A-204): solo existe en los reportes que lo pidieron quien tiene el permiso. */
+export interface InformeAnexoExtra {
+  /** Registros y minutos por estado. */
+  resumen: Record<EstadoAnexoExtra, { registros: number; minutos: number }>;
+  registros: InformeAnexoRegistro[];
+}
+
 export interface InformeDatos {
   tipo: TipoInforme;
   desde: string;
@@ -157,6 +196,8 @@ export interface InformeDatos {
   resumen: InformeResumen;
   hechos: InformeHecho[];
   criterios: string[];
+  /** Anexo de jornada extraordinaria (A-204); solo en los reportes que lo pidieron y solo lo recibe quien tiene el permiso. */
+  anexoExtra?: InformeAnexoExtra;
 }
 
 export interface InformeResumenFila {
@@ -170,6 +211,8 @@ export interface InformeResumenFila {
   hasta: string;
   incluirDetalle: boolean;
   incluirFirmas: boolean;
+  /** Trae el anexo de jornada extraordinaria; solo se informa a quien tiene `informes.tiempo_extra`. */
+  incluirAnexo?: boolean;
   generadoPor: string | null;
   createdAt: string;
   codigo: string;

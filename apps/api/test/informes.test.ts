@@ -10,6 +10,7 @@ import { createInformesModule } from '../src/modules/informes';
 import {
   InformesRepository,
   type FiltroInformes,
+  type HoraExtraAnexoRow,
   type Firmar,
   type InformeRow,
   type NuevoInformeRow,
@@ -138,6 +139,10 @@ class MemoryInformesRepository extends InformesRepository {
       [1, 'Sofía Sup'],
       [2, 'Pedro Sup'],
     ]);
+  }
+  horasExtraDe: HoraExtraAnexoRow[] = [];
+  async horasExtra(_a?: unknown) {
+    return this.horasExtraDe;
   }
   async buscarPorHuella(huella: string) {
     return [...this.filas].reverse().find((f) => f.huella === huella) ?? null;
@@ -384,5 +389,108 @@ describe('Reporte de asistencia', { timeout: 30_000 }, () => {
     expect(canonico({ b: 1, a: { d: [1, { z: 1, y: 2 }], c: null } })).toBe(
       canonico({ a: { c: null, d: [1, { y: 2, z: 1 }] }, b: 1 }),
     );
+  });
+});
+
+describe('Tope y anexo de jornada extraordinaria (A-204)', { timeout: 30_000 }, () => {
+  const rh = () => como(2, ROLES.RH);
+  const fila = (o: Partial<HoraExtraAnexoRow>): HoraExtraAnexoRow => ({
+    persona: 'Juan Pérez',
+    rol: 'guardia',
+    sitio: 'POETAS',
+    fecha: '2026-10-19',
+    desde: local('2026-10-19', '20:00'),
+    hasta: local('2026-10-19', '21:30'),
+    minutos: 90,
+    origen: 'Marcó su salida tarde',
+    estado: 'aprobada',
+    decidio: 'Sofía Sup',
+    decididoEn: local('2026-10-20', '09:00'),
+    nota: null,
+    escaladaEn: null,
+    ...o,
+  });
+
+  it('el reporte normal cuenta como máximo lo que dura el turno; el resto va al anexo', async () => {
+    // El 19 se queda hasta las 22:00: 14 h de entrada a salida, pero el turno es de 12 h.
+    repo.marcasDe = jornada(10, '2026-10-19', '08:00', '22:00');
+    const res = await admin().post({ ...personal, desde: '2026-10-19', hasta: '2026-10-19' });
+    expect(res.body.data.informe.resumen.minutosTrabajados).toBe(720);
+    const ver = await admin().get(`/${res.body.data.informe.id}`);
+    expect(ver.body.data.datos.guardias[0].dias[0].minutos).toBe(720);
+    expect(ver.body.data.datos.anexoExtra).toBeUndefined();
+  });
+
+  it('un día sin turno programado cuenta completo', async () => {
+    // Juan trabaja el 17 sin turno (el turno de prueba empieza el 1 de octubre y es diario: usamos a una persona sin turnos).
+    repo.personas = [{ id: 12, nombre: 'Sin Turnos', email: 's@x.mx' }];
+    repo.marcasDe = [
+      marca(12, 'entrada', '2026-10-19', '09:00', { sitio: { id: 1, nombre: 'POETAS' } }),
+      marca(12, 'salida', '2026-10-19', '17:00', { sitio: { id: 1, nombre: 'POETAS' } }),
+    ].map((m, i, a) => (i === 1 ? { ...m, entradaId: a[0].id } : m));
+    const res = await admin().post({ tipo: 'personal', guardiaId: 12, desde: '2026-10-19', hasta: '2026-10-19' });
+    expect(res.body.data.informe.resumen.minutosTrabajados).toBe(480);
+  });
+
+  it('sin el permiso no se puede pedir el anexo (403) y no se manda a quien no lo tiene', async () => {
+    expect((await admin().post({ ...personal, incluirAnexo: true })).status).toBe(403);
+    expect((await como(3, ROLES.SUPERVISOR).post({ ...personal, incluirAnexo: true })).status).toBe(403);
+
+    repo.horasExtraDe = [fila({})];
+    const conAnexo = await rh().post({ ...personal, incluirAnexo: true });
+    expect(conAnexo.status).toBe(201);
+    const id = conAnexo.body.data.informe.id;
+    expect(conAnexo.body.data.informe.incluirAnexo).toBe(true);
+    expect((await rh().get(`/${id}`)).body.data.datos.anexoExtra.registros).toHaveLength(1);
+
+    // El administrador puede abrir el reporte, pero sin el anexo (ni siquiera sabe que lo trae).
+    const comoAdmin = await admin().get(`/${id}`);
+    expect(comoAdmin.status).toBe(200);
+    expect(comoAdmin.body.data.datos.anexoExtra).toBeUndefined();
+    expect(comoAdmin.body.data.incluirAnexo).toBeUndefined();
+    const lista = await admin().get('');
+    expect(lista.body.data.items[0].incluirAnexo).toBeUndefined();
+    expect((await admin().get(`/${id}/pdf`)).status).toBe(200);
+    expect((await admin().get(`/${id}/excel`)).status).toBe(200);
+  });
+
+  it('el anexo trae todas las horas extra con su estado, quién decidió y el motivo', async () => {
+    repo.horasExtraDe = [
+      fila({}),
+      fila({ estado: 'rechazada', minutos: 30, nota: 'No estaba autorizada', fecha: '2026-10-20' }),
+      fila({ estado: 'por_aprobar', minutos: 45, decidio: null, decididoEn: null, fecha: '2026-10-21' }),
+      fila({ estado: 'sin_salida', minutos: null, decidio: null, decididoEn: null, escaladaEn: local('2026-10-22', '12:00'), fecha: '2026-10-22' }),
+      fila({ persona: 'Sofía Sup', rol: 'supervisor', sitio: null, estado: 'abierta', minutos: 60, decidio: null, decididoEn: null }),
+    ];
+    const res = await rh().post({ tipo: 'general', desde: '2026-10-19', hasta: '2026-10-22', incluirAnexo: true });
+    const anexo = (await rh().get(`/${res.body.data.informe.id}`)).body.data.datos.anexoExtra;
+    expect(anexo.registros.map((r: { estado: string }) => r.estado)).toEqual([
+      'aprobada',
+      'rechazada',
+      'por_decidir',
+      'sin_respuesta',
+      'por_decidir',
+    ]);
+    expect(anexo.resumen.aprobada).toEqual({ registros: 1, minutos: 90 });
+    expect(anexo.resumen.rechazada).toEqual({ registros: 1, minutos: 30 });
+    expect(anexo.resumen.por_decidir).toEqual({ registros: 2, minutos: 105 });
+    expect(anexo.resumen.sin_respuesta).toEqual({ registros: 1, minutos: 0 });
+    expect(anexo.registros[0]).toMatchObject({ persona: 'Juan Pérez', rol: 'Guardia', decidio: 'Sofía Sup' });
+    expect(anexo.registros[1].nota).toBe('No estaba autorizada');
+    expect(anexo.registros[4].rol).toBe('Supervisor');
+
+    // PDF y Excel con anexo se generan.
+    expect((await rh().get(`/${res.body.data.informe.id}/pdf`)).status).toBe(200);
+    const xls = await rh().get(`/${res.body.data.informe.id}/excel`);
+    expect(xls.status).toBe(200);
+  });
+
+  it('el reporte con anexo y el normal son distintos: uno no reemplaza al otro', async () => {
+    const normal = await rh().post(personal);
+    const con = await rh().post({ ...personal, incluirAnexo: true });
+    expect(con.body.data.informe.folio).not.toBe(normal.body.data.informe.folio);
+    expect(con.body.data.informe.reemplaza).toBeNull();
+    const norm = await rh().get(`/${normal.body.data.informe.id}`);
+    expect(norm.body.data.reemplazadoPor).toBeNull();
   });
 });

@@ -85,6 +85,9 @@ class MemoryHorasExtraRepository extends HorasExtraRepository {
   async admins() {
     return [1];
   }
+  async rh() {
+    return [20];
+  }
   async crear(d: NuevaHoraExtra) {
     const fila: HoraExtraRow = {
       id: this.filas.length + 1,
@@ -129,6 +132,7 @@ class MemoryHorasExtraRepository extends HorasExtraRepository {
     return this.filas
       .filter((x) => !f.estados || f.estados.includes(x.estado))
       .filter((x) => !f.guardiaId || x.guardia.id === f.guardiaId)
+      .filter((x) => !f.soloEscaladas || !!x.escaladaEn)
       .filter((x) => !f.desde || x.fecha >= f.desde)
       .filter((x) => !f.hasta || x.fecha <= f.hasta)
       .filter((x) => !f.alcance || f.alcance.sitioIds.includes(x.sitio.id) || f.alcance.guardiaIds.includes(x.guardia.id));
@@ -457,7 +461,11 @@ describe('horas extra: supervisor y admin (AS5-04)', () => {
     expect(audit.acciones()).toEqual(['horas_extra.aprobar']);
     expect(bitacora[0]).toMatchObject({ tipo: 'horas_extra', actorId: 5, usuarioIds: [10] });
     expect(bitacora[0].detalle).toContain('Aprobó');
-    expect(avisos).toEqual([{ usuarioIds: [10], mensaje: expect.stringContaining('fueron aprobadas') }]);
+    // Al guardia, y a RH como información: quién decidió (A-205).
+    expect(avisos).toEqual([
+      { usuarioIds: [10], mensaje: expect.stringContaining('fueron aprobadas') },
+      { usuarioIds: [20], mensaje: expect.stringContaining('Sofía Sup aprobó') },
+    ]);
     // Ya resuelta.
     expect((await sup().post(`/${id}/resolver`, { decision: 'rechazar', nota: 'x' })).status).toBe(409);
   });
@@ -532,7 +540,33 @@ describe('horas extra: supervisor y admin (AS5-04)', () => {
       guardias: [{ id: 11, nombre: 'Ana' }],
       sitios: [{ id: 2, nombre: 'Plaza Norte' }],
     });
+    // El administrador no ve lo de un sitio con supervisor mientras este no deje pasar 12 h (A-202).
+    expect((await admin().get('')).body.data.total).toBe(0);
+  });
+
+  it('el supervisor y el administrador solo ven lo que les toca decidir: sin historial, sin reporte (A-202)', async () => {
+    const id = await porAprobar();
+    await sup().post(`/${id}/resolver`, { decision: 'aprobar' });
+    // Ya resuelta: no queda en su vista aunque pidan «todas».
+    expect((await sup().get('?estado=aprobada')).body.data).toMatchObject({ total: 0, pendientes: 0 });
+    expect((await sup().get('/reporte?desde=2026-10-01&hasta=2026-10-31')).status).toBe(403);
+    expect((await admin().get('/reporte?desde=2026-10-01&hasta=2026-10-31')).status).toBe(403);
+  });
+
+  it('RH ve y decide solo lo que lleva 12 h sin respuesta; el administrador también lo ve entonces (A-202)', async () => {
+    const id = await porAprobar();
+    const rh = () => como(20, ROLES.RH);
+    expect((await rh().get('')).body.data.total).toBe(0);
+    expect((await rh().post(`/${id}/resolver`, { decision: 'aprobar' })).status).toBe(403);
+    expect((await rh().post('', { guardiaId: 10, fecha: '2026-10-26', desde: '20:00', hasta: '21:00', motivo: 'x y z' })).status).toBe(403);
+    ahora = en('2026-10-27T20:00:00Z');
+    await servicio.revisar();
+    const lista = await rh().get('');
+    expect(lista.body.data).toMatchObject({ total: 1, pendientes: 1 });
     expect((await admin().get('')).body.data.total).toBe(1);
+    const res = await rh().post(`/${id}/resolver`, { decision: 'aprobar' });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ estado: 'aprobada' });
   });
 });
 
@@ -544,14 +578,16 @@ describe('horas extra: reporte (AS5-05)', () => {
     repo.entradas.push(ENTRADA_SABADO);
     await servicio.alSalir({ entrada: marca(ENTRADA_SABADO), salida: salida('2026-11-01T02:00:00Z') });
 
-    const res = await sup().get('/reporte?desde=2026-10-01&hasta=2026-10-31');
+    // El reporte es de RH (anexo, A-204): el supervisor ya no lo pide.
+    const rh = () => como(20, ROLES.RH);
+    const res = await rh().get('/reporte?desde=2026-10-01&hasta=2026-10-31');
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({ aprobadasMin: 210, pendientesMin: 720 });
     const [ana, juan] = res.body.data.guardias;
     expect(ana).toMatchObject({ guardia: { nombre: 'Ana' }, aprobadasMin: 60, pendientesMin: 0 });
     expect(juan).toMatchObject({ guardia: { nombre: 'Juan' }, aprobadasMin: 150, pendientesMin: 720 });
     expect(juan.registros).toHaveLength(2);
-    expect((await sup().get('/reporte?desde=2026-10-31&hasta=2026-10-01')).status).toBe(400);
+    expect((await rh().get('/reporte?desde=2026-10-31&hasta=2026-10-01')).status).toBe(400);
   });
 });
 

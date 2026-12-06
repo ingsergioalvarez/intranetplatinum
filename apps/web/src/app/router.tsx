@@ -211,7 +211,7 @@ export const router = createBrowserRouter([
       {
         path: 'horas-extra-personal',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL}>
+          <ProtectedRoute algunPermiso={[PERMISOS.HORAS_EXTRA_DECIDIR, PERMISOS.HORAS_EXTRA_DESATORAR]}>
             <HorasExtraPersonalPage />
           </ProtectedRoute>
         ),
@@ -219,7 +219,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/horas-extra',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_GESTIONAR}>
+          <ProtectedRoute algunPermiso={[PERMISOS.HORAS_EXTRA_DECIDIR, PERMISOS.HORAS_EXTRA_DESATORAR]}>
             <HorasExtraPage />
           </ProtectedRoute>
         ),

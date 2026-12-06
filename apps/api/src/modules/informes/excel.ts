@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import ExcelJS from 'exceljs';
 import {
+  ESTADOS_ANEXO_EXTRA,
+  ESTADO_ANEXO_EXTRA_LABEL,
   ESTADO_DIA_INFORME_LABEL,
   type Informe,
   type InformeResumen,
@@ -183,6 +185,54 @@ export async function generarExcel(i: Informe, url: string, hash: string): Promi
     h,
     d.hechos.map((x) => [new Date(x.en).toLocaleString('es-MX', { timeZone: env.APP_TIMEZONE }), x.guardia, x.texto]),
   );
+
+  // Anexo de jornada extraordinaria (A-204): solo si el reporte lo trae.
+  if (d.anexoExtra) {
+    const a = d.anexoExtra;
+    const ax = wb.addWorksheet('Anexo jornada extra');
+    const n0 = preparar(ax, i, 'Anexo de jornada extraordinaria (uso interno, no es parte del reporte oficial)', [
+      { h: 'Persona', w: 28 },
+      { h: 'Rol', w: 18 },
+      { h: 'Sitio', w: 24 },
+      { h: 'Día', w: 12 },
+      { h: 'Desde', w: 10 },
+      { h: 'Hasta', w: 10 },
+      { h: 'Horas', w: 10 },
+      { h: 'Origen', w: 34 },
+      { h: 'Estado', w: 16 },
+      { h: 'Decidió', w: 26 },
+      { h: 'Cuándo decidió', w: 20 },
+      { h: 'Motivo o nota', w: 50 },
+    ]);
+    // Resumen por estado arriba de la tabla de registros.
+    agregar(
+      ax,
+      n0,
+      ESTADOS_ANEXO_EXTRA.map((e) => [`Resumen · ${ESTADO_ANEXO_EXTRA_LABEL[e]}`, `${a.resumen[e].registros} registro(s)`, null, null, null, null, horas(a.resumen[e].minutos)]),
+    );
+    const n1 = n0 + ESTADOS_ANEXO_EXTRA.length + 1;
+    agregar(
+      ax,
+      n1,
+      a.registros.length > 0
+        ? a.registros.map((r) => [
+            r.persona,
+            r.rol,
+            r.sitio,
+            r.fecha,
+            hora(r.desde),
+            hora(r.hasta),
+            horas(r.minutos),
+            r.origen,
+            ESTADO_ANEXO_EXTRA_LABEL[r.estado],
+            r.decidio,
+            r.decididoEn ? new Date(r.decididoEn).toLocaleString('es-MX', { timeZone: env.APP_TIMEZONE }) : null,
+            r.nota,
+          ])
+        : [['No hubo tiempo extraordinario en este periodo', '', '', '', '', '', null, '', '', '', '', '']],
+    );
+    ax.getColumn(7).numFmt = '0.00';
+  }
 
   // Verificación
   const ve = wb.addWorksheet('Verificación');

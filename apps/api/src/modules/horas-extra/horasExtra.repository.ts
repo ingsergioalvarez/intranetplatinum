@@ -80,6 +80,8 @@ export interface FiltroHorasExtra {
   hasta?: string;
   /** Supervisor: solo sus sitios y guardias. */
   alcance?: { sitioIds: number[]; guardiaIds: number[] };
+  /** Solo las que ya subieron por llevar 12 h sin respuesta (A-202). */
+  soloEscaladas?: boolean;
   skip?: number;
   take?: number;
 }
@@ -90,6 +92,8 @@ export abstract class HorasExtraRepository {
   abstract sitiosActivos(): Promise<Persona[]>;
   /** Admins activos (a quienes sube el aviso si el sitio no tiene supervisor o no responde). */
   abstract admins(contexto?: ContextoDueno): Promise<number[]>;
+  /** Personal de Recursos Humanos activo (recibe lo que decide cada jefe y lo que lleva 12 h sin respuesta, A-202). */
+  abstract rh(excluirId?: number): Promise<number[]>;
   abstract crear(d: NuevaHoraExtra): Promise<HoraExtraRow>;
   abstract findById(id: number): Promise<HoraExtraRow | null>;
   abstract porEntrada(entradaId: number): Promise<HoraExtraRow | null>;
@@ -185,6 +189,7 @@ function donde(f: FiltroHorasExtra): Prisma.HoraExtraWhereInput {
   if (f.guardiaId) and.push({ usuarioId: f.guardiaId });
   if (f.desde) and.push({ fecha: { gte: fechaADate(f.desde) } });
   if (f.hasta) and.push({ fecha: { lte: fechaADate(f.hasta) } });
+  if (f.soloEscaladas) and.push({ escaladaEn: { not: null } });
   if (f.alcance) {
     and.push({
       OR: [{ sitioId: { in: f.alcance.sitioIds } }, { usuarioId: { in: f.alcance.guardiaIds } }],
@@ -220,6 +225,14 @@ export class PrismaHorasExtraRepository extends HorasExtraRepository {
 
   admins(contexto?: ContextoDueno) {
     return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
+  }
+
+  async rh(excluirId?: number) {
+    const rows = await getPrisma().usuario.findMany({
+      where: { activo: true, deletedAt: null, rol: { clave: 'rh' }, ...(excluirId !== undefined && { id: { not: excluirId } }) },
+      select: { id: true },
+    });
+    return rows.map((u) => u.id);
   }
 
   async crear(d: NuevaHoraExtra) {

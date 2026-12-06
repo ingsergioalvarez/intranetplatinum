@@ -78,8 +78,9 @@ class Memoria extends HorasExtraPersonalRepository {
     if (c.resueltoPorId) f.resueltoPorNombre = this.de(c.resueltoPorId)?.nombre ?? null;
     return f;
   }
-  async listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined) {
+  async listar(vista: 'por_aprobar' | 'todas', cartera: number | undefined, soloEscaladas = false) {
     return this.filas
+      .filter((f) => !soloEscaladas || !!f.escaladaEn)
       .filter((f) => vista === 'todas' || ['abierta', 'por_aprobar', 'sin_salida'].includes(f.estado))
       .filter((f) => cartera === undefined || f.propietarioId === cartera || f.usuarioId === cartera);
   }
@@ -173,26 +174,26 @@ describe('horas extra al checar la salida (A-148)', () => {
     expect(repo.filas).toHaveLength(0);
   });
 
-  it('a quién le toca decidir: supervisor → administradores; administrador o RH → RH; si no hay, el otro grupo (A-150)', async () => {
+  it('a quién le toca decidir: los administradores (jefe de supervisores); RH nunca de primera línea ni las suyas (A-202)', async () => {
     // Un supervisor, tenga o no dueño, va a todos los administradores.
     await salir(6, '10:30', 1);
     expect(avisos.at(-1)!.ids).toEqual([10, 11]);
     await servicio.alSalir({ entradaId: 6, usuarioId: 8, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-24') });
     expect(avisos.at(-1)!.ids).toEqual([10, 11]);
-    // Un administrador con turno va a RH.
+    // Un administrador con turno va a los otros administradores, no a RH.
     repo.gente.find((p) => p.id === 10)!.turno = NOCHE;
     repo.gente.find((p) => p.id === 10)!.turnoDesde = '2026-01-01';
     await servicio.alSalir({ entradaId: 3, usuarioId: 10, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-24') });
-    expect(avisos.at(-1)!.ids).toEqual([30, 31]);
-    // RH con turno: a RH (el otro).
-    await servicio.alSalir({ entradaId: 4, usuarioId: 30, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-24') });
-    expect(avisos.at(-1)!.ids).toEqual([31]);
-    // Sin RH en el sistema, las de un administrador van a los demás administradores.
-    repo.gente = repo.gente.filter((p) => p.rol !== ROLES.RH);
-    await servicio.alSalir({ entradaId: 5, usuarioId: 10, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-25') });
     expect(avisos.at(-1)!.ids).toEqual([11]);
+    // RH con turno: a los administradores (RH no aprueba las suyas).
+    await servicio.alSalir({ entradaId: 4, usuarioId: 30, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-24') });
+    expect(avisos.at(-1)!.ids).toEqual([10, 11]);
+    // Sin otro administrador, las de un administrador pasan a RH.
+    repo.gente = repo.gente.filter((p) => p.id !== 11);
+    await servicio.alSalir({ entradaId: 5, usuarioId: 10, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-25') });
+    expect(avisos.at(-1)!.ids).toEqual([30, 31]);
     // Y sin administradores, las de un supervisor van a RH.
-    repo.gente = [...repo.gente.filter((p) => p.rol !== ROLES.ADMIN), persona(30, 'Rocío RH', ROLES.RH, 1, null)];
+    repo.gente = repo.gente.filter((p) => p.rol !== ROLES.ADMIN && p.id !== 31);
     await servicio.alSalir({ entradaId: 7, usuarioId: 6, entradaEn: hora('21:05'), salida: hora('12:00', '2026-11-24') });
     expect(avisos.at(-1)!.ids).toEqual([30]);
   });
@@ -261,20 +262,24 @@ describe('ver y resolver (A-148)', () => {
     avisos.length = 0;
   });
 
-  it('todos los administradores y RH ven todas; supervisor y guardia no entran (A-150)', async () => {
+  it('los administradores ven lo pendiente; RH solo lo que lleva 12 h sin respuesta; el supervisor no ve nada (A-202)', async () => {
     expect((await get(ADMIN10)).body.data.map((h: { persona: { id: number } }) => h.persona.id).sort()).toEqual([5, 8]);
     expect((await get(ADMIN11)).body.data).toHaveLength(2);
-    expect((await get(RH30)).body.data).toHaveLength(2);
-    expect((await get(SUP5)).status).toBe(403);
+    expect((await get(RH30)).body.data).toHaveLength(0);
+    repo.filas[0].escaladaEn = ahora;
+    expect((await get(RH30)).body.data.map((h: { persona: { id: number } }) => h.persona.id)).toEqual([5]);
+    // Supervisor: tiene el permiso de decidir las de sus guardias, pero las del personal no son suyas.
+    expect((await get(SUP5)).body.data).toEqual([]);
+    expect((await resolver(SUP5, repo.filas[0].id, { decision: 'aprobar' })).status).toBe(403);
     expect((await get(GUARDIA)).status).toBe(403);
     expect((await request(app).get('/api/horas-extra-personal')).status).toBe(401);
   });
 
-  it('"todas" incluye lo ya resuelto; la vista por omisión, solo lo pendiente', async () => {
+  it('quien decide nunca ve el historial: lo resuelto sale de su lista aunque pida «todas» (A-202)', async () => {
     const id = repo.filas[0].id;
     expect((await resolver(ADMIN10, id, { decision: 'aprobar' })).status).toBe(200);
     expect((await get(ADMIN10)).body.data).toHaveLength(1);
-    expect((await get(ADMIN10, '?vista=todas')).body.data).toHaveLength(2);
+    expect((await get(ADMIN10, '?vista=todas')).body.data).toHaveLength(1);
   });
 
   it('aprobar guarda quién y cuándo, avisa a la persona y deja rastro; el motivo es opcional', async () => {
@@ -282,8 +287,14 @@ describe('ver y resolver (A-148)', () => {
     const r = await resolver(ADMIN10, id, { decision: 'aprobar', nota: 'Cubrió una emergencia' });
     expect(r.status).toBe(200);
     expect(r.body.data).toMatchObject({ estado: 'aprobada', resolucion: { por: 'Admin Uno', nota: 'Cubrió una emergencia' } });
-    expect(avisos.at(-1)).toMatchObject({ ids: [5] });
-    expect(avisos.at(-1)!.aviso.titulo).toBe('Horas extra aprobadas');
+    expect(avisos[0]).toMatchObject({ ids: [5] });
+    expect(avisos[0].aviso.titulo).toBe('Horas extra aprobadas');
+    // RH se entera, como información y sin enlace: quién decidió y el motivo (A-205).
+    expect(avisos[1].ids).toEqual([30, 31]);
+    expect(avisos[1].aviso.titulo).toBe('Para tu información: horas extra aprobadas');
+    expect(avisos[1].aviso.mensaje).toContain('Admin Uno aprobó');
+    expect(avisos[1].aviso.mensaje).toContain('Cubrió una emergencia');
+    expect(avisos[1].aviso.ruta).toBeNull();
     expect(audit.acciones()).toContain('horas_extra_personal.aprobar');
   });
 
@@ -298,17 +309,21 @@ describe('ver y resolver (A-148)', () => {
     expect((await resolver(ADMIN10, id, { decision: 'aprobar' })).status).toBe(409);
   });
 
-  it('cualquier administrador y RH resuelven las de cualquier persona (A-150)', async () => {
+  it('cualquier administrador resuelve las de cualquier persona; RH solo las que llevan 12 h sin respuesta (A-202)', async () => {
     const ajena = repo.filas.find((f) => f.usuarioId === 8)!.id;
     expect((await resolver(ADMIN10, ajena, { decision: 'aprobar' })).status).toBe(200);
-    const otra = repo.filas.find((f) => f.usuarioId === 5)!.id;
-    expect((await resolver(RH30, otra, { decision: 'aprobar' })).status).toBe(200);
+    const otra = repo.filas.find((f) => f.usuarioId === 5)!;
+    expect((await resolver(RH30, otra.id, { decision: 'aprobar' })).status).toBe(403);
+    otra.escaladaEn = ahora;
+    expect((await resolver(RH30, otra.id, { decision: 'aprobar' })).status).toBe(200);
   });
 
   it('nadie resuelve sus propias horas extra', async () => {
     await servicio.alSalir({ entradaId: 7, usuarioId: 30, entradaEn: hora('21:05'), salida: hora('11:00', '2026-11-24') });
-    const propia = repo.filas.find((f) => f.usuarioId === 30)!.id;
-    expect((await resolver(RH30, propia, { decision: 'aprobar' })).status).toBe(403);
+    const propia = repo.filas.find((f) => f.usuarioId === 30)!;
+    // Ni siquiera cuando ya subió por falta de respuesta.
+    propia.escaladaEn = ahora;
+    expect((await resolver(RH30, propia.id, { decision: 'aprobar' })).status).toBe(403);
   });
 
   it('solo se aprueban las que ya terminaron; las abiertas solo se rechazan', async () => {
@@ -316,7 +331,7 @@ describe('ver y resolver (A-148)', () => {
     ahora = hora('09:30', '2026-11-24');
     await servicio.revisar();
     const abierta = repo.filas.find((f) => f.estado === 'abierta')!.id;
-    expect((await resolver(RH30, abierta, { decision: 'aprobar' })).status).toBe(409);
-    expect((await resolver(RH30, abierta, { decision: 'rechazar', nota: 'Se le olvidó checar' })).status).toBe(200);
+    expect((await resolver(ADMIN10, abierta, { decision: 'aprobar' })).status).toBe(409);
+    expect((await resolver(ADMIN10, abierta, { decision: 'rechazar', nota: 'Se le olvidó checar' })).status).toBe(200);
   });
 });

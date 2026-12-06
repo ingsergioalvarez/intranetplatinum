@@ -16,6 +16,7 @@ import {
   authenticate,
   rateLimit,
   requirePermission,
+  tienePermiso,
   validate,
   type AppModule,
 } from '../../core';
@@ -47,7 +48,8 @@ class InformesController extends BaseController {
     );
 
   emitir = async (req: Request, res: Response) => {
-    const r = await this.service.emitir(this.body<NuevoInformeData>(req), this.accionCtx(req), await this.alcance(req));
+    const puedeAnexo = tienePermiso(this.currentUser(req), PERMISOS.INFORMES_TIEMPO_EXTRA);
+    const r = await this.service.emitir(this.body<NuevoInformeData>(req), this.accionCtx(req), await this.alcance(req), puedeAnexo);
     return this.ok(res, r, r.existente ? 200 : 201);
   };
 

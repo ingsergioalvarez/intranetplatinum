@@ -18,6 +18,7 @@ import { formatFecha, formatFechaHora } from '../../core/format/fechas';
 import { formatHora } from '../asistencia/formato';
 import { informesService, type FormatoInforme } from './informes.service';
 import { periodoTexto } from './formato';
+import { InformeAnexo } from './InformeAnexo';
 
 const hhmm = (min: number | null) =>
   min === null ? '—' : `${Math.floor(min / 60)}:${String(Math.abs(min) % 60).padStart(2, '0')}`;
@@ -351,6 +352,9 @@ export function InformeVerPage() {
             ))}
           </ul>
         </Card>
+
+        {/* Solo llega a quien tiene el permiso «Revisar tiempo extraordinario»: el servidor no lo manda a nadie más. */}
+        {d.anexoExtra && <InformeAnexo anexo={d.anexoExtra} />}
       </div>
     </>
   );

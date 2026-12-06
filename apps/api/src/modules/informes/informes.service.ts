@@ -1,8 +1,12 @@
 import { createHash } from 'node:crypto';
 import {
+  ESTADOS_ANEXO_EXTRA,
+  ROL_DESCRIPCIONES,
   codigoInforme,
   folioInforme,
+  type EstadoAnexoExtra,
   type Informe,
+  type InformeAnexoExtra,
   type InformeDatos,
   type InformeEmitido,
   type InformeResumenFila,
@@ -10,12 +14,13 @@ import {
   type NuevoInformeData,
   type OpcionesInforme,
   type Paginated,
+  type Rol,
   type VerificacionInforme,
 } from '@platinum/shared';
 import { env } from '../../config/env';
-import { AuditLogger, BaseService, HttpError, hoyISO, inicioDelDia, type AccionCtx, type AuthUser } from '../../core';
+import { AuditLogger, BaseService, HttpError, hoyISO, inicioDelDia, tienePermiso, type AccionCtx, type AuthUser } from '../../core';
 import { armarJornadas } from '../asistencia/asistencia.service';
-import { sumarDiasFecha } from '@platinum/shared';
+import { PERMISOS, sumarDiasFecha } from '@platinum/shared';
 import { exigirGuardia, type Alcance } from '../sitios/alcance';
 import { calcularInforme, type JornadaDe } from './calculo';
 import { generarExcel } from './excel';
@@ -55,7 +60,13 @@ export const hashOficial = (folio: string, creado: Date, huella: string) =>
 export const urlVerificacion = (folio: string, hash: string) =>
   `${env.APP_URL.replace(/\/$/, '')}/verificar/${folio}?c=${codigoInforme(hash)}`;
 
-const aFila = (r: InformeRow): InformeResumenFila => ({
+/** Sin el anexo de jornada extraordinaria: a quien no tiene el permiso nunca le llega (A-204). */
+function sinAnexo(datos: InformeDatos): InformeDatos {
+  const { anexoExtra: _anexo, ...resto } = datos;
+  return resto;
+}
+
+const aFila = (r: InformeRow, conAnexo = false): InformeResumenFila => ({
   id: r.id,
   folio: r.folio,
   tipo: r.tipo,
@@ -65,6 +76,7 @@ const aFila = (r: InformeRow): InformeResumenFila => ({
   hasta: r.hasta,
   incluirDetalle: r.incluirDetalle,
   incluirFirmas: r.incluirFirmas,
+  ...(conAnexo ? { incluirAnexo: !!r.datos.anexoExtra } : {}),
   generadoPor: r.generadoPor,
   createdAt: r.createdAt.toISOString(),
   codigo: codigoInforme(r.hash),
@@ -100,6 +112,45 @@ export class InformesService extends BaseService {
   }
 
   /** Calcula el contenido con lo que existe hoy (sin guardarlo). */
+  /** Anexo de jornada extraordinaria (A-204): todo el tiempo extra del periodo, con lo que decidió cada jefe. */
+  private async anexo(
+    d: NuevoInformeData,
+    sitioId: number | null,
+    personas: { id: number }[],
+    alcance: Alcance | null,
+  ): Promise<InformeAnexoExtra> {
+    const filas = await this.repo.horasExtra({
+      desde: d.desde,
+      hasta: d.hasta,
+      guardiaIds: personas.map((p) => p.id),
+      sitioId,
+      // El personal de oficina no es de ningún sitio ni de la cartera de un supervisor: solo en el general de todos.
+      personal: d.tipo === 'general' && !sitioId && !alcance,
+    });
+    const resumen = Object.fromEntries(ESTADOS_ANEXO_EXTRA.map((e) => [e, { registros: 0, minutos: 0 }])) as InformeAnexoExtra['resumen'];
+    const registros = filas.map((f) => {
+      const estado: EstadoAnexoExtra =
+        f.estado === 'aprobada' ? 'aprobada' : f.estado === 'rechazada' ? 'rechazada' : f.escaladaEn ? 'sin_respuesta' : 'por_decidir';
+      resumen[estado].registros += 1;
+      resumen[estado].minutos += f.minutos ?? 0;
+      return {
+        persona: f.persona,
+        rol: (ROL_DESCRIPCIONES as Record<string, string | undefined>)[f.rol as Rol] ?? f.rol,
+        sitio: f.sitio,
+        fecha: f.fecha,
+        desde: f.desde.toISOString(),
+        hasta: f.hasta?.toISOString() ?? null,
+        minutos: f.minutos,
+        origen: f.origen,
+        estado,
+        decidio: f.decidio,
+        decididoEn: f.decididoEn?.toISOString() ?? null,
+        nota: f.nota,
+      };
+    });
+    return { resumen, registros };
+  }
+
   private async calcular(d: NuevoInformeData, alcance: Alcance | null): Promise<{ datos: InformeDatos; sitioId: number | null }> {
     let sitioId: number | null = null;
     let alcanceTexto = 'Todos los sitios';
@@ -153,11 +204,15 @@ export class InformesService extends BaseService {
       hoy: this.hoy(),
       ahora: this.ahora(),
     });
+    if (d.incluirAnexo) datos.anexoExtra = await this.anexo(d, sitioId, personas, alcance);
     return { datos, sitioId };
   }
 
   /** Emite el reporte. Si ya existe uno idéntico lo devuelve en lugar de abrir otro folio. */
-  async emitir(d: NuevoInformeData, ctx: AccionCtx, alcance: Alcance | null): Promise<InformeEmitido> {
+  async emitir(d: NuevoInformeData, ctx: AccionCtx, alcance: Alcance | null, puedeAnexo = false): Promise<InformeEmitido> {
+    if (d.incluirAnexo && !puedeAnexo) {
+      throw HttpError.forbidden('No tienes permiso para agregar el anexo de jornada extraordinaria');
+    }
     if (d.hasta > this.hoy() && d.desde > this.hoy()) {
       throw HttpError.badRequest('El periodo todavía no empieza');
     }
@@ -167,9 +222,11 @@ export class InformesService extends BaseService {
     const huella = huellaDe({ ...base, datos });
 
     const igual = await this.repo.buscarPorHuella(huella);
-    if (igual && !igual.reemplazadoPor) return { informe: aFila(igual), existente: true };
+    if (igual && !igual.reemplazadoPor) return { informe: aFila(igual, puedeAnexo), existente: true };
 
-    const previo = await this.repo.ultimoDelAlcance({ tipo: d.tipo, usuarioId, sitioId, desde: d.desde, hasta: d.hasta });
+    // Con y sin anexo son reportes distintos: uno no reemplaza al otro.
+    const ultimo = await this.repo.ultimoDelAlcance({ tipo: d.tipo, usuarioId, sitioId, desde: d.desde, hasta: d.hasta });
+    const previo = ultimo && !!ultimo.datos.anexoExtra === !!datos.anexoExtra ? ultimo : null;
     const creado = await this.repo.crear(
       {
         ...base,
@@ -194,7 +251,7 @@ export class InformesService extends BaseService {
       sitioId,
       reemplaza: previo?.folio ?? null,
     });
-    return { informe: aFila(creado), existente: false };
+    return { informe: aFila(creado, puedeAnexo), existente: false };
   }
 
   /** Un supervisor solo ve los personales de sus guardias y los generales que él emitió. */
@@ -206,6 +263,7 @@ export class InformesService extends BaseService {
   }
 
   async listar(q: InformesQuery, user: AuthUser, alcance: Alcance | null): Promise<Paginated<InformeResumenFila>> {
+    const conAnexo = tienePermiso(user, PERMISOS.INFORMES_TIEMPO_EXTRA);
     const { items, total } = await this.repo.listar({
       q: q.q,
       tipo: q.tipo,
@@ -215,7 +273,7 @@ export class InformesService extends BaseService {
       skip: (q.page - 1) * q.limit,
       take: q.limit,
     });
-    return { items: items.map(aFila), total, page: q.page, limit: q.limit };
+    return { items: items.map((r) => aFila(r, conAnexo)), total, page: q.page, limit: q.limit };
   }
 
   private async cargar(id: number, user: AuthUser, alcance: Alcance | null) {
@@ -226,13 +284,16 @@ export class InformesService extends BaseService {
 
   async obtener(id: number, user: AuthUser, alcance: Alcance | null): Promise<Informe> {
     const r = await this.cargar(id, user, alcance);
-    return { ...aFila(r), datos: r.datos };
+    const conAnexo = tienePermiso(user, PERMISOS.INFORMES_TIEMPO_EXTRA);
+    return { ...aFila(r, conAnexo), datos: conAnexo ? r.datos : sinAnexo(r.datos) };
   }
 
   /** PDF oficial o Excel (copia de trabajo) del reporte congelado. */
   async archivo(id: number, formato: 'pdf' | 'excel', user: AuthUser, alcance: Alcance | null) {
     const r = await this.cargar(id, user, alcance);
-    const informe: Informe = { ...aFila(r), datos: r.datos };
+    // El anexo solo sale en lo que baja quien tiene el permiso: a los demás nunca les llega (A-204).
+    const conAnexo = tienePermiso(user, PERMISOS.INFORMES_TIEMPO_EXTRA);
+    const informe: Informe = { ...aFila(r, conAnexo), datos: conAnexo ? r.datos : sinAnexo(r.datos) };
     const url = urlVerificacion(r.folio, r.hash);
     const nombre = `${r.folio}${formato === 'pdf' ? '.pdf' : '.xlsx'}`;
     if (formato === 'pdf') {

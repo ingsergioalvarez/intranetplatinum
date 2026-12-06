@@ -2,25 +2,27 @@
 
 > Se sobrescribe al final de cada sesión. El historial completo está en [CHANGELOG.md](../CHANGELOG.md).
 
-**Última actualización:** 2026-12-05.
+**Última actualización:** 2026-12-06 (horas extra).
 **Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Rama de trabajo: `Alexis-Cambios` (chat de Platinum).
 
-**Ya en producción (subido el 2026-12-05):** A-187 a A-201, salvo A-189: textos por rol, checador por fases y con calma, detector de pantalla sin falsas acusaciones, avisos de rostro a RH, pantalla de RH (Inicio, Alertas de rostro), Asistencia ordenada por quién decide, el supervisor resuelve las ausencias de sus guardias (con escalamiento a las 24 h), el número de Incidencias cuenta solo lo pendiente y la tabla **Todo el personal** de Asistencia (A-197).
+**En producción y funcionando (comprobado por el usuario):** A-187 a A-201: textos por rol, avisos de rostro a RH, pantalla de RH (Inicio, Alertas de rostro), Asistencia ordenada por quién decide, el supervisor resuelve las ausencias de sus guardias (con escalamiento a las 24 h), el número de Incidencias cuenta solo lo pendiente, la tabla **Todo el personal** de Asistencia y el aviso de privacidad para todo el personal que checa (A-189). 1185 pruebas pasan.
 
-**Lista para subir, sin migraciones y sin `db:seed` nuevo (A-189):** el aviso de privacidad y su lista cubren a **todo el personal que checa** (guardias, supervisores, administradores y RH, con su rol); el aviso de campanita dice «persona» y lleva a Checador si no es guardia; el supervisor ya no trae `privacidad.ver` de partida. **En producción el rol Supervisor ya creado lo conserva** hasta que un super administrador lo quite en «Roles y permisos» (el seed agrega permisos, no los quita). 1185 pruebas pasan.
+**Checador (A-188, A-191, A-192, A-193):** probado por el usuario con la cámara real, funciona bien; el registro quedó muy bien.
+
+**Horas extra (A-202 a A-205), listo para subir (aún no está en producción):** supervisor y administrador solo aprueban o rechazan lo que les toca (sin historial ni reporte); RH ve cada decisión como aviso informativo, decide solo lo que lleva 12 h sin respuesta y baja el reporte con el **anexo de jornada extraordinaria** (permiso `informes.tiempo_extra`). El reporte normal ya no cuenta lo que pasa de la hora de salida del turno. Al subir hay que correr el seed (permisos nuevos) y avisar a RH que sus cifras bajan en los días con tiempo extra.
 
 ## Siguiente paso
 
-1. Subir A-189 (`git archive` + `scp` + `docker compose up -d --build api web`; ver `docs/DESPLIEGUE.md`).
+1. **Subir A-202 a A-205** (con el seed) y revisar a ojo el anexo (pantalla, Excel y PDF) con datos reales.
 2. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
-3. **Probar con cuentas reales:** pantalla de RH, tabla Todo el personal (que los estados de la oficina coincidan con Checadas de zonas), ausencias con el supervisor y el aviso de las 24 h.
-4. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
-5. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
-6. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
+3. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
+4. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
+5. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
+6. Decidir si las líneas de «Horas extra» de la bitácora del guardia se ocultan al supervisor y al administrador (hoy se ven).
 
 ## Cómo se sube a producción
 
-`git archive` + `scp` + `docker compose` hacia A (ver `docs/DESPLIEGUE.md`, «Actualizar a una versión nueva en A»). La extracción en el servidor se corre **una sola vez** (borra `apps packages docs` antes de descomprimir). Si la subida trae permisos nuevos de roles, se corre también `docker compose exec -T api npm run db:seed`.
+`git archive` + `scp` + `docker compose` hacia A (ver `docs/DESPLIEGUE.md`, «Actualizar a una versión nueva en A»). La extracción en el servidor se corre **una sola vez** (borra `apps packages docs` antes de descomprimir). Si la subida trae permisos nuevos de roles, se corre también `docker compose exec -T api npm run db:seed`. Después de subir, cerrar la app del celular por completo y abrirla de nuevo: la PWA guarda una copia y puede mostrar el menú anterior.
 
 ## Otros pendientes
 

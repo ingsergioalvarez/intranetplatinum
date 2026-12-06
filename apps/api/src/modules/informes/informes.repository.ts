@@ -1,4 +1,11 @@
-import { TIPOS_EVENTO_BITACORA, type InformeDatos, type TipoInforme } from '@platinum/shared';
+import {
+  ORIGEN_HORA_EXTRA_LABEL,
+  TIPOS_EVENTO_BITACORA,
+  type EstadoHoraExtra,
+  type InformeDatos,
+  type OrigenHoraExtra,
+  type TipoInforme,
+} from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import type { Prisma } from '../../generated/prisma/client';
@@ -63,6 +70,24 @@ export interface Persona {
   email: string;
 }
 
+/** Una hora extra (de un guardia o del personal) tal como la necesita el anexo de jornada extraordinaria (A-204). */
+export interface HoraExtraAnexoRow {
+  persona: string;
+  /** Clave del rol. */
+  rol: string;
+  sitio: string | null;
+  fecha: string;
+  desde: Date;
+  hasta: Date | null;
+  minutos: number | null;
+  origen: string;
+  estado: EstadoHoraExtra;
+  decidio: string | null;
+  decididoEn: Date | null;
+  nota: string | null;
+  escaladaEn: Date | null;
+}
+
 export abstract class InformesRepository {
   /** Guardias activos (o solo esos ids). */
   abstract guardias(ids: number[] | null): Promise<Persona[]>;
@@ -73,6 +98,11 @@ export abstract class InformesRepository {
   abstract marcas(desde: Date, hasta: Date): Promise<(MarcacionRow & { usuario: { id: number } })[]>;
   abstract eventos(desde: Date, hasta: Date): Promise<EventoBitacoraRow[]>;
   abstract supervisores(): Promise<Map<number, string>>;
+  /**
+   * Horas extra de los días del periodo (A-204): las de esos guardias (de un sitio si se pide) y, si `personal`, también las del
+   * personal que checa en zonas (supervisores, administradores y RH).
+   */
+  abstract horasExtra(a: { desde: string; hasta: string; guardiaIds: number[]; sitioId: number | null; personal: boolean }): Promise<HoraExtraAnexoRow[]>;
   abstract buscarPorHuella(huella: string): Promise<InformeRow | null>;
   /** El último reporte vigente del mismo alcance y periodo (para marcar el reemplazo). */
   abstract ultimoDelAlcance(a: {
@@ -182,6 +212,86 @@ export class PrismaInformesRepository extends InformesRepository {
       select: { id: true, supervisor: { select: { nombre: true } } },
     });
     return new Map(rows.flatMap((r) => (r.supervisor ? [[r.id, r.supervisor.nombre] as const] : [])));
+  }
+
+  async horasExtra({ desde, hasta, guardiaIds, sitioId, personal }: Parameters<InformesRepository['horasExtra']>[0]) {
+    const db = getPrisma();
+    const fecha = { gte: fechaADate(desde), lte: fechaADate(hasta) };
+    const filas: HoraExtraAnexoRow[] = [];
+    if (guardiaIds.length > 0) {
+      const rows = await db.horaExtra.findMany({
+        where: { fecha, usuarioId: { in: guardiaIds }, ...(sitioId ? { sitioId } : {}) },
+        orderBy: [{ fecha: 'asc' }, { desde: 'asc' }],
+        select: {
+          fecha: true,
+          desde: true,
+          hasta: true,
+          minutos: true,
+          origen: true,
+          estado: true,
+          motivo: true,
+          notaResolucion: true,
+          resueltoEn: true,
+          escaladaEn: true,
+          usuario: { select: { nombre: true, rol: { select: { clave: true } } } },
+          sitio: { select: { nombre: true } },
+          resueltoPor: { select: { nombre: true } },
+        },
+      });
+      for (const r of rows) {
+        filas.push({
+          persona: r.usuario.nombre,
+          rol: r.usuario.rol.clave,
+          sitio: r.sitio.nombre,
+          fecha: dateAFecha(r.fecha),
+          desde: r.desde,
+          hasta: r.hasta,
+          minutos: r.minutos,
+          origen: ORIGEN_HORA_EXTRA_LABEL[r.origen as OrigenHoraExtra] ?? r.origen,
+          estado: r.estado,
+          decidio: r.resueltoPor?.nombre ?? null,
+          decididoEn: r.resueltoEn,
+          nota: r.notaResolucion ?? r.motivo,
+          escaladaEn: r.escaladaEn,
+        });
+      }
+    }
+    if (personal) {
+      const rows = await db.horaExtraPersonal.findMany({
+        where: { fecha },
+        orderBy: [{ fecha: 'asc' }, { desde: 'asc' }],
+        select: {
+          fecha: true,
+          desde: true,
+          hasta: true,
+          minutos: true,
+          estado: true,
+          notaResolucion: true,
+          resueltoEn: true,
+          escaladaEn: true,
+          usuario: { select: { nombre: true, rol: { select: { clave: true } } } },
+          resueltoPor: { select: { nombre: true } },
+        },
+      });
+      for (const r of rows) {
+        filas.push({
+          persona: r.usuario.nombre,
+          rol: r.usuario.rol.clave,
+          sitio: null,
+          fecha: dateAFecha(r.fecha),
+          desde: r.desde,
+          hasta: r.hasta,
+          minutos: r.minutos,
+          origen: 'Pasó de la hora de salida de su turno',
+          estado: r.estado,
+          decidio: r.resueltoPor?.nombre ?? null,
+          decididoEn: r.resueltoEn,
+          nota: r.notaResolucion,
+          escaladaEn: r.escaladaEn,
+        });
+      }
+    }
+    return filas;
   }
 
   async buscarPorHuella(huella: string) {

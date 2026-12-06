@@ -78,7 +78,9 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
   const verIncidencias = puede(PERMISOS.BITACORA_GESTIONAR) || puede(PERMISOS.BITACORA_VER);
   const verAusencias = puede(PERMISOS.ASISTENCIA_GESTIONAR) || puede(PERMISOS.AUSENCIAS_VER);
   const verReportes = puede(PERMISOS.INFORMES_ADMINISTRAR);
-  const verHorasPersonal = puede(PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL);
+  // Horas extra (A-202, A-203): el botón solo aparece si hay algo que le toque decidir. RH solo ve lo que lleva 12 h sin respuesta.
+  const decideHoras = puede(PERMISOS.HORAS_EXTRA_DECIDIR) || puede(PERMISOS.HORAS_EXTRA_DESATORAR);
+  const verHorasPersonal = decideHoras && user?.rol !== ROLES.SUPERVISOR;
   const verChecadas = puede(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA);
   // Los rostros por revisar son de RH y administradores; el supervisor ya no los ve (A-119d).
   const revisaRostros = puedeRevisarRostros(user);
@@ -114,7 +116,7 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
     queryKey: horasExtraService.keys.list({ estado: 'pendientes', page: 1, limit: 1 }),
     queryFn: () => horasExtraService.list({ estado: 'pendientes', page: 1, limit: 1 }),
     refetchInterval: 60_000,
-    enabled: operaTurnos,
+    enabled: decideHoras,
   });
   const horasPersonal = useQuery({
     queryKey: horasExtraPersonalService.keys.lista('por_aprobar'),
@@ -155,8 +157,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
     operaTurnos
       ? { clave: 'cambios', etiqueta: 'Cambios de turno', icono: ArrowRightLeft, to: '/asistencia/cambios', n: cambios.data?.pendientes ?? 0, tono: 'ambar', grupo: 'operacion' }
       : null,
-    operaTurnos
-      ? { clave: 'horas', etiqueta: 'Horas extra de guardias', icono: Timer, to: '/asistencia/horas-extra', n: horasExtra.data?.pendientes ?? 0, tono: 'ambar', grupo: 'operacion' }
+    decideHoras && (horasExtra.data?.pendientes ?? 0) > 0
+      ? { clave: 'horas', etiqueta: 'Horas extra por decidir', icono: Timer, to: '/asistencia/horas-extra', n: horasExtra.data?.pendientes ?? 0, tono: 'ambar', grupo: 'operacion' }
       : null,
     // Aparecen cuando hay un guardia esperando a su relevo o una solicitud abierta.
     verCobertura && casos.data && casos.data.items.length > 0
@@ -186,8 +188,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
       : null,
     verAusencias ? { clave: 'ausencias', etiqueta: 'Ausencias', icono: CalendarOff, to: '/asistencia/ausencias', n: ausencias.data?.pendientes ?? 0, tono: 'rojo', grupo: 'personal' } : null,
     verReportes ? { clave: 'reportes', etiqueta: 'Reportes oficiales', icono: FileText, to: '/asistencia/reportes', n: 0, tono: 'rojo', grupo: 'personal' } : null,
-    verHorasPersonal
-      ? { clave: 'horas-personal', etiqueta: 'Horas extra del personal', icono: Hourglass, to: '/horas-extra-personal', n: horasPersonal.data?.length ?? 0, tono: 'ambar', grupo: 'personal' }
+    verHorasPersonal && (horasPersonal.data?.length ?? 0) > 0
+      ? { clave: 'horas-personal', etiqueta: 'Horas extra del personal por decidir', icono: Hourglass, to: '/horas-extra-personal', n: horasPersonal.data?.length ?? 0, tono: 'ambar', grupo: 'personal' }
       : null,
     verChecadas ? { clave: 'checadas-zona', etiqueta: 'Checadas de zonas', icono: ListChecks, to: '/checadas-zona', n: 0, tono: 'rojo', grupo: 'personal' } : null,
     // En el celular de RH, Rostros va en «Más»; aquí también para que Asistencia tenga todo lo de personal junto.

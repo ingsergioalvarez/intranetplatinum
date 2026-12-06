@@ -84,7 +84,7 @@ Toca una fila para abrir la **ficha del guardia** (sección 7).
 
 {{captura:S02-asistencia|Pantalla Asistencia con los filtros, la botonera y la lista de guardias}}
 
-Arriba de la lista están las demás pantallas: **Incidencias**, **Cambios de turno**, **Horas extra**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
+Arriba de la lista están las demás pantallas: **Incidencias**, **Cambios de turno**, **Casos de cobertura**, **Emergencias**, **Solicitudes de cobertura**, **Ausencias**, **Calendario**, **Horarios (PDF)** y **Reportes**. En la **computadora** son una fila de tarjetas; en el **celular** hay un solo botón, **"Secciones"**, con el total de pendientes, que abre una hoja con todas (**Por atender** y **Consultar**). Cuando algo espera tu decisión, esa sección se pone de color y lleva un **globo con el número**. Casos y Solicitudes de cobertura solo aparecen si hay alguno. Cada pantalla trae arriba el enlace **"← Asistencia"** para volver.
 
 ## 4. Un guardia no llegó
 
@@ -309,9 +309,9 @@ Si al mandar a un guardia a casa dijiste **"Necesito un guardia de otro supervis
 
 ## 12. Horas extra
 
-Las horas extra son tiempo trabajado fuera de la jornada. **Nada cuenta hasta que se aprueba.** Cada decisión queda en la bitácora del guardia.
+Las horas extra son tiempo trabajado fuera de la jornada. **Nada cuenta hasta que se aprueba.** Tú decides las de **tus guardias**; cada decisión le llega a RH, que es quien las revisa y las baja en su reporte.
 
-Entra a **Asistencia → "Horas extra"** (o toca el aviso **"Horas extra por aprobar"**). Hay tres pestañas: **"Por aprobar"**, **"Todas"** y **"Reporte"**. Cada tarjeta muestra el guardia, el sitio, el rango de horas y de dónde viene:
+En Asistencia aparece el botón **"Horas extra por decidir"** (con el número en rojo) **solo cuando tienes algo pendiente**; también lo abre el aviso **"Horas extra por aprobar"** de la campanita. Ahí ves **solo lo pendiente que te toca**: no hay historial, totales ni reporte (eso es de RH). Cada tarjeta muestra el guardia, el sitio, el rango de horas y de dónde viene:
 
 - *Marcó su salida tarde*
 - *El guardia extendió su horario*
@@ -319,18 +319,14 @@ Entra a **Asistencia → "Horas extra"** (o toca el aviso **"Horas extra por apr
 - *Trabajó en su día de descanso*
 - *Captura del supervisor*
 
-**Estados:** **"Abierta"** (sigue trabajando), **"Por aprobar"**, **"Aprobada"**, **"Rechazada"** y **"Sin salida"**.
-
 **Lo que puedes hacer:**
 
-- **"Aprobar"** (solo las "Por aprobar"): confirma y verás **"Horas extra aprobadas"**. Se avisa al guardia.
-- **"Rechazar"**: escribe el **"Motivo del rechazo"** (obligatorio). El guardia lo leerá.
+- **"Aprobar"** (solo las "Por aprobar"): confirma y verás **"Horas extra aprobadas"**. Se avisa al guardia y a RH.
+- **"Rechazar"**: escribe el **"Motivo del rechazo"** (obligatorio). El guardia y RH lo leerán.
 - **"Cambiar hora de salida"** (en "Por aprobar") o **"Fijar hora de salida"** (en "Abierta" o "Sin salida"): indica en **"Terminaron"** la hora real y escribe el **"Motivo"** (obligatorio). Después quedan **"Por aprobar"**.
-- **"Capturar horas"** (botón de arriba): para registrar horas que nadie checó. Eliges el **"Guardia"**, el **"Día de la jornada"**, **"Desde"** y **"Hasta"** y el **"Motivo"**. Quedan **aprobadas** y se avisa al guardia.
+- **"Capturar horas"** (botón de arriba): para registrar horas que nadie checó. Eliges el **"Guardia"**, el **"Día de la jornada"**, **"Desde"** y **"Hasta"** y el **"Motivo"**. Quedan **aprobadas** y se avisa al guardia y a RH.
 
-> **NOTA:** si no respondes en **12 horas**, el aviso sube a los administradores.
-
-La pestaña **"Reporte"** suma, por guardia y por periodo, lo **"Aprobadas"** y lo **"Por aprobar"**. Solo cuenta lo aprobado.
+> **NOTA:** si no respondes en **12 horas**, el aviso sube a los administradores y a RH, y RH puede decidir esas horas. Las horas extra de **supervisores, administradores y RH** no las decides tú.
 
 ## 13. Ausencias
 
