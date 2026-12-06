@@ -8,11 +8,14 @@ import {
   FileText,
   Clock,
   History,
+  Eye,
   Home,
   Mail,
   CalendarOff,
   MessageSquareWarning,
+  ScanFace,
   ScrollText,
+  ShieldAlert,
   ShieldCheck,
   MapPin,
   FileUp,
@@ -27,7 +30,7 @@ import {
   Users,
   UsersRound,
 } from 'lucide-react';
-import { MENU_POR_ROL, PERMISOS, type Permiso, type Rol } from '@platinum/shared';
+import { MENU_POR_ROL, PERMISOS, ROLES, type Permiso, type Rol } from '@platinum/shared';
 
 export interface NavItem {
   label: string;
@@ -85,6 +88,12 @@ export const navItems: NavItem[] = [
   // Quién aceptó el aviso de privacidad por el uso del rostro (A-68).
   { label: 'Privacidad', to: '/privacidad', icon: ScrollText, permiso: PERMISOS.PRIVACIDAD_VER },
   { label: 'Asistencia', to: '/asistencia', icon: ClipboardCheck, permiso: PERMISOS.ASISTENCIA_VER },
+  // Recursos Humanos (A-195): rostros, alertas e incidencias de rostro. Administradores y supervisores llegan a Rostros e
+  // Incidencias desde Asistencia; aquí van en el menú de RH.
+  { label: 'Rostros', to: '/asistencia/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_ROSTROS, roles: [ROLES.RH] },
+  // Las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado (A-195).
+  { label: 'Alertas', to: '/alertas-rostro', icon: Eye, permiso: PERMISOS.USUARIOS_PERFIL, roles: [ROLES.RH, ROLES.ADMIN] },
+  { label: 'Incidencias de rostro', to: '/asistencia/incidencias', icon: ShieldAlert, permiso: PERMISOS.ASISTENCIA_ROSTROS, roles: [ROLES.RH] },
   // Supervisores y administradores checan en zonas, sin sitio ni turno (A-119a).
   { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Los sitios que me tocan hoy y marcar mi llegada (A-132).

@@ -252,7 +252,18 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
   // Recursos Humanos (A-143): por ahora solo checa en zonas, como el resto del personal de oficina.
   // Recursos Humanos: checa en zonas, revisa todas las horas extra del personal (A-148) y, con administradores, ve el perfil de
   // las personas (datos y rostro) y revisa los rostros (A-165).
-  [ROLES.RH]: [P.ASISTENCIA_CHECAR_ZONA, P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.PRIVACIDAD_VER, P.USUARIOS_VER, P.USUARIOS_PERFIL, P.USUARIOS_EDITAR, P.ASISTENCIA_ROSTROS],
+  // Con su inicio (A-195) y las checadas de zonas (quién checó dónde y sus ajustes: días sin trabajo y quién no checa).
+  [ROLES.RH]: [
+    P.INICIO_VER,
+    P.ASISTENCIA_CHECAR_ZONA,
+    P.ASISTENCIA_VER_CHECADAS_ZONA,
+    P.ASISTENCIA_HORAS_EXTRA_PERSONAL,
+    P.PRIVACIDAD_VER,
+    P.USUARIOS_VER,
+    P.USUARIOS_PERFIL,
+    P.USUARIOS_EDITAR,
+    P.ASISTENCIA_ROSTROS,
+  ],
 };
 
 /**

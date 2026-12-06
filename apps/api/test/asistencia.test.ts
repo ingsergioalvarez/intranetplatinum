@@ -827,6 +827,16 @@ describe('asistencia: foto y reconocimiento facial (AS1-08)', () => {
     expect(repo.avisos.filter((a) => a.titulo === 'Posible pantalla o foto al checar')).toHaveLength(0);
   });
 
+  it('el supervisor no ve las alertas de rostro en la lista del día; RH y el administrador sí (A-194)', async () => {
+    await marcar(10, marca('entrada', PLAZA, 15, { posiblePantalla: 'true', vidaPantalla: 0.12 }), { descriptor: vector(0.16) });
+    const dia = (t: string) => request(app).get('/api/asistencia/dia').query({ fecha: '2026-10-20' }).set('Authorization', t);
+    const alertasDe = (r: request.Response) => r.body.data.items.find((f: { guardia: { id: number } }) => f.guardia.id === 10).jornada.entrada.alertas;
+    expect(alertasDe(await dia(token(1, 'admin')))).toEqual(expect.arrayContaining(['posible_pantalla', 'rostro_no_coincide']));
+    const sup = alertasDe(await dia(token(5, 'supervisor')));
+    expect(sup).not.toContain('posible_pantalla');
+    expect(sup).not.toContain('rostro_no_coincide');
+  });
+
   it('«Posible pantalla» avisa a RH una sola vez por racha de 3, no cada 3 (A-193)', async () => {
     const avisos = () => repo.avisos.filter((a) => a.titulo === 'Posible pantalla o foto al checar');
     const duda = { posiblePantalla: 'true', vidaPantalla: 0.15 };

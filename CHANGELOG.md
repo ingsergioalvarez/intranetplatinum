@@ -5,6 +5,17 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Pantalla de Recursos Humanos (A-195)
+
+- Añadido (A-195): **Inicio de RH** como primera pantalla (en vez de mandarlo directo al Checador): botón de checar según lo que sigue en su día y tarjetas de lo que hay que atender (rostros por revisar, incidencias de rostro, alertas de rostro, sin aviso de privacidad, horas extra por aprobar) más las últimas alertas.
+- Añadido: **Alertas de rostro** (`/alertas-rostro`, API `/api/alertas-rostro`): las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» sin revisar en los últimos 30 días, con filtros de tipo, rol y nombre; al elegir a una persona, la foto de cada checada (sitio o zona) junto a las fotos de su registro y el puntaje del detector; **Marcar revisadas** (guarda quién y cuándo en la auditoría; desde entonces solo cuentan las alertas nuevas de esa persona) y **Actualizar su registro** (abre el registro de rostro). Lista y persona lado a lado en escritorio y en dos pantallas en celular.
+- Cambiado: **menú de RH**: Inicio, Rostros, Alertas y Checador abajo; Incidencias de rostro y Privacidad (Atención) y Horas extra, Checadas de zonas y Usuarios (Personal) en «Más». Al administrador se le suma Alertas en «Consulta». Los enlaces «volver» de Rostros e Incidencias regresan al Inicio a quien no puede abrir Asistencia.
+- Cambiado: a **RH** se le agregan los permisos `inicio.ver` y `asistencia.ver_checadas_zona` (con éste también puede cambiar los ajustes de Checadas de zonas: días sin trabajo y quién no checa). Hay que correr `db:seed` al subir para que los roles ya creados los reciban.
+- Cambiado: el **supervisor ya no ve** «Verificación baja» ni «Posible pantalla» en la lista del día ni en la ficha del guardia (se esconden en el servidor, como al cliente); lo operativo no cambia.
+- Sin permiso nuevo: se usa `usuarios.perfil` (RH y administradores) para las alertas de rostro y el menú de RH usa rol y permiso, como ya hacía la ruta de Rostros.
+- Pruebas: 1170 pasan (módulo nuevo, menú de RH, alertas escondidas al supervisor). Verificado en pantalla a 360 px y 1440 px con datos de prueba.
+- Pendiente: probarlo con una cuenta de RH real; A-189 (aviso de privacidad para todo el personal; la tarjeta «Sin aviso de privacidad» cuenta hoy solo guardias).
+
 ### Sesión 2026-12-05 — Los avisos de rostro pasan a RH (A-194)
 
 - Cambiado (A-194): lo de identidad, biometría y privacidad es de **Recursos Humanos**, no del supervisor del sitio. Van **solo a RH** (con administradores; sin ellos, a los super administradores): «Verificación baja» y «Posible pantalla» (el aviso por racha de 3), «Dice que no es esa persona» y el rostro que ya estaba registrado en otra cuenta.

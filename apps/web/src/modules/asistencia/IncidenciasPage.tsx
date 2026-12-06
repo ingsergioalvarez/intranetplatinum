@@ -25,6 +25,7 @@ import { hoyLocal } from '../../core/format/fechas';
 import { useDebounced } from '../../core/hooks/useDebounced';
 import { Avatar } from '../clientes/AsignarTurnoModal';
 import { asistenciaService } from './asistencia.service';
+import { useVolverAsistencia } from './volverAsistencia';
 import { Chips, ListaEventos } from './BitacoraGuardia';
 import { formatMes, moverMes } from './formato';
 import { IncidenciaModal } from './IncidenciaModal';
@@ -77,6 +78,7 @@ function Numero({ n }: { n: number }) {
  * las suyas en su bitácora) o todas juntas con filtros. `?id=` abre una de rostro (la campanita).
  */
 export function IncidenciasPage() {
+  const volver = useVolverAsistencia();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const mesActual = hoyLocal().slice(0, 7);
@@ -131,10 +133,10 @@ export function IncidenciasPage() {
   return (
     <>
       <Link
-        to="/asistencia"
+        to={volver.to}
         className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800"
       >
-        <ArrowLeft className="size-4" /> Asistencia
+        <ArrowLeft className="size-4" /> {volver.texto}
       </Link>
       <PageHeader
         title="Incidencias"

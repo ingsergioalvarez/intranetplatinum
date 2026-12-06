@@ -14,6 +14,7 @@ export * from './constants/menu';
 export * from './schemas/avisos';
 export * from './schemas/c2';
 export * from './schemas/asistencia';
+export * from './schemas/alertasRostro';
 export * from './schemas/turnos';
 export * from './schemas/horasExtraPersonal';
 export * from './schemas/puestos';

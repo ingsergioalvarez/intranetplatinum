@@ -19,7 +19,7 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
       { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/rutas', '/checadas-zona', '/horas-extra-personal'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
-      { titulo: 'Consulta', rutas: ['/privacidad'] },
+      { titulo: 'Consulta', rutas: ['/privacidad', '/alertas-rostro'] },
     ],
   },
   [ROLES.SUPERVISOR]: {
@@ -34,11 +34,12 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes', '/escaner'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
   [ROLES.C2]: { barra: ['/c2', '/reportes', '/escaner'], mas: [] },
+  // Recursos Humanos (A-195): su inicio, rostros, alertas de rostro y el checador abajo; lo demás en «Más».
   [ROLES.RH]: {
-    barra: ['/checar', '/horas-extra-personal', '/escaner'],
+    barra: ['/', '/asistencia/rostros', '/alertas-rostro', '/checar', '/escaner'],
     mas: [
-      { titulo: 'Administración', rutas: ['/usuarios'] },
-      { titulo: 'Consulta', rutas: ['/privacidad'] },
+      { titulo: 'Atención', rutas: ['/asistencia/incidencias', '/privacidad'] },
+      { titulo: 'Personal', rutas: ['/horas-extra-personal', '/checadas-zona', '/usuarios'] },
     ],
   },
 };

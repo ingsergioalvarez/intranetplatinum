@@ -4,10 +4,12 @@ import { ArrowLeft, ScanFace } from 'lucide-react';
 import { PageHeader } from '../../components/layout/AppShell';
 import { Card, EmptyState, Spinner } from '../../components/ui';
 import { asistenciaService } from './asistencia.service';
+import { useVolverAsistencia } from './volverAsistencia';
 import { RevisionRostro } from './RevisionRostro';
 
 /** Rostros que los guardias registraron ellos mismos y esperan revisión (supervisor/admin). */
 export function RostrosPendientesPage() {
+  const volver = useVolverAsistencia();
   const pendientes = useQuery({
     queryKey: asistenciaService.keys.pendientes,
     queryFn: asistenciaService.rostrosPendientes,
@@ -16,10 +18,10 @@ export function RostrosPendientesPage() {
   return (
     <>
       <Link
-        to="/asistencia"
+        to={volver.to}
         className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800"
       >
-        <ArrowLeft className="size-4" /> Asistencia
+        <ArrowLeft className="size-4" /> {volver.texto}
       </Link>
       <PageHeader
         title="Rostros por revisar"

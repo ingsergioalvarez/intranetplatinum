@@ -32,6 +32,7 @@ import { AsistenciaGuardiaPage } from '../modules/asistencia/AsistenciaGuardiaPa
 import { AsistenciaPage } from '../modules/asistencia/AsistenciaPage';
 import { RostrosPage } from '../modules/asistencia/RostrosPage';
 import { IncidenciasPage } from '../modules/asistencia/IncidenciasPage';
+import { AlertasRostroPage } from '../modules/alertas-rostro/AlertasRostroPage';
 import { MarcarPage } from '../modules/asistencia/MarcarPage';
 import { CambiosTurnoPage } from '../modules/cambios/CambiosTurnoPage';
 import { CasosPage } from '../modules/casos/CasosPage';
@@ -133,6 +134,15 @@ export const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      // Alertas de rostro para RH (A-195): lista y, con una persona elegida, sus checadas con foto.
+      ...['alertas-rostro', 'alertas-rostro/:id'].map((path) => ({
+        path,
+        element: (
+          <ProtectedRoute permiso={PERMISOS.USUARIOS_PERFIL}>
+            <AlertasRostroPage />
+          </ProtectedRoute>
+        ),
+      })),
       {
         path: 'asistencia/incidencias',
         element: (

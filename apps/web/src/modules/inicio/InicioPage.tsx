@@ -10,6 +10,7 @@ import { EstadoJornada } from '../asistencia/EstadoJornada';
 import { formatDiaLargo } from '../asistencia/formato';
 import { Avatar } from '../clientes/AsignarTurnoModal';
 import { reportesService } from '../reportes/reportes.service';
+import { InicioRH } from './InicioRH';
 import { TableroPage } from './TableroPage';
 
 /**
@@ -21,8 +22,8 @@ export function InicioPage() {
   if (rol === ROLES.GUARDIA) return <Navigate to="/marcar" replace />;
   // El C2 entra directo a su pantalla de monitoreo (A-61).
   if (rol === ROLES.C2) return <Navigate to="/c2" replace />;
-  // Recursos Humanos entra directo a checar (A-143).
-  if (rol === ROLES.RH) return <Navigate to="/checar" replace />;
+  // Recursos Humanos tiene su propio inicio (A-195): el botón de checar y lo que hay que atender.
+  if (rol === ROLES.RH) return <InicioRH />;
   if (rol === ROLES.CLIENTE) return <ResumenCliente />;
   return <TableroPage />;
 }

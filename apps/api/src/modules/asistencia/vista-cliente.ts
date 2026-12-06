@@ -67,3 +67,30 @@ export function fichaParaCliente(ficha: AsistenciaGuardia, alcance: Alcance | nu
     asignaciones: ficha.asignaciones.filter((a) => suyo(a.sitio.id)),
   };
 }
+
+/**
+ * Lo que ve el supervisor (A-194): las alertas «Verificación baja» y «Posible pantalla» son de identidad y biometría y las revisa
+ * RH (con administradores). Se esconden en el servidor de las listas de asistencia, igual que al cliente: lo operativo (retardos,
+ * fuera del sitio, etc.) se queda como estaba.
+ */
+const ALERTAS_DE_RH: AlertaMarcacion[] = ['rostro_no_coincide', 'posible_pantalla'];
+const sinAlertasDeRh = (alertas: AlertaMarcacion[]) => alertas.filter((a) => !ALERTAS_DE_RH.includes(a));
+
+const marcaSinAlertasDeRh = (m: Marcacion): Marcacion => ({ ...m, alertas: sinAlertasDeRh(m.alertas) });
+
+export function jornadaSinAlertasDeRh(j: Jornada): Jornada {
+  const opcional = (m: Marcacion | null) => (m ? marcaSinAlertasDeRh(m) : null);
+  return {
+    ...j,
+    entrada: marcaSinAlertasDeRh(j.entrada),
+    inicioComida: opcional(j.inicioComida),
+    finComida: opcional(j.finComida),
+    comidas: j.comidas.map((c) => ({ inicio: marcaSinAlertasDeRh(c.inicio), fin: opcional(c.fin) })),
+    salida: opcional(j.salida),
+    alertas: sinAlertasDeRh(j.alertas),
+  };
+}
+
+export const filaSinAlertasDeRh = (f: FilaAsistencia): FilaAsistencia => ({ ...f, jornada: f.jornada && jornadaSinAlertasDeRh(f.jornada) });
+
+export const fichaSinAlertasDeRh = (ficha: AsistenciaGuardia): AsistenciaGuardia => ({ ...ficha, jornadas: ficha.jornadas.map(jornadaSinAlertasDeRh) });

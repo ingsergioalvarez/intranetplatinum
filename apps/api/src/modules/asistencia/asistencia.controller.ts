@@ -11,10 +11,10 @@ import type {
   MarcacionCreateData,
   RostroRegistroInput,
 } from '@platinum/shared';
-import { MOTIVO_SALIDA_SIN_MARCAR_LABEL, ROLES, textoMotivoLista } from '@platinum/shared';
-import { BaseController, requestContext } from '../../core';
+import { MOTIVO_SALIDA_SIN_MARCAR_LABEL, PERMISOS, ROLES, textoMotivoLista } from '@platinum/shared';
+import { BaseController, requestContext, tienePermiso } from '../../core';
 import type { AlcanceFn } from '../sitios/alcance';
-import { fichaParaCliente, filaParaCliente } from './vista-cliente';
+import { fichaParaCliente, fichaSinAlertasDeRh, filaParaCliente, filaSinAlertasDeRh } from './vista-cliente';
 import type { ArchivoSubido } from './asistencia.service';
 import type { AsistenciaService } from './asistencia.service';
 
@@ -127,17 +127,24 @@ export class AsistenciaController extends BaseController {
     return this.currentUser(req).rol === ROLES.CLIENTE;
   }
 
+  /** Las alertas de rostro (verificación baja, posible pantalla) son de RH y administradores: el supervisor no las ve (A-194). */
+  private veAlertasDeRh(req: Request) {
+    return tienePermiso(this.currentUser(req), PERMISOS.USUARIOS_PERFIL);
+  }
+
   dia = async (req: Request, res: Response) => {
     const r = await this.service.dia(this.query<AsistenciaDiaQuery>(req), await this.alcance(req));
     // El cliente no recibe biometría (DA-48).
-    return this.paginated(res, this.esCliente(req) ? { ...r, items: r.items.map(filaParaCliente) } : r);
+    if (this.esCliente(req)) return this.paginated(res, { ...r, items: r.items.map(filaParaCliente) });
+    return this.paginated(res, this.veAlertasDeRh(req) ? r : { ...r, items: r.items.map(filaSinAlertasDeRh) });
   };
 
   guardia = async (req: Request, res: Response) => {
     const { mes } = this.query<{ mes: string }>(req);
     const alcance = await this.alcance(req);
     const ficha = await this.service.guardia(this.params<IdParam>(req).id, mes, alcance);
-    return this.ok(res, this.esCliente(req) ? fichaParaCliente(ficha, alcance) : ficha);
+    if (this.esCliente(req)) return this.ok(res, fichaParaCliente(ficha, alcance));
+    return this.ok(res, this.veAlertasDeRh(req) ? ficha : fichaSinAlertasDeRh(ficha));
   };
 
   rostro = async (req: Request, res: Response) => {

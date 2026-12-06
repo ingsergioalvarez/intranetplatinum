@@ -21,6 +21,7 @@ import { ROLES_CON_ROSTRO } from '../usuarios/rolesConRostro';
 import { UsuarioModal } from '../usuarios/UsuarioModal';
 import { usuariosService } from '../usuarios/usuarios.service';
 import { asistenciaService } from './asistencia.service';
+import { useVolverAsistencia } from './volverAsistencia';
 
 const POR_PAGINA = 24;
 
@@ -73,6 +74,7 @@ function Detalle({ f }: { f: FilaRostro }) {
  * pestaña Rostro, donde se aprueba, rechaza o registra.
  */
 export function RostrosPage() {
+  const volver = useVolverAsistencia();
   const [estado, setEstado] = useState<EstadoRostroPersona>('pendiente');
   const [busqueda, setBusqueda] = useState('');
   const [rol, setRol] = useState('');
@@ -112,8 +114,8 @@ export function RostrosPage() {
 
   return (
     <>
-      <Link to="/asistencia" className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-4" /> Asistencia
+      <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="size-4" /> {volver.texto}
       </Link>
       <PageHeader title="Rostros" subtitle="El rostro de quienes checan: revísalo, apruébalo o ve a quién le falta" />
 
