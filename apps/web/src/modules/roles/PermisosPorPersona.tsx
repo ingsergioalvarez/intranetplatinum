@@ -5,6 +5,7 @@ import {
   MODULOS_PERMISOS,
   PERMISOS_AGREGABLES,
   PERMISOS_META,
+  PERMISOS_OCULTOS,
   PERMISO_DESCRIPCIONES,
   ROL_DESCRIPCIONES,
   ROLES,
@@ -179,7 +180,7 @@ function Detalle({ persona, onVolver }: { persona: PersonaPermisos; onVolver: ()
   const modulos = MODULOS_PERMISOS.map((modulo) => ({
     modulo,
     // Todo lo que trae su rol, y lo que se le puede agregar.
-    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && (persona.delRol.includes(p) || agregables.has(p))),
+    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && !PERMISOS_OCULTOS.includes(p) && (persona.delRol.includes(p) || agregables.has(p))),
   })).filter((m) => m.permisos.length > 0);
 
   return (

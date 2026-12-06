@@ -85,8 +85,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
   // Los rostros por revisar son de RH y administradores; el supervisor ya no los ve (A-119d).
   const revisaRostros = puedeRevisarRostros(user);
   const verAlertas = puede(PERMISOS.USUARIOS_PERFIL);
-  // La Privacidad es de RH (está en su menú); el administrador entra desde aquí y el supervisor ya no la necesita (A-196).
-  const verPrivacidad = puede(PERMISOS.PRIVACIDAD_VER) && user?.rol === ROLES.ADMIN;
+  // La Privacidad es de RH (está en su menú); quien más tenga el permiso (el administrador, o un supervisor al que se le dé) entra desde aquí (A-196, A-207).
+  const verPrivacidad = puede(PERMISOS.PRIVACIDAD_VER) && user?.rol !== ROLES.RH;
 
   const incidencias = useQuery({
     queryKey: asistenciaService.keys.incidenciasPorGuardia(mes),

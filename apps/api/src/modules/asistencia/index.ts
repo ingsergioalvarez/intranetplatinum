@@ -114,6 +114,9 @@ export function createAsistenciaModule({
   const conAviso = requireAvisoAceptado(avisoAceptado);
   const ver = requirePermission(PERMISOS.ASISTENCIA_VER);
   const rostros = requirePermission(PERMISOS.ASISTENCIA_ROSTROS);
+  // Revisar (aprobar, rechazar, pendientes, incidencias) es un permiso aparte del de registrar (A-207).
+  const revisar = requirePermission(PERMISOS.ASISTENCIA_REVISAR_ROSTROS);
+  const verRostro = requireAnyPermission(PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.ASISTENCIA_REVISAR_ROSTROS);
   const gestionar = requirePermission(PERMISOS.ASISTENCIA_GESTIONAR);
   // Una sola foto; en peticiones JSON (comida) multer no hace nada.
   const foto = uploadImages.single('foto');
@@ -165,12 +168,12 @@ export function createAsistenciaModule({
     c.decidirRetardo,
   );
   // Rostros de los guardias (AS1-02): revisión del autoregistro y registro en persona.
-  router.get('/rostros/pendientes', rostros, c.rostrosPendientes);
+  router.get('/rostros/pendientes', revisar, c.rostrosPendientes);
   // Pantalla Rostros (A-167): todos con la situación de su rostro; solo quien abre perfiles.
-  router.get('/rostros', rostros, requirePermission(PERMISOS.USUARIOS_PERFIL), validate({ query: rostrosListaQuerySchema }), c.listaRostros);
-  router.get('/rostros/:id', rostros, validate({ params: idParamSchema }), c.rostro);
+  router.get('/rostros', revisar, requirePermission(PERMISOS.USUARIOS_PERFIL), validate({ query: rostrosListaQuerySchema }), c.listaRostros);
+  router.get('/rostros/:id', verRostro, validate({ params: idParamSchema }), c.rostro);
   // Intentos de la persona (en su cuenta o con su cara) para su perfil: solo quien abre perfiles (A-165).
-  router.get('/rostros/:id/intentos', rostros, requirePermission(PERMISOS.USUARIOS_PERFIL), validate({ params: idParamSchema }), c.intentosDe);
+  router.get('/rostros/:id/intentos', revisar, requirePermission(PERMISOS.USUARIOS_PERFIL), validate({ params: idParamSchema }), c.intentosDe);
   router.post(
     '/rostros/:id',
     rostros,
@@ -179,18 +182,18 @@ export function createAsistenciaModule({
     c.registrarRostro,
   );
   // Incidencias de rostro: intentos rechazados con su foto (DA-31).
-  router.get('/incidencias', rostros, validate({ query: incidenciasQuerySchema }), c.incidencias);
-  router.get('/incidencias/:id', rostros, validate({ params: idParamSchema }), c.incidencia);
+  router.get('/incidencias', revisar, validate({ query: incidenciasQuerySchema }), c.incidencias);
+  router.get('/incidencias/:id', revisar, validate({ params: idParamSchema }), c.incidencia);
   router.post(
     '/incidencias/:id/revisar',
-    rostros,
+    revisar,
     validate({ params: idParamSchema, body: revisarIncidenciaSchema }),
     c.revisarIncidencia,
   );
-  router.post('/rostros/:id/aprobar', rostros, validate({ params: idParamSchema }), c.aprobarRostro);
+  router.post('/rostros/:id/aprobar', revisar, validate({ params: idParamSchema }), c.aprobarRostro);
   router.post(
     '/rostros/:id/rechazar',
-    rostros,
+    revisar,
     validate({ params: idParamSchema, body: rechazoRostroSchema }),
     c.rechazarRostro,
   );

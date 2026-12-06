@@ -348,7 +348,7 @@ function Evento({
   onRevertir: () => void;
   onIncidencia: (id: number) => void;
 }) {
-  const esAdmin = useAuthStore((s) => s.user?.rol === 'admin');
+  const esAdmin = useAuthStore((s) => hasPermission(s.user, PERMISOS.BITACORA_REVERTIR));
   // Decidir, confirmar, justificar y comentar son de quien gestiona la bitácora; Recursos Humanos solo lee (A-196).
   const gestiona = useAuthStore((s) => hasPermission(s.user, PERMISOS.BITACORA_GESTIONAR));
   const Icono = ICONO[e.tipo];

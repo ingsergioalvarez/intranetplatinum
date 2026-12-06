@@ -9,16 +9,17 @@
 
 **Checador (A-188, A-191, A-192, A-193):** probado por el usuario con la cámara real, funciona bien; el registro quedó muy bien.
 
-**Horas extra (A-202 a A-205), listo para subir (aún no está en producción):** supervisor y administrador solo aprueban o rechazan lo que les toca (sin historial ni reporte); RH ve cada decisión como aviso informativo, decide solo lo que lleva 12 h sin respuesta y baja el reporte con el **anexo de jornada extraordinaria** (permiso `informes.tiempo_extra`). El reporte normal ya no cuenta lo que pasa de la hora de salida del turno. Al subir hay que correr el seed (permisos nuevos) y avisar a RH que sus cifras bajan en los días con tiempo extra.
+**Horas extra (A-202 a A-205), en producción y aprobado por el usuario:** supervisor y administrador solo aprueban o rechazan lo que les toca (sin historial ni reporte); RH ve cada decisión como aviso informativo, decide solo lo que lleva 12 h sin respuesta y baja el reporte con el **anexo de jornada extraordinaria** (permiso `informes.tiempo_extra`, sección «Jornada extraordinaria» en Roles y permisos). El reporte normal ya no cuenta lo que pasa de la hora de salida del turno.
+
+**Datos de prueba en producción (a propósito, para mostrar el anexo):** el guardia «PRUEBA Guardia Jornada Extra» (`prueba_jornada@prueba.local`) con su cliente y sitio «PRUEBA …». El usuario lo deja por ahora; se quita con `npx tsx prisma/prueba-jornada-extra.ts --borrar` dentro del contenedor de la API cuando él lo pida.
 
 ## Siguiente paso
 
-1. **Subir A-202 a A-205** (con el seed) y revisar a ojo el anexo (pantalla, Excel y PDF) con datos reales.
-2. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
-3. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
-4. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
-5. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
-6. Decidir si las líneas de «Horas extra» de la bitácora del guardia se ocultan al supervisor y al administrador (hoy se ven).
+1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
+2. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
+3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
+4. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
+5. Decidir si las líneas de «Horas extra» de la bitácora del guardia se ocultan al supervisor y al administrador (hoy se ven).
 
 ## Cómo se sube a producción
 

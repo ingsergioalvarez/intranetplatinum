@@ -88,34 +88,38 @@ describe('roles y permisos (A-88)', () => {
     expect(r.body.data.map((x: { clave: string }) => x.clave).sort()).toEqual(['admin', 'c2', 'cliente', 'guardia', 'rh', 'supervisor']);
   });
 
-  it('enciende un opcional y lo apaga; la base nunca se quita', async () => {
-    const opcional = PERMISOS.USUARIOS_CREAR;
-    const sin = (await guardar(ROLES.SUPERVISOR, [])).body.data.activos as string[];
-    expect(sin).not.toContain(opcional);
-    for (const b of PERMISOS_BASE_POR_ROL[ROLES.SUPERVISOR]) expect(sin).toContain(b);
+  it('enciende y apaga cualquier permiso, también los que antes eran base (A-208)', async () => {
+    const recomendados = PERMISOS_POR_ROL[ROLES.SUPERVISOR] as string[];
+    const baseUno = PERMISOS_BASE_POR_ROL[ROLES.SUPERVISOR][0];
+    const sinBase = (await guardar(ROLES.SUPERVISOR, recomendados.filter((p) => p !== baseUno))).body.data.activos as string[];
+    expect(sinBase).not.toContain(baseUno);
+    expect(sinBase).toHaveLength(recomendados.length - 1);
 
-    const con = (await guardar(ROLES.SUPERVISOR, [opcional])).body.data.activos as string[];
-    expect(con).toContain(opcional);
-    for (const b of PERMISOS_BASE_POR_ROL[ROLES.SUPERVISOR]) expect(con).toContain(b);
+    const con = (await guardar(ROLES.SUPERVISOR, [...recomendados, PERMISOS.USUARIOS_CREAR])).body.data.activos as string[];
+    expect(con).toContain(baseUno);
+    expect(con).toContain(PERMISOS.USUARIOS_CREAR);
     expect(audit.acciones().includes('roles.permisos_editar')).toBe(true);
   });
 
-  it('no deja conceder lo que ese rol no puede tener', async () => {
-    const r = await guardar(ROLES.GUARDIA, [PERMISOS.USUARIOS_BAJA]);
-    expect(r.status).toBe(400);
+  it('no deja conceder lo que es de otro puesto: marcar asistencia, portal del cliente y quejas', async () => {
+    const guardia = PERMISOS_POR_ROL[ROLES.GUARDIA] as string[];
+    expect((await guardar(ROLES.GUARDIA, [...guardia, PERMISOS.PORTAL_CLIENTE])).status).toBe(400);
     expect(repo.filas.find((f) => f.clave === 'guardia')!.activos).toEqual(PERMISOS_POR_ROL[ROLES.GUARDIA]);
-    // Un opcional de otro rol tampoco: el supervisor no puede borrar definitivamente.
-    expect((await guardar(ROLES.SUPERVISOR, [PERMISOS.DATOS_ELIMINAR_DEFINITIVO])).status).toBe(400);
+    expect((await guardar(ROLES.SUPERVISOR, [...PERMISOS_POR_ROL[ROLES.SUPERVISOR], PERMISOS.ASISTENCIA_MARCAR])).status).toBe(400);
+    // Lo que sí es de su puesto, lo puede tener (y apagar).
+    expect((await guardar(ROLES.GUARDIA, guardia.filter((p) => p !== PERMISOS.ASISTENCIA_MARCAR))).status).toBe(200);
+    // Y a un guardia sí se le puede dar algo más (la decisión es del super administrador).
+    expect((await guardar(ROLES.GUARDIA, [...guardia, PERMISOS.USUARIOS_BAJA])).status).toBe(200);
   });
 
   it('el admin puede recibir eliminar definitivo y eliminar documentos, apagados por defecto', async () => {
     expect(PERMISOS_POR_ROL[ROLES.ADMIN]).not.toContain(PERMISOS.DATOS_ELIMINAR_DEFINITIVO);
-    const r = await guardar(ROLES.ADMIN, [PERMISOS.DATOS_ELIMINAR_DEFINITIVO, PERMISOS.DOCUMENTOS_ELIMINAR]);
+    const r = await guardar(ROLES.ADMIN, [...PERMISOS_POR_ROL[ROLES.ADMIN], PERMISOS.DATOS_ELIMINAR_DEFINITIVO, PERMISOS.DOCUMENTOS_ELIMINAR]);
     expect(r.body.data.activos).toEqual(expect.arrayContaining([PERMISOS.DATOS_ELIMINAR_DEFINITIVO, PERMISOS.DOCUMENTOS_ELIMINAR]));
   });
 
   it('restablecer vuelve a los permisos de partida y audita', async () => {
-    await guardar(ROLES.SUPERVISOR, [PERMISOS.USUARIOS_CREAR]);
+    await guardar(ROLES.SUPERVISOR, [...PERMISOS_POR_ROL[ROLES.SUPERVISOR], PERMISOS.USUARIOS_CREAR]);
     const r = await request(app).post('/api/roles/supervisor/restablecer').set('Authorization', SUPER);
     expect(r.status).toBe(200);
     expect([...r.body.data.activos].sort()).toEqual([...PERMISOS_POR_ROL[ROLES.SUPERVISOR]].sort());
@@ -123,8 +127,7 @@ describe('roles y permisos (A-88)', () => {
   });
 
   it('sin cambios no escribe ni audita', async () => {
-    const actuales = PERMISOS_OPCIONALES_POR_ROL[ROLES.SUPERVISOR].filter((p) => PERMISOS_POR_ROL[ROLES.SUPERVISOR].includes(p));
-    await guardar(ROLES.SUPERVISOR, actuales);
+    await guardar(ROLES.SUPERVISOR, PERMISOS_POR_ROL[ROLES.SUPERVISOR] as string[]);
     expect(audit.acciones().includes('roles.permisos_editar')).toBe(false);
   });
 

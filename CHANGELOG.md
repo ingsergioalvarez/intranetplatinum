@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-06 — Roles y permisos: matriz y puertas por permiso (A-206, A-207)
+
+- **Matriz de permisos (A-206):** `docs/MATRIZ_PERMISOS.md` con cada permiso por rol (de partida y opcional), generada del código y aprobada por el usuario como «lo recomendado». Detectados sin uso: `reportes.notificar`, `auditoria.ver` y el permiso viejo de horas extra del personal (se ocultarán en A-208).
+- **Permiso nuevo `asistencia.revisar_rostros` (A-207):** revisar rostros (aprobar, rechazar, pendientes, incidencias de rostro, pantalla Rostros) se separa de registrarlos (`asistencia.rostros`). Lo traen administradores y RH, no los supervisores. Antes la regla era «solo si el rol es administrador o RH» en la pantalla, y el servidor dejaba pasar a quien tuviera `asistencia.rostros`; ahora lo manda el permiso en los dos lados. Los avisos de «rostro por revisar» van a quien tenga este permiso y el de perfiles.
+- **Otras puertas por permiso (A-207):** «Cerrar jornada» y las acciones del guardia dependen de `asistencia.gestionar`; «Enviar a cubrir», de `coberturas.gestionar`; revertir una decisión de la bitácora, de `bitacora.revertir`; borrar un rostro, de `asistencia.eliminar_rostros`; la lista de Incidencias abre con revisar rostros o con la bitácora; el botón de Privacidad en Asistencia sale a quien tenga el permiso (salvo RH, que la trae en su menú).
+- **Servidor y seed (A-208):** el servidor ya acepta dejar a un rol con cualquier conjunto de permisos disponibles (antes rechazaba tocar la base); solo `asistencia.marcar`, `portal.cliente` y `quejas.crear` siguen siendo exclusivos de guardia y cliente. El **seed ya no repone la base** en cada despliegue: solo agrega los permisos nuevos del catálogo a los roles que los traen de partida (y todos los de partida a un rol que no tenga ninguno). Los tres permisos sin uso (`reportes.notificar`, `auditoria.ver` y el viejo de horas extra del personal) dejan de mostrarse en Roles y permisos, por rol y por persona; no se borran. Corregido el texto de `asistencia.gestionar` (ya no dice «revisar horas extra»). La pantalla sigue con candados hasta A-209 y manda la base completa al guardar, así que se ve y se comporta igual.
+- Se dejan por rol a propósito: la distribución del menú de cada rol y lo de solicitudes de cobertura y cobertura del sitio (el administrador es el jefe de los supervisores).
+- Con los permisos de partida todo se ve igual que hoy. Pruebas: 1192 pasan (un supervisor al que se le da «Revisar rostros» sí entra; sin él, 403). `tsc` y `eslint` limpios. No se revisó a ojo en pantalla.
+
 ### Sesión 2026-12-06 — Horas extra: quién decide, quién ve y el anexo del reporte (A-202 a A-205)
 
 - **Cadena de decisión (A-202, opción C):** guardia → su supervisor; supervisor → los administradores (jefe de supervisores); administrador o RH con turno → los demás administradores (si no hay otro, RH). **RH ya no decide de primera línea ni las suyas:** solo puede decidir lo que lleva 12 horas sin respuesta.

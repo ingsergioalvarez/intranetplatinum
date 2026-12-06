@@ -9,7 +9,7 @@ export const rolesService = {
     persona: (id: number) => ['roles', 'personas', id] as const,
   },
   listar: () => api.get<RolConPermisos[]>('/roles'),
-  /** Deja al rol con su base y estos permisos opcionales. */
+  /** Deja al rol exactamente con estos permisos. */
   guardar: (clave: Rol, permisos: string[]) => api.put<RolConPermisos>(`/roles/${clave}/permisos`, { permisos }),
   restablecer: (clave: Rol) => api.post<RolConPermisos>(`/roles/${clave}/restablecer`),
   /** Permisos por persona (A-156). */

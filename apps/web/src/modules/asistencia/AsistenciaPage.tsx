@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, LogOut, Search, Shuffle } from 'lucide-react';
-import { GRUPOS_PERSONAL, GRUPO_PERSONAL_LABEL, PERMISOS, ROLES, type FilaAsistencia, type GrupoPersonal, type NotaSitioC2 } from '@platinum/shared';
+import { GRUPOS_PERSONAL, GRUPO_PERSONAL_LABEL, PERMISOS, type FilaAsistencia, type GrupoPersonal, type NotaSitioC2 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import {
   Badge,
@@ -180,7 +180,7 @@ export function AsistenciaPage() {
   const [grupo, setGrupo] = useState<GrupoPersonal>(veTodoElPersonal ? 'todos' : 'guardias');
   const hoy = hoyLocal();
   // Falta o no se presentó: el supervisor o el admin pueden enviar a alguien a cubrir (DA-39).
-  const puedeCubrir = useAuthStore((s) => s.user?.rol === ROLES.ADMIN || s.user?.rol === ROLES.SUPERVISOR);
+  const puedeCubrir = hasPermission(usuario, PERMISOS.COBERTURAS_GESTIONAR);
   // La columna "Sitio" suma la última nota del C2 de hoy sobre ese sitio (A-82).
   const notasC2 = useNotasC2();
   const columnas = useMemo(

@@ -4,6 +4,7 @@ import { Lock, RotateCcw, TriangleAlert } from 'lucide-react';
 import {
   MODULOS_PERMISOS,
   PERMISOS_BASE_POR_ROL,
+  PERMISOS_OCULTOS,
   PERMISOS_META,
   PERMISOS_OPCIONALES_POR_ROL,
   PERMISO_DESCRIPCIONES,
@@ -32,7 +33,8 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
 
   const refrescar = () => qc.invalidateQueries({ queryKey: rolesService.keys.todos });
   const guardar = useMutation({
-    mutationFn: () => rolesService.guardar(rol.clave, [...elegidos]),
+    // Los permisos base siguen encendidos en esta pantalla hasta que se quiten los candados (A-209); el servidor ya acepta apagarlos.
+    mutationFn: () => rolesService.guardar(rol.clave, [...base, ...elegidos]),
     onSuccess: () => {
       void refrescar();
       setConfirmando(null);
@@ -66,7 +68,7 @@ function PanelRol({ rol }: { rol: RolConPermisos }) {
 
   const modulos = MODULOS_PERMISOS.map((modulo) => ({
     modulo,
-    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && (base.includes(p) || opcionales.includes(p))),
+    permisos: ORDEN_PERMISOS.filter((p) => PERMISOS_META[p].modulo === modulo && !PERMISOS_OCULTOS.includes(p) && (base.includes(p) || opcionales.includes(p))),
   })).filter((m) => m.permisos.length > 0);
 
   return (

@@ -5,7 +5,6 @@
 import bcrypt from 'bcryptjs';
 import {
   PERMISO_DESCRIPCIONES,
-  PERMISOS_BASE_POR_ROL,
   PERMISOS_POR_ROL,
   ROL_DESCRIPCIONES,
   ROLES,
@@ -76,16 +75,17 @@ async function main() {
   const permisoId = new Map(permisos.map((p) => [p.clave, p.id]));
 
   // 2. Roles y matriz rol-permiso. Desde A-88 la matriz se edita desde la pantalla de Roles y permisos, así que el seed
-  // ya no la reescribe: solo les da a los roles los permisos NUEVOS del catálogo, a quienes los traen de partida, y los de su
-  // BASE que les falten (la base no se puede quitar en la pantalla, así que nunca puede faltar: A-168 lo vio en RH, a quien
-  // se le agregaron Ver y Editar usuarios y Revisar rostros a la base después de crearse).
+  // ya no la reescribe: solo les da a los roles los permisos NUEVOS del catálogo, a quienes los traen de partida. Desde A-208
+  // ya no repone la «base»: cualquier permiso se puede apagar y un despliegue no debe volver a encenderlo. Un rol sin ningún
+  // permiso (recién creado) sí recibe todos los suyos de partida.
   for (const clave of Object.values(ROLES) as Rol[]) {
     const rol = await prisma.rol.upsert({
       where: { clave },
       update: { nombre: ROL_DESCRIPCIONES[clave] },
       create: { clave, nombre: ROL_DESCRIPCIONES[clave] },
     });
-    const nuevos = [...new Set([...PERMISOS_POR_ROL[clave].filter((p) => !yaEstaban.has(p)), ...PERMISOS_BASE_POR_ROL[clave]])];
+    const sinPermisos = (await prisma.rolPermiso.count({ where: { rolId: rol.id } })) === 0;
+    const nuevos = sinPermisos ? [...PERMISOS_POR_ROL[clave]] : PERMISOS_POR_ROL[clave].filter((p) => !yaEstaban.has(p));
     if (nuevos.length > 0) {
       await prisma.rolPermiso.createMany({
         data: nuevos.map((p) => ({ rolId: rol.id, permisoId: permisoId.get(p)! })),

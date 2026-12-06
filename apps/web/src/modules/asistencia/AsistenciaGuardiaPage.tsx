@@ -21,6 +21,7 @@ import {
   claseIncidencia,
   incidenciaCuenta,
   incidenciaPendiente,
+  PERMISOS,
   ROLES,
   TIPOS_EVENTO_BITACORA,
   type EventoBitacora,
@@ -44,7 +45,7 @@ import {
   cn,
   type Column,
 } from '../../components/ui';
-import { useAuthStore } from '../../core/auth/authStore';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { formatFecha, hoyLocal } from '../../core/format/fechas';
 import { describirAsignacion } from '../clientes/asignaciones';
 import { asistenciaService } from './asistencia.service';
@@ -245,7 +246,7 @@ export function AsistenciaGuardiaPage() {
   };
   const [abierta, setAbierta] = useState<Jornada | null>(null);
   // Admin y supervisor pueden cerrar una jornada sin salida (DA-49).
-  const puedeCerrar = user?.rol === ROLES.ADMIN || user?.rol === ROLES.SUPERVISOR;
+  const puedeCerrar = hasPermission(user, PERMISOS.ASISTENCIA_GESTIONAR);
   const [cerrando, setCerrando] = useState<Jornada | null>(null);
   // Reporte oficial de asistencia de este guardia (DA-52).
   const [reportando, setReportando] = useState(false);

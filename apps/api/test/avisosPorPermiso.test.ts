@@ -60,9 +60,9 @@ describe('quién recibe el aviso de oficina (A-168)', () => {
   });
 
   it('con varios permisos hay que tenerlos todos', async () => {
-    await oficinaConPermiso(PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.USUARIOS_PERFIL);
+    await oficinaConPermiso(PERMISOS.ASISTENCIA_REVISAR_ROSTROS, PERMISOS.USUARIOS_PERFIL);
     const q = buscoUsuarios();
-    expect(q).toContain('asistencia.rostros');
+    expect(q).toContain('asistencia.revisar_rostros');
     expect(q).toContain('usuarios.perfil');
     expect((q.match(/"AND":\[/g) ?? []).length).toBeGreaterThanOrEqual(3);
   });
@@ -71,7 +71,7 @@ describe('quién recibe el aviso de oficina (A-168)', () => {
 describe('cada aviso busca a quien tiene el permiso de su función (A-168)', () => {
   it('rostro por revisar: revisar rostros y abrir perfiles (administradores y RH)', async () => {
     await new PrismaAsistenciaRepository().revisoresDeRostro(1);
-    pidePermisos(PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.USUARIOS_PERFIL);
+    pidePermisos(PERMISOS.ASISTENCIA_REVISAR_ROSTROS, PERMISOS.USUARIOS_PERFIL);
   });
 
   it('asistencia sin supervisor en el sitio y retardos o salidas del guardia: gestionar asistencia', async () => {

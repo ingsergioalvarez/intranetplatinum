@@ -22,6 +22,8 @@ export const PERMISOS = {
   ASISTENCIA_MARCAR: 'asistencia.marcar',
   ASISTENCIA_VER: 'asistencia.ver',
   ASISTENCIA_ROSTROS: 'asistencia.rostros',
+  /** Revisar rostros (A-207): aprobar o rechazar los registros, ver los pendientes, las incidencias de rostro y la pantalla Rostros. Registrar sigue siendo `asistencia.rostros`. */
+  ASISTENCIA_REVISAR_ROSTROS: 'asistencia.revisar_rostros',
   C2_VER: 'c2.ver',
   C2_ACTUAR: 'c2.actuar',
   C2_BITACORA: 'c2.bitacora',
@@ -99,13 +101,14 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'asistencia.marcar': 'Marcar entrada, comida y salida',
   'asistencia.ver': 'Ver las marcas de asistencia de todos los guardias',
   'asistencia.rostros': 'Registrar el rostro de los guardias',
+  'asistencia.revisar_rostros': 'Revisar rostros: aprobar o rechazar los registros, ver los pendientes y las incidencias de rostro',
   'c2.ver': 'Ver la pantalla de monitoreo del C2',
   'c2.actuar': 'Anotar, avisar al supervisor y reportar desde la pantalla del C2',
   'c2.bitacora': 'Ver la bitácora y la actividad del C2 (de sus sitios)',
   'documentos.ver': 'Ver los documentos membretados',
   'documentos.crear': 'Crear y editar borradores de documentos',
   'documentos.emitir': 'Emitir documentos (folio y PDF) y corregirlos',
-  'asistencia.gestionar': 'Ver el tablero del día, cerrar jornadas, decidir retardos, revisar horas extra y vista previa de ausencias',
+  'asistencia.gestionar': 'Ver el tablero del día, cerrar jornadas, decidir retardos, y vista previa de ausencias',
   'asistencia.eliminar_rostros': 'Borrar el rostro registrado de un guardia',
   'coberturas.gestionar': 'Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura',
   'bitacora.gestionar': 'Bitácora de incidencias de asistencia: ver, decidir, confirmar faltas y comentar',
@@ -175,6 +178,7 @@ const ADMIN_PERMISOS: Permiso[] = [
   P.HORAS_EXTRA_DECIDIR,
   P.ASISTENCIA_VER,
   P.ASISTENCIA_ROSTROS,
+  P.ASISTENCIA_REVISAR_ROSTROS,
   P.C2_VER,
   P.C2_ACTUAR,
   P.C2_BITACORA,
@@ -290,6 +294,7 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.USUARIOS_PERFIL,
     P.USUARIOS_EDITAR,
     P.ASISTENCIA_ROSTROS,
+    P.ASISTENCIA_REVISAR_ROSTROS,
   ],
 };
 
@@ -359,6 +364,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'asistencia.ver': { modulo: 'Asistencia' },
   'asistencia.gestionar': { modulo: 'Asistencia' },
   'asistencia.rostros': { modulo: 'Asistencia' },
+  'asistencia.revisar_rostros': { modulo: 'Asistencia' },
   'asistencia.eliminar_rostros': { modulo: 'Asistencia', delicado: true },
   'ausencias.usar': { modulo: 'Asistencia' },
   'ausencias.ver': { modulo: 'Asistencia' },
@@ -469,6 +475,21 @@ export interface RolConPermisos {
 export const PERMISOS_AGREGABLES: readonly Permiso[] = (Object.values(PERMISOS) as Permiso[]).filter(
   (p) => !(PERMISOS_DE_OTROS_ROLES as readonly string[]).includes(p),
 );
+
+/**
+ * Permisos que se pueden prender o apagar en un rol (A-208): todos, salvo los de los puestos de guardia y cliente, que solo
+ * puede tener el rol a quien pertenecen (marcar asistencia, portal y quejas). Ya no hay base que no se pueda quitar.
+ */
+export function permisosDisponibles(rol: Rol): readonly Permiso[] {
+  const propios = PERMISOS_POR_ROL[rol].filter((p) => (PERMISOS_DE_OTROS_ROLES as readonly string[]).includes(p));
+  return [...new Set([...PERMISOS_AGREGABLES, ...propios])];
+}
+
+/**
+ * Permisos que existen en el catálogo pero que ninguna pantalla ni ruta pide hoy (A-208): no se muestran en Roles y permisos
+ * hasta que tengan su función. No se borran, para no tocar los roles ya guardados.
+ */
+export const PERMISOS_OCULTOS: readonly Permiso[] = [P.ASISTENCIA_HORAS_EXTRA_PERSONAL, P.REPORTES_NOTIFICAR, P.AUDITORIA_VER];
 
 /**
  * Permisos finales de una persona: los de su rol, más los que se le agregaron, menos los que se le quitaron. Lo personal

@@ -88,7 +88,7 @@ export const navItems: NavItem[] = [
   { label: 'Asistencia', to: '/asistencia', icon: ClipboardCheck, permiso: PERMISOS.ASISTENCIA_VER },
   // Recursos Humanos (A-195, A-196): Rostros y Alertas en su menú. El administrador llega a las dos desde Asistencia (botones de
   // Personal); las incidencias de rostro son una pestaña de Incidencias.
-  { label: 'Rostros', to: '/asistencia/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_ROSTROS, roles: [ROLES.RH] },
+  { label: 'Rostros', to: '/asistencia/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_REVISAR_ROSTROS, roles: [ROLES.RH] },
   // Las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado (A-195).
   { label: 'Alertas', to: '/alertas-rostro', icon: Eye, permiso: PERMISOS.USUARIOS_PERFIL, roles: [ROLES.RH] },
   // Supervisores y administradores checan en zonas, sin sitio ni turno (A-119a).

@@ -658,7 +658,7 @@ export class PrismaAsistenciaRepository extends AsistenciaRepository {
 
   /** Quién revisa un rostro: todos los administradores (A-150). El rostro no importa: ya no hay carteras. */
   async revisoresDeRostro(_usuarioId: number) {
-    const admins = await adminsDe({ permiso: [PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.USUARIOS_PERFIL] });
+    const admins = await adminsDe({ permiso: [PERMISOS.ASISTENCIA_REVISAR_ROSTROS, PERMISOS.USUARIOS_PERFIL] });
     return admins.length > 0 ? admins : this.superAdmins();
   }
 

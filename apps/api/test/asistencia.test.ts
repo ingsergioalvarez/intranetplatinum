@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import {
+  PERMISOS,
   PERMISOS_POR_ROL,
   type ConclusionIncidencia,
   TIPOS_CON_FOTO,
@@ -413,6 +414,10 @@ let ahora: Date;
 
 const token = (id: number, rol: Rol = 'guardia') =>
   `Bearer ${signAccessToken({ id, email: `u${id}@x.mx`, rol, permisos: PERMISOS_POR_ROL[rol] })}`;
+
+/** Un supervisor al que se le dio «Revisar rostros» (A-207): de partida solo lo traen administradores y RH. */
+const tokenRevisor = (id: number) =>
+  `Bearer ${signAccessToken({ id, email: `u${id}@x.mx`, rol: 'supervisor', permisos: [...PERMISOS_POR_ROL.supervisor, PERMISOS.ASISTENCIA_REVISAR_ROSTROS] })}`;
 
 let n = 0;
 const marca = (tipo: string, punto = PLAZA, precisionM = 15, extra: Record<string, unknown> = {}) => ({
@@ -1162,11 +1167,12 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
     const aprobar = (t: string) => request(app).post('/api/asistencia/rostros/11/aprobar').set('Authorization', t);
     const jefa = `Bearer ${signAccessToken({ id: 2, email: 'jefa@x.mx', rol: 'admin', permisos: PERMISOS_POR_ROL.admin, esSuperAdmin: true })}`;
 
-    expect((await lista(token(5, 'supervisor'))).body.data).toEqual([]);
-    expect((await aprobar(token(5, 'supervisor'))).status).toBe(404);
+    // Sin el permiso de revisar, ni la lista ni aprobar (A-207); con él sí entraría, aunque sea supervisor.
+    expect((await lista(token(5, 'supervisor'))).status).toBe(403);
+    expect((await aprobar(token(5, 'supervisor'))).status).toBe(403);
     // Un administrador (de cualquier cartera) sí los ve (A-150).
     expect((await lista(token(3, 'admin'))).body.data).toHaveLength(1);
-    expect((await request(app).post('/api/asistencia/rostros/11/rechazar').set('Authorization', token(5, 'supervisor')).send({ motivo: 'La foto está borrosa' })).status).toBe(404);
+    expect((await request(app).post('/api/asistencia/rostros/11/rechazar').set('Authorization', token(5, 'supervisor')).send({ motivo: 'La foto está borrosa' })).status).toBe(403);
     expect((await registrar(11, ROSA, { rol: 'supervisor' })).status).toBe(404);
     expect((await repo.rostroActual(11))!.estado).toBe('pendiente');
 
@@ -1524,7 +1530,7 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
   /** Avisos a supervisores y admin (no los del propio guardia). */
   const revisores = () => repo.avisos.filter((a) => a.usuarioIds.includes(5));
   const sup = (path: string) =>
-    request(app).get(`/api/asistencia${path}`).set('Authorization', token(5, 'supervisor'));
+    request(app).get(`/api/asistencia${path}`).set('Authorization', tokenRevisor(5));
 
   it('una cara desconocida ya no crea incidencia: sin evidencia fuerte de otro usuario no se acusa a nadie (A-188)', async () => {
     expect((await reportar(10, 'no_titular', { descriptor: CARA_OTRO })).status).toBe(204);
@@ -1584,7 +1590,7 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     const revisar = () =>
       request(app)
         .post('/api/asistencia/incidencias/1/revisar')
-        .set('Authorization', token(5, 'supervisor'))
+        .set('Authorization', tokenRevisor(5))
         .send({ conclusion: 'falsa_alarma', nota: 'Era una prueba' });
     const ok = await revisar();
     expect(ok.body.data).toMatchObject({
@@ -1601,7 +1607,7 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     );
     const sinConclusion = await request(app)
       .post('/api/asistencia/incidencias/2/revisar')
-      .set('Authorization', token(5, 'supervisor'))
+      .set('Authorization', tokenRevisor(5))
       .send({});
     expect(sinConclusion.status).toBe(400);
     expect(audit.acciones()).toContain('asistencia.revisar_incidencia');

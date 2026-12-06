@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ScanFace, Trash2, TriangleAlert } from 'lucide-react';
-import { NIVEL_PARECIDO_LABEL, ROLES, type NivelParecido } from '@platinum/shared';
+import { NIVEL_PARECIDO_LABEL, PERMISOS, type NivelParecido } from '@platinum/shared';
 import { Button, ConfirmDialog, Modal, Spinner, toast } from '../../components/ui';
 import { ApiError } from '../../core/api';
-import { useAuthStore } from '../../core/auth/authStore';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { asistenciaService } from './asistencia.service';
 import { RevisionRostro } from './RevisionRostro';
 import { CapturaRegistro } from './rostro/CapturaRegistro';
@@ -28,7 +28,7 @@ export function RegistrarRostroModal({
     queryKey: asistenciaService.keys.rostro(guardia.id),
     queryFn: () => asistenciaService.rostro(guardia.id),
   });
-  const esAdmin = useAuthStore((s) => s.user?.rol === ROLES.ADMIN);
+  const esAdmin = useAuthStore((s) => hasPermission(s.user, PERMISOS.ASISTENCIA_ELIMINAR_ROSTROS));
   const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const [capturando, setCapturando] = useState(false);
   /** Consejos previos a la cámara (registrar en las mismas condiciones en que marcará). */

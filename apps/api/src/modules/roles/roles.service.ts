@@ -1,9 +1,9 @@
 import {
   PERMISOS_AGREGABLES,
   PERMISOS_BASE_POR_ROL,
-  PERMISOS_OPCIONALES_POR_ROL,
   PERMISOS_POR_ROL,
   ROLES_EDITABLES,
+  permisosDisponibles,
   permisosEfectivos,
   type Permiso,
   type PersonaPermisos,
@@ -17,8 +17,9 @@ import type { PersonaFila, RolesRepository } from './roles.repository';
 const ordenar = (a: readonly string[]) => [...a].sort();
 
 /**
- * Roles y permisos (A-88). Cada rol trae una **base** que no se puede quitar y unos permisos **opcionales** que se
- * encienden o apagan; lo demás no se puede conceder a ese rol. Solo el super administrador llega aquí (lo exige la ruta).
+ * Roles y permisos (A-88). Cada rol parte de unos permisos **recomendados** (`PERMISOS_POR_ROL`), pero desde A-208 cualquier permiso
+ * disponible para el rol se puede encender o apagar, también los que antes eran base; solo los de los puestos de guardia y cliente
+ * son exclusivos de su rol. Solo el super administrador llega aquí (lo exige la ruta).
  */
 export class RolesService extends BaseService {
   constructor(
@@ -40,15 +41,15 @@ export class RolesService extends BaseService {
     if (!ROLES_EDITABLES.includes(clave)) throw HttpError.notFound('Rol no encontrado');
   }
 
-  /** Deja al rol con su base más los opcionales elegidos. */
-  async guardar(clave: Rol, opcionalesElegidos: string[], ctx: AccionCtx): Promise<RolConPermisos> {
+  /** Deja al rol exactamente con los permisos elegidos. */
+  async guardar(clave: Rol, elegidos: string[], ctx: AccionCtx): Promise<RolConPermisos> {
     this.rolEditable(clave);
-    const opcionales = PERMISOS_OPCIONALES_POR_ROL[clave] as readonly string[];
-    const fuera = opcionalesElegidos.filter((p) => !opcionales.includes(p));
+    const disponibles = permisosDisponibles(clave) as readonly string[];
+    const fuera = elegidos.filter((p) => !disponibles.includes(p));
     if (fuera.length > 0) {
       throw HttpError.badRequest(`Este rol no puede tener: ${fuera.join(', ')}`, [{ path: 'permisos', message: 'Permiso no disponible para este rol' }]);
     }
-    return this.aplicar(clave, [...PERMISOS_BASE_POR_ROL[clave], ...opcionalesElegidos] as Permiso[], ctx, 'roles.permisos_editar');
+    return this.aplicar(clave, [...new Set(elegidos)] as Permiso[], ctx, 'roles.permisos_editar');
   }
 
   /** Vuelve a los permisos de partida del rol. */
