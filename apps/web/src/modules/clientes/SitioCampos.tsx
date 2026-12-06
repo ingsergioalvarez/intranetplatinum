@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Crosshair } from 'lucide-react';
+import { ChevronDown, Crosshair, TriangleAlert } from 'lucide-react';
 import { ESTADOS_MX, parseCoordenadas, type Sitio } from '@platinum/shared';
 import { Button, FormField, Input, Select, cn, toast } from '../../components/ui';
 import { sitiosService } from './clientes.service';
 import type { SitioFormState } from './useSitioForm';
+
+/** Una ubicación tomada con más de esto de error es aproximada (computadora, Wi-Fi o GPS débil): el sitio podría quedar mal puesto. */
+const PRECISION_BUENA_M = 50;
 
 const CAMPOS_DIRECCION = ['calle', 'numExterior', 'numInterior', 'colonia', 'codigoPostal', 'municipio', 'estado'] as const;
 
@@ -17,6 +20,8 @@ export function SitioCampos({ estado, sitio, soloLectura }: { estado: SitioFormS
   const { errors, bind } = form;
   const [pegado, setPegado] = useState('');
   const [ubicando, setUbicando] = useState(false);
+  /** Precisión (± metros) de la última ubicación tomada con «Usar mi ubicación»; null si no se ha usado o se escribió otra. */
+  const [precisionM, setPrecisionM] = useState<number | null>(null);
   const tieneDireccion = CAMPOS_DIRECCION.some((c) => form.values[c]);
   const [direccionAbierta, setDireccionAbierta] = useState(tieneDireccion);
   const direccionConError = CAMPOS_DIRECCION.some((c) => errors[c]);
@@ -28,6 +33,7 @@ export function SitioCampos({ estado, sitio, soloLectura }: { estado: SitioFormS
     setPegado(texto);
     const c = parseCoordenadas(texto);
     if (c) {
+      setPrecisionM(null);
       form.set('lat', String(c.lat));
       form.set('lng', String(c.lng));
     }
@@ -41,6 +47,7 @@ export function SitioCampos({ estado, sitio, soloLectura }: { estado: SitioFormS
       ({ coords }) => {
         form.set('lat', coords.latitude.toFixed(7));
         form.set('lng', coords.longitude.toFixed(7));
+        setPrecisionM(Math.round(coords.accuracy));
         setPegado('');
         setUbicando(false);
       },
@@ -102,6 +109,20 @@ export function SitioCampos({ estado, sitio, soloLectura }: { estado: SitioFormS
               Usar mi ubicación
             </Button>
           </div>
+        )}
+        {!soloLectura && precisionM !== null && (
+          <p
+            role={precisionM > PRECISION_BUENA_M ? 'alert' : 'status'}
+            className={cn(
+              'flex gap-2 rounded-lg p-2.5 text-sm',
+              precisionM > PRECISION_BUENA_M ? 'bg-amber-50 text-amber-900 ring-1 ring-amber-200 ring-inset' : 'bg-emerald-50 text-emerald-800',
+            )}
+          >
+            {precisionM > PRECISION_BUENA_M && <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />}
+            {precisionM > PRECISION_BUENA_M
+              ? `Esta ubicación es aproximada (±${precisionM} m): una computadora o el Wi-Fi no dan el punto exacto. Hazlo desde el celular, parado en el sitio, o pega las coordenadas de Google Maps.`
+              : `Ubicación tomada con buena precisión (±${precisionM} m).`}
+          </p>
         )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <FormField label="Latitud" required error={errors.lat}>

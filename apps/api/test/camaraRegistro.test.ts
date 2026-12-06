@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISTANCIA_MISMA_PERSONA, fotosFueraDelGrupo } from '@platinum/shared';
 import { distanciaEntre, fotosDistintas, textoDistinta } from '../../web/src/modules/asistencia/rostro/consistencia';
+import { AYUDA_GESTO, AYUDA_GESTO_MS, DetectorGesto, GESTOS, medidasRostro, TEXTO_GESTO } from '../../web/src/modules/asistencia/rostro/gestos';
 import {
   correccionPrincipal,
   evaluarEncuadre,
@@ -215,5 +216,57 @@ describe('el óvalo manda: una corrección a la vez y en orden (A-180)', () => {
 
   it('con todo bien no hay corrección', () => {
     expect(mensajeCorreccion(bien)).toBeNull();
+  });
+});
+
+/** Gestos del checador (A-188, A-191): solo movimientos de cabeza fáciles, sin tiempo límite. */
+describe('gestos del checador', () => {
+  /** Una cara de frente a 100 px entre ojos; `giro` desplaza la nariz (en distancias entre ojos) y `cabeceo` baja o sube la nariz. */
+  const rostro = (giro = 0, cabeceo = 0.5) => {
+    const p = Array.from({ length: 468 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+    p[33] = { x: 0.45, y: 0.4, z: 0 };
+    p[263] = { x: 0.55, y: 0.4, z: 0 };
+    p[152] = { x: 0.5, y: 0.8, z: 0 };
+    p[1] = { x: 0.5 + giro * 0.1, y: 0.4 + cabeceo * 0.4, z: 0 };
+    return p;
+  };
+  const W = 1000;
+  const H = 1000;
+  const base = medidasRostro(rostro(), W, H);
+
+  it('solo hay giros a un lado u otro, mirar arriba y bajar la cabeza', () => {
+    expect([...GESTOS].sort()).toEqual(['asentir', 'girar_der', 'girar_izq', 'mirar_arriba']);
+    for (const g of GESTOS) {
+      expect(TEXTO_GESTO[g]).toBeTruthy();
+      expect(AYUDA_GESTO[g]).toBeTruthy();
+    }
+    expect(AYUDA_GESTO_MS).toBe(10_000);
+  });
+
+  it('un giro moderado ya cuenta, y hay que regresar al frente para terminar', () => {
+    const d = new DetectorGesto('girar_izq', base);
+    expect(d.actualizar(rostro(0.2), W, H)).toBe(false);
+    expect(d.actualizar(rostro(0.2), W, H)).toBe(false);
+    expect(d.regresando).toBe(true);
+    expect(d.actualizar(rostro(0.2), W, H)).toBe(false);
+    expect(d.actualizar(rostro(0), W, H)).toBe(true);
+  });
+
+  it('un movimiento chico o hacia el otro lado no cuenta', () => {
+    const d = new DetectorGesto('girar_izq', base);
+    for (let i = 0; i < 5; i++) expect(d.actualizar(rostro(0.08), W, H)).toBe(false);
+    for (let i = 0; i < 5; i++) expect(d.actualizar(rostro(-0.3), W, H)).toBe(false);
+    expect(d.regresando).toBe(false);
+  });
+
+  it('mirar arriba y bajar la cabeza se detectan por la altura de la nariz', () => {
+    const arriba = new DetectorGesto('mirar_arriba', base);
+    arriba.actualizar(rostro(0, 0.38), W, H);
+    arriba.actualizar(rostro(0, 0.38), W, H);
+    expect(arriba.regresando).toBe(true);
+    const abajo = new DetectorGesto('asentir', base);
+    abajo.actualizar(rostro(0, 0.62), W, H);
+    abajo.actualizar(rostro(0, 0.62), W, H);
+    expect(abajo.regresando).toBe(true);
   });
 });

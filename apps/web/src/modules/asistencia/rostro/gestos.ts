@@ -66,6 +66,16 @@ export function mezclarMedidas(base: Medidas | null, m: Medidas): Medidas {
   };
 }
 
+/** Si se atora este tiempo con el gesto, sale una ayuda suave (no hay límite de tiempo ni incidencia; A-191). */
+export const AYUDA_GESTO_MS = 10_000;
+
+export const AYUDA_GESTO: Record<Gesto, string> = {
+  girar_izq: 'Gira un poco más hacia la flecha',
+  girar_der: 'Gira un poco más hacia la flecha',
+  mirar_arriba: 'Inclina un poco más la cabeza hacia arriba',
+  asentir: 'Baja un poco más la cabeza',
+};
+
 /** Cuadros seguidos con el gesto hecho para darlo por bueno (evita falsos por ruido). */
 const CUADROS_SEGUIDOS = 2;
 
@@ -94,10 +104,10 @@ export class DetectorGesto {
     const cabeceo = m.cabeceo / (b.cabeceo || 1);
     const [logrado, normal] = (
       {
-        girar_izq: [giro > 0.25, Math.abs(giro) < 0.1],
-        girar_der: [giro < -0.25, Math.abs(giro) < 0.1],
-        mirar_arriba: [cabeceo < 0.8, Math.abs(cabeceo - 1) < 0.1],
-        asentir: [cabeceo > 1.2, Math.abs(cabeceo - 1) < 0.1],
+        girar_izq: [giro > 0.17, Math.abs(giro) < 0.09],
+        girar_der: [giro < -0.17, Math.abs(giro) < 0.09],
+        mirar_arriba: [cabeceo < 0.86, Math.abs(cabeceo - 1) < 0.08],
+        asentir: [cabeceo > 1.14, Math.abs(cabeceo - 1) < 0.08],
       } satisfies Record<Gesto, [boolean, boolean]>
     )[this.gesto];
 

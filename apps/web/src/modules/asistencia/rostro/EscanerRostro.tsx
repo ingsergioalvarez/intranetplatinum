@@ -28,7 +28,6 @@ import {
   evaluarLuz,
   CONTRASTE_OJOS_MIN,
   contrasteOjos,
-  correccionPrincipal,
   evaluarPose,
   geometriaOvalo,
   mensajeCorreccion,
@@ -45,6 +44,8 @@ import {
   type Posicion,
 } from './calidad';
 import {
+  AYUDA_GESTO,
+  AYUDA_GESTO_MS,
   DetectorGesto,
   TEXTO_GESTO,
   medidasRostro,
@@ -180,8 +181,8 @@ const SIN_CARA_REINICIA_MS = 600;
 const PRIORIDAD_MALLA_MS = 500;
 /** Mensaje cuando la foto final no pasa la revisión. */
 const RECHAZO_MS = 1800;
-/** Tiempo para hacer el gesto pedido (DA-29; A-37: 15 s, a varios guardias 6 s les quedaba corto). */
-const TIEMPO_GESTO_MS = 15_000;
+/** Antes de pedir el gesto basta un instante con la cara bien puesta (A-191): la cuenta «No te muevas» es la de antes de la foto. */
+const ESTABLE_ANTES_GESTO_MS = 1000;
 /** Detector de pantalla (DA-30): por debajo es pantalla o foto; entre ambos, duda (segundo gesto). */
 const UMBRAL_PANTALLA = 0.2;
 const UMBRAL_DUDA = 0.8;
@@ -198,6 +199,11 @@ function correccionVisible(desde: { current: number | null }, texto: string | nu
   }
   desde.current ??= ahora;
   return ahora - desde.current >= MENSAJE_DETALLE_MS ? texto : general;
+}
+
+/** Con lentes la confianza del detector baja sin que algo tape la cara: se compensa para no decir «Algo tapa tu cara» (A-191). */
+function confianzaConLentes(confianza: number, lentes: boolean) {
+  return lentes ? Math.min(1, confianza * 1.6) : confianza;
 }
 
 function mensajeCamara(err: unknown) {
@@ -281,6 +287,8 @@ export function EscanerRostro({
   const baseRef = useRef<Medidas | null>(null);
   /** Gestos completados antes de la foto en curso (con duda se exigen dos). */
   const gestosHechosRef = useRef(0);
+  /** Ya hizo el gesto (la prueba de vida): falta regresar al frente, la cuenta y la foto (A-191). */
+  const pruebaHechaRef = useRef(false);
   /** Lo último que se mostró de "regresa al frente" (para actualizar la vista solo al cambiar). */
   const regresandoVistoRef = useRef(false);
   const retoRef = useRef<{
@@ -289,6 +297,8 @@ export function EscanerRostro({
     hechos: number;
     total: number;
     usados: Gesto[];
+    /** Ya salió la ayuda suave de este gesto. */
+    ayuda?: boolean;
   } | null>(null);
 
   const [fase, setFase] = useState<Fase>({ tipo: 'cargando', progreso: 0 });
@@ -357,20 +367,17 @@ export function EscanerRostro({
     );
   }, []);
 
-  /**
-   * Pide un gesto nuevo (distinto de los ya pedidos en esta marca), o vuelve a pedir el mismo si `repetir` (no lo hizo a tiempo:
-   * sin regaño y sin incidencia, A-188).
-   */
+  /** Pide un gesto nuevo (distinto de los ya pedidos en esta marca). No tiene límite de tiempo (A-191). */
   const nuevoGesto = useCallback(
-    (ahora: number, repetir?: Gesto) => {
+    (ahora: number) => {
       const r = retoRef.current;
-      const gesto = repetir ?? sortearGesto(r?.usados ?? []);
+      const gesto = sortearGesto(r?.usados ?? []);
       retoRef.current = {
         detector: new DetectorGesto(gesto, baseRef.current!),
         inicio: ahora,
         hechos: r?.hechos ?? 0,
         total: r?.total ?? (dudaRef.current ? 2 : 1),
-        usados: repetir ? (r?.usados ?? []) : [...(r?.usados ?? []), gesto],
+        usados: [...(r?.usados ?? []), gesto],
       };
       mostrarReto();
     },
@@ -389,6 +396,7 @@ export function EscanerRostro({
     generacionRef.current++;
     seguidasRef.current = { titular: 0, otro: 0 };
     baseRef.current = null;
+    pruebaHechaRef.current = false;
     cancelarReto();
     if (identidadRef.current !== 'buscando') fijarIdentidad('buscando');
   }, [fijarIdentidad, cancelarReto]);
@@ -537,7 +545,7 @@ export function EscanerRostro({
         const enPose = (c: { foto: HTMLCanvasElement; puntos: Punto[] | null }) => {
           if (!c.puntos) return false;
           const { width: w, height: h } = c.foto;
-          const pose = evaluarPose(c.puntos, w, h, confianzaRef.current, objetivoRef.current);
+          const pose = evaluarPose(c.puntos, w, h, confianzaConLentes(confianzaRef.current, lentesBloqueanRef.current), objetivoRef.current);
           const encuadre = evaluarEncuadre(
             c.puntos,
             { ancho: w, alto: h },
@@ -723,7 +731,7 @@ export function EscanerRostro({
             .then((c) => (confianzaRef.current = c))
             .catch(() => (confianzaRef.current = 0));
         }
-        const pose = evaluarPose(puntos, w, h, confianzaRef.current, objetivoRef.current);
+        const pose = evaluarPose(puntos, w, h, confianzaConLentes(confianzaRef.current, lentesBloqueanRef.current), objetivoRef.current);
         const encuadre = evaluarEncuadre(
           puntos,
           { ancho: w, alto: h },
@@ -766,6 +774,8 @@ export function EscanerRostro({
         const listo = enPose && valido && ahora >= bloqueoHastaRef.current;
         const r = retoRef.current;
         let armado: boolean;
+        // Antes del gesto basta un instante; la cuenta completa es la de antes de la foto (A-191).
+        const estableMs = titularRef.current && !pruebaHechaRef.current ? ESTABLE_ANTES_GESTO_MS : ESTABLE_MS;
 
         if (r) {
           // Gesto en curso (DA-29): la cabeza se mueve, así que no se exige estar de frente.
@@ -774,14 +784,14 @@ export function EscanerRostro({
             if (++r.hechos < r.total) {
               nuevoGesto(ahora);
             } else {
+              // Hizo el gesto y ya regresó al frente: falta la cuenta «No te muevas» y la foto (A-191).
               gestosHechosRef.current = r.total;
+              pruebaHechaRef.current = true;
               cancelarReto();
-              void capturar(true);
             }
-          } else if (ahora - r.inicio > TIEMPO_GESTO_MS) {
-            // No lo hizo a tiempo: se vuelve a pedir el mismo, sin incidencia (A-188).
-            nuevoGesto(ahora, r.detector.gesto);
-          } else if (r.detector.regresando !== regresandoVistoRef.current) {
+          } else if (r.detector.regresando !== regresandoVistoRef.current || (!r.detector.regresando && ahora - r.inicio > AYUDA_GESTO_MS && !r.ayuda)) {
+            // Sin límite de tiempo: solo la ayuda suave si se atora (A-191).
+            if (!r.detector.regresando && ahora - r.inicio > AYUDA_GESTO_MS) r.ayuda = true;
             mostrarReto();
           }
         } else {
@@ -796,10 +806,13 @@ export function EscanerRostro({
               parpadeoRef.current.reiniciar();
             }
           }
-          armado = listoDesdeRef.current !== null && ahora - listoDesdeRef.current >= ESTABLE_MS;
-          if (armado && titularRef.current) {
+          armado = listoDesdeRef.current !== null && ahora - listoDesdeRef.current >= estableMs;
+          if (armado && titularRef.current && !pruebaHechaRef.current) {
             baseRef.current ??= medidasRostro(puntos, w, h);
             nuevoGesto(ahora);
+          } else if (armado && titularRef.current) {
+            // Ya hizo el gesto y estuvo quieto de frente: foto sola, sin esperar ojos (A-191).
+            void capturar(false);
           } else if (armado) {
             void capturar(false);
           } else if (!armado && listo) {
@@ -811,7 +824,10 @@ export function EscanerRostro({
         }
         const retoActual = retoRef.current;
         // Cuenta regresiva visible mientras se queda quieto antes de la foto (solo en el registro: con titular sigue el gesto).
-        const cuenta = !titularRef.current && listo && !armado ? segundosRestantes(listoDesdeRef.current, ahora, ESTABLE_MS) : null;
+        const cuenta =
+          listo && !armado && (!titularRef.current || pruebaHechaRef.current)
+            ? segundosRestantes(listoDesdeRef.current, ahora, estableMs)
+            : null;
 
         // Registro: una sola corrección a la vez y en orden (óvalo, luz, obstrucción, ojos, teléfono, postura; A-180).
         const instruccionRegistro =
@@ -840,40 +856,38 @@ export function EscanerRostro({
           instruccion: !titularRef.current
             ? instruccionRegistro
             : pantallaRef.current
-            ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
-            : retoActual
-              ? retoActual.detector.regresando
-                ? '¡Bien! Ahora regresa al frente'
-                : `${TEXTO_GESTO[retoActual.detector.gesto]}${retoActual.total > 1 ? ` (gesto ${retoActual.hechos + 1} de ${retoActual.total})` : ''}`
-              : luz === 'oscuro'
-                ? 'Hay poca luz: busca un lugar más iluminado'
-                : luz === 'reflejo'
-                  ? 'Hay demasiado reflejo: aléjate de la ventana o la luz'
-                  : luz === 'cara_oscura'
-                    ? 'Tu cara se ve oscura: busca más luz o voltéate hacia la luz'
-                    : pose.posicion === 'obstruido'
-                      ? (pose.instruccion ?? 'Retira la mano u objeto de tu cara')
-                      : telefono
-                        ? telefono === 'bajo'
-                          ? 'Sube el teléfono a la altura de tus ojos'
-                          : 'Baja el teléfono a la altura de tus ojos'
-                        : ojosBorrosos
-                            ? 'No se ven bien tus ojos: busca más luz'
-                            : (correccionVisible(
-                                correccionDesdeRef,
-                                correccionPrincipal(objetivoRef.current, encuadre.instruccion, pose.instruccion),
-                                ahora,
-                                textoDelPaso(objetivoRef.current),
-                              ) ??
-                              (!esTitular
-                                ? identidadRef.current === 'no_titular'
-                                  ? 'El rostro frente a la cámara no es el titular de esta cuenta'
-                                  : 'Verificando que seas el titular…'
-                                : armado
-                                  ? '¡Listo! Tomando foto…'
-                                  : listo
-                                    ? textoQuieto(objetivoRef.current)
-                                    : textoDelPaso(objetivoRef.current))),
+              ? 'Parece una pantalla o foto: pon tu cara real frente a la cámara'
+              : retoActual
+                ? retoActual.detector.regresando
+                  ? '¡Bien! Ahora regresa al frente'
+                  : !retoActual.detector.regresando && ahora - retoActual.inicio > AYUDA_GESTO_MS
+                    ? AYUDA_GESTO[retoActual.detector.gesto]
+                    : TEXTO_GESTO[retoActual.detector.gesto]
+                : // Misma guía que el registro: una sola corrección a la vez y en orden (A-191).
+                  (correccionVisible(
+                    correccionDesdeRef,
+                    mensajeCorreccion({
+                      encuadre: encuadre.ok ? null : encuadre.instruccion,
+                      luz,
+                      obstruido: pose.posicion === 'obstruido',
+                      ojosBorrosos,
+                      telefono,
+                      postura: pose.instruccion,
+                    }),
+                    ahora,
+                    textoDelPaso(objetivoRef.current),
+                  ) ??
+                  (!esTitular
+                    ? identidadRef.current === 'no_titular'
+                      ? 'El rostro frente a la cámara no es el titular de esta cuenta'
+                      : 'Un momento, te estoy reconociendo…'
+                    : armado
+                      ? '¡Listo! Tomando foto…'
+                      : listo
+                        ? pruebaHechaRef.current
+                          ? textoQuieto(objetivoRef.current)
+                          : 'Perfecto, así'
+                        : textoDelPaso(objetivoRef.current))),
         };
       }
       dibujarMalla(mallaRef.current, puntos, w, h, siguiente.listo);
@@ -963,8 +977,15 @@ export function EscanerRostro({
   // Un solo mensaje a la vez en la zona de arriba (registro): lo más urgente primero (A-179).
   type AvisoZona = { tono: 'verde' | 'ambar' | 'oscuro'; texto: string; icono?: ReactNode; cuenta?: number | null };
   const avisoZona: AvisoZona | null =
-    !activo || titular || capturando || pausado || !ovalo
+    !activo || capturando || pausado || !ovalo || (!!titular && (pantalla || noTitular))
       ? null
+      : titular && reto
+        ? {
+            // El gesto pedido va en la misma zona fija, sin límite de tiempo (A-191).
+            tono: reto.regresando ? 'verde' : 'ambar',
+            texto: calidad.instruccion,
+            icono: <IconoGesto gesto={reto.gesto} regresando={reto.regresando} />,
+          }
       : calidad.telefono
         ? {
             tono: 'ambar',
@@ -976,7 +997,12 @@ export function EscanerRostro({
           : calidad.armado
             ? { tono: 'oscuro', texto: '¡Listo! Tomando foto…', icono: <CircleCheck className="size-6 shrink-0 text-emerald-400" /> }
             : calidad.listo
-              ? { tono: 'verde', texto: textoQuieto(objetivo), icono: <CircleCheck className="size-6 shrink-0" />, cuenta: calidad.cuenta }
+              ? {
+                  tono: 'verde',
+                  texto: titular && calidad.cuenta === null ? 'Perfecto, así' : textoQuieto(objetivo),
+                  icono: <CircleCheck className="size-6 shrink-0" />,
+                  cuenta: calidad.cuenta,
+                }
               : {
                   tono: 'ambar',
                   texto: calidad.instruccion,
@@ -1060,90 +1086,11 @@ export function EscanerRostro({
           )}
 
           {activo && !capturando && ovalo && calidad.telefono && !reto && (
-            <>
-              <FlechaGuia direccion={calidad.telefono === 'bajo' ? 'arriba' : 'abajo'} ovalo={ovalo} />
-              {/* En el registro este mensaje sale en la zona fija de arriba (A-179); aquí solo al checar. */}
-              {titular && (
-                <div
-                  className="pointer-events-none absolute left-1/2 flex w-80 max-w-[94%] -translate-x-1/2 items-center gap-3 rounded-2xl bg-amber-500/95 px-4 py-3 text-white shadow-lg"
-                  style={{ top: ovalo.cy + ovalo.ry - 56 }}
-                  role="status"
-                >
-                  <TelefonoMoviendo sube={calidad.telefono === 'bajo'} />
-                  <p className="text-lg leading-tight font-semibold">
-                    {calidad.telefono === 'bajo' ? 'Sube' : 'Baja'} el teléfono a la altura de tus ojos
-                  </p>
-                </div>
-              )}
-            </>
+            <FlechaGuia direccion={calidad.telefono === 'bajo' ? 'arriba' : 'abajo'} ovalo={ovalo} />
           )}
-
-          {/* Solo si no se ve la cara: con la cara a la vista, el mensaje específico de abajo dice qué corregir (A-175). */}
-          {activo && titular && !capturando && ovalo && !reto && !calidad.telefono && calidad.posicion === null && (
-            <div
-              className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-full bg-slate-950/70 px-4 py-2 text-lg font-semibold whitespace-nowrap text-white"
-              style={{ top: ovalo.cy - 18 }}
-            >
-              No veo tu cara: ponla en el óvalo
-            </div>
-          )}
-
-          {activo &&
-            titular &&
-            !capturando &&
-            ovalo &&
-            !reto &&
-            !calidad.telefono &&
-            calidad.listo &&
-            !calidad.armado && (
-              <div
-                className="pointer-events-none absolute left-1/2 flex w-80 max-w-[94%] -translate-x-1/2 items-center justify-center gap-2 rounded-2xl bg-emerald-600/95 px-4 py-3 text-center text-xl leading-tight font-semibold text-white shadow-lg"
-                style={{ top: ovalo.cy + ovalo.ry - 40 }}
-                role="status"
-              >
-                <CircleCheck className="size-6 shrink-0" /> {textoQuieto(objetivo)}
-                {calidad.cuenta !== null && (
-                  <span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-white text-xl font-bold text-emerald-700" aria-label={`Foto en ${calidad.cuenta}`}>
-                    {calidad.cuenta}
-                  </span>
-                )}
-              </div>
-            )}
 
           {activo && !capturando && ovalo && reto && !reto.regresando && DIRECCION_GESTO[reto.gesto] && (
             <FlechaGuia direccion={DIRECCION_GESTO[reto.gesto]!} ovalo={ovalo} />
-          )}
-
-          {activo && !capturando && ovalo && reto && (
-            <div
-              className="pointer-events-none absolute left-1/2 w-80 max-w-[94%] -translate-x-1/2 overflow-hidden rounded-2xl bg-slate-950/85 text-white shadow-lg"
-              style={{ top: ovalo.cy + ovalo.ry - 40 }}
-            >
-              <div className="flex items-center gap-3 px-4 py-3">
-                <span className="flex size-14 shrink-0 items-center justify-center [&>span]:text-5xl [&>svg]:size-12">
-                  <IconoGesto gesto={reto.gesto} regresando={reto.regresando} />
-                </span>
-                <div className="min-w-0">
-                  {reto.total > 1 && (
-                    <p className="text-sm text-white/70">
-                      Gesto {reto.paso} de {reto.total}
-                    </p>
-                  )}
-                  <p className="text-2xl leading-tight font-semibold">
-                    {reto.regresando ? '¡Bien! Regresa al frente' : TEXTO_GESTO[reto.gesto]}
-                  </p>
-                </div>
-              </div>
-              {!reto.regresando && (
-                <div className="h-1.5 bg-white/20">
-                  <div
-                    key={reto.inicio}
-                    className="h-full bg-emerald-400"
-                    style={{ animation: `escaner-tiempo ${TIEMPO_GESTO_MS}ms linear forwards` }}
-                  />
-                </div>
-              )}
-            </div>
           )}
 
           {activo && !titular && !pausado && !capturando && ovalo && pidiendoGiro && !calidad.listo && (
@@ -1233,11 +1180,11 @@ export function EscanerRostro({
             </Aviso>
           )}
           {capturando && (
-            <Aviso>
-              <Spinner className="size-10" />
-              <p className="text-lg font-semibold">Tomando foto…</p>
-              <p className="text-sm text-white/75">No te muevas</p>
-            </Aviso>
+            <div className="pointer-events-none absolute inset-x-0 top-3 z-10 flex justify-center px-3" role="status">
+              <div className="flex items-center gap-2.5 rounded-2xl bg-slate-950/80 px-4 py-2.5 text-lg font-semibold text-white shadow-lg">
+                <Spinner className="size-5" /> Tomando foto… No te muevas
+              </div>
+            </div>
           )}
         </div>
       }
@@ -1318,7 +1265,6 @@ const ANIMACIONES = `
 @keyframes escaner-parpado { 0%, 60%, 100% { transform: scaleY(1); } 70%, 80% { transform: scaleY(0.08); } }
 @keyframes escaner-giro { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--giro, 6px)); } }
 @keyframes escaner-vertical { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(var(--giro, 4px)); } }
-@keyframes escaner-tiempo { from { width: 100%; } to { width: 0%; } }
 @keyframes escaner-latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 @keyframes escaner-empuje { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(var(--dx), var(--dy)); } }
 `;

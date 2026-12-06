@@ -615,7 +615,7 @@ function UbicacionCard({
         {referencia.horario && <p className="text-sm opacity-90">{referencia.horario}</p>}
         <p>
           {gps === 'lejos'
-            ? `Estás a ${distanciaTexto(referencia.distanciaM!)} del sitio. Acércate (máximo ${referencia.radioM} m) para registrar tu entrada o salida.`
+            ? `Estás a ${distanciaTexto(referencia.distanciaM!)} del sitio (GPS ±${Math.round(ubic.ubicacion.precisionM)} m). Acércate (máximo ${referencia.radioM} m) para registrar tu entrada o salida.`
             : `La señal de tu GPS es débil (±${Math.round(ubic.ubicacion.precisionM)} m). Sal a un lugar abierto e intenta de nuevo.`}
         </p>
         <Button

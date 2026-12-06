@@ -2,56 +2,28 @@
 
 > Se sobrescribe al final de cada sesión. El historial completo está en [CHANGELOG.md](../CHANGELOG.md).
 
-**Última actualización:** 2026-11-30 (a mitad de sesión; la sesión sigue abierta, no es un cierre).
-**Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Se movió el 2026-11-30 (A-155, D-029) desde el servidor de la oficina, que quedó **apagado sin borrar**. El personal ya se está registrando (guía de inicio repartida).
+**Última actualización:** 2026-12-05.
+**Fase actual:** Platinum corre en el **servidor A** (`72.60.175.105`, `/opt/apps/platinum`, usuario `platinum` con llave; Docker: MySQL, API, web y túnel de Cloudflare, en `platinum.grupocomunicalo.mx`). Rama de trabajo: `Alexis-Cambios` (chat de Platinum).
 
-**Última tarea terminada (2026-12-04):** A-166 a A-173, **subidas a producción**: bitácora del perfil, pantalla Rostros (con lista y cuadrícula), avisos de oficina por permiso, registro de rostro sin falsos bloqueos (A-169) y al checar sin rostro propio (A-170), y **entrar al Escáner PDR con la sesión de Platinum** (probado de punta a punta como administrador y como inspector). Por probar con el personal: el caso del rostro que reportó un usuario y la cámara de rutas (A-162) en un celular real. Pendiente menor en Escáner (proyecto aparte): texto de ejemplo `/escaner/entrar` y correo cortado en la barra lateral.
+**Última tarea (2026-12-05), lista para subir (sin migraciones):** A-187 textos por rol («persona» y el rol junto al nombre), A-188 checador sin falsas acusaciones (gestos solo de cabeza, parecido bajo no bloquea y queda como «Verificación baja», «rostro de otra persona» solo con parecido casi idéntico < 0.35, un aviso a RH tras 3 seguidas), A-190 precisión de la ubicación del sitio y A-191 **el checador usa la guía del registro** (mensajes de distancia y luz, gesto sin tiempo límite, «No te muevas… 2, 1», sin pantalla oscura). 1153+ pruebas pasan.
 
-**A-157 en uso:** el personal debe **entrar con internet una vez** (y crear su PIN); desde entonces entra sin internet. Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB; mejor con wifi). Falta probar con un supervisor real. Ojo: 3 pruebas de «Cargar datos» fallan porque se borró `docs/plantillas/platinum-carga-clientes-sitios-usuarios-v2b.xlsx`; hay que restaurarla o quitar esas pruebas (decisión pendiente del usuario).
+**Por probar con la cámara real (celular):** el checador completo de A-191 (mensajes, flecha que se quita, cuenta y foto sola, lentes), además de lo anterior del registro (A-175 a A-186).
 
-## Siguiente paso (A-155)
+## Siguiente paso
 
-1. ~~Respaldo diario automático en A~~ **Hecho 2026-11-30:** `deploy/respaldar.sh` (instalado en `/opt/apps/platinum/respaldar.sh`) corre a las 3:00 a.m. de México con el cron del usuario `platinum`; guarda la base y las fotos en `/opt/apps/platinum/respaldos-auto/` y conserva 14 días. **Falta la copia fuera de A** cuando definan el servidor de respaldos (se pensó en el servidor viejo de la oficina, `sergio@192.168.251.17:2255`, que A no alcanza por ser IP privada: tendría que bajarse desde allá o desde la PC). Mientras tanto el respaldo vive en el mismo servidor que la app.
-2. ~~Probar las notificaciones push desde A~~ **Hecho 2026-11-30:** llegan al celular (16 suscripciones, claves VAPID presentes).
-3. **Borrar el servidor viejo de Platinum** cuando pasen unos días sin problemas (carpeta `/home/sergio/platinum`, volúmenes `platinum_*`, su `respaldos-platinum` con secretos). Antes, para regresar: detener el túnel en A y arrancar el del viejo.
-4. Secretos de la mudanza: **limpiados en la PC y en A** (queda el `.env` real, `secretos/tunel.json` y las bases en `respaldo/`); falta la carpeta de respaldos del servidor viejo. Avisar a quien administra A del reinicio pendiente y de los puertos 81, 5000 y 8080 abiertos.
+1. Subir A-187, A-188, A-190 y A-191 (`git archive` + `scp` + `docker compose up -d --build api web`; ver `docs/DESPLIEGUE.md`).
+2. **A-189:** aviso de privacidad para todo el personal que checa con rostro (hoy solo guardias).
+3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
+4. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
 
 ## Cómo se sube a producción
 
-`git archive` + `scp` + `docker compose` hacia A (ver `docs/DESPLIEGUE.md`, «Actualizar a una versión nueva en A»). El flujo por GitHub (`actualizar.sh`) no se usa.
+`git archive` + `scp` + `docker compose` hacia A (ver `docs/DESPLIEGUE.md`, «Actualizar a una versión nueva en A»). La extracción en el servidor se corre **una sola vez** (borra `apps packages docs` antes de descomprimir).
 
 ## Otros pendientes
 
-- **Aviso de privacidad (A-68):** sigue como «Borrador» (`AVISO_PRIVACIDAD_ES_BORRADOR = true`); falta el texto final.
-- Rutas A-131 a A-133 (A-134 descartada, D-031), roles flexibles A-135, avisos y responsables A-136, capa de guardias en el mapa A-138, vista RH A-139, A-129; «¿sigues en turno?» en Checar y aprobar horas extra «sin salida».
-- 995 pruebas pasando.
-
-## Decisiones vigentes
-
-- **A-42 Respaldos:** descartada (D-027).
-- **D-001 Señal:** prioridad al checador sin señal; después reportes del guardia con la misma cola (F4-02).
-- **Lentes (D-025)** se dejan puestos; **Bcrypt (D-024)** se deja como está.
-- WhatsApp y PDF de reportes descartados (D-028).
-- Pruebas de carga extra (ráfaga de cambio de turno, base con meses de datos): pendientes, sin prioridad.
-
-## Pendientes
-
-- A-41 Correo SMTP y recuperar contraseña (cierra A-06 y A-15).
-- A-44 Manual de usuario: al final, con capturas definitivas.
-- F4-02 Cola offline de reportes del guardia.
-- Opcionales sin hacer: F4-03 (CI y pruebas de flujos críticos) y Fase 5 (dashboard de métricas y SLA).
-- Limpieza: el usuario borrará los sitios de prueba viejos sin coordenadas ni puesto.
-
-## Cómo levantar
-
-- `npm install`; `npm run db:deploy -w @platinum/api` y `npm run db:seed -w @platinum/api` (sincroniza roles y permisos).
-- `npm run dev:https` para checador biométrico y pruebas en red local.
-- Calidad: `npm test` (800 pasando), `npm run lint`, `npm run typecheck`.
-- Despliegue: el usuario hace `git commit`, `git archive`, `scp -P 2255` al servidor y `docker compose up -d --build`; Claude nunca hace commit ni sube.
-
-## Notas de contexto
-
-- Rama de trabajo: `Alexis-Cambios`, en su propia carpeta (`C:\Users\DEVOPS\Videos\intranetplatinum-platinum`, git worktree). La carpeta `intranetplatinum` es de la rama `gestion-comunicalo`, que trabaja el otro chat. Ver [RAMAS.md](RAMAS.md).
-- Roles activos: `admin`, `supervisor`, `guardia` y `cliente` (más Operador C2); el super admin es una marca en la cuenta (D-021).
-- Horas extra: solo las ven admin y supervisor; el guardia recibe avisos de sus solicitudes.
-- Platinum se despliega directo a producción, solo cuando el usuario lo pide. El usuario prueba en producción y no quiere datos de prueba creados por Claude.
+- **Aviso de privacidad (A-68):** sigue como «Borrador»; falta el texto final.
+- Copia de respaldos fuera del servidor A; borrar el servidor viejo de la oficina cuando pasen unos días.
+- Correo SMTP (A-41), probar la cámara de rutas (A-162) en celular real, manual (A-44) al final.
+- Escáner PDR (proyecto aparte, solo desde la oficina): texto de ejemplo `/escaner/entrar` y correo cortado en la barra lateral.
+- Quien use reconocimiento de rostro sin internet debe haber abierto Checar una vez con señal (los modelos pesan 32 MB).

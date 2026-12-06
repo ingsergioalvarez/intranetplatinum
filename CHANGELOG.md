@@ -5,6 +5,22 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — El checador usa la misma guía del registro (A-191)
+
+- Cambiado (A-191): al checar, la cámara usa la **misma zona fija de mensajes del registro**, una corrección a la vez y en orden (óvalo, luz, obstrucción, ojos, teléfono, postura): «Acércate», «Aléjate», «Busca más luz», «Pon tu cara dentro del óvalo». Antes el checador tenía su propia lista y por eso no decía nada de distancia.
+- Cambiado: el gesto va en esa zona con su flecha. **Sin límite de tiempo ni barra**: si se atora 10 s sale una ayuda suave («Gira un poco más hacia la flecha»), sin incidencia. El giro necesario es menor (0.25 → 0.17; arriba/abajo 0.8/1.2 → 0.86/1.14) para que la flecha se quite pronto.
+- Cambiado: tras el gesto, «¡Bien! Ahora regresa al frente», luego la cuenta **«No te muevas… 2, 1»** y la foto sola (sin esperar los ojos). Antes del gesto basta 1 s con la cara bien puesta y sin cuenta («Perfecto, así»).
+- Cambiado: «Tomando foto… No te muevas» es una etiqueta arriba y ya no oscurece toda la cámara.
+- Corregido: con lentes ya no sale «Algo tapa tu cara» sin motivo (se compensa la confianza del detector); «No se ven bien tus ojos» sigue sin salir con lentes ni después de 12 s y nunca bloquea la foto.
+- Quitado: las tarjetas propias del checador (gesto con barra de tiempo, «No veo tu cara», «No te muevas», teléfono).
+- Pruebas: 4 nuevas de gestos (`camaraRegistro.test.ts`). **Falta probarlo con la cámara real** (fue lo que falló en la prueba de A-188: esto lo corrige).
+
+### Sesión 2026-12-05 — Ubicación del sitio con su precisión (A-190)
+
+- Añadido (A-190): en el formulario del sitio, «Usar mi ubicación» muestra la precisión de la ubicación tomada. Con más de 50 m avisa que es aproximada (computadora o Wi-Fi) y sugiere hacerlo desde el celular parado en el sitio o pegar las coordenadas de Google Maps; con buena precisión lo confirma. Escribir o pegar coordenadas quita el aviso.
+- Cambiado: en Checador, «Estás a X m del sitio» muestra también la precisión del GPS del celular (±N m).
+- Caso: un sitio creado con «Usar mi ubicación» desde la PC quedó a 659 m del celular estando en el mismo lugar.
+
 ### Sesión 2026-12-05 — Checador natural y sin falsas acusaciones (A-188)
 
 - Cambiado (A-188): los gestos al checar son solo **girar a un lado u otro, mirar arriba o bajar la cabeza** (al azar, sin repetir el anterior); se quitan sonreír, parpadear y abrir la boca. Si no lo hace a tiempo se vuelve a pedir el mismo, sin incidencia.
