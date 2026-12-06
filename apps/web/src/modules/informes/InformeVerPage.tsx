@@ -353,7 +353,7 @@ export function InformeVerPage() {
           </ul>
         </Card>
 
-        {/* Solo llega a quien tiene el permiso «Revisar tiempo extraordinario»: el servidor no lo manda a nadie más. */}
+        {/* Solo llega a quien tiene el permiso «Reporte de jornada extraordinaria»: el servidor no lo manda a nadie más. */}
         {d.anexoExtra && <InformeAnexo anexo={d.anexoExtra} />}
       </div>
     </>

@@ -21,7 +21,7 @@ const hora = (iso: string | null) => (iso ? formatHora(iso) : '—');
 
 /**
  * Anexo de jornada extraordinaria (A-204): todo el tiempo extra del periodo con lo que decidió cada jefe, de uso interno. Solo llega
- * a la pantalla de quien tiene el permiso «Revisar tiempo extraordinario»: el servidor no lo manda a nadie más.
+ * a la pantalla de quien tiene el permiso «Reporte de jornada extraordinaria»: el servidor no lo manda a nadie más.
  */
 export function InformeAnexo({ anexo }: { anexo: InformeAnexoExtra }) {
   return (

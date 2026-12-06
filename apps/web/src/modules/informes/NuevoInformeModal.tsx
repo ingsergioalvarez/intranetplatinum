@@ -54,7 +54,7 @@ export function NuevoInformeModal({
   const [incluirFirmas, setIncluirFirmas] = useState(true);
   const [incluirDetalle, setIncluirDetalle] = useState(false);
   const [incluirAnexo, setIncluirAnexo] = useState(false);
-  // Solo con el permiso «Revisar tiempo extraordinario» (A-204); desde un informe de incidencia no aplica.
+  // Solo con el permiso «Reporte de jornada extraordinaria» (A-204); desde un informe de incidencia no aplica.
   const puedeAnexo = useAuthStore((s) => hasPermission(s.user, PERMISOS.INFORMES_TIEMPO_EXTRA)) && !alAnexar;
   const [errores, setErrores] = useState<Record<string, string>>({});
 

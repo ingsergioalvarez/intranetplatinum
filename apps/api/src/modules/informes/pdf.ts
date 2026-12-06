@@ -522,7 +522,7 @@ function anexoExtra(l: Lienzo, a: InformeAnexoExtra) {
   l.texto('ANEXO · JORNADA EXTRAORDINARIA', MARGEN, l.y, { size: 11, font: 'Helvetica-Bold', color: C.brand });
   l.y += 18;
   l.caja('Uso interno, no es parte del reporte oficial', [
-    'Reúne todo el tiempo extraordinario del periodo, con lo que decidió cada jefe. Solo lo ve y lo baja quien tiene el permiso «Revisar tiempo extraordinario».',
+    'Reúne todo el tiempo extraordinario del periodo, con lo que decidió cada jefe. Solo lo ve y lo baja quien tiene el permiso «Reporte de jornada extraordinaria».',
     'Solo cuenta como pagable lo aprobado; lo que está por decidir o sin respuesta va aparte.',
   ]);
   l.seccion('Resumen por estado');
