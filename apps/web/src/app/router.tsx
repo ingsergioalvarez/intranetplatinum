@@ -146,7 +146,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/incidencias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_ROSTROS}>
+          <ProtectedRoute algunPermiso={[PERMISOS.ASISTENCIA_ROSTROS, PERMISOS.BITACORA_VER]}>
             <IncidenciasPage />
           </ProtectedRoute>
         ),
@@ -170,7 +170,7 @@ export const router = createBrowserRouter([
       {
         path: 'asistencia/ausencias',
         element: (
-          <ProtectedRoute permiso={PERMISOS.ASISTENCIA_GESTIONAR}>
+          <ProtectedRoute algunPermiso={[PERMISOS.ASISTENCIA_GESTIONAR, PERMISOS.AUSENCIAS_VER]}>
             <AusenciasPage />
           </ProtectedRoute>
         ),

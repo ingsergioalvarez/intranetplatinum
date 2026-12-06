@@ -5,6 +5,17 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Asistencia ordenada por quién decide, Fase 1 (A-196)
+
+- Cambiado (A-196): los botones de **Asistencia** van en dos grupos: **Operación** (cambios de turno, horas extra de guardias, calendario y casos de cobertura, emergencias, horarios PDF; supervisor y admin) y **Personal** (incidencias, ausencias, **reportes oficiales**, horas extra del personal, checadas de zonas, rostros, alertas de rostro y, solo para el admin, privacidad; RH y admin). Cada quien ve solo los de sus permisos (RH ya no pide cobertura, cambios de turno ni emergencias). En el celular siguen en el botón «Secciones», con los dos grupos.
+- Cambiado: **Incidencias** con pestañas **Asistencia** y **Rostro** (con su cuenta cada una). El supervisor solo ve la de asistencia.
+- Cambiado: **menús por rol**: admin con cuatro grupos (Mi jornada, Operación del sitio, Seguimiento, Administración); Checadas de zonas, Horas extra del personal, Privacidad y Alertas salen de su menú y son botones de Asistencia; el **supervisor ya no tiene Privacidad**; **RH**: Inicio, Asistencia, Alertas y Checador abajo y Rostros, Usuarios y Privacidad en «Más».
+- Añadido: **RH ve la asistencia en solo lectura**: la tabla del día y la ficha del guardia, las incidencias de asistencia (sin los botones de justificar, confirmar falta, decidir ni comentar), las **ausencias ya resueltas** y los **reportes oficiales** (los genera y descarga). Permisos de RH: `asistencia.ver`, `informes.administrar` y los nuevos `bitacora.ver` y `ausencias.ver` (solo lectura). La API lo hace cumplir: la bitácora y las ausencias se leen con el permiso de ver y se decide con el de gestionar.
+- Cambiado: «Horas extra» pasa a llamarse **«Horas extra de guardias»**; Checadas de zonas y Horas extra del personal tienen su «volver a Asistencia».
+- Pruebas: 1172 pasan (RH lee la bitácora pero no decide, ve las ausencias solo resueltas y no puede pedir ni resolver; menús de cada rol). Verificado en pantalla a 360 px y 1440 px con RH, administrador y supervisor.
+- Nota: hoy **solo el administrador aprueba o rechaza ausencias**; el supervisor las pide para sus guardias. Se dejó como está.
+- Pendiente (Fase 2, A-197): la tabla **«Todo el personal»** (guardias y oficina juntos). Hasta entonces RH ve en Asistencia solo los guardias y al personal de oficina en «Checadas de zonas». Al subir hay que correr `db:seed` (permisos nuevos de RH).
+
 ### Sesión 2026-12-05 — Pantalla de Recursos Humanos (A-195)
 
 - Añadido (A-195): **Inicio de RH** como primera pantalla (en vez de mandarlo directo al Checador): botón de checar según lo que sigue en su día y tarjetas de lo que hay que atender (rostros por revisar, incidencias de rostro, alertas de rostro, sin aviso de privacidad, horas extra por aprobar) más las últimas alertas.

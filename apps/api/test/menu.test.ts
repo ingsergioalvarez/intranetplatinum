@@ -42,26 +42,35 @@ describe('menú por rol (A-83)', () => {
     expect(m.grupos.map((g) => g.titulo)).toEqual(['Mi jornada', 'Operación', 'Administración', 'Consulta']);
     expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador', 'Mi ruta']);
     expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Clientes', 'Grupos', 'Turnos']);
-    expect(m.grupos[3].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2', 'Privacidad']);
+    expect(m.grupos[3].items.map((i) => i.label)).toEqual(['Documentos', 'Bitácora C2']);
+    // La Privacidad es de RH (A-196): el supervisor ya no la necesita.
+    expect(rutas(m.todos)).not.toContain('/privacidad');
   });
 
-  it('admin: Inicio, Asistencia, Reportes y Clientes abajo; Checador en "Mi jornada"; C2 y Quejas en "Seguimiento"', () => {
+  it('admin: Inicio, Asistencia, Reportes y Clientes abajo; «Más» en cuatro grupos y lo de personal dentro de Asistencia (A-196)', () => {
     const m = ordenarMenu(ROLES.ADMIN, visibles(ROLES.ADMIN));
     expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Reportes', 'Clientes']);
-    expect(m.grupos[0]).toMatchObject({ titulo: 'Mi jornada' });
+    expect(m.grupos.map((g) => g.titulo)).toEqual(['Mi jornada', 'Operación del sitio', 'Seguimiento', 'Administración']);
     expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Checador']);
-    expect(m.grupos[1]).toMatchObject({ titulo: 'Seguimiento' });
-    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['C2', 'Quejas', 'Documentos']);
-    // El admin no ve la "Bitácora C2" del supervisor: la lee dentro de C2.
+    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Grupos', 'Turnos', 'Zonas']); // Rutas sale si se le da el permiso
+    expect(m.grupos[2].items.map((i) => i.label)).toEqual(['C2', 'Quejas', 'Documentos']);
+    // El admin no ve la «Bitácora C2» del supervisor: la lee dentro de C2.
     expect(rutas(m.todos)).not.toContain('/bitacora-c2');
+    // Lo de personal ya no está en el menú: son botones dentro de Asistencia.
+    for (const ruta of ['/checadas-zona', '/horas-extra-personal', '/privacidad', '/alertas-rostro', '/asistencia/rostros']) {
+      expect(rutas(m.todos), ruta).not.toContain(ruta);
+    }
   });
 
-  it('RH (A-195): Inicio, Rostros, Alertas y Checador abajo; incidencias, privacidad y personal en "Más"', () => {
+  it('RH (A-195, A-196): Inicio, Asistencia, Alertas y Checador abajo; Rostros, Usuarios y Privacidad en «Más»', () => {
     const m = ordenarMenu(ROLES.RH, visibles(ROLES.RH));
-    expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Rostros', 'Alertas', 'Checador']);
-    expect(m.grupos.map((g) => g.titulo)).toEqual(['Atención', 'Personal']);
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Incidencias de rostro', 'Privacidad']);
-    expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Horas extra del personal', 'Checadas de zonas', 'Usuarios']);
+    expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Alertas', 'Checador']);
+    expect(m.grupos.map((g) => g.titulo)).toEqual(['Personal']);
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Rostros', 'Usuarios', 'Privacidad']);
+    // Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones de Asistencia, no del menú.
+    for (const ruta of ['/checadas-zona', '/horas-extra-personal', '/asistencia/incidencias']) {
+      expect(rutas(m.todos), ruta).not.toContain(ruta);
+    }
     // El supervisor no ve las pantallas de RH en su menú.
     const sup = rutas(ordenarMenu(ROLES.SUPERVISOR, visibles(ROLES.SUPERVISOR)).todos);
     expect(sup).not.toContain('/alertas-rostro');

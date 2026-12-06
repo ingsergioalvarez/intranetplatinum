@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { ESTADO_HORA_EXTRA_LABEL, ROL_DESCRIPCIONES, duracionExtra, type EstadoHoraExtra, type HoraExtraPersonal, type Rol } from '@platinum/shared';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '../../components/layout/AppShell';
+import { useVolverAsistencia } from '../asistencia/volverAsistencia';
 import { Badge, Button, Card, EmptyState, FormField, Modal, Spinner, Textarea, cn, toast, type BadgeTone } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { formatFecha } from '../../core/format/fechas';
@@ -77,6 +80,7 @@ function ResolverModal({ hora, decision, onClose }: { hora: HoraExtraPersonal; d
  * salida de su turno. Cada quien ve lo que le toca decidir (el administrador, la gente de su cartera; RH, todo).
  */
 export function HorasExtraPersonalPage() {
+  const volver = useVolverAsistencia();
   const [vista, setVista] = useState<'por_aprobar' | 'todas'>('por_aprobar');
   const [resolviendo, setResolviendo] = useState<{ hora: HoraExtraPersonal; decision: 'aprobar' | 'rechazar' } | null>(null);
   const lista = useQuery({
@@ -87,6 +91,9 @@ export function HorasExtraPersonalPage() {
 
   return (
     <div>
+      <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="size-4" /> {volver.texto}
+      </Link>
       <PageHeader title="Horas extra del personal" subtitle="Supervisores, administradores y RH con turno" />
       <div role="tablist" aria-label="Vista" className="mb-3 flex gap-1">
         {(['por_aprobar', 'todas'] as const).map((v) => (

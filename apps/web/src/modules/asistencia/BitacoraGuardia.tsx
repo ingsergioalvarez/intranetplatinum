@@ -41,6 +41,7 @@ import {
   MOTIVO_JUSTIFICAR_LABEL,
   justificarBitacoraSchema,
   type CategoriaBitacora,
+  PERMISOS,
   type MotivoJustificar,
   type DecisionFalta,
   type EventoBitacora,
@@ -64,7 +65,7 @@ import { formatFechaHora } from '../../core/format/fechas';
 import { asistenciaService } from './asistencia.service';
 import { formatDia, formatHora } from './formato';
 import { DecisionRetardo, NotaDecisionRetardo } from './DecisionRetardo';
-import { useAuthStore } from '../../core/auth/authStore';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { ConfirmarFaltaModal } from './ConfirmarFaltaModal';
 import { RevertirModal } from './RevertirModal';
 import { IncidenciaModal } from './IncidenciaModal';
@@ -348,6 +349,8 @@ function Evento({
   onIncidencia: (id: number) => void;
 }) {
   const esAdmin = useAuthStore((s) => s.user?.rol === 'admin');
+  // Decidir, confirmar, justificar y comentar son de quien gestiona la bitácora; Recursos Humanos solo lee (A-196).
+  const gestiona = useAuthStore((s) => hasPermission(s.user, PERMISOS.BITACORA_GESTIONAR));
   const Icono = ICONO[e.tipo];
   // Una decisión tomada es definitiva (A-52): ya no se ofrece justificar ni confirmar; solo el admin la revierte.
   const justificable = TIPOS_JUSTIFICABLES.includes(e.tipo) && !e.justificacion && !e.decision;
@@ -359,7 +362,7 @@ function Evento({
     !e.decision &&
     typeof e.datos?.llegoEn !== 'string';
   // Retardo sin atender: justificar / aceptar / mandar a casa en un solo bloque (A-25).
-  const decidirRetardo = e.tipo === 'retardo' && !e.justificacion && !e.decision;
+  const decidirRetardo = gestiona && e.tipo === 'retardo' && !e.justificacion && !e.decision;
   const sinAtender = claseIncidencia(e.tipo) === 'asistencia' && incidenciaPendiente(e);
 
   return (
@@ -494,6 +497,7 @@ function Evento({
           </Nota>
         ))}
 
+        {gestiona && (
         <div className="-ml-3 flex flex-wrap gap-1">
           <Button variant="ghost" size="sm" icon={<MessageSquare className="size-4" />} onClick={onComentar}>
             Agregar nota
@@ -519,6 +523,7 @@ function Evento({
             </Button>
           )}
         </div>
+        )}
       </div>
     </li>
   );

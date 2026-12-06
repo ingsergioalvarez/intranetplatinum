@@ -1,6 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Hourglass,
   Building2,
   CarFront,
   ClipboardCheck,
@@ -15,11 +14,9 @@ import {
   MessageSquareWarning,
   ScanFace,
   ScrollText,
-  ShieldAlert,
   ShieldCheck,
   MapPin,
   FileUp,
-  ListChecks,
   MapPinned,
   Navigation,
   Route,
@@ -85,15 +82,15 @@ export const navItems: NavItem[] = [
   // Lo que el cliente reporta del servicio o de un guardia (A-59).
   { label: 'Reportar', to: '/reportes-cliente', icon: MessageSquareWarning, permiso: PERMISOS.QUEJAS_CREAR },
   { label: 'Quejas', to: '/reportes-cliente', icon: MessageSquareWarning, permiso: PERMISOS.QUEJAS_GESTIONAR },
-  // Quién aceptó el aviso de privacidad por el uso del rostro (A-68).
-  { label: 'Privacidad', to: '/privacidad', icon: ScrollText, permiso: PERMISOS.PRIVACIDAD_VER },
+  // Quién aceptó el aviso de privacidad por el uso del rostro (A-68). Es de RH (A-196): el administrador entra desde Asistencia y el
+  // supervisor ya no la necesita.
+  { label: 'Privacidad', to: '/privacidad', icon: ScrollText, permiso: PERMISOS.PRIVACIDAD_VER, roles: [ROLES.RH] },
   { label: 'Asistencia', to: '/asistencia', icon: ClipboardCheck, permiso: PERMISOS.ASISTENCIA_VER },
-  // Recursos Humanos (A-195): rostros, alertas e incidencias de rostro. Administradores y supervisores llegan a Rostros e
-  // Incidencias desde Asistencia; aquí van en el menú de RH.
+  // Recursos Humanos (A-195, A-196): Rostros y Alertas en su menú. El administrador llega a las dos desde Asistencia (botones de
+  // Personal); las incidencias de rostro son una pestaña de Incidencias.
   { label: 'Rostros', to: '/asistencia/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_ROSTROS, roles: [ROLES.RH] },
   // Las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado (A-195).
-  { label: 'Alertas', to: '/alertas-rostro', icon: Eye, permiso: PERMISOS.USUARIOS_PERFIL, roles: [ROLES.RH, ROLES.ADMIN] },
-  { label: 'Incidencias de rostro', to: '/asistencia/incidencias', icon: ShieldAlert, permiso: PERMISOS.ASISTENCIA_ROSTROS, roles: [ROLES.RH] },
+  { label: 'Alertas', to: '/alertas-rostro', icon: Eye, permiso: PERMISOS.USUARIOS_PERFIL, roles: [ROLES.RH] },
   // Supervisores y administradores checan en zonas, sin sitio ni turno (A-119a).
   { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Los sitios que me tocan hoy y marcar mi llegada (A-132).
@@ -102,10 +99,6 @@ export const navItems: NavItem[] = [
   { label: 'Zonas', to: '/zonas', icon: MapPinned, permiso: PERMISOS.ZONAS_GESTIONAR },
   // Qué sitios recorre cada supervisor y cada cuánto (A-131).
   { label: 'Rutas', to: '/rutas', icon: Route, permiso: PERMISOS.RUTAS_GESTIONAR },
-  // Quién checó dónde: supervisores, administradores y guardias en las oficinas (A-119c).
-  { label: 'Checadas de zonas', to: '/checadas-zona', icon: ListChecks, permiso: PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA },
-  // Horas extra de quienes checan en zonas con un turno (A-148).
-  { label: 'Horas extra del personal', to: '/horas-extra-personal', icon: Hourglass, permiso: PERMISOS.ASISTENCIA_HORAS_EXTRA_PERSONAL },
   { label: 'Clientes', to: '/clientes', icon: Building2, permiso: PERMISOS.CLIENTES_VER },
   { label: 'Grupos', to: '/grupos', icon: UsersRound, permiso: PERMISOS.GRUPOS_ADMINISTRAR },
   { label: 'Usuarios', to: '/usuarios', icon: Users, permiso: PERMISOS.USUARIOS_PERFIL },

@@ -55,6 +55,9 @@ describe('catálogo de permisos (datos del seed)', () => {
         // Escáner PDR (A-171): apagado para todos hasta que se dé en Roles y permisos.
         PERMISOS.ESCANER_INSPECCIONAR,
         PERMISOS.ESCANER_ADMINISTRAR,
+        // Solo lectura para RH (A-196): el admin ya puede leer con `bitacora.gestionar` y `ausencias.usar`.
+        PERMISOS.BITACORA_VER,
+        PERMISOS.AUSENCIAS_VER,
       ].sort(),
     );
     expect(PERMISOS_POR_ROL[ROLES.GUARDIA]).not.toContain(PERMISOS.USUARIOS_CREAR);

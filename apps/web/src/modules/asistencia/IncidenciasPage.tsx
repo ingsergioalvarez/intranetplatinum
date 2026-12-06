@@ -7,6 +7,8 @@ import {
   CLASE_INCIDENCIA_LABEL,
   ESTADOS_INCIDENCIA,
   ESTADO_INCIDENCIA_LABEL,
+  PERMISOS,
+  type ClaseIncidencia,
   type IncidenciasDeGuardia,
 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
@@ -21,6 +23,7 @@ import {
   cn,
   type Column,
 } from '../../components/ui';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { hoyLocal } from '../../core/format/fechas';
 import { useDebounced } from '../../core/hooks/useDebounced';
 import { Avatar } from '../clientes/AsignarTurnoModal';
@@ -84,7 +87,9 @@ export function IncidenciasPage() {
   const mesActual = hoyLocal().slice(0, 7);
   const mes = /^\d{4}-\d{2}$/.test(params.get('mes') ?? '') ? params.get('mes')! : mesActual;
   const vista: Vista = params.get('vista') === 'todas' ? 'todas' : 'guardias';
-  const clase = CLASES_INCIDENCIA.find((c) => c === params.get('clase')) ?? null;
+  // Dos pestañas (A-196): Asistencia (retardos, faltas…) y Rostro (solo para RH y administradores; el supervisor ve la de asistencia).
+  const veRostro = hasPermission(useAuthStore((s) => s.user), PERMISOS.USUARIOS_PERFIL);
+  const clase: ClaseIncidencia = veRostro && params.get('clase') === 'rostro' ? 'rostro' : 'asistencia';
   const estado = ESTADOS_INCIDENCIA.find((e) => e === params.get('estado')) ?? null;
   const abierta = Number(params.get('id')) || null;
   const [busqueda, setBusqueda] = useState('');
@@ -95,9 +100,8 @@ export function IncidenciasPage() {
     queryKey: asistenciaService.keys.incidenciasPorGuardia(mes),
     queryFn: () => asistenciaService.incidenciasPorGuardia(mes),
     placeholderData: keepPreviousData,
-    enabled: vista === 'guardias',
   });
-  const filtros = { mes, clase: clase ?? undefined, estado: estado ?? undefined, q, page, limit: LIMIT };
+  const filtros = { mes, clase, estado: estado ?? undefined, q, page, limit: LIMIT };
   const todas = useQuery({
     queryKey: asistenciaService.keys.incidenciasMes(filtros),
     queryFn: () => asistenciaService.incidenciasMes(filtros),
@@ -123,12 +127,12 @@ export function IncidenciasPage() {
   }
 
   const texto = busqueda.trim().toLowerCase();
-  const guardias = (porGuardia.data ?? []).filter(
-    (f) =>
-      !texto ||
-      f.guardia.nombre.toLowerCase().includes(texto) ||
-      f.guardia.email.toLowerCase().includes(texto),
-  );
+  const totales = (porGuardia.data ?? []).reduce((t, f) => ({ asistencia: t.asistencia + f.asistencia, rostro: t.rostro + f.rostro }), { asistencia: 0, rostro: 0 });
+  const guardias = (porGuardia.data ?? [])
+    .filter((f) => (clase === 'rostro' ? f.rostro > 0 : f.asistencia > 0))
+    .filter((f) => !texto || f.guardia.nombre.toLowerCase().includes(texto) || f.guardia.email.toLowerCase().includes(texto));
+  // En cada pestaña solo la columna que le toca.
+  const columnasDeLaPestana = columnas.filter((c) => c.key !== (clase === 'rostro' ? 'asistencia' : 'rostro'));
 
   return (
     <>
@@ -140,7 +144,7 @@ export function IncidenciasPage() {
       </Link>
       <PageHeader
         title="Incidencias"
-        subtitle="Lo que salió mal con las personas: asistencia y rostro"
+        subtitle={clase === 'rostro' ? 'Pantalla o foto, cara de otra persona y rostro repetido al checar' : 'Retardos, faltas, salidas antes y comida fuera'}
         actions={
           <div className="flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200 ring-inset">
             <Button
@@ -164,6 +168,27 @@ export function IncidenciasPage() {
           </div>
         }
       />
+
+      {veRostro && (
+        <div role="tablist" aria-label="Tipo de incidencia" className="mb-3 flex gap-1 border-b border-slate-200">
+          {CLASES_INCIDENCIA.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="tab"
+              aria-selected={clase === c}
+              onClick={() => cambiar({ clase: c === 'asistencia' ? null : c })}
+              className={cn(
+                '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors',
+                clase === c ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900',
+              )}
+            >
+              {CLASE_INCIDENCIA_LABEL[c]}
+              <span className={cn('rounded-full px-1.5 text-xs', totales[c] > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600')}>{totales[c]}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <Card>
         <div className="space-y-3 border-b border-slate-100 p-4">
@@ -208,12 +233,6 @@ export function IncidenciasPage() {
           {vista === 'todas' && (
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               <Chips
-                label="Tipo de incidencia"
-                opciones={CLASES_INCIDENCIA.map((c) => [c, CLASE_INCIDENCIA_LABEL[c]] as const)}
-                valor={clase}
-                onChange={(c) => cambiar({ clase: c })}
-              />
-              <Chips
                 label="Estado"
                 todas="Cualquier estado"
                 opciones={ESTADOS_INCIDENCIA.map((s) => [s, ESTADO_INCIDENCIA_LABEL[s]] as const)}
@@ -229,7 +248,7 @@ export function IncidenciasPage() {
             <EmptyState title="No se pudieron cargar las incidencias" description="Revisa tu conexión." />
           ) : (
             <DataTable
-              columns={columnas}
+              columns={columnasDeLaPestana}
               rows={guardias}
               rowKey={(f) => f.guardia.id}
               loading={porGuardia.isPending}
@@ -249,7 +268,7 @@ export function IncidenciasPage() {
                 eventos={todas.data?.items ?? []}
                 cargando={todas.isPending}
                 vacio={
-                  q || clase || estado ? 'Nada con estos filtros en el mes.' : 'Sin incidencias en este mes.'
+                  q || estado ? 'Nada con estos filtros en el mes.' : 'Sin incidencias en este mes.'
                 }
                 conGuardia
               />

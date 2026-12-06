@@ -288,6 +288,21 @@ describe('ausencias justificadas por adelantado (A-43)', () => {
     expect((await como(20, ROLES.CLIENTE).get()).status).toBe(403);
   });
 
+  it('RH solo ve las ausencias ya resueltas y no puede pedir, resolver ni cancelar (A-196)', async () => {
+    const rh = () => como(30, ROLES.RH);
+    await admin().pedir(vacaciones); // el admin la registra directo: queda aprobada
+    await como(11, ROLES.GUARDIA).pedir({ ...vacaciones, desde: '2026-11-20', hasta: '2026-11-22' }); // pendiente
+    const lista = await rh().get();
+    expect(lista.status).toBe(200);
+    expect(lista.body.data.items.map((a: { estado: string }) => a.estado)).toEqual(['aprobada']);
+    expect(lista.body.data.pendientes).toBe(0);
+    expect((await rh().pedir({ ...vacaciones, usuarioId: '11' })).status).toBe(403);
+    expect((await rh().post('/2/resolver', { decision: 'aprobada' })).status).toBe(403);
+    expect((await rh().post('/1/cancelar', {})).status).toBe(403);
+    // El admin y el supervisor siguen viendo las pendientes.
+    expect((await admin().get()).body.data.items).toHaveLength(2);
+  });
+
   it('cada admin solo ve y toca las ausencias de los guardias de su cartera; el super admin, todas (A-66)', async () => {
     // Dos ausencias: una de un guardia de este admin (10, registrada por él) y una pendiente del guardia 11, de otra cartera.
     await admin().pedir(vacaciones);

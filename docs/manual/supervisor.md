@@ -4,7 +4,7 @@
 
 ## 1. Tu día en la app
 
-Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo trae lo de uso diario: **Inicio, Asistencia, Reportes y Quejas**. Lo demás está en **"Más"** (los tres puntos), ordenado con títulos: **Operación** (Clientes, Grupos, Turnos), **Administración** (Usuarios, Catálogos) y **Consulta** (Bitácora C2, Privacidad). En la computadora todo está en la barra de la izquierda, en ese mismo orden; la puedes ocultar con la flecha de su borde.
+Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo trae lo de uso diario: **Inicio, Asistencia, Reportes y Quejas**. Lo demás está en **"Más"** (los tres puntos), ordenado con títulos: **Operación** (Clientes, Grupos, Turnos), **Administración** (Usuarios, Catálogos) y **Consulta** (Documentos, Bitácora C2). En la computadora todo está en la barra de la izquierda, en ese mismo orden; la puedes ocultar con la flecha de su borde.
 
 | Opción | Para qué sirve |
 |---|---|
@@ -12,7 +12,6 @@ Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo
 | **Checador** | Tu propia entrada, comida y salida, desde donde estés (en "Más", grupo **Mi jornada**). Mira la sección 23. |
 | **Reportes** | Los reportes que levantan los guardias (y tú) sobre problemas en los sitios. |
 | **Quejas** | Lo que reportan los clientes del servicio o de un guardia. |
-| **Privacidad** | Quién ya aceptó el aviso de privacidad del rostro. |
 | **Asistencia** | Quién checó hoy, y desde aquí casi todo lo que decides sobre tus guardias. |
 | **Clientes** | Clientes, sitios y a quién tiene asignado cada sitio. |
 | **Grupos** | Cuadrillas de guardias que entran juntos. |
@@ -22,7 +21,7 @@ Al entrar ves el **Inicio**, que es tu tablero. En el celular, la barra de abajo
 
 Arriba están la **campanita** (avisos), el **signo de interrogación** (ayuda: este manual) y el icono de **usuario**, con tu nombre, **"Acceso rápido (PIN)"**, **"Cambiar contraseña"** y **"Cerrar sesión"**. Abajo a la derecha está el botón rojo **SOS**.
 
-**Qué ves y qué no.** En **Asistencia** ves solo **tus sitios y los guardias asignados a ellos** (los que alguien te puso como supervisor). En **Clientes, Grupos, Usuarios, Reportes y Privacidad** ves toda la **cartera de tu administrador**. En **Quejas** ves solo las de los sitios donde tú eres el supervisor.
+**Qué ves y qué no.** En **Asistencia** ves solo **tus sitios y los guardias asignados a ellos** (los que alguien te puso como supervisor). En **Clientes, Grupos, Usuarios y Reportes** ves toda la **cartera de tu administrador**. En **Quejas** ves solo las de los sitios donde tú eres el supervisor.
 
 {{captura:S01-inicio|Pantalla de Inicio del supervisor con las cinco tarjetas y "Requiere tu atención"}}
 
@@ -656,7 +655,7 @@ Son las **categorías de los reportes**: los tipos de problema que eligen los gu
 
 Las categorías **no se borran**: se desactivan.
 
-## 22. Usuarios y Privacidad
+## 22. Usuarios
 
 ### Usuarios: solo consulta
 
@@ -670,15 +669,7 @@ Al tocar una persona ves sus datos **en solo lectura**. El rostro de un guardia 
 
 > **IMPORTANTE:** **tú no das de alta usuarios, ni los das de baja, ni los reactivas, ni restableces contraseñas.** Todo eso lo hace el administrador. Si un guardia olvidó su contraseña o necesitas un guardia nuevo, pídeselo a tu administrador.
 
-### Privacidad
-
-En **Privacidad** ves **quién ya aceptó el aviso de privacidad del uso del rostro** y quién falta.
-
-- **"Pendientes"** (por omisión) o **"Todos"**.
-- El resumen dice **"N sin aceptar (no pueden checar)"** o **"Todos pueden checar"**.
-- Cada guardia muestra **"Aceptado"**, **"Falta la versión nueva"** (aceptó una versión anterior) o **"Sin aceptar: no puede checar"**.
-
-Es solo consulta: **no puedes aceptar por el guardia**. Si alguien no puede checar por esto, pídele que abra la app: le saldrá el aviso para aceptar. Abajo hay un enlace **"Ver el texto del aviso vigente"**.
+> **Privacidad** ya no es tuya: quién aceptó el aviso de privacidad lo ve **Recursos Humanos**. Si un guardia tuyo no puede checar por eso, avísale a RH.
 
 ## 23. Tu Checador en zonas
 

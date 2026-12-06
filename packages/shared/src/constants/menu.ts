@@ -12,14 +12,15 @@ export interface MenuRol {
 }
 
 export const MENU_POR_ROL: Record<Rol, MenuRol> = {
+  // Administrador y super administrador (A-196): Asistencia es el centro (los botones de personal viven ahí) y «Más» queda en cuatro
+  // grupos: lo de cada día, lo del sitio, el seguimiento y la administración.
   [ROLES.ADMIN]: {
     barra: ['/', '/asistencia', '/reportes', '/clientes', '/escaner'],
     mas: [
       { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
+      { titulo: 'Operación del sitio', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/rutas'] },
       { titulo: 'Seguimiento', rutas: ['/c2', '/reportes-cliente', '/documentos'] },
-      { titulo: 'Operación', rutas: ['/grupos', '/catalogos/turnos', '/zonas', '/rutas', '/checadas-zona', '/horas-extra-personal'] },
       { titulo: 'Administración', rutas: ['/usuarios', '/roles', '/cargar-datos', '/correo', '/catalogos/categorias'] },
-      { titulo: 'Consulta', rutas: ['/privacidad', '/alertas-rostro'] },
     ],
   },
   [ROLES.SUPERVISOR]: {
@@ -28,18 +29,16 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
       { titulo: 'Mi jornada', rutas: ['/checar', '/mi-ruta'] },
       { titulo: 'Operación', rutas: ['/clientes', '/grupos', '/rutas', '/catalogos/turnos'] },
       { titulo: 'Administración', rutas: ['/catalogos/categorias'] },
-      { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2', '/privacidad'] },
+      { titulo: 'Consulta', rutas: ['/documentos', '/bitacora-c2'] },
     ],
   },
   [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes', '/escaner'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
   [ROLES.C2]: { barra: ['/c2', '/reportes', '/escaner'], mas: [] },
-  // Recursos Humanos (A-195): su inicio, rostros, alertas de rostro y el checador abajo; lo demás en «Más».
+  // Recursos Humanos (A-195, A-196): su inicio, la asistencia de todos, las alertas de rostro y su checador abajo; Rostros, Usuarios y
+  // Privacidad en «Más». Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones dentro de Asistencia.
   [ROLES.RH]: {
-    barra: ['/', '/asistencia/rostros', '/alertas-rostro', '/checar', '/escaner'],
-    mas: [
-      { titulo: 'Atención', rutas: ['/asistencia/incidencias', '/privacidad'] },
-      { titulo: 'Personal', rutas: ['/horas-extra-personal', '/checadas-zona', '/usuarios'] },
-    ],
+    barra: ['/', '/asistencia', '/alertas-rostro', '/checar', '/escaner'],
+    mas: [{ titulo: 'Personal', rutas: ['/asistencia/rostros', '/usuarios', '/privacidad'] }],
   },
 };

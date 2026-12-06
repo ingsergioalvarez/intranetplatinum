@@ -33,10 +33,14 @@ export const PERMISOS = {
   ASISTENCIA_ELIMINAR_ROSTROS: 'asistencia.eliminar_rostros',
   COBERTURAS_GESTIONAR: 'coberturas.gestionar',
   BITACORA_GESTIONAR: 'bitacora.gestionar',
+  /** Solo leer la bitácora de incidencias de asistencia (RH, A-196); decidir y confirmar sigue siendo `bitacora.gestionar`. */
+  BITACORA_VER: 'bitacora.ver',
   BITACORA_REVERTIR: 'bitacora.revertir',
   INFORMES_ADMINISTRAR: 'informes.administrar',
   HORARIOS_ADMINISTRAR: 'horarios.administrar',
   AUSENCIAS_USAR: 'ausencias.usar',
+  /** Ver las ausencias de los guardias ya resueltas, sin pedir ni resolver (RH, A-196). */
+  AUSENCIAS_VER: 'ausencias.ver',
   AUSENCIAS_RESOLVER: 'ausencias.resolver',
   CAMBIOS_USAR: 'cambios.usar',
   EMERGENCIAS_LANZAR: 'emergencias.lanzar',
@@ -98,10 +102,12 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'asistencia.eliminar_rostros': 'Borrar el rostro registrado de un guardia',
   'coberturas.gestionar': 'Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura',
   'bitacora.gestionar': 'Bitácora de incidencias de asistencia: ver, decidir, confirmar faltas y comentar',
+  'bitacora.ver': 'Ver la bitácora de incidencias de asistencia, solo lectura (sin decidir ni confirmar)',
   'bitacora.revertir': 'Revertir una decisión ya tomada en la bitácora',
   'informes.administrar': 'Reportes oficiales de asistencia: generarlos, verlos y descargarlos',
   'horarios.administrar': 'Generar el horario de guardias en PDF',
   'ausencias.usar': 'Solicitar o gestionar ausencias (guardia las pide; supervisor y admin las ven)',
+  'ausencias.ver': 'Ver las ausencias de los guardias ya resueltas, solo lectura (sin pedir ni resolver)',
   'ausencias.resolver': 'Resolver las solicitudes de ausencia',
   'cambios.usar': 'Pedir y resolver cambios de turno',
   'emergencias.lanzar': 'Lanzar el botón SOS',
@@ -253,8 +259,14 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
   // Recursos Humanos: checa en zonas, revisa todas las horas extra del personal (A-148) y, con administradores, ve el perfil de
   // las personas (datos y rostro) y revisa los rostros (A-165).
   // Con su inicio (A-195) y las checadas de zonas (quién checó dónde y sus ajustes: días sin trabajo y quién no checa).
+  // Asistencia en solo lectura (A-196): la tabla del día y la ficha del guardia, las incidencias de asistencia y las ausencias ya
+  // resueltas, y los reportes oficiales que genera y descarga para la nómina. No decide ni toca la operación del sitio.
   [ROLES.RH]: [
     P.INICIO_VER,
+    P.ASISTENCIA_VER,
+    P.BITACORA_VER,
+    P.AUSENCIAS_VER,
+    P.INFORMES_ADMINISTRAR,
     P.ASISTENCIA_CHECAR_ZONA,
     P.ASISTENCIA_VER_CHECADAS_ZONA,
     P.ASISTENCIA_HORAS_EXTRA_PERSONAL,
@@ -333,6 +345,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'asistencia.rostros': { modulo: 'Asistencia' },
   'asistencia.eliminar_rostros': { modulo: 'Asistencia', delicado: true },
   'ausencias.usar': { modulo: 'Asistencia' },
+  'ausencias.ver': { modulo: 'Asistencia' },
   'ausencias.resolver': { modulo: 'Asistencia' },
   'cambios.usar': { modulo: 'Asistencia' },
   'coberturas.gestionar': { modulo: 'Asistencia' },
@@ -340,6 +353,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'informes.administrar': { modulo: 'Asistencia' },
   'privacidad.ver': { modulo: 'Asistencia' },
   'bitacora.gestionar': { modulo: 'Bitácora de incidencias' },
+  'bitacora.ver': { modulo: 'Bitácora de incidencias' },
   'bitacora.revertir': { modulo: 'Bitácora de incidencias', delicado: true },
   'emergencias.lanzar': { modulo: 'Emergencias (SOS)' },
   'emergencias.atender': { modulo: 'Emergencias (SOS)' },

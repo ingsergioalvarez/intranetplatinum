@@ -11,7 +11,10 @@ import {
   type FilaOficina,
   type Rol,
 } from '@platinum/shared';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { PageHeader } from '../../components/layout/AppShell';
+import { useVolverAsistencia } from '../asistencia/volverAsistencia';
 import { Badge, Button, Card, EmptyState, Input, Select, Spinner, cn, toast } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { hasPermission, useAuthStore } from '../../core/auth/authStore';
@@ -61,6 +64,7 @@ const rolYTurno = (f: FilaChecadasZona) => `${rolDe(f.persona.rol)}${f.turno ? `
  * jefa y los administradores. Todo se calcula al momento: no guarda retardos ni faltas.
  */
 export function TableroChecadasPage() {
+  const volver = useVolverAsistencia();
   const qc = useQueryClient();
   const usuario = useAuthStore((s) => s.user);
   const [fecha, setFecha] = useState(hoyLocal());
@@ -91,6 +95,9 @@ export function TableroChecadasPage() {
 
   return (
     <div>
+      <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="size-4" /> {volver.texto}
+      </Link>
       <PageHeader
         title="Checadas de zonas"
         subtitle="Quién checó dónde"

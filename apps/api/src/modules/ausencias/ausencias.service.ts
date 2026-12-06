@@ -2,6 +2,7 @@ import {
   COMPROBANTE_AUSENCIA,
   MOTIVO_CANCELAR_AUSENCIA_LABEL,
   MOTIVO_RECHAZAR_AUSENCIA_LABEL,
+  PERMISOS,
   ROLES,
   TIPO_AUSENCIA_LABEL,
   diasDeAusencia,
@@ -20,6 +21,7 @@ import {
   detectarImagen,
   firmarArchivo,
   hoyISO,
+  tienePermiso,
   type AccionCtx,
   type AuthUser,
   type StorageService,
@@ -90,7 +92,10 @@ export class AusenciasService extends BaseService {
           : alcance
             ? [...alcance.guardiaIds]
             : null;
-    const filas = await this.repo.listar(ids, 100);
+    const todas = await this.repo.listar(ids, 100);
+    // Recursos Humanos (`ausencias.ver` sin `ausencias.usar`, A-196) las ve ya resueltas: aprobadas o rechazadas.
+    const soloResueltas = !tienePermiso(user, PERMISOS.AUSENCIAS_USAR) && tienePermiso(user, PERMISOS.AUSENCIAS_VER);
+    const filas = soloResueltas ? todas.filter((f) => f.estado === 'aprobada' || f.estado === 'rechazada') : todas;
     return { items: filas.map((f) => this.aAusencia(f)), pendientes: filas.filter((f) => f.estado === 'pendiente').length };
   }
 

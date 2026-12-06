@@ -8,6 +8,8 @@ interface ProtectedRouteProps {
   children: ReactNode;
   /** Permiso granular requerido (el admin pasa siempre). */
   permiso?: Permiso;
+  /** Basta con uno de estos permisos (A-196: la pantalla que abren a la vez quien la gestiona y quien solo la lee). */
+  algunPermiso?: Permiso[];
   /** Roles permitidos; vacío = cualquier rol con sesión. */
   roles?: Rol[];
   /** Solo el super admin (A-65). */
@@ -17,7 +19,7 @@ interface ProtectedRouteProps {
 }
 
 /** Exige sesión (y opcionalmente permiso/rol). Sin sesión redirige a /login conservando el destino. */
-export function ProtectedRoute({ children, permiso, roles, superAdmin, allowTemporaryPassword }: ProtectedRouteProps) {
+export function ProtectedRoute({ children, permiso, algunPermiso, roles, superAdmin, allowTemporaryPassword }: ProtectedRouteProps) {
   const { user, restoring, loggedOut } = useAuthStore();
   const location = useLocation();
 
@@ -37,7 +39,8 @@ export function ProtectedRoute({ children, permiso, roles, superAdmin, allowTemp
     return <Navigate to="/cambiar-password" replace />;
   }
 
-  if (!hasRole(user, roles) || !hasPermission(user, permiso) || (superAdmin && !user.esSuperAdmin)) {
+  const conAlguno = !algunPermiso || algunPermiso.some((p) => hasPermission(user, p));
+  if (!hasRole(user, roles) || !hasPermission(user, permiso) || !conAlguno || (superAdmin && !user.esSuperAdmin)) {
     return <EmptyState title="Sin acceso" description="No tienes permiso para ver esta sección." />;
   }
 

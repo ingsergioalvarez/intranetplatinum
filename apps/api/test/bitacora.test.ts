@@ -172,6 +172,16 @@ describe('bitácora del guardia (DA-41)', () => {
     expect((await como(ROLES.ADMIN).get('/guardias/10?mes=2026-10')).status).toBe(200);
   });
 
+  it('RH la lee pero no decide, confirma, comenta ni justifica (A-196)', async () => {
+    expect((await como(ROLES.RH).get('/guardias/10?mes=2026-10')).status).toBe(200);
+    expect((await como(ROLES.RH).get('/incidencias/guardias?mes=2026-10')).status).toBe(200);
+    expect((await como(ROLES.RH).get('/incidencias?mes=2026-10')).status).toBe(200);
+    expect((await como(ROLES.RH).post('/eventos/1/justificar', { categoria: 'permiso' })).status).toBe(403);
+    expect((await como(ROLES.RH).post('/eventos/1/decidir', { decision: 'aceptar' })).status).toBe(403);
+    expect((await como(ROLES.RH).post('/eventos/1/comentarios', { texto: 'hola' })).status).toBe(403);
+    expect((await como(ROLES.RH).post('/eventos/1/confirmar-falta', {})).status).toBe(403);
+  });
+
   it('eventos del mes en la zona del negocio, del más nuevo al más viejo', async () => {
     const res = await sup().get('/guardias/10?mes=2026-10');
     expect(res.body.data.map((e: { id: number }) => e.id)).toEqual([2, 1]);

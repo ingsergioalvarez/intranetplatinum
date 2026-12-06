@@ -92,7 +92,7 @@ export function InicioRH() {
       <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         <Tarjeta to="/asistencia/rostros" icono={ScanFace} etiqueta="Rostros por revisar" n={rostros.data?.length} cargando={rostros.isPending} />
         <Tarjeta
-          to="/asistencia/incidencias"
+          to="/asistencia/incidencias?clase=rostro"
           icono={ShieldAlert}
           etiqueta="Incidencias de rostro"
           detalle="Sin atender"

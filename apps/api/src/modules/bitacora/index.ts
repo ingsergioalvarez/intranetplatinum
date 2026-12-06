@@ -23,6 +23,7 @@ import {
   BaseController,
   PrismaAuditLogger,
   authenticate,
+  requireAnyPermission,
   requirePermission,
   validate,
   type AppModule,
@@ -151,32 +152,40 @@ export function createBitacoraModule({
   const router = Router();
   // Control interno. El permiso de ver asistencia no basta porque el rol cliente también lo tiene (portal de
   // clientes, DA-48) y no debe ver la bitácora disciplinaria: por eso tiene su propio permiso.
-  router.use(authenticate, requirePermission(PERMISOS.BITACORA_GESTIONAR));
+  router.use(authenticate);
+  // Leer la bitácora: quien la gestiona o, solo lectura, Recursos Humanos (`bitacora.ver`, A-196). Decidir, confirmar, comentar y
+  // justificar siguen pidiendo `bitacora.gestionar`.
+  const leer = requireAnyPermission(PERMISOS.BITACORA_GESTIONAR, PERMISOS.BITACORA_VER);
+  const gestionar = requirePermission(PERMISOS.BITACORA_GESTIONAR);
   // Incidencias de todos (DA-42): por guardia y lista general.
-  router.get('/incidencias/guardias', validate({ query: bitacoraQuerySchema }), c.incidenciasPorGuardia);
-  router.get('/incidencias', validate({ query: incidenciasMesQuerySchema }), c.incidencias);
-  router.get('/guardias/:id', validate({ params: id, query: bitacoraQuerySchema }), c.guardia);
-  router.get('/guardias/:id/medidas', validate({ params: id }), c.medidas);
+  router.get('/incidencias/guardias', leer, validate({ query: bitacoraQuerySchema }), c.incidenciasPorGuardia);
+  router.get('/incidencias', leer, validate({ query: incidenciasMesQuerySchema }), c.incidencias);
+  router.get('/guardias/:id', leer, validate({ params: id, query: bitacoraQuerySchema }), c.guardia);
+  router.get('/guardias/:id/medidas', leer, validate({ params: id }), c.medidas);
   router.post(
     '/eventos/:id/confirmar-falta',
+    gestionar,
     validate({ params: id, body: confirmarFaltaSchema }),
     c.confirmarFalta,
   );
   // Revertir una decisión ya tomada: permiso aparte (A-52).
   router.post(
     '/eventos/:id/revertir',
+    gestionar,
     requirePermission(PERMISOS.BITACORA_REVERTIR),
     validate({ params: id, body: revertirDecisionSchema }),
     c.revertir,
   );
-  router.post('/eventos/:id/decidir', validate({ params: id, body: decidirFaltaSchema }), c.decidir);
+  router.post('/eventos/:id/decidir', gestionar, validate({ params: id, body: decidirFaltaSchema }), c.decidir);
   router.post(
     '/eventos/:id/comentarios',
+    gestionar,
     validate({ params: id, body: comentarioBitacoraSchema }),
     c.comentar,
   );
   router.post(
     '/eventos/:id/justificar',
+    gestionar,
     validate({ params: id, body: justificarBitacoraSchema }),
     c.justificar,
   );

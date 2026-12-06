@@ -8,6 +8,7 @@ import {
   MOTIVOS_RECHAZAR_AUSENCIA,
   MOTIVO_CANCELAR_AUSENCIA_LABEL,
   MOTIVO_RECHAZAR_AUSENCIA_LABEL,
+  PERMISOS,
   ROLES,
   TIPO_AUSENCIA_LABEL,
   cancelarAusenciaSchema,
@@ -31,7 +32,7 @@ import {
   type BadgeTone,
 } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
-import { useAuthStore } from '../../core/auth/authStore';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
 import { erroresDeCampos } from '../../core/forms/fieldErrors';
 import { formatFecha, formatFechaHora, hoyLocal } from '../../core/format/fechas';
 import { Chips } from '../asistencia/BitacoraGuardia';
@@ -53,7 +54,10 @@ const TONO: Record<EstadoAusencia, BadgeTone> = {
 export function AusenciasPage({ propias = false }: { propias?: boolean }) {
   const user = useAuthStore((s) => s.user)!;
   const esAdmin = user.rol === ROLES.ADMIN;
+  // Recursos Humanos las ve ya resueltas, sin pedir ni resolver (A-196).
+  const soloLectura = !propias && !hasPermission(user, PERMISOS.AUSENCIAS_USAR);
   const [filtro, setFiltro] = useState<'pendientes' | 'todas'>('pendientes');
+  const [resuelta, setResuelta] = useState<'aprobada' | 'rechazada' | null>(null);
   const [pidiendo, setPidiendo] = useState(false);
   const [rechazando, setRechazando] = useState<Ausencia | null>(null);
   const [cancelando, setCancelando] = useState<Ausencia | null>(null);
@@ -62,7 +66,7 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
   const qc = useQueryClient();
 
   const lista = useQuery({ queryKey: ausenciasService.keys.lista, queryFn: ausenciasService.lista, refetchInterval: 60_000 });
-  const items = (lista.data?.items ?? []).filter((a) => filtro === 'todas' || a.estado === 'pendiente');
+  const items = (lista.data?.items ?? []).filter((a) => (soloLectura ? !resuelta || a.estado === resuelta : filtro === 'todas' || a.estado === 'pendiente'));
 
   const refrescar = () => {
     void qc.invalidateQueries({ queryKey: ausenciasService.keys.all });
@@ -97,24 +101,38 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
         subtitle={
           propias
             ? 'Vacaciones, incapacidades y permisos que pides al administrador'
-            : esAdmin
-              ? 'Vacaciones, incapacidades y permisos de los guardias'
-              : 'Las ausencias de tus guardias; tú las pides y el administrador las aprueba'
+            : soloLectura
+              ? 'Las que ya resolvió el administrador: vacaciones, incapacidades y permisos de los guardias'
+              : esAdmin
+                ? 'Vacaciones, incapacidades y permisos de los guardias'
+                : 'Las ausencias de tus guardias; tú las pides y el administrador las aprueba'
         }
         actions={
-          <Button icon={<Plus className="size-4" />} onClick={() => setPidiendo(true)}>
-            {esAdmin ? 'Registrar ausencia' : 'Pedir ausencia'}
-          </Button>
+          soloLectura ? undefined : (
+            <Button icon={<Plus className="size-4" />} onClick={() => setPidiendo(true)}>
+              {esAdmin ? 'Registrar ausencia' : 'Pedir ausencia'}
+            </Button>
+          )
         }
       />
       <div className="mb-4">
-        <Chips
-          label="Estado"
-          todas="Por aprobar"
-          opciones={[['todas', 'Todas'] as const]}
-          valor={filtro === 'todas' ? 'todas' : null}
-          onChange={(v) => setFiltro(v === 'todas' ? 'todas' : 'pendientes')}
-        />
+        {soloLectura ? (
+          <Chips
+            label="Resolución"
+            todas="Todas"
+            opciones={[['aprobada', 'Aprobadas'] as const, ['rechazada', 'Rechazadas'] as const]}
+            valor={resuelta}
+            onChange={setResuelta}
+          />
+        ) : (
+          <Chips
+            label="Estado"
+            todas="Por aprobar"
+            opciones={[['todas', 'Todas'] as const]}
+            valor={filtro === 'todas' ? 'todas' : null}
+            onChange={(v) => setFiltro(v === 'todas' ? 'todas' : 'pendientes')}
+          />
+        )}
       </div>
 
       {lista.isPending ? (
@@ -126,7 +144,7 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
       ) : items.length === 0 ? (
         <EmptyState
           icon={<CalendarOff className="size-10" />}
-          title={filtro === 'pendientes' ? 'Nada por aprobar' : 'Sin ausencias'}
+          title={soloLectura ? 'Sin ausencias resueltas' : filtro === 'pendientes' ? 'Nada por aprobar' : 'Sin ausencias'}
           description={propias ? 'Cuando pidas una ausencia aparecerá aquí.' : 'Las solicitudes y los registros aparecerán aquí.'}
         />
       ) : (

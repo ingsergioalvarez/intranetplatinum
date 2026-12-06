@@ -47,7 +47,7 @@ export function HorasExtraPage() {
         <ArrowLeft className="size-4" /> Asistencia
       </Link>
       <PageHeader
-        title="Horas extra"
+        title="Horas extra de guardias"
         subtitle="Nada cuenta hasta que se aprueba. Cada decisión queda en la bitácora del guardia."
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setCapturando(true)}>
