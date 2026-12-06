@@ -99,6 +99,9 @@ class Memoria extends AusenciasRepository {
   async admins() {
     return [1];
   }
+  async rh() {
+    return [30];
+  }
   async supervisoresDe() {
     return [5];
   }
@@ -210,33 +213,38 @@ describe('ausencias justificadas por adelantado (A-43)', () => {
     expect((await admin().pedir({ ...vacaciones, usuarioId: '11' })).status).toBe(201);
   });
 
-  it('el guardia la pide para sí: queda pendiente, avisa al admin (con aviso ligado) y al supervisor; no puede pedir por otro', async () => {
+  it('el guardia la pide para sí: queda pendiente y avisa a su supervisor (con aviso ligado), no al admin; no puede pedir por otro (A-198)', async () => {
     const res = await guardia().pedir({ ...vacaciones, usuarioId: '11' });
     expect(res.status).toBe(201);
     expect(res.body.data).toMatchObject({ estado: 'pendiente', guardia: { id: 10 }, solicitante: { id: 10 } });
     expect(repo.justificados).toEqual([]);
-    expect(avisos.find((a) => a.usuarioIds.join() === '1')).toMatchObject({
+    expect(avisos.find((a) => a.usuarioIds.join() === '5')).toMatchObject({
       titulo: 'Solicitud de ausencia',
       ruta: '/asistencia/ausencias',
       entidad: 'ausencia:1',
     });
-    expect(avisos.find((a) => a.usuarioIds.join() === '5')?.titulo).toBe('Un guardia pidió una ausencia');
+    // El admin solo se entera si el guardia no tiene supervisor.
+    expect(avisos.find((a) => a.usuarioIds.join() === '1')).toBeUndefined();
   });
 
-  it('el supervisor la pide a nombre de un guardia suyo; el de otro supervisor no', async () => {
+  it('el supervisor la registra para un guardia suyo y queda aprobada; la del guardia de otro supervisor no (A-198)', async () => {
     alcance = { sitioIds: new Set([1]), guardiaIds: new Set([10]) };
     expect((await sup().pedir({ ...vacaciones, usuarioId: '11' })).status).toBe(404);
     expect((await sup().pedir(vacaciones)).status).toBe(201);
-    expect(repo.filas[0]).toMatchObject({ estado: 'pendiente', solicitante: { id: 5 } });
-    expect(avisos.find((a) => a.usuarioIds.join() === '10')?.titulo).toBe('Pidieron una ausencia por ti');
+    expect(repo.filas[0]).toMatchObject({ estado: 'aprobada', solicitante: { id: 5 } });
+    expect(audit.acciones()).toContain('ausencias.registrar');
+    expect(avisos.find((a) => a.usuarioIds.join() === '10')?.titulo).toBe('Tu ausencia fue aprobada');
     const { usuarioId: _guardia, ...sinGuardia } = vacaciones;
     expect((await sup().pedir(sinGuardia)).status).toBe(400);
   });
 
-  it('solo el admin aprueba o rechaza; al rechazar pide motivo; no se cruzan dos ausencias', async () => {
+  it('el supervisor resuelve las de sus guardias y el admin cualquiera; el guardia no; al rechazar pide motivo; no se cruzan dos ausencias (A-198)', async () => {
     await guardia().pedir(vacaciones);
-    expect((await sup().post('/1/resolver', { decision: 'aprobar' })).status).toBe(403);
     expect((await guardia().post('/1/resolver', { decision: 'aprobar' })).status).toBe(403);
+    // El guardia 10 no es de este supervisor: para él la solicitud no existe.
+    alcance = { sitioIds: new Set([1]), guardiaIds: new Set([11]) };
+    expect((await sup().post('/1/resolver', { decision: 'aprobar' })).status).toBe(404);
+    alcance = null;
     expect((await admin().post('/1/resolver', { decision: 'rechazar' })).status).toBe(400);
     expect((await admin().post('/1/resolver', { decision: 'rechazar', categoria: 'otro' })).status).toBe(400);
     // Mientras está pendiente no se puede encimar otra.
@@ -251,6 +259,23 @@ describe('ausencias justificadas por adelantado (A-43)', () => {
     expect(audit.acciones()).toContain('ausencias.aprobar');
   });
 
+  it('el supervisor aprueba o rechaza la solicitud de un guardia suyo; una incapacidad aprobada avisa a RH (A-198)', async () => {
+    alcance = { sitioIds: new Set([1]), guardiaIds: new Set([10]) };
+    await guardia().pedir({ ...vacaciones, tipo: 'incapacidad', motivo: 'Cirugía' }, JPEG);
+    const ok = await sup().post('/1/resolver', { decision: 'aprobar' });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data).toMatchObject({ estado: 'aprobada', resueltaPor: expect.any(String) });
+    expect(audit.eventos.find((e) => e.accion === 'ausencias.aprobar')).toMatchObject({ usuarioId: 5 });
+    expect(avisos.find((a) => a.usuarioIds.join() === '30')).toMatchObject({ titulo: 'Incapacidad aprobada', ruta: '/asistencia/ausencias' });
+
+    // Vacaciones: no avisa a RH; y el supervisor rechaza con motivo.
+    avisos.length = 0;
+    await guardia().pedir({ ...vacaciones, desde: '2026-12-10', hasta: '2026-12-12' });
+    const no = await sup().post('/2/resolver', { decision: 'rechazar', categoria: 'fechas_incorrectas' });
+    expect(no.body.data).toMatchObject({ estado: 'rechazada' });
+    expect(avisos.some((a) => a.usuarioIds.join() === '30')).toBe(false);
+  });
+
   it('rechazada: queda el motivo, se avisa al guardia y al final se puede volver a pedir', async () => {
     await guardia().pedir(vacaciones);
     const res = await admin().post('/1/resolver', { decision: 'rechazar', categoria: 'fechas_incorrectas' });
@@ -261,7 +286,7 @@ describe('ausencias justificadas por adelantado (A-43)', () => {
     expect((await guardia().pedir(vacaciones)).status).toBe(201);
   });
 
-  it('cancelar: quien la pidió su pendiente; la aprobada futura solo el admin; una que ya empezó no', async () => {
+  it('cancelar: quien la pidió su pendiente; la aprobada futura, quien resuelve; una que ya empezó no', async () => {
     await guardia().pedir(vacaciones);
     expect((await como(11, ROLES.GUARDIA).post('/1/cancelar', { categoria: 'se_equivoco' })).status).toBe(404);
     expect((await guardia().post('/1/cancelar', {})).status).toBe(400);
@@ -271,7 +296,10 @@ describe('ausencias justificadas por adelantado (A-43)', () => {
 
     await admin().pedir({ ...vacaciones, desde: '2026-11-10', hasta: '2026-11-12' });
     expect((await guardia().post('/2/cancelar', { categoria: 'ya_no_se_necesita' })).status).toBe(403);
+    // El supervisor solo cancela las de sus guardias (el guardia 10 no es suyo aquí); el admin, cualquiera.
+    alcance = { sitioIds: new Set([1]), guardiaIds: new Set([11]) };
     expect((await sup().post('/2/cancelar', { categoria: 'ya_no_se_necesita' })).status).toBe(404);
+    alcance = null;
     expect((await admin().post('/2/cancelar', { categoria: 'ya_no_se_necesita' })).status).toBe(200);
 
     await admin().pedir({ ...vacaciones, desde: '2026-11-03', hasta: '2026-11-05' });

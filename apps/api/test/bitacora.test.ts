@@ -234,8 +234,9 @@ describe('bitácora del guardia (DA-41)', () => {
     const res = await sup().get('/incidencias/guardias?mes=2026-10');
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual([
-      { guardia: expect.objectContaining({ id: 11 }), asistencia: 1, rostro: 1, pendientes: 1 },
-      { guardia: expect.objectContaining({ id: 10 }), asistencia: 1, rostro: 0, pendientes: 1 },
+      // La de rostro del guardia 11 ya se revisó: cuenta como incidencia del mes, pero ya no está pendiente (A-200).
+      { guardia: expect.objectContaining({ id: 11 }), asistencia: 1, rostro: 1, pendientes: 1, pendientesAsistencia: 1, pendientesRostro: 0 },
+      { guardia: expect.objectContaining({ id: 10 }), asistencia: 1, rostro: 0, pendientes: 1, pendientesAsistencia: 1, pendientesRostro: 0 },
     ]);
     expect((await como(ROLES.GUARDIA).get('/incidencias/guardias?mes=2026-10')).status).toBe(403);
   });

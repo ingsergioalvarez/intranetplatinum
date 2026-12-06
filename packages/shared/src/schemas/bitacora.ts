@@ -210,7 +210,11 @@ export interface IncidenciasDeGuardia {
   guardia: { id: number; nombre: string; email: string; foto: string | null };
   asistencia: number;
   rostro: number;
+  /** Sin atender, de las dos clases juntas. */
   pendientes: number;
+  /** Sin atender de cada clase (A-200): el número de las pestañas de Incidencias cuenta solo lo pendiente. */
+  pendientesAsistencia: number;
+  pendientesRostro: number;
 }
 
 export const comentarioBitacoraSchema = z.object({

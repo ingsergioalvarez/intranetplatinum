@@ -96,7 +96,7 @@ export function InicioRH() {
           icono={ShieldAlert}
           etiqueta="Incidencias de rostro"
           detalle="Sin atender"
-          n={incidencias.data?.reduce((t, f) => t + f.pendientes, 0)}
+          n={incidencias.data?.reduce((t, f) => t + f.pendientesRostro, 0)}
           cargando={incidencias.isPending}
         />
         <Tarjeta to="/alertas-rostro" icono={Eye} etiqueta="Alertas de rostro" detalle="Personas por revisar" n={alertas.data?.personas} cargando={alertas.isPending} />

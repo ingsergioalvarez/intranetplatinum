@@ -118,6 +118,8 @@ export class BitacoraService extends BaseService {
       asistencia: 0,
       rostro: 0,
       pendientes: 0,
+      pendientesAsistencia: 0,
+      pendientesRostro: 0,
     });
     const filas = new Map<number, IncidenciasDeGuardia>(
       guardias
@@ -130,7 +132,11 @@ export class BitacoraService extends BaseService {
       filas.set(r.usuarioId, fila);
       const e = aEvento(r);
       if (incidenciaCuenta(e)) fila[claseIncidencia(e.tipo)!]++;
-      if (incidenciaPendiente(e)) fila.pendientes++;
+      if (incidenciaPendiente(e)) {
+        fila.pendientes++;
+        if (claseIncidencia(e.tipo) === 'rostro') fila.pendientesRostro++;
+        else fila.pendientesAsistencia++;
+      }
     }
     return [...filas.values()].sort(
       (a, b) =>

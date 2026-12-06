@@ -183,7 +183,7 @@ Al eliminar una asignación **vigente o futura**, se le avisa al guardia (**"Ya 
 
 ## 10. Rostros: eliminar y registrar en persona
 
-**Asistencia en dos grupos (A-196).** Arriba de la tabla del día los botones van en **Operación** (Cambios de turno, Horas extra de guardias, Calendario y cobertura, Emergencias, Horarios PDF) y **Personal** (Incidencias, Ausencias, Reportes oficiales, Horas extra del personal, Checadas de zonas, Rostros, Alertas de rostro y Privacidad). **Incidencias** tiene dos pestañas: **Asistencia** (retardos, faltas, salidas antes, comida fuera) y **Rostro**. **Recursos Humanos** ve esta misma pantalla **en solo lectura** (no decide, no confirma faltas ni manda a cubrir), ve las **ausencias ya resueltas** y genera los **reportes oficiales**; las ausencias las siguen resolviendo el administrador (el supervisor solo las pide).
+**Asistencia en dos grupos (A-196).** Arriba de la tabla del día los botones van en **Operación** (Cambios de turno, Horas extra de guardias, Calendario y cobertura, Emergencias, Horarios PDF) y **Personal** (Incidencias, Ausencias, Reportes oficiales, Horas extra del personal, Checadas de zonas, Rostros, Alertas de rostro y Privacidad). **Incidencias** tiene dos pestañas: **Asistencia** (retardos, faltas, salidas antes, comida fuera) y **Rostro**; el número rojo de cada una cuenta solo lo que falta por atender y desaparece cuando todo está atendido. **Recursos Humanos** ve esta misma pantalla **en solo lectura** (no decide, no confirma faltas ni manda a cubrir), ve las **ausencias ya resueltas** y genera los **reportes oficiales**; las ausencias las resuelven el supervisor (las de sus guardias) y el administrador.
 
 **Alertas de rostro (RH y administradores):** en **Más → Consulta → Alertas** (RH la tiene en la barra) ves a las personas con checadas que pasaron con **"Verificación baja"** o **"Posible pantalla"** y nadie ha revisado (últimos 30 días). Al tocar a una persona ves la foto de cada checada junto a las de su registro. Si es ella, toca **"Marcar revisadas"** (queda quién y cuándo; solo vuelve a aparecer si hay una alerta nueva) o **"Actualizar su registro"** si su cara cambió. Estas alertas no las ve el supervisor.
 
@@ -244,7 +244,7 @@ La tarjeta te muestra una advertencia amarilla si avisas al cliente pero **ning�
 
 ## 13. Ausencias
 
-Las ausencias del personal (vacaciones, incapacidades, permisos) las **aprueba el administrador**. El supervisor las pide.
+Las ausencias de los guardias (vacaciones, incapacidades, permisos) las **resuelve su supervisor** (A-198): le llega el aviso de la solicitud y las aprueba o rechaza. A ti te llega el aviso solo si el guardia **no tiene supervisor**, o si pasan **24 horas** sin que su supervisor la resuelva («Solicitud de ausencia sin atender», una sola vez). Tú puedes resolver **cualquiera** y registrarlas directo. Una **incapacidad aprobada** le avisa a RH.
 
 Entra a **Asistencia → "Ausencias"**. Ves las ausencias de **todos los guardias**. Por omisión salen las **"Por aprobar"**; el filtro **"Todas"** muestra el resto.
 

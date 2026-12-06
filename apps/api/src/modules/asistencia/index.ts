@@ -37,6 +37,7 @@ import { crearServicioSolicitudes } from '../solicitudes-cobertura';
 import type { SolicitudesPuerto } from '../solicitudes-cobertura/solicitudes.service';
 import { medidasConPrisma, type MedidasPuerto } from '../medidas/medidas';
 import { PrismaRecordatoriosIncidenciasRepository, RecordatorioIncidencias } from '../bitacora/recordatorios';
+import { EscalamientoAusencias, PrismaEscalamientoAusenciasRepository } from '../ausencias/escalamiento';
 import { alcanceConPrisma, type AlcanceFn } from '../sitios/alcance';
 import { crearServicioCasos } from '../casos-cobertura';
 import { crearAvisosHuecos } from '../cobertura';
@@ -222,6 +223,7 @@ export function iniciarVigilanciaTurnos() {
   const incidencias = new RecordatorioIncidencias(new PrismaRecordatoriosIncidenciasRepository(), avisarConPrisma);
   const solicitudes = crearServicioSolicitudes();
   const emergencias = crearServicioEmergencias();
+  const ausencias = new EscalamientoAusencias(new PrismaEscalamientoAusenciasRepository(), avisarConPrisma);
   let corriendo = false;
   const revisar = async () => {
     if (corriendo) return;
@@ -236,6 +238,7 @@ export function iniciarVigilanciaTurnos() {
       await incidencias.revisar();
       await solicitudes.recordar();
       await emergencias.escalar();
+      await ausencias.revisar();
     } catch (err) {
       console.error('[vigilancia] Falló la revisión de turnos', err);
     } finally {

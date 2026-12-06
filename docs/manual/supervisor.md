@@ -334,20 +334,20 @@ La pestaña **"Reporte"** suma, por guardia y por periodo, lo **"Aprobadas"** y 
 
 ## 13. Ausencias
 
-Tú **pides** la ausencia de un guardia y el **administrador la aprueba o la rechaza**. No ves los botones "Aprobar" ni "Rechazar".
+**Tú resuelves las ausencias de tus guardias** (A-198): cuando un guardia pide una, te llega el aviso **"Solicitud de ausencia"** y tú la **apruebas o la rechazas**. Si un guardia no tiene supervisor, le llega al administrador; y si pasan **24 horas** sin que la resuelvas, el administrador recibe un aviso para que la resuelva él. El administrador puede resolver cualquiera, y **Recursos Humanos las ve ya resueltas**.
 
-1. Entra a **Asistencia → "Ausencias"** y toca **"Pedir ausencia"**.
+1. Entra a **Asistencia → "Ausencias"** y toca **"Registrar ausencia"** (para una que tú mismo capturas por un guardia: queda **aprobada al guardarla**). Para resolver la solicitud de un guardia, mira abajo.
 2. Elige el **"Guardia"** y el **"Tipo de ausencia"**: *Vacaciones, Incapacidad médica, Cita o consulta médica, Permiso* u *Otro*.
 3. Pon **"Desde"** y **"Hasta"** (máximo 180 días).
 4. Escribe el **"Motivo"**. Es **obligatorio** en *Permiso* y *Otro*; en los demás es opcional.
 5. Adjunta la **"Foto del comprobante"**. Es **obligatoria** en *Incapacidad médica* y *Cita o consulta médica* (te dirá "Adjunta la foto del comprobante").
-6. Toca **"Enviar solicitud"**.
+6. Toca **"Registrar"**. Verás **"Ausencia registrada y aprobada"**.
 
-Verás **"Solicitud enviada: el administrador la revisará y te avisamos"**. Recibes **"Ausencia aprobada"** o **"Ausencia rechazada"** cuando se resuelva.
+**Resolver la solicitud de un guardia:** en **Asistencia → "Ausencias"** salen las **"Por aprobar"**. Al aprobar, esos días no se cuentan como falta y las faltas que ya hubiera en ellos se justifican solas. Al rechazar eliges el motivo. Una **incapacidad aprobada** le avisa también a RH (nómina y seguro).
 
 **Estados:** **"Por aprobar"**, **"Aprobada"**, **"Rechazada"**, **"Cancelada"**. Al aprobarse, esos días **no cuentan como falta** y las faltas que ya existían de esos días se justifican solas. El sitio puede quedar sin cubrir: revisa el calendario.
 
-**Cancelar:** solo puedes cancelar las **pendientes que tú pediste**. Toca **"Cancelar"**, elige el motivo y confirma con **"Cancelar ausencia"**. Una ausencia ya aprobada la cancela solo el administrador.
+**Cancelar:** puedes cancelar una **pendiente** o una **aprobada que todavía no empieza** de tus guardias. Toca **"Cancelar"**, elige el motivo y confirma con **"Cancelar ausencia"**. Una que ya empezó no se cancela.
 
 ## 14. Emergencias y botón SOS
 
@@ -723,7 +723,7 @@ Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **
 | Si necesitas… | Pídeselo a… |
 |---|---|
 | **Revertir una decisión** (justificar, confirmar falta, aceptar retardo) | El administrador. |
-| **Aprobar o rechazar una ausencia** | El administrador. |
+| **Aprobar o rechazar una ausencia** | Tú, las de tus guardias; el administrador, cualquiera. |
 | **Elegir quién cubre una solicitud de cobertura** | El administrador. |
 | **Dar de alta, de baja o restablecer la contraseña de una persona** | El administrador. |
 | **Crear el acceso del cliente** a la intranet, o **cambiar a quién se le avisan sus reportes** | El administrador. |

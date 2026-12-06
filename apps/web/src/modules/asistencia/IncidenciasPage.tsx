@@ -127,12 +127,28 @@ export function IncidenciasPage() {
   }
 
   const texto = busqueda.trim().toLowerCase();
-  const totales = (porGuardia.data ?? []).reduce((t, f) => ({ asistencia: t.asistencia + f.asistencia, rostro: t.rostro + f.rostro }), { asistencia: 0, rostro: 0 });
+  // El número de cada pestaña cuenta lo que falta por atender, no todo lo del mes: al atender todo desaparece (A-200).
+  const sinAtender = (porGuardia.data ?? []).reduce(
+    (t, f) => ({ asistencia: t.asistencia + f.pendientesAsistencia, rostro: t.rostro + f.pendientesRostro }),
+    { asistencia: 0, rostro: 0 },
+  );
   const guardias = (porGuardia.data ?? [])
     .filter((f) => (clase === 'rostro' ? f.rostro > 0 : f.asistencia > 0))
     .filter((f) => !texto || f.guardia.nombre.toLowerCase().includes(texto) || f.guardia.email.toLowerCase().includes(texto));
   // En cada pestaña solo la columna que le toca.
-  const columnasDeLaPestana = columnas.filter((c) => c.key !== (clase === 'rostro' ? 'asistencia' : 'rostro'));
+  const columnasDeLaPestana = columnas
+    .filter((c) => c.key !== (clase === 'rostro' ? 'asistencia' : 'rostro'))
+    .map((c) =>
+      c.key !== 'pendientes'
+        ? c
+        : {
+            ...c,
+            render: (f: IncidenciasDeGuardia) => {
+              const n = clase === 'rostro' ? f.pendientesRostro : f.pendientesAsistencia;
+              return n > 0 ? <Badge tone="danger">{n}</Badge> : <span className="text-slate-400">—</span>;
+            },
+          },
+    );
 
   return (
     <>
@@ -184,7 +200,7 @@ export function IncidenciasPage() {
               )}
             >
               {CLASE_INCIDENCIA_LABEL[c]}
-              <span className={cn('rounded-full px-1.5 text-xs', totales[c] > 0 ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-600')}>{totales[c]}</span>
+              {sinAtender[c] > 0 && <span className="rounded-full bg-red-100 px-1.5 text-xs text-red-700" aria-label={`${sinAtender[c]} sin atender`}>{sinAtender[c]}</span>}
             </button>
           ))}
         </div>

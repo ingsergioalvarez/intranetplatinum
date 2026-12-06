@@ -67,6 +67,8 @@ export abstract class AusenciasRepository {
   abstract eventosAfectados(usuarioId: number, desde: string, hasta: string): Promise<EventoAfectado[]>;
   abstract justificarEventos(ids: number[], texto: string, porId: number, en: Date): Promise<void>;
   abstract admins(contexto?: ContextoDueno): Promise<number[]>;
+  /** Recursos Humanos (quien puede ver las ausencias resueltas): se entera de las incapacidades aprobadas (A-198). */
+  abstract rh(): Promise<number[]>;
   /** Supervisores de los sitios del guardia. */
   abstract supervisoresDe(usuarioId: number, hoy: string): Promise<number[]>;
 }
@@ -195,6 +197,10 @@ export class PrismaAusenciasRepository extends AusenciasRepository {
       where: { id: { in: ids } },
       data: { justificacion: texto.slice(0, 255), justificadoPorId: porId, justificadoEn: en },
     });
+  }
+
+  rh() {
+    return adminsDe({ permiso: PERMISOS.AUSENCIAS_VER });
   }
 
   admins(contexto?: ContextoDueno) {

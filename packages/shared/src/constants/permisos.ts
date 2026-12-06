@@ -106,7 +106,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'bitacora.revertir': 'Revertir una decisión ya tomada en la bitácora',
   'informes.administrar': 'Reportes oficiales de asistencia: generarlos, verlos y descargarlos',
   'horarios.administrar': 'Generar el horario de guardias en PDF',
-  'ausencias.usar': 'Solicitar o gestionar ausencias (guardia las pide; supervisor y admin las ven)',
+  'ausencias.usar': 'Solicitar o gestionar ausencias (el guardia las pide; supervisor y admin las ven y las registran)',
   'ausencias.ver': 'Ver las ausencias de los guardias ya resueltas, solo lectura (sin pedir ni resolver)',
   'ausencias.resolver': 'Resolver las solicitudes de ausencia',
   'cambios.usar': 'Pedir y resolver cambios de turno',
@@ -225,6 +225,8 @@ export const PERMISOS_POR_ROL: Record<Rol, Permiso[]> = {
     P.INFORMES_ADMINISTRAR,
     P.HORARIOS_ADMINISTRAR,
     P.AUSENCIAS_USAR,
+    // Resuelve las ausencias de sus guardias (A-198): él sabe si puede cubrir el turno.
+    P.AUSENCIAS_RESOLVER,
     P.CAMBIOS_USAR,
     P.EMERGENCIAS_LANZAR,
     P.EMERGENCIAS_ATENDER,

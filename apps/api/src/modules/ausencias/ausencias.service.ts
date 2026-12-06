@@ -36,7 +36,7 @@ const RUTA_ADMIN = '/asistencia/ausencias';
 const RUTA_GUARDIA = '/mis-ausencias';
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fechaCorta = (f: string) => `${Number(f.slice(8, 10))} ${MESES[Number(f.slice(5, 7)) - 1]}`;
-const rangoTexto = (desde: string, hasta: string) =>
+export const rangoTexto = (desde: string, hasta: string) =>
   desde === hasta ? `el ${fechaCorta(desde)}` : `del ${fechaCorta(desde)} al ${fechaCorta(hasta)}`;
 
 /** Archivo recibido por multer (en memoria). */
@@ -156,13 +156,16 @@ export class AusenciasService extends BaseService {
       conComprobante: !!clave,
     });
 
-    // El admin la registra directo; lo demás espera su aprobación.
-    if (user.rol === ROLES.ADMIN) return this.aAusencia(await this.aplicar(fila, user.id, ctx, 'ausencias.registrar'));
+    // Quien resuelve (el admin y el supervisor de ese guardia, A-198) la registra directo; lo demás espera su aprobación.
+    if (tienePermiso(user, PERMISOS.AUSENCIAS_RESOLVER)) return this.aAusencia(await this.aplicar(fila, user.id, ctx, 'ausencias.registrar'));
 
     const rango = rangoTexto(data.desde, data.hasta);
     const quien =
       user.rol === ROLES.GUARDIA ? guardia.nombre : `${(await this.repo.nombreDe(user.id)) ?? 'Un supervisor'} (por ${guardia.nombre})`;
-    await this.avisar(await this.repo.admins({ guardiaId: guardia.id }), {
+    // La resuelve el supervisor del guardia; si no tiene supervisor, el administrador (A-198).
+    const supervisores = await this.repo.supervisoresDe(guardia.id, this.hoy());
+    const quienResuelve = supervisores.length > 0 ? supervisores : await this.repo.admins({ guardiaId: guardia.id });
+    await this.avisar(quienResuelve, {
       tipo: 'asignacion',
       titulo: 'Solicitud de ausencia',
       mensaje: `${quien} pide ${TIPO_AUSENCIA_LABEL[data.tipo].toLowerCase()} ${rango}${
@@ -171,16 +174,8 @@ export class AusenciasService extends BaseService {
       ruta: RUTA_ADMIN,
       entidad: { tipo: 'ausencia', id: fila.id },
     });
-    if (user.rol === ROLES.GUARDIA) {
-      const admins = new Set(await this.repo.admins({ guardiaId: guardia.id }));
-      const supervisores = (await this.repo.supervisoresDe(usuarioId, this.hoy())).filter((s) => !admins.has(s));
-      await this.avisar(supervisores, {
-        tipo: 'asignacion',
-        titulo: 'Un guardia pidió una ausencia',
-        mensaje: `${guardia.nombre} pidió ${TIPO_AUSENCIA_LABEL[data.tipo].toLowerCase()} ${rango}. La resuelve el administrador`,
-        ruta: RUTA_ADMIN,
-      });
-    } else {
+    if (user.rol !== ROLES.GUARDIA) {
+      // Alguien sin permiso de resolver la pidió por el guardia: él se entera y la resuelve el administrador.
       await this.avisar([usuarioId], {
         tipo: 'asignacion',
         titulo: 'Pidieron una ausencia por ti',
@@ -251,10 +246,19 @@ export class AusenciasService extends BaseService {
       mensaje: `${fila.guardia.nombre}: ${tipo.toLowerCase()} ${rango}. Su sitio puede quedar sin cubrir: revisa el calendario`,
       ruta: '/asistencia/calendario',
     });
+    // Una incapacidad toca nómina y seguro: RH se entera al aprobarse (A-198).
+    if (fila.tipo === 'incapacidad') {
+      await this.avisar(await this.repo.rh(), {
+        ...aviso,
+        titulo: 'Incapacidad aprobada',
+        mensaje: `${fila.guardia.nombre}: incapacidad ${rango}. Queda para la nómina y el seguro`,
+        ruta: RUTA_ADMIN,
+      });
+    }
     return (await this.repo.findById(fila.id))!;
   }
 
-  /** El admin aprueba o rechaza una solicitud pendiente de un guardia de su cartera. */
+  /** El supervisor (de sus guardias) o el admin aprueban o rechazan una solicitud pendiente (A-198). */
   async resolver(id: number, input: ResolverAusenciaInput, ctx: AccionCtx, alcance: Alcance | null): Promise<Ausencia> {
     const fila = await this.repo.findById(id);
     if (!fila || !guardiaEnAlcance(alcance, fila.guardia.id)) throw HttpError.notFound('Ausencia no encontrada');
@@ -278,7 +282,7 @@ export class AusenciasService extends BaseService {
   }
 
   /**
-   * Cancelar: una pendiente, quien la pidió o el admin; una aprobada que aún no empieza, solo el admin. Una ya
+   * Cancelar: una pendiente, quien la pidió o quien resuelve; una aprobada que aún no empieza, solo quien resuelve. Una ya
    * empezada no se cancela (sus faltas ya se justificaron).
    */
   async cancelar(
@@ -289,15 +293,15 @@ export class AusenciasService extends BaseService {
     alcance: Alcance | null,
   ): Promise<Ausencia> {
     const fila = await this.repo.findById(id);
-    const esAdmin = user.rol === ROLES.ADMIN;
-    // Un admin solo cancela las de su cartera; el resto, las que pidió o son suyas.
+    // Quien resuelve (admin, y el supervisor de ese guardia; A-198) cancela las de su alcance; el resto, las que pidió o son suyas.
+    const resuelve = tienePermiso(user, PERMISOS.AUSENCIAS_RESOLVER);
     const visible =
-      fila && (esAdmin ? guardiaEnAlcance(alcance, fila.guardia.id) : fila.solicitante.id === user.id || fila.guardia.id === user.id);
+      fila && (resuelve ? guardiaEnAlcance(alcance, fila.guardia.id) : fila.solicitante.id === user.id || fila.guardia.id === user.id);
     if (!fila || !visible) throw HttpError.notFound('Ausencia no encontrada');
     if (fila.estado === 'pendiente') {
-      if (!esAdmin && fila.solicitante.id !== user.id) throw HttpError.forbidden('Solo quien la pidió puede cancelarla');
+      if (!resuelve && fila.solicitante.id !== user.id) throw HttpError.forbidden('Solo quien la pidió puede cancelarla');
     } else if (fila.estado === 'aprobada') {
-      if (!esAdmin) throw HttpError.forbidden('Pídele al administrador que la cancele');
+      if (!resuelve) throw HttpError.forbidden('Pídele a tu supervisor o al administrador que la cancele');
       if (fila.desde <= this.hoy()) throw HttpError.conflict('Esta ausencia ya empezó y no se puede cancelar');
     } else {
       throw HttpError.conflict('Esta ausencia ya no se puede cancelar');

@@ -7,6 +7,8 @@
 
 **Última tarea (2026-12-05), lista para subir (sin migraciones):** A-187 textos por rol («persona» y el rol junto al nombre), A-188 checador sin falsas acusaciones (gestos solo de cabeza, parecido bajo no bloquea y queda como «Verificación baja», «rostro de otra persona» solo con parecido casi idéntico < 0.35, un aviso a RH tras 3 seguidas), A-190 precisión de la ubicación del sitio A-191, A-193 (el detector de pantalla ya no acusa con duda: pasa con «Posible pantalla»; un aviso por racha) y **A-192: el checador por fases, con calma** (guía de posición con mensajes que duran 2 s, «Perfecto, no te muevas», reconocimiento y saludo, un gesto sin tiempo límite, «¡Bien!», regresar al frente, cuenta 3-2-1, foto y revisión con Registrar o Repetir). 1157 pruebas pasan.
 
+**Ausencias (A-198, A-199) y contador de Incidencias (A-200):** el supervisor resuelve las de sus guardias, el administrador se entera a las 24 h y las pestañas de Incidencias cuentan solo lo pendiente. Se sube junto con la Fase 1 de Asistencia.
+
 **Asistencia por quién decide (A-196, Fase 1), lista para subir con `db:seed`:** botones en Operación y Personal, Incidencias en pestañas, menús limpios por rol, RH con asistencia en solo lectura y reportes oficiales. **Falta la Fase 2 (A-197): la tabla «Todo el personal».**
 
 **Pantalla de RH (A-195), lista para subir:** Inicio propio, Alertas de rostro (lista, persona, marcar revisadas, actualizar registro), menú de RH y alertas escondidas al supervisor. **Al subirla hay que correr `db:seed`** (permisos nuevos de RH). Por probar con una cuenta de RH real.

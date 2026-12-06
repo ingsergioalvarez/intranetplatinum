@@ -5,6 +5,22 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-05 — Escalamiento de ausencias y contador de Incidencias (A-199, A-200)
+
+- Añadido (A-199): si una **solicitud de ausencia** lleva **24 horas** sin que el supervisor la resuelva, se le avisa **una sola vez** al administrador («Solicitud de ausencia sin atender», con aviso ligado). Se marca atendido solo cuando alguien la resuelve o la cancela. Corre cada minuto junto con las demás revisiones de turnos (`EscalamientoAusencias`). Un guardia sin supervisor ya manda su aviso al administrador desde el principio; en ese caso el aviso a las 24 h funciona como recordatorio.
+- Corregido (A-200): el número rojo de las pestañas **Asistencia** y **Rostro** de Incidencias contaba **todas** las del mes (la de Rostro decía 11 con todo ya revisado). Ahora cuenta solo las **pendientes**, por clase, y desaparece cuando no hay; la columna «Sin atender» y la tarjeta «Incidencias de rostro» del Inicio de RH cuentan igual (la API suma `pendientesAsistencia` y `pendientesRostro`).
+- Pruebas: 1177 pasan (escalamiento: a las 24 h, una sola vez, no si ya se resolvió; pendientes por clase).
+
+### Sesión 2026-12-05 — El supervisor resuelve las ausencias de sus guardias (A-198)
+
+- Cambiado (A-198): el **supervisor aprueba o rechaza las ausencias de sus guardias** (recibe `ausencias.resolver`, con el límite de sus guardias); el administrador resuelve cualquiera. Antes solo el administrador las resolvía y el supervisor las pedía.
+- Cambiado: la ausencia que el supervisor **registra** para un guardia suyo queda **aprobada al guardarla** (como la del administrador).
+- Cambiado: la solicitud de un guardia le avisa **a su supervisor** («Solicitud de ausencia», con aviso ligado); **al administrador solo si el guardia no tiene supervisor**. Una **incapacidad aprobada** avisa a RH («Incapacidad aprobada», para nómina y seguro).
+- Cambiado: quien resuelve puede **cancelar** una pendiente o una aprobada que no ha empezado (de sus guardias); una que ya empezó no se cancela.
+- Sin cambio: RH las ve resueltas, solo lectura.
+- Pruebas: 1173 pasan (el supervisor resuelve solo a sus guardias; el guardia no; incapacidad aprobada avisa a RH; el supervisor cancela solo las suyas). Al subir hay que correr `db:seed` para que el rol Supervisor reciba el permiso.
+- Pendiente: el escalamiento al administrador se hizo enseguida (A-199, abajo).
+
 ### Sesión 2026-12-05 — Asistencia ordenada por quién decide, Fase 1 (A-196)
 
 - Cambiado (A-196): los botones de **Asistencia** van en dos grupos: **Operación** (cambios de turno, horas extra de guardias, calendario y casos de cobertura, emergencias, horarios PDF; supervisor y admin) y **Personal** (incidencias, ausencias, **reportes oficiales**, horas extra del personal, checadas de zonas, rostros, alertas de rostro y, solo para el admin, privacidad; RH y admin). Cada quien ve solo los de sus permisos (RH ya no pide cobertura, cambios de turno ni emergencias). En el celular siguen en el botón «Secciones», con los dos grupos.
@@ -13,7 +29,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - Añadido: **RH ve la asistencia en solo lectura**: la tabla del día y la ficha del guardia, las incidencias de asistencia (sin los botones de justificar, confirmar falta, decidir ni comentar), las **ausencias ya resueltas** y los **reportes oficiales** (los genera y descarga). Permisos de RH: `asistencia.ver`, `informes.administrar` y los nuevos `bitacora.ver` y `ausencias.ver` (solo lectura). La API lo hace cumplir: la bitácora y las ausencias se leen con el permiso de ver y se decide con el de gestionar.
 - Cambiado: «Horas extra» pasa a llamarse **«Horas extra de guardias»**; Checadas de zonas y Horas extra del personal tienen su «volver a Asistencia».
 - Pruebas: 1172 pasan (RH lee la bitácora pero no decide, ve las ausencias solo resueltas y no puede pedir ni resolver; menús de cada rol). Verificado en pantalla a 360 px y 1440 px con RH, administrador y supervisor.
-- Nota: hoy **solo el administrador aprueba o rechaza ausencias**; el supervisor las pide para sus guardias. Se dejó como está.
+- Nota: hasta aquí solo el administrador resolvía ausencias; A-198 (más arriba) lo cambia: el supervisor resuelve las de sus guardias.
 - Pendiente (Fase 2, A-197): la tabla **«Todo el personal»** (guardias y oficina juntos). Hasta entonces RH ve en Asistencia solo los guardias y al personal de oficina en «Checadas de zonas». Al subir hay que correr `db:seed` (permisos nuevos de RH).
 
 ### Sesión 2026-12-05 — Pantalla de Recursos Humanos (A-195)

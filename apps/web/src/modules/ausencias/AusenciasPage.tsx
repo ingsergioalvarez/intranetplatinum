@@ -9,7 +9,6 @@ import {
   MOTIVO_CANCELAR_AUSENCIA_LABEL,
   MOTIVO_RECHAZAR_AUSENCIA_LABEL,
   PERMISOS,
-  ROLES,
   TIPO_AUSENCIA_LABEL,
   cancelarAusenciaSchema,
   resolverAusenciaSchema,
@@ -53,7 +52,8 @@ const TONO: Record<EstadoAusencia, BadgeTone> = {
  */
 export function AusenciasPage({ propias = false }: { propias?: boolean }) {
   const user = useAuthStore((s) => s.user)!;
-  const esAdmin = user.rol === ROLES.ADMIN;
+  // Quien resuelve: el administrador y, desde A-198, el supervisor (las de sus guardias).
+  const puedeResolver = hasPermission(user, PERMISOS.AUSENCIAS_RESOLVER);
   // Recursos Humanos las ve ya resueltas, sin pedir ni resolver (A-196).
   const soloLectura = !propias && !hasPermission(user, PERMISOS.AUSENCIAS_USAR);
   const [filtro, setFiltro] = useState<'pendientes' | 'todas'>('pendientes');
@@ -103,14 +103,14 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
             ? 'Vacaciones, incapacidades y permisos que pides al administrador'
             : soloLectura
               ? 'Las que ya resolvió el administrador: vacaciones, incapacidades y permisos de los guardias'
-              : esAdmin
+              : puedeResolver
                 ? 'Vacaciones, incapacidades y permisos de los guardias'
                 : 'Las ausencias de tus guardias; tú las pides y el administrador las aprueba'
         }
         actions={
           soloLectura ? undefined : (
             <Button icon={<Plus className="size-4" />} onClick={() => setPidiendo(true)}>
-              {esAdmin ? 'Registrar ausencia' : 'Pedir ausencia'}
+              {puedeResolver ? 'Registrar ausencia' : 'Pedir ausencia'}
             </Button>
           )
         }
@@ -153,7 +153,7 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
             <li key={a.id}>
               <Tarjeta
                 ausencia={a}
-                esAdmin={esAdmin}
+                puedeResolver={puedeResolver}
                 propias={propias}
                 miId={user.id}
                 onAprobar={() => setAprobando(a)}
@@ -193,7 +193,7 @@ export function AusenciasPage({ propias = false }: { propias?: boolean }) {
 
 function Tarjeta({
   ausencia: a,
-  esAdmin,
+  puedeResolver,
   propias,
   miId,
   onAprobar,
@@ -202,7 +202,7 @@ function Tarjeta({
   onComprobante,
 }: {
   ausencia: Ausencia;
-  esAdmin: boolean;
+  puedeResolver: boolean;
   propias: boolean;
   miId: number;
   onAprobar: () => void;
@@ -212,9 +212,9 @@ function Tarjeta({
 }) {
   const hoy = hoyLocal();
   const pendiente = a.estado === 'pendiente';
-  // Pendiente: quien la pidió o el admin; aprobada que no ha empezado: solo el admin.
+  // Pendiente: quien la pidió o quien resuelve; aprobada que no ha empezado: solo quien resuelve.
   const puedeCancelar =
-    (pendiente && (esAdmin || a.solicitante.id === miId)) || (a.estado === 'aprobada' && esAdmin && a.desde > hoy);
+    (pendiente && (puedeResolver || a.solicitante.id === miId)) || (a.estado === 'aprobada' && puedeResolver && a.desde > hoy);
   return (
     <Card className="space-y-2 p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -249,7 +249,7 @@ function Tarjeta({
             Ver comprobante
           </Button>
         )}
-        {pendiente && esAdmin && (
+        {pendiente && puedeResolver && (
           <>
             <Button icon={<Check className="size-4" />} onClick={onAprobar}>
               Aprobar
