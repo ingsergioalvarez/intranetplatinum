@@ -14,6 +14,7 @@ El **PDF** (`npm run manual`) se genera solo en local, en `docs/manual/pdf/` (no
 | `admin.md` | Manual del Administrador (usuarios, eliminar, acceso del cliente, ausencias, solicitudes, revertir, avisos, super administrador). Complementa al del Supervisor. |
 | `cliente.md` | Manual del Cliente (guardias, asistencia, reportes, reportar algo del servicio, avisos). |
 | `rh.md` | Manual de Recursos Humanos (asistencia en solo lectura, rostros y alertas, privacidad, usuarios, jornada extraordinaria, reportes con anexo, checador, avisos). |
+| `guias/` | Guías de inicio por rol (RH, supervisor, guardia y administrador), cortas, para repartir en PDF (A-221). Salen con `node scripts/manual/build.mjs --solo=guia-<rol>`. No forman parte de la Ayuda de la app. |
 | `capturas/` | Imágenes del manual, una carpeta por manual (`comun`, `guardia`, `supervisor`, `admin`, `cliente`; `rh` aún sin capturas), y `PENDIENTES.md` con la lista de las que faltan. |
 
 **Cómo se arma cada manual:** Guardia = `comun.md` + `guardia.md`. Supervisor = `comun.md` + `supervisor.md`. RH = `comun.md` + `rh.md`. Y así con cada rol. El **Manual completo** (para el administrador) junta todo.

@@ -5,6 +5,12 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-07 — Guías de inicio por rol en PDF (A-221; A-220 descartado)
+
+- **Guías de inicio (A-221):** cuatro documentos cortos para repartir, distintos del manual de la app: **Recursos Humanos** (primer día, primera semana, rutina y cómo lograr que todos puedan checar), **Supervisor** (sitios, puestos y turno de cada guardia, guardias pendientes de turno, rutina, qué exigir y mensaje listo para sus guardias), **Guardia** (primer día y checada paso a paso, si algo sale mal) y **Administrador / jefe de supervisores** (qué exigir a sus supervisores, rutas y zonas, y lo que solo él decide). Textos en `docs/manual/guias/`; salen en `docs/manual/pdf/manual-guia-*.pdf` con `node scripts/manual/build.mjs --solo=guia-rh|guia-supervisor|guia-guardia|guia-admin-zamora` (solo local, igual que los manuales). Sin capturas por ahora.
+- **Descartado (D-032):** el reporte de adopción (A-220: `apps/api/prisma/reporte-adopcion.ts` y `scripts/reporte/adopcion.mjs`, solo lectura, probado únicamente con datos de ejemplo; el código se conserva) y la hoja de la jefa de la guía del administrador.
+- **Hecho por el usuario:** quitó `quejas.ver` del rol de RH en producción.
+
 ### Sesión 2026-12-06 — Roles y permisos: matriz y puertas por permiso (A-206, A-207)
 
 - **Matriz de permisos (A-206):** `docs/MATRIZ_PERMISOS.md` con cada permiso por rol (de partida y opcional), generada del código y aprobada por el usuario como «lo recomendado». Detectados sin uso: `reportes.notificar`, `auditoria.ver` y el permiso viejo de horas extra del personal (se ocultarán en A-208).
@@ -27,6 +33,7 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 - **Un solo módulo «Rostros» (A-218):** `/rostros` con las pestañas **Registros**, **Incidencias** y **Alertas**, cada una con sus pendientes y un solo número que suma los tres (barra, menú y botón de Asistencia). Los avisos abren directo en su pestaña (`?pestana=` y `&id=`); las rutas viejas (`/asistencia/rostros`, `/alertas-rostro`, `/asistencia/incidencias?clase=rostro`) redirigen, y el supervisor sigue abriendo el detalle de su aviso. La barra de RH queda Inicio, Asistencia, Rostros, Checador. **Inicio de RH:** resumen «Hoy, todo el personal» (checaron de N, tarde, falta, sin checar; campo nuevo `resumen` en `/checadas/personal`), tarjeta «Rostros», «Sin aviso de privacidad», «Jornada extraordinaria sin respuesta» y atajos; sin el bloque de últimas alertas.
 - **Los mapas muestran los sitios (A-219):** `GET /api/sitios/mapa` (RH, administrador y super administrador, todos; supervisor, solo los suyos; guardia, cliente y C2, 403) y una capa con interruptor «Mostrar sitios» (encendido de partida y recordado) en los mapas de rutas y de revisión de llegada; en Checadas el interruptor arranca encendido; Zonas y el editor ya los tenían.
 - Pruebas: 1208 pasan; `tsc` y `eslint` limpios. Manuales de RH, supervisor y administrador al día. Sin verificar a ojo con datos reales: abrir el detalle de una incidencia desde un aviso, «Marcar revisadas» dentro del módulo, la vista del administrador y del supervisor, y los mapas de Zonas y Checadas.
+- **RH ya no trae `quejas.ver` (decisión del usuario):** no tenía puerta en el menú (la pantalla de Quejas pide `quejas.gestionar`) y no hace falta. Se quita de lo recomendado de RH; en producción se apaga en Roles y permisos → Recursos Humanos.
 - Se dejan por rol a propósito: la distribución del menú de cada rol y lo de solicitudes de cobertura y cobertura del sitio (el administrador es el jefe de los supervisores).
 - Con los permisos de partida todo se ve igual que hoy. Pruebas: 1192 pasan (un supervisor al que se le da «Revisar rostros» sí entra; sin él, 403). `tsc` y `eslint` limpios. No se revisó a ojo en pantalla.
 

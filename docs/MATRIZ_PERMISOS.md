@@ -38,7 +38,7 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 
 | Permiso | Admin | Supervisor | RH | Guardia | C2 | Cliente | Nota |
 |---|---|---|---|---|---|---|---|
-| Ver los reportes de los clientes (quejas) (`quejas.ver`) | sí | sí | sí | — | — | sí |  |
+| Ver los reportes de los clientes (quejas) (`quejas.ver`) | sí | sí | — | — | — | sí |  |
 | Levantar un reporte como cliente (`quejas.crear`) | — | — | — | — | — | sí | Solo cliente (herramienta del puesto). |
 | Atender los reportes de los clientes (`quejas.gestionar`) | sí | sí | — | — | — | — |  |
 

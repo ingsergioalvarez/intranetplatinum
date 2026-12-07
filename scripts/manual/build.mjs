@@ -81,9 +81,38 @@ const MANUALES = [
       { archivo: 'c2.md', titulo: 'Tu trabajo en el C2' },
     ],
   },
+  // Guías de inicio: cortas, por rol, para repartir (se generan con `npm run manual`, igual que los manuales).
+  {
+    id: 'guia-rh',
+    titulo: 'Guía de inicio · Recursos Humanos',
+    subtitulo: 'Qué hacer el primer día, la primera semana y cada día',
+    para: 'Recursos Humanos',
+    partes: [{ archivo: 'guias/rh.md', titulo: 'Guía de inicio para Recursos Humanos' }],
+  },
+  {
+    id: 'guia-supervisor',
+    titulo: 'Guía de inicio · Supervisores',
+    subtitulo: 'Cómo arrancar y lograr que tus guardias lo usen',
+    para: 'Supervisores',
+    partes: [{ archivo: 'guias/supervisor.md', titulo: 'Guía de inicio para Supervisores' }],
+  },
+  {
+    id: 'guia-guardia',
+    titulo: 'Guía de inicio · Guardias',
+    subtitulo: 'Cómo empezar a checar desde hoy',
+    para: 'Guardias',
+    partes: [{ archivo: 'guias/guardia.md', titulo: 'Guía de inicio para Guardias' }],
+  },
+  {
+    id: 'guia-admin-zamora',
+    titulo: 'Guía de inicio · Administrador',
+    subtitulo: 'Jefe de supervisores: qué exigir y qué decidir',
+    para: 'Administrador (jefe de supervisores)',
+    partes: [{ archivo: 'guias/admin-zamora.md', titulo: 'Guía de inicio para el Administrador (jefe de supervisores)' }],
+  },
 ];
 
-const PUNTOS = { rojo: 'Rojo', naranja: 'Naranja', azul: 'Azul', verde: 'Verde', gris: 'Gris', sos: 'SOS' };
+const PUNTOS ={ rojo: 'Rojo', naranja: 'Naranja', azul: 'Azul', verde: 'Verde', gris: 'Gris', sos: 'SOS' };
 /** Iconos de la pantalla del C2 (los mismos de la app, lucide) para las tablas del manual. */
 const ICONOS = { llamar: '<path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/>', avisar: '<path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/>', nota: '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>', reporte: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 14h6"/><path d="M12 17v-6"/>' };
 
@@ -245,7 +274,10 @@ const version = hoy();
 const trabajo = mkdtempSync(join(tmpdir(), 'manual-'));
 mkdirSync(SALIDA, { recursive: true });
 
+const solo = process.argv.find((a) => a.startsWith('--solo='))?.slice(7);
+
 for (const manual of MANUALES) {
+  if (solo && manual.id !== solo) continue;
   if (!manual.partes.some((p) => existsSync(join(MANUAL, p.archivo)))) continue;
   const htmlRuta = join(trabajo, `manual-${manual.id}.html`);
   writeFileSync(htmlRuta, armarHtml(manual, version), 'utf8');
