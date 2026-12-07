@@ -1114,7 +1114,7 @@ describe('asistencia: autoregistro y revisión del rostro', () => {
       registradoPor: 'Rosa Gil',
     });
     expect(repo.avisos).toContainEqual(
-      expect.objectContaining({ tipo: 'rostro_pendiente', ruta: '/asistencia/rostros', usuarioIds: [1] }),
+      expect.objectContaining({ tipo: 'rostro_pendiente', ruta: '/rostros?pestana=registros', usuarioIds: [1] }),
     );
     expect((await estado(11)).body.data.rostro.estado).toBe('pendiente');
 
@@ -1246,7 +1246,8 @@ describe('asistencia: el rostro de otro guardia (1 a N)', () => {
     });
     expect(repo.avisos[0]).toMatchObject({
       tipo: 'rostro_suplantacion',
-      ruta: '/asistencia/incidencias?id=1',
+      // RH abre su pestaña de Incidencias en el módulo Rostros (A-217).
+      ruta: '/rostros?pestana=incidencias&id=1',
       mensaje: 'Rosa Gil (Guardia) · Entrada: el rostro corresponde a Juan Pérez',
       fotoClave: foto,
     });
@@ -1543,8 +1544,11 @@ describe('asistencia: incidencias de rostro (DA-31)', () => {
     await reportar(11, 'no_titular', { descriptor: CARA_JUAN_HOY });
     expect(repo.incidenciasGuardadas[0]).toMatchObject({ motivo: 'rostro_de_otro', rostroDeId: 10 });
     expect(revisores()[0].mensaje).toBe('Rosa Gil (Guardia) · Entrada: el rostro corresponde a Juan Pérez');
-    // Caso fuerte: RH y administradores (1) y también el supervisor del sitio (5), que puede actuar al momento (A-194).
-    expect(revisores()[0].usuarioIds).toEqual([1, 5]);
+    // Caso fuerte: RH y administradores (1) y también el supervisor del sitio (5), que puede actuar al momento (A-194). Cada uno recibe
+    // su enlace: RH, el de su pestaña; el supervisor, el de siempre (abre el detalle) (A-217).
+    expect(revisores()[0].usuarioIds).toEqual([5]);
+    expect(revisores()[0].ruta).toBe('/asistencia/incidencias?id=1');
+    expect(repo.avisos.find((a) => a.usuarioIds.includes(1) && a.tipo === 'rostro_suplantacion')?.ruta).toBe('/rostros?pestana=incidencias&id=1');
   });
 
   it('si la cara sí es del titular (o es dudosa) no se reporta nada; "no titular" exige el vector', async () => {

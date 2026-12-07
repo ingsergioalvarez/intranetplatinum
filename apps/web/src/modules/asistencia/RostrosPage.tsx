@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { ArrowLeft, LayoutGrid, List, ScanFace, Search, TriangleAlert } from 'lucide-react';
+import { LayoutGrid, List, ScanFace, Search, TriangleAlert } from 'lucide-react';
 import {
   ESTADOS_ROSTRO_PERSONA,
   ESTADO_ROSTRO_PERSONA_LABEL,
@@ -12,7 +11,6 @@ import {
   type Rol,
   type Usuario,
 } from '@platinum/shared';
-import { PageHeader } from '../../components/layout/AppShell';
 import { Card, EmptyState, Input, Pagination, Select, Spinner, cn, toast } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { formatFecha } from '../../core/format/fechas';
@@ -21,7 +19,6 @@ import { ROLES_CON_ROSTRO } from '../usuarios/rolesConRostro';
 import { UsuarioModal } from '../usuarios/UsuarioModal';
 import { usuariosService } from '../usuarios/usuarios.service';
 import { asistenciaService } from './asistencia.service';
-import { useVolverAsistencia } from './volverAsistencia';
 
 const POR_PAGINA = 24;
 
@@ -69,12 +66,11 @@ function Detalle({ f }: { f: FilaRostro }) {
 }
 
 /**
- * Pantalla Rostros (A-167): todas las personas que checan con la situación de su rostro, en pestañas (por revisar, aprobados,
+ * Pestaña «Registros» del módulo Rostros (A-167, A-217): todas las personas que checan con la situación de su rostro, en pestañas (por revisar, aprobados,
  * rechazados, sin rostro) y en cuadrícula de fotos, con filtros de rol y sitio. Al tocar a una persona se abre su perfil en la
  * pestaña Rostro, donde se aprueba, rechaza o registra.
  */
 export function RostrosPage() {
-  const volver = useVolverAsistencia();
   const [estado, setEstado] = useState<EstadoRostroPersona>('pendiente');
   const [busqueda, setBusqueda] = useState('');
   const [rol, setRol] = useState('');
@@ -114,11 +110,6 @@ export function RostrosPage() {
 
   return (
     <>
-      <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="size-4" /> {volver.texto}
-      </Link>
-      <PageHeader title="Rostros" subtitle="El rostro de quienes checan: revísalo, apruébalo o ve a quién le falta" />
-
       <div className="-mx-1 mb-3 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 px-1" role="tablist" aria-label="Estado del rostro">
         {ESTADOS_ROSTRO_PERSONA.map((e) => (
           <button

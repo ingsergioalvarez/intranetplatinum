@@ -25,6 +25,7 @@ import { PrismaPuestosRepository, PuestosRepository } from '../puestos/puestos.r
 import { PuestosService, type TurnosDelRango } from '../puestos/puestos.service';
 import { PrismaVigilanciaRepository } from '../asistencia/vigilancia.repository';
 import { alcanceConPrisma, type AlcanceFn } from './alcance';
+import { MapaSitiosController, MapaSitiosRepository, PrismaMapaSitiosRepository } from './mapa';
 import { BitacoraSitioController, BitacoraSitioRepository, PrismaBitacoraSitioRepository } from './bitacoraSitio';
 import { SitiosController } from './sitios.controller';
 import { PrismaSitiosRepository, SitiosRepository } from './sitios.repository';
@@ -47,6 +48,8 @@ interface SitiosModuleDeps {
   alcance?: AlcanceFn;
   /** Bitácora del sitio, leída de la auditoría (A-112). */
   bitacoraSitio?: BitacoraSitioRepository;
+  /** Sitios para marcarlos en los mapas (A-217). */
+  mapaRepo?: MapaSitiosRepository;
 }
 
 /** Asignación de guardias a sitios y "mis sitios" del guardia (F2-05). */
@@ -60,10 +63,12 @@ export function createSitiosModule({
   turnos = (desde, hasta) => new PrismaVigilanciaRepository().turnosVigentes(desde, hasta),
   alcance = alcanceConPrisma,
   bitacoraSitio = new PrismaBitacoraSitioRepository(),
+  mapaRepo = new PrismaMapaSitiosRepository(),
 }: SitiosModuleDeps = {}): AppModule {
   const c = new SitiosController(new SitiosService(repo, audit, hoy, avisar, bitacora));
   const p = new PuestosController(new PuestosService(puestosRepo, turnos, audit, hoy), alcance);
   const b = new BitacoraSitioController(bitacoraSitio);
+  const m = new MapaSitiosController(mapaRepo);
   const editar = requirePermission(PERMISOS.CLIENTES_EDITAR);
 
   const router = Router();
@@ -77,6 +82,8 @@ export function createSitiosModule({
   });
 
   router.get('/mios', c.mios);
+  // Los sitios con coordenadas para marcarlos en los mapas: todos para RH y administradores, solo los suyos para el supervisor (A-217).
+  router.get('/mapa', requireAnyPermission(PERMISOS.CLIENTES_VER, PERMISOS.RUTAS_GESTIONAR), m.listar);
   // Cómo va la cobertura de los sitios de un cliente (tarjeta de sitios de su ficha, A-102).
   router.get('/estado-cobertura', requirePermission(PERMISOS.CLIENTES_VER), validate({ query: estadoQuery }), p.estadoDeCliente);
   // Portal del cliente (A-38): sus guardias asignados y quién cubre; solo el rol cliente.

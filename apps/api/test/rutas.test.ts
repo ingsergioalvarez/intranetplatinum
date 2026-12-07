@@ -607,11 +607,29 @@ describe('Mi ruta y marcar llegada (A-132)', () => {
     expect(dia.body.data.extras).toHaveLength(1);
   });
 
-  it('visita extra: «otro» pide el motivo escrito, hay que estar en el sitio y llevar foto', async () => {
+  it('visita extra: «otro» pide el motivo escrito y lleva foto; estar fuera del sitio no la rechaza, queda por revisar', async () => {
     expect((await extra({ motivo: 'otro' })).status).toBe(400);
     expect((await extra({ motivo: 'otro', motivoTexto: 'Me pidió el cliente' })).status).toBe(201);
     expect(avisos.at(-1)!.aviso.mensaje).toMatch(/Me pidió el cliente/);
-    expect((await extra({ idCliente: UUID(51), lat: 19.4 })).body.error.code).toBe('FUERA_DE_RADIO');
+    // Lejos del sitio (o sin GPS) ya no se rechaza: queda sin verificar, por revisar, y se avisa a los administradores (A-217).
+    const lejos = await extra({ idCliente: UUID(51), lat: 19.4 });
+    expect(lejos.status).toBe(201);
+    expect(repo.llegadasLista.at(-1)).toMatchObject({ tipo: 'extra', verificacion: 'sin_verificar', motivoSinVerificar: 'fuera_de_radio', revision: 'pendiente' });
+    expect(avisos.at(-1)!.aviso.titulo).toBe('Visita extra sin verificar');
+    const sinGps = await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(54), sitioId: 2, motivo: 'incidente' })
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(sinGps.status).toBe(201);
+    expect(repo.llegadasLista.at(-1)).toMatchObject({ verificacion: 'sin_verificar', motivoSinVerificar: 'sin_ubicacion', revision: 'pendiente' });
+    // Una sola coordenada sí es un error.
+    const media = await request(app)
+      .post('/api/rutas/visitas-extra')
+      .set('Authorization', LUIS)
+      .field({ idCliente: UUID(55), sitioId: 2, lat: 19.3, motivo: 'incidente' })
+      .attach('foto', fotoNueva(), { filename: 'sitio.jpg', contentType: 'image/jpeg' });
+    expect(media.status).toBe(400);
     expect((await extra({ idCliente: UUID(52) }, false)).status).toBe(400);
     expect((await extra({ idCliente: UUID(53), motivo: 'inventado' })).status).toBe(400);
   });

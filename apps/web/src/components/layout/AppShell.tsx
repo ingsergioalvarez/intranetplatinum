@@ -29,6 +29,7 @@ import { FranjaAvisos } from './FranjaAvisos';
 import { useBarraLateral } from './barraLateral';
 import { useBadgesMenu } from './badgesMenu';
 import { iconoDeGrupo, rutaActiva, useGruposMenu } from './gruposMenu';
+import { partirBarra } from './barraMovil';
 import { navItems, ordenarMenu, type MenuOrdenado, type NavItem } from './navItems';
 
 /** El menú del rol en sesión, ya ordenado (A-83): barra de abajo, "Más" con títulos y orden de la barra de escritorio. */
@@ -474,8 +475,6 @@ function Topbar() {
   );
 }
 
-const MAX_BARRA = 5;
-
 /** Burbuja roja con el número de pendientes, sobre el ícono de un botón del menú (A-57). */
 function BurbujaNumero({ n }: { n: number }) {
   return (
@@ -495,11 +494,8 @@ function BottomNav() {
   const [masAbierto, setMasAbierto] = useState(false);
   const [abiertosMas, setAbiertosMas] = useState<Record<string, boolean>>({});
   // Si no caben todos, la barra lleva los primeros (los de uso diario del rol) y el resto va en la hoja "Más", con títulos.
-  const desborda = todos.length > MAX_BARRA;
-  const items = desborda ? todos.slice(0, MAX_BARRA - 1) : todos;
-  const resto = desborda ? todos.slice(MAX_BARRA - 1) : [];
-  const enMas = new Set(resto.map((i) => i.to));
-  const gruposMas = grupos.map((g) => ({ titulo: g.titulo, items: g.items.filter((i) => enMas.has(i.to)) })).filter((g) => g.items.length > 0);
+  // Lo que sobre de la barra y no esté en un grupo (p. ej. el Escáner PDR) sale en «Más» sin título (barraMovil.ts).
+  const { desborda, items, resto, gruposMas } = partirBarra(todos, grupos);
   const pendientesResto = resto.reduce((n, i) => n + (badges.get(i.to) ?? 0), 0);
   const enResto = resto.some((i) => (i.to === '/' ? pathname === '/' : pathname.startsWith(i.to)));
 

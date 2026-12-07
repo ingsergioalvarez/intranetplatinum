@@ -65,20 +65,20 @@ describe('menú por rol (A-83)', () => {
     }
   });
 
-  it('RH (A-195, A-196): Inicio, Asistencia, Alertas y Checador abajo; Rostros, Usuarios, Documentos y Privacidad en «Más»', () => {
+  it('RH (A-195, A-217): Inicio, Asistencia, Rostros y Checador abajo; Usuarios, Documentos y Privacidad en «Más»', () => {
     const m = ordenarMenu(ROLES.RH, visibles(ROLES.RH));
-    expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Alertas', 'Checador']);
+    expect(m.barra.map((i) => i.label)).toEqual(['Inicio', 'Asistencia', 'Rostros', 'Checador']);
     expect(m.grupos.map((g) => g.titulo)).toEqual(['Personal', 'Operación', 'Administración']);
-    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Rostros', 'Usuarios', 'Documentos', 'Privacidad']);
+    expect(m.grupos[0].items.map((i) => i.label)).toEqual(['Usuarios', 'Documentos', 'Privacidad']);
     expect(m.grupos[1].items.map((i) => i.label)).toEqual(['Clientes', 'Zonas', 'Turnos']);
     // Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones de Asistencia, no del menú.
     for (const ruta of ['/checadas-zona', '/horas-extra-personal', '/asistencia/incidencias']) {
       expect(rutas(m.todos), ruta).not.toContain(ruta);
     }
-    // El supervisor no ve las pantallas de RH en su menú.
+    // El supervisor no ve las pantallas de RH en su menú, y las rutas viejas de rostros ya no están en ningún menú (redirigen, A-217).
     const sup = rutas(ordenarMenu(ROLES.SUPERVISOR, visibles(ROLES.SUPERVISOR)).todos);
-    expect(sup).not.toContain('/alertas-rostro');
-    expect(sup).not.toContain('/asistencia/rostros');
+    expect(sup).not.toContain('/rostros');
+    for (const vieja of ['/alertas-rostro', '/asistencia/rostros']) expect(rutas(m.todos), vieja).not.toContain(vieja);
   });
 
   it('C2, guardia y cliente no tienen "Más": todo va en la barra', () => {

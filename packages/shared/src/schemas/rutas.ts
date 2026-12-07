@@ -468,6 +468,12 @@ function revisarUbicacion(v: { lat?: number; lng?: number; precisionM?: number; 
   if (v.sinVerificar && !v.capturadaEn) ctx.addIssue({ code: 'custom', path: ['capturadaEn'], message: 'Falta la hora de la marca' });
 }
 
+/** Visita extra: la ubicación es opcional (si no hay, la visita queda por revisar), pero las coordenadas van las dos o ninguna. */
+function revisarUbicacionExtra(v: { lat?: number; lng?: number; sinVerificar?: boolean; capturadaEn?: string }, ctx: z.RefinementCtx) {
+  if ((v.lat === undefined) !== (v.lng === undefined)) ctx.addIssue({ code: 'custom', path: ['lat'], message: 'Faltan las dos coordenadas' });
+  if (v.sinVerificar && !v.capturadaEn) ctx.addIssue({ code: 'custom', path: ['capturadaEn'], message: 'Falta la hora de la marca' });
+}
+
 /** Marcar la llegada a un sitio de la ruta de hoy: llega como multipart con `foto`, por eso los números se convierten. */
 export const llegadaCreateSchema = z
   .object({
@@ -501,7 +507,7 @@ export const visitaExtraCreateSchema = z
       .transform((v) => v || undefined),
   })
   .superRefine((v, ctx) => {
-    revisarUbicacion(v, ctx);
+    revisarUbicacionExtra(v, ctx);
     if (v.motivo === 'otro' && (v.motivoTexto?.length ?? 0) < 3) ctx.addIssue({ code: 'custom', path: ['motivoTexto'], message: 'Escribe el motivo' });
   });
 export type VisitaExtraCreateData = z.output<typeof visitaExtraCreateSchema>;

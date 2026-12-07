@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { L, crearMapa } from '../zonas/leafletBase';
+import { useEffect, useMemo, useRef } from 'react';
+import { L, crearMapa, interruptorSitios, pintarSitios } from '../zonas/leafletBase';
+import { useMostrarSitios, useSitiosMapa } from '../zonas/sitiosMapa';
 
 const COLOR_VISITADO = '#16a34a';
 const COLOR_PENDIENTE = '#1d4ed8';
@@ -39,24 +40,66 @@ const colorDe = (p: PuntoMapa) => {
 /**
  * Mapa de la ruta (A-131): cada sitio es un punto (azul si falta, verde si ya se visitó con evidencia, ámbar si la llegada espera
  * la decisión del jefe). Los sitios sin coordenadas no salen. `marcas` dibuja dónde marcó realmente la persona (A-160). Se
- * reencuadra cada vez que cambian los puntos.
+ * reencuadra cada vez que cambian los puntos. Además, de fondo y discretos, salen los demás sitios reales (los de la persona que mira:
+ * todos para RH y administrador, los suyos para el supervisor), con el interruptor «Mostrar sitios» (A-217).
  */
-export function MapaRuta({ puntos, marcas = [], className }: { puntos: PuntoMapa[]; marcas?: MarcaMapa[]; className?: string }) {
+export function MapaRuta({ puntos, marcas = [], className, conSitios = true }: { puntos: PuntoMapa[]; marcas?: MarcaMapa[]; className?: string; conSitios?: boolean }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capa = useRef<L.LayerGroup | null>(null);
+  const capaSitios = useRef<L.LayerGroup | null>(null);
+  const redibujarSitios = useRef<() => void>(() => undefined);
+  const [ver, cambiarVer] = useMostrarSitios();
+  const verAhora = useRef(ver);
+  verAhora.current = ver;
+  const sitiosMapa = useSitiosMapa(conSitios);
+  const sitios = useMemo(() => sitiosMapa.data ?? [], [sitiosMapa.data]);
+  // Los sitios que ya salen como puntos de la ruta no se repiten de fondo.
+  const propios = useMemo(() => new Set(puntos.filter((p) => p.id > 0).map((p) => p.id)), [puntos]);
+  const hayPropio = puntos.some((p) => p.lat !== null && p.lng !== null) || marcas.length > 0;
 
   useEffect(() => {
     if (!contenedor.current) return;
     const m = crearMapa(contenedor.current);
     mapa.current = m;
+    // Los sitios de fondo van debajo de los puntos de la ruta.
+    capaSitios.current = L.layerGroup().addTo(m);
     capa.current = L.layerGroup().addTo(m);
+    // Muy acercado se dibuja también el radio de cada sitio.
+    m.on('zoomend', () => redibujarSitios.current());
     return () => {
       m.remove();
       mapa.current = null;
       capa.current = null;
+      capaSitios.current = null;
     };
   }, []);
+
+  // Los sitios de fondo y su interruptor.
+  useEffect(() => {
+    const m = mapa.current;
+    const g = capaSitios.current;
+    if (!m || !g) return;
+    redibujarSitios.current = () => (ver && sitios.length > 0 ? pintarSitios(m, g, sitios, propios) : g.clearLayers());
+    redibujarSitios.current();
+  }, [sitios, propios, ver]);
+
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || !conSitios || sitios.length === 0) return;
+    const control = interruptorSitios(verAhora.current, sitios.length, cambiarVer);
+    control.addTo(m);
+    return () => {
+      control.remove();
+    };
+  }, [conSitios, sitios.length, cambiarVer]);
+
+  // Si la ruta no tiene nada que mostrar, el mapa se acerca a los sitios en vez de quedarse en todo el país.
+  useEffect(() => {
+    const m = mapa.current;
+    if (!m || hayPropio || !ver || sitios.length === 0) return;
+    m.fitBounds(L.latLngBounds(sitios.map((s) => [s.lat, s.lng] as L.LatLngTuple)), { padding: [40, 40], maxZoom: 14 });
+  }, [sitios, hayPropio, ver]);
 
   useEffect(() => {
     const m = mapa.current;

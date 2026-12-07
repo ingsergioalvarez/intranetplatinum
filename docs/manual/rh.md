@@ -6,15 +6,14 @@
 
 Tu trabajo es **ver todo y cuidar a las personas**; la operación de cada sitio (decidir retardos, cerrar jornadas, aprobar ausencias, cubrir turnos) la hacen los supervisores y los administradores. Por eso en **Asistencia** **solo lees**.
 
-En el celular, la barra de abajo trae: **Inicio, Asistencia, Alertas y Checador**. Lo demás está en **"Más"**: el grupo **Personal** (Rostros, Usuarios, Documentos y Privacidad), **Operación** (Clientes, Zonas y Turnos) y **Administración** (Catálogos).
+En el celular, la barra de abajo trae: **Inicio, Asistencia, Rostros y Checador**. Lo demás está en **"Más"**: el grupo **Personal** (Usuarios, Documentos y Privacidad), **Operación** (Clientes, Zonas y Turnos) y **Administración** (Catálogos).
 
 | Opción | Para qué sirve |
 |---|---|
-| **Inicio** | Tu tablero: lo que está por atender (rostros, alertas, privacidad y jornada extraordinaria sin respuesta). |
+| **Inicio** | Tu tablero: cómo va el día de todo el personal, lo que está por atender (rostros, privacidad y jornada extraordinaria sin respuesta) y atajos. |
 | **Asistencia** | Quién checó hoy, de todo el personal, y de aquí salen casi todas tus pantallas. |
-| **Alertas** | Personas con checadas que pasaron con duda (rostro). |
 | **Checador** | Tu propia entrada, comida y salida. |
-| **Rostros** | El rostro de quienes checan: revisarlo y aprobarlo. |
+| **Rostros** | Todo lo de rostros en un solo lugar, con tres pestañas: **Registros** (revisar y aprobar), **Incidencias** (intentos rechazados) y **Alertas** (checadas que pasaron con duda). |
 | **Usuarios** | Dar de alta, editar y dar de baja al personal. |
 | **Documentos** | Documentos con membrete. |
 | **Privacidad** | Quién aceptó el aviso de privacidad y quién falta. |
@@ -31,14 +30,12 @@ Arriba dice **"Hola, tu nombre"** y el día de hoy. Debajo hay un botón grande 
 
 | Tarjeta | Qué cuenta |
 |---|---|
-| **Rostros por revisar** | Registros de rostro que esperan que los apruebes o los rechaces. |
-| **Incidencias de rostro** | Las de rostro que nadie ha atendido (pantalla o foto, cara de otra persona…). |
-| **Alertas de rostro** | Personas con checadas que pasaron con duda y no se han revisado. |
+| **Rostros** | Un solo número que suma lo que falta en las tres pestañas de **Rostros**: registros por revisar, incidencias sin atender y personas con alertas. Abajo del título dice cuántos hay de cada uno. |
 | **Sin aviso de privacidad** | Personas que **no pueden checar** porque no han aceptado el aviso. |
 | **Horas extra sin respuesta** | Horas extra del personal que llevan más de 12 horas sin que nadie decida. |
 | **Horas extra de guardias sin respuesta** | Lo mismo, de los guardias. |
 
-Abajo, **"Últimas alertas de rostro"**, con **"Ver todas"**.
+Arriba de esas tarjetas, **"Hoy, todo el personal"** dice cuántos ya checaron de los que les toca, cuántos llegaron tarde, cuántos tienen falta y cuántos aún no checan (con **"Ver asistencia"**). Abajo, **"Atajos"** a Usuarios, Reportes oficiales y Documentos, según tus permisos.
 
 ## 3. Asistencia: ver, no decidir
 
@@ -50,7 +47,7 @@ Entra a **Asistencia**. Ves a **todo el personal**, no solo a un sitio. Arriba d
 
 Cada fila trae el **rol**, el **lugar** donde checó, entrada, comida, salida, horas y estado. Toca a un guardia para abrir su **ficha** (su día y su bitácora); a alguien de oficina, su detalle del día. Puedes buscar por nombre y filtrar **"Solo con alerta"**.
 
-Arriba de la tabla hay botones; a ti te salen los de **Personal**: **Incidencias**, **Ausencias**, **Reportes oficiales**, **Checadas de zonas**, **Rostros** y **Alertas de rostro**. Si tienes el permiso, también **Horarios (PDF)**.
+Arriba de la tabla hay botones; a ti te salen los de **Personal**: **Incidencias**, **Ausencias**, **Reportes oficiales**, **Checadas de zonas** y **Rostros**. Si tienes el permiso, también **Horarios (PDF)**.
 
 **Lo que NO puedes hacer, a propósito.** Asistencia es **solo lectura** para ti: no decides retardos, no cierras jornadas, no apruebas ni rechazas ausencias, no envías a nadie a cubrir ni atiendes cambios de turno, coberturas o emergencias. Eso es de los supervisores y de los administradores, que conocen el sitio y el turno. Tú ves el resultado para nómina y para cuidar al personal.
 
@@ -66,7 +63,7 @@ Arriba de la tabla hay botones; a ti te salen los de **Personal**: **Incidencias
 
 ## 5. Rostros: revisar y aprobar
 
-Entra a **Rostros** (en **"Más → Personal"**). Es la lista de **todas las personas que checan** con la situación de su rostro, en pestañas: **Por revisar**, **Aprobado**, **Rechazado** y **Sin rostro**. Puedes buscar por nombre o correo y filtrar por rol y por sitio.
+Entra a **Rostros** (está en la barra de abajo) y abre la pestaña **Registros**. Es la lista de **todas las personas que checan** con la situación de su rostro, con sus propias pestañas: **Por revisar**, **Aprobado**, **Rechazado** y **Sin rostro**. Puedes buscar por nombre o correo y filtrar por rol y por sitio.
 
 Para **revisar** un rostro:
 
@@ -80,9 +77,11 @@ Todo queda anotado: quién lo revisó y cuándo.
 
 > **IMPORTANTE:** revisar rostros es **tuyo y de los administradores**. Los supervisores registran el rostro de sus guardias, pero **no lo aprueban**.
 
-## 6. Alertas de rostro
+## 6. Incidencias y alertas de rostro
 
-Entra a **Alertas** (está en la barra de abajo). Ves a las personas con checadas que **pasaron con duda** y nadie ha revisado (últimos 30 días). Hay dos tipos:
+**Incidencias.** En **Rostros**, pestaña **Incidencias**, están los intentos que el sistema **rechazó** al checar: pantalla o foto segura, cara de otra persona y rostro repetido. Cada una trae su foto; ábrela, revísala y márcala como revisada. Se ve por mes, por persona o todas juntas.
+
+**Alertas.** En **Rostros**, pestaña **Alertas**, ves a las personas con checadas que **pasaron con duda** y nadie ha revisado (últimos 30 días). Hay dos tipos:
 
 | Alerta | Qué significa |
 |---|---|
@@ -182,16 +181,18 @@ Si estás **fuera de todas las zonas** (con señal), te pide el **motivo**. Sin 
 - **Clientes:** ver clientes y sus sitios.
 - **Zonas** y **Celulares** de una persona.
 
+**Los mapas muestran los sitios.** En los mapas del sistema (revisar una llegada, rutas, zonas, checadas de zonas) salen **todos los sitios** de la empresa, en gris y con su nombre al pasar el cursor. En la esquina de abajo a la izquierda, **«Mostrar sitios»** los oculta o los muestra y se queda como lo dejaste. El supervisor, en cambio, ve solo los suyos.
+
 ## 13. Avisos que te llegan
 
 La **campanita** te avisa solo lo de tu trabajo. Los principales, y a dónde llevan:
 
 | Aviso | Qué hacer |
 |---|---|
-| **Rostro por revisar** | Revisa el registro en **Rostros**. |
-| **Verificación baja al checar** / **Posible pantalla o foto al checar** | Revisa a la persona en **Rostros** (3 checadas seguidas con la alerta). |
-| **Pantalla o foto al checar**, **Rostro de otra persona al checar**, **Rostro no corresponde al titular** | Abre la incidencia de rostro y revísala. |
-| **Rostro ya registrado en otra cuenta** | Revísalo en persona y registra el rostro correcto. |
+| **Rostro por revisar** | Abre **Rostros**, pestaña **Registros**. |
+| **Verificación baja al checar** / **Posible pantalla o foto al checar** | Abre **Rostros**, pestaña **Alertas** (3 checadas seguidas con la alerta). |
+| **Pantalla o foto al checar**, **Rostro de otra persona al checar**, **Rostro no corresponde al titular**, **Dice que no es esa persona** | Abre **Rostros**, pestaña **Incidencias**, directo en esa incidencia, y revísala. |
+| **Rostro ya registrado en otra cuenta** | Revísalo en persona y registra el rostro correcto (abre la incidencia en **Rostros → Incidencias**). |
 | **Dice que no es esa persona** | Revísalo en persona; si son personas distintas, regístrale el rostro. |
 | **Persona sin aceptar el aviso de privacidad** | Abre **Privacidad**. |
 | **Incapacidad aprobada** | Anótala para nómina y seguro (**Ausencias**). |

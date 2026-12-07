@@ -35,12 +35,12 @@ export const MENU_POR_ROL: Record<Rol, MenuRol> = {
   [ROLES.GUARDIA]: { barra: ['/marcar', '/mis-sitios', '/mis-ausencias', '/reportes', '/escaner'], mas: [] },
   [ROLES.CLIENTE]: { barra: ['/', '/guardias', '/reportes', '/reportes-cliente', '/asistencia'], mas: [] },
   [ROLES.C2]: { barra: ['/c2', '/reportes', '/escaner'], mas: [] },
-  // Recursos Humanos (A-195, A-196): su inicio, la asistencia de todos, las alertas de rostro y su checador abajo; Rostros, Usuarios y
-  // Privacidad en «Más». Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones dentro de Asistencia.
+  // Recursos Humanos (A-195, A-196): su inicio, la asistencia de todos, el módulo Rostros (registros, incidencias y alertas, A-217) y su checador abajo;
+  // Usuarios, Documentos y Privacidad en «Más». Incidencias, ausencias, reportes, horas extra del personal y checadas de zonas son botones dentro de Asistencia.
   [ROLES.RH]: {
-    barra: ['/', '/asistencia', '/alertas-rostro', '/checar', '/escaner'],
+    barra: ['/', '/asistencia', '/rostros', '/checar', '/escaner'],
     mas: [
-      { titulo: 'Personal', rutas: ['/asistencia/rostros', '/usuarios', '/documentos', '/privacidad'] },
+      { titulo: 'Personal', rutas: ['/usuarios', '/documentos', '/privacidad'] },
       // Lo que su rol trae además (A-213): clientes y zonas para ubicar a la gente, y Turnos y Catálogos para los horarios.
       { titulo: 'Operación', rutas: ['/clientes', '/zonas', '/catalogos/turnos'] },
       { titulo: 'Administración', rutas: ['/catalogos/categorias'] },

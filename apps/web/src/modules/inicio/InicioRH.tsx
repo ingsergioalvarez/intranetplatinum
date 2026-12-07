@@ -1,18 +1,17 @@
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronRight, Eye, Hourglass, ScanFace, ScrollText, ShieldAlert, Timer, type LucideIcon } from 'lucide-react';
-import { ALERTA_ROSTRO_LABEL, TIPOS_ALERTA_ROSTRO, nombreConRol, type TipoMarcacion } from '@platinum/shared';
+import { ChevronRight, FileText, Hourglass, ScanFace, ScrollText, Timer, Users, type LucideIcon } from 'lucide-react';
+import { PERMISOS, type Permiso, type TipoMarcacion } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
-import { Badge, Card, CardHeader, cn } from '../../components/ui';
-import { useAuthStore } from '../../core/auth/authStore';
-import { formatFechaHora, hoyLocal } from '../../core/format/fechas';
-import { alertasRostroService } from '../alertas-rostro/alertasRostro.service';
-import { asistenciaService } from '../asistencia/asistencia.service';
+import { cn } from '../../components/ui';
+import { hasPermission, useAuthStore } from '../../core/auth/authStore';
+import { hoyLocal } from '../../core/format/fechas';
 import { formatDiaLargo } from '../asistencia/formato';
 import { checadasService } from '../checadas/checadas.service';
 import { horasExtraService } from '../horas-extra/horasExtra.service';
 import { horasExtraPersonalService } from '../horas-extra-personal/horasExtraPersonal.service';
 import { privacidadService } from '../privacidad/privacidad.service';
+import { useConteosRostros } from '../rostros/useConteosRostros';
 
 /** Lo que dice el botón de checar según lo que sigue en la jornada de hoy. */
 const CHECAR: Record<TipoMarcacion, string> = {
@@ -46,36 +45,70 @@ function Tarjeta({ to, icono: Icono, etiqueta, detalle, n, cargando }: { to: str
   );
 }
 
+/** Un número del resumen del día. */
+function Dato({ etiqueta, valor, tono, cargando }: { etiqueta: string; valor: number | undefined; tono?: 'rojo' | 'ambar'; cargando: boolean }) {
+  return (
+    <div className="rounded-xl bg-white p-3 ring-1 ring-slate-200 ring-inset">
+      <p className={cn('text-2xl font-bold tabular-nums', tono === 'rojo' && !!valor && 'text-red-600', tono === 'ambar' && !!valor && 'text-amber-700')}>{cargando ? '…' : (valor ?? 0)}</p>
+      <p className="text-xs text-slate-500">{etiqueta}</p>
+    </div>
+  );
+}
+
+function Atajo({ to, icono: Icono, etiqueta }: { to: string; icono: LucideIcon; etiqueta: string }) {
+  return (
+    <Link
+      to={to}
+      className="flex items-center gap-3 rounded-xl bg-white p-3 text-slate-900 ring-1 ring-slate-200 ring-inset transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+        <Icono className="size-5" aria-hidden />
+      </span>
+      <span className="flex-1 text-sm font-semibold">{etiqueta}</span>
+      <ChevronRight className="size-4 shrink-0 text-slate-400" aria-hidden />
+    </Link>
+  );
+}
+
 /**
- * Inicio de Recursos Humanos (A-195): arriba el botón de checar, luego lo que hay que atender (rostros, incidencias, alertas,
- * aviso de privacidad, horas extra) y las últimas alertas de rostro. Cada tarjeta lleva a su pantalla.
+ * Inicio de Recursos Humanos (A-195, A-217): el botón de checar, cómo va el día de todo el personal, lo que hay que atender (rostros,
+ * aviso de privacidad y jornada extraordinaria sin respuesta) y atajos a lo que más se usa. Cada tarjeta lleva a su pantalla.
  */
 export function InicioRH() {
   const user = useAuthStore((s) => s.user);
-  const mes = hoyLocal().slice(0, 7);
+  const puede = (p: Permiso) => hasPermission(user, p);
+  const hoy = hoyLocal();
 
   const estado = useQuery({ queryKey: checadasService.keys.estado, queryFn: checadasService.estado, refetchInterval: 60_000 });
-  const rostros = useQuery({ queryKey: asistenciaService.keys.pendientes, queryFn: asistenciaService.rostrosPendientes, refetchInterval: 60_000 });
-  const incidencias = useQuery({
-    queryKey: asistenciaService.keys.incidenciasPorGuardia(mes),
-    queryFn: () => asistenciaService.incidenciasPorGuardia(mes),
+  const parametros = { fecha: hoy, grupo: 'todos' as const, page: 1, limit: 1 };
+  const dia = useQuery({
+    queryKey: checadasService.keys.personal(parametros),
+    queryFn: () => checadasService.personal(parametros),
     refetchInterval: 60_000,
+    enabled: puede(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA),
   });
-  const alertas = useQuery({ queryKey: alertasRostroService.keys.lista({}), queryFn: () => alertasRostroService.lista({}), refetchInterval: 60_000 });
+  const rostros = useConteosRostros();
   const privacidad = useQuery({ queryKey: privacidadService.keys.personal('pendientes'), queryFn: () => privacidadService.personal('pendientes'), refetchInterval: 5 * 60_000 });
-  // Las de guardias que llevan 12 h sin respuesta del supervisor (RH solo ve esas, A-202).
+  // Lo que lleva 12 h sin respuesta de quien debía decidir (RH solo ve esas, A-202): guardias y personal, sumados.
   const horasGuardias = useQuery({
     queryKey: horasExtraService.keys.list({ estado: 'pendientes', page: 1, limit: 1 }),
     queryFn: () => horasExtraService.list({ estado: 'pendientes', page: 1, limit: 1 }),
     refetchInterval: 60_000,
   });
-  const horasExtra = useQuery({
+  const horasPersonal = useQuery({
     queryKey: horasExtraPersonalService.keys.lista('por_aprobar'),
     queryFn: () => horasExtraPersonalService.list('por_aprobar'),
     refetchInterval: 60_000,
   });
+  const jornada = (horasGuardias.data?.pendientes ?? 0) + (horasPersonal.data?.length ?? 0);
 
   const siguiente = estado.data?.permitidas[0];
+  const r = dia.data?.resumen;
+  const atajos = [
+    puede(PERMISOS.USUARIOS_PERFIL) ? { to: '/usuarios', icono: Users, etiqueta: 'Usuarios' } : null,
+    puede(PERMISOS.INFORMES_ADMINISTRAR) ? { to: '/asistencia/reportes', icono: FileText, etiqueta: 'Reportes oficiales' } : null,
+    puede(PERMISOS.DOCUMENTOS_VER) ? { to: '/documentos', icono: FileText, etiqueta: 'Documentos' } : null,
+  ].filter((a): a is { to: string; icono: LucideIcon; etiqueta: string } => a !== null);
 
   return (
     <>
@@ -95,60 +128,58 @@ export function InicioRH() {
         <ChevronRight className="size-5 shrink-0 text-white/70" aria-hidden />
       </Link>
 
+      {puede(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA) && (
+        <section className="mb-5" aria-label="Resumen del día">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Hoy, todo el personal</h2>
+            <Link to="/asistencia" className="text-sm font-medium text-brand-700">
+              Ver asistencia
+            </Link>
+          </div>
+          {dia.data && !dia.data.esDiaLaboral && dia.data.diaSinTrabajo ? (
+            <p className="rounded-xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200 ring-inset">Hoy es día sin trabajo: {dia.data.diaSinTrabajo}.</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Dato etiqueta={r ? `Ya checaron de ${r.esperados}` : 'Ya checaron'} valor={r?.checaron} cargando={dia.isPending} />
+              <Dato etiqueta="Llegaron tarde" valor={r?.tarde} tono="ambar" cargando={dia.isPending} />
+              <Dato etiqueta="Con falta" valor={r?.faltas} tono="rojo" cargando={dia.isPending} />
+              <Dato etiqueta="Sin checar aún" valor={r?.pendientes} cargando={dia.isPending} />
+            </div>
+          )}
+        </section>
+      )}
+
       <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Para atender</h2>
-      <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <Tarjeta to="/asistencia/rostros" icono={ScanFace} etiqueta="Rostros por revisar" n={rostros.data?.length} cargando={rostros.isPending} />
+      <div className="mb-5 grid grid-cols-1 gap-3 md:grid-cols-3">
         <Tarjeta
-          to="/asistencia/incidencias?clase=rostro"
-          icono={ShieldAlert}
-          etiqueta="Incidencias de rostro"
-          detalle="Sin atender"
-          n={incidencias.data?.reduce((t, f) => t + f.pendientesRostro, 0)}
-          cargando={incidencias.isPending}
+          to="/rostros"
+          icono={ScanFace}
+          etiqueta="Rostros"
+          detalle={`${rostros.registros} por revisar · ${rostros.incidencias} incidencias · ${rostros.alertas} alertas`}
+          n={rostros.total}
+          cargando={rostros.cargando}
         />
-        <Tarjeta to="/alertas-rostro" icono={Eye} etiqueta="Alertas de rostro" detalle="Personas por revisar" n={alertas.data?.personas} cargando={alertas.isPending} />
         <Tarjeta to="/privacidad" icono={ScrollText} etiqueta="Sin aviso de privacidad" detalle="No pueden checar" n={privacidad.data?.sinAceptar} cargando={privacidad.isPending} />
-        <Tarjeta to="/horas-extra-personal" icono={Hourglass} etiqueta="Horas extra sin respuesta" n={horasExtra.data?.length} cargando={horasExtra.isPending} />
-        <Tarjeta to="/asistencia/horas-extra" icono={Timer} etiqueta="Horas extra de guardias sin respuesta" n={horasGuardias.data?.pendientes} cargando={horasGuardias.isPending} />
+        <Tarjeta
+          to={(horasPersonal.data?.length ?? 0) > 0 ? '/horas-extra-personal' : '/asistencia/horas-extra'}
+          icono={Hourglass}
+          etiqueta="Jornada extraordinaria sin respuesta"
+          detalle="Llevan más de 12 horas"
+          n={jornada}
+          cargando={horasGuardias.isPending || horasPersonal.isPending}
+        />
       </div>
 
-      <Card>
-        <CardHeader
-          title="Últimas alertas de rostro"
-          actions={
-            <Link to="/alertas-rostro" className="text-sm font-medium text-brand-700">
-              Ver todas
-            </Link>
-          }
-        />
-        {alertas.isPending ? (
-          <p className="px-4 py-6 text-center text-sm text-slate-500">Cargando…</p>
-        ) : !alertas.data?.items.length ? (
-          <p className="px-4 py-6 text-center text-sm text-slate-500">Sin alertas por revisar</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {alertas.data.items.slice(0, 3).map((i) => (
-              <li key={i.usuario.id}>
-                <Link to={`/alertas-rostro/${i.usuario.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-900">{nombreConRol(i.usuario.nombre, i.usuario.rol)}</span>
-                    <span className="block text-xs text-slate-500">
-                      {i.total} {i.total === 1 ? 'alerta' : 'alertas'} · {formatFechaHora(i.ultima)}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                    {TIPOS_ALERTA_ROSTRO.filter((t) => i.porTipo[t] > 0).map((t) => (
-                      <Badge key={t} tone={t === 'posible_pantalla' ? 'danger' : 'warning'}>
-                        {ALERTA_ROSTRO_LABEL[t]}
-                      </Badge>
-                    ))}
-                  </span>
-                </Link>
-              </li>
+      {atajos.length > 0 && (
+        <>
+          <h2 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">Atajos</h2>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {atajos.map((a) => (
+              <Atajo key={a.to} {...a} />
             ))}
-          </ul>
-        )}
-      </Card>
+          </div>
+        </>
+      )}
     </>
   );
 }

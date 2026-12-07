@@ -7,7 +7,6 @@ import {
   FileText,
   Clock,
   History,
-  Eye,
   Home,
   Mail,
   CalendarOff,
@@ -86,11 +85,10 @@ export const navItems: NavItem[] = [
   // supervisor ya no la necesita.
   { label: 'Privacidad', to: '/privacidad', icon: ScrollText, permiso: PERMISOS.PRIVACIDAD_VER, roles: [ROLES.RH] },
   { label: 'Asistencia', to: '/asistencia', icon: ClipboardCheck, permiso: PERMISOS.ASISTENCIA_VER },
-  // Recursos Humanos (A-195, A-196): Rostros y Alertas en su menú. El administrador llega a las dos desde Asistencia (botones de
-  // Personal); las incidencias de rostro son una pestaña de Incidencias.
-  { label: 'Rostros', to: '/asistencia/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_REVISAR_ROSTROS, roles: [ROLES.RH] },
-  // Las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado (A-195).
-  { label: 'Alertas', to: '/alertas-rostro', icon: Eye, permiso: PERMISOS.USUARIOS_PERFIL, roles: [ROLES.RH] },
+  // Recursos Humanos (A-195, A-196): Rostros en su menú. El administrador llega desde Asistencia (botón de Personal).
+  // Un solo módulo con tres pestañas (A-217): registros por revisar, incidencias de rostro y alertas (checadas con «Verificación baja» o
+  // «Posible pantalla»). Los avisos de rostro abren directo en su pestaña.
+  { label: 'Rostros', to: '/rostros', icon: ScanFace, permiso: PERMISOS.ASISTENCIA_REVISAR_ROSTROS, roles: [ROLES.RH] },
   // Supervisores y administradores checan en zonas, sin sitio ni turno (A-119a).
   { label: 'Checador', to: '/checar', icon: Timer, permiso: PERMISOS.ASISTENCIA_CHECAR_ZONA },
   // Los sitios que me tocan hoy y marcar mi llegada (A-132).

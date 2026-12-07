@@ -673,6 +673,15 @@ export class RutasService extends BaseService {
     return { verificacion: 'verificada', motivo: null, distanciaM };
   }
 
+  /**
+   * Visita extra: nunca se rechaza por la ubicación (el supervisor elige entre todos los sitios). Si el GPS confirma que está dentro
+   * del radio, queda verificada; si no (fuera del radio, sin GPS, GPS impreciso o un sitio sin ubicación), queda «sin verificar»,
+   * por revisar, y se avisa a los administradores.
+   */
+  private veredictoExtra(sitio: SitioRuta, data: VisitaExtraCreateData): Veredicto {
+    return this.evaluarSinConexion(sitio, data, data.sinVerificar ? data.ubicacionOrigen : undefined);
+  }
+
   /** Avisa a los administradores que una marca quedó sin verificar y espera su decisión. */
   private async avisarSinVerificar(usuarioId: number, sitio: SitioRuta, v: Veredicto, fotoClave: string, extra: boolean, adv: AdvertenciaLlegada[] = []) {
     const quien = (await this.repo.nombres([usuarioId])).get(usuarioId) ?? 'Un supervisor';
@@ -798,7 +807,7 @@ export class RutasService extends BaseService {
     const registrada = this.horaDeMarca(data.capturadaEn, recibida);
     const fecha = hoyISO(undefined, registrada);
     const sitio = await this.sitioOError(data.sitioId);
-    const v = this.veredicto(sitio, data);
+    const v = this.veredictoExtra(sitio, data);
     const { clave: fotoClave, hash: fotoHash } = await this.guardarFoto(foto);
     let creada: LlegadaFila;
     try {

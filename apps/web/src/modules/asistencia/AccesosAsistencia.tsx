@@ -7,7 +7,6 @@ import {
   CalendarOff,
   CalendarRange,
   ChevronDown,
-  Eye,
   FileText,
   HandHelping,
   Hourglass,
@@ -23,7 +22,7 @@ import {
 } from 'lucide-react';
 import { PERMISOS, ROLES } from '@platinum/shared';
 import { Modal, cn } from '../../components/ui';
-import { alertasRostroService } from '../alertas-rostro/alertasRostro.service';
+import { useConteosRostros } from '../rostros/useConteosRostros';
 import { hoyLocal } from '../../core/format/fechas';
 import { ausenciasService } from '../ausencias/ausencias.service';
 import { cambiosService } from '../cambios/cambios.service';
@@ -84,7 +83,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
   const verChecadas = puede(PERMISOS.ASISTENCIA_VER_CHECADAS_ZONA);
   // Los rostros por revisar son de RH y administradores; el supervisor ya no los ve (A-119d).
   const revisaRostros = puedeRevisarRostros(user);
-  const verAlertas = puede(PERMISOS.USUARIOS_PERFIL);
+  // Registros, incidencias y alertas de rostro son un solo botón con la suma de lo que falta por atender (A-217).
+  const rostros = useConteosRostros();
   // La Privacidad es de RH (está en su menú); quien más tenga el permiso (el administrador, o un supervisor al que se le dé) entra desde aquí (A-196, A-207).
   const verPrivacidad = puede(PERMISOS.PRIVACIDAD_VER) && user?.rol !== ROLES.RH;
 
@@ -93,18 +93,6 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
     queryFn: () => asistenciaService.incidenciasPorGuardia(mes),
     refetchInterval: 60_000,
     enabled: verIncidencias,
-  });
-  const rostros = useQuery({
-    queryKey: asistenciaService.keys.pendientes,
-    queryFn: asistenciaService.rostrosPendientes,
-    refetchInterval: 60_000,
-    enabled: revisaRostros,
-  });
-  const alertas = useQuery({
-    queryKey: alertasRostroService.keys.lista({}),
-    queryFn: () => alertasRostroService.lista({}),
-    refetchInterval: 60_000,
-    enabled: verAlertas,
   });
   const cambios = useQuery({
     queryKey: cambiosService.keys.list({ estado: 'pendiente', page: 1, limit: 1 }),
@@ -181,7 +169,8 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
           etiqueta: 'Incidencias',
           icono: ShieldAlert,
           to: '/asistencia/incidencias',
-          n: incidencias.data?.reduce((t, f) => t + f.pendientes, 0) ?? 0,
+          // Solo lo de asistencia: lo de rostro se cuenta en el botón Rostros (A-217).
+          n: incidencias.data?.reduce((t, f) => t + f.pendientesAsistencia, 0) ?? 0,
           tono: 'rojo',
           grupo: 'personal',
         }
@@ -192,9 +181,7 @@ function useAccesos(alAbrirHorario: () => void): Acceso[] {
       ? { clave: 'horas-personal', etiqueta: 'Horas extra del personal por decidir', icono: Hourglass, to: '/horas-extra-personal', n: horasPersonal.data?.length ?? 0, tono: 'ambar', grupo: 'personal' }
       : null,
     verChecadas ? { clave: 'checadas-zona', etiqueta: 'Checadas de zonas', icono: ListChecks, to: '/checadas-zona', n: 0, tono: 'rojo', grupo: 'personal' } : null,
-    // En el celular de RH, Rostros va en «Más»; aquí también para que Asistencia tenga todo lo de personal junto.
-    revisaRostros ? { clave: 'rostros', etiqueta: 'Rostros', icono: ScanFace, to: '/asistencia/rostros', n: rostros.data?.length ?? 0, tono: 'ambar', grupo: 'personal' } : null,
-    verAlertas ? { clave: 'alertas', etiqueta: 'Alertas de rostro', icono: Eye, to: '/alertas-rostro', n: alertas.data?.personas ?? 0, tono: 'ambar', grupo: 'personal' } : null,
+    revisaRostros ? { clave: 'rostros', etiqueta: 'Rostros', icono: ScanFace, to: '/rostros', n: rostros.total, tono: 'ambar', grupo: 'personal' } : null,
     verPrivacidad ? { clave: 'privacidad', etiqueta: 'Privacidad', icono: ScrollText, to: '/privacidad', n: privacidad.data?.sinAceptar ?? 0, tono: 'ambar', grupo: 'personal' } : null,
   ];
   return accesos.filter((a): a is Acceso => a !== null);

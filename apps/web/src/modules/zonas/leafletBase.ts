@@ -1,5 +1,6 @@
 import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import type { SitioMapa } from '@platinum/shared';
 import './mapa.css';
 
 export { L };
@@ -34,4 +35,39 @@ export function iconoPunto(color: string, tamano = 18, cuadrado = false): L.DivI
     iconAnchor: [tamano / 2, tamano / 2],
     html: `<div style="width:${tamano}px;height:${tamano}px;border-radius:${cuadrado ? '4px' : '9999px'};background:#fff;border:3px solid ${color};box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:grab"></div>`,
   });
+}
+
+const COLOR_SITIO = '#64748b';
+
+/**
+ * Dibuja los sitios reales de fondo (A-217): un punto discreto con su nombre al pasar el cursor o tocarlo y, muy acercado, el círculo de su
+ * radio. `excluir` son los sitios que el mapa ya dibuja con su propio color. Con `interactivos` en falso (el editor de zonas) no
+ * reciben toques ni muestran nombre, para no estorbar el dibujo.
+ */
+export function pintarSitios(mapa: L.Map, grupo: L.LayerGroup, sitios: SitioMapa[], excluir: ReadonlySet<number> = new Set(), interactivos = true) {
+  grupo.clearLayers();
+  const cerca = mapa.getZoom() >= 15;
+  for (const s of sitios) {
+    if (excluir.has(s.id)) continue;
+    if (cerca) L.circle([s.lat, s.lng], { radius: s.radioM, color: COLOR_SITIO, weight: 1, fillColor: COLOR_SITIO, fillOpacity: 0.06, interactive: false }).addTo(grupo);
+    const punto = L.circleMarker([s.lat, s.lng], { radius: 5, color: '#fff', weight: 1.5, fillColor: COLOR_SITIO, fillOpacity: 0.8, interactive: interactivos, bubblingMouseEvents: false });
+    if (interactivos) punto.bindTooltip(`${s.nombre} · ${s.cliente}`);
+    punto.addTo(grupo);
+  }
+}
+
+/** Interruptor «Mostrar sitios» dentro del mapa (esquina de abajo a la izquierda). */
+export function interruptorSitios(inicial: boolean, total: number, alCambiar: (ver: boolean) => void): L.Control {
+  const control = new L.Control({ position: 'bottomleft' });
+  control.onAdd = () => {
+    const caja = L.DomUtil.create('label', 'interruptor-sitios');
+    const casilla = L.DomUtil.create('input', '', caja) as HTMLInputElement;
+    casilla.type = 'checkbox';
+    casilla.checked = inicial;
+    casilla.addEventListener('change', () => alCambiar(casilla.checked));
+    caja.append(` Mostrar sitios (${total})`);
+    L.DomEvent.disableClickPropagation(caja);
+    return caja;
+  };
+  return control;
 }

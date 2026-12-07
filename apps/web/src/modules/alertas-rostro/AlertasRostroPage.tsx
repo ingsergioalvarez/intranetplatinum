@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Eye, MapPin, ScanFace, Search, UserRoundCog } from 'lucide-react';
 import {
@@ -13,7 +13,6 @@ import {
   type TipoAlertaRostro,
   type Usuario,
 } from '@platinum/shared';
-import { PageHeader } from '../../components/layout/AppShell';
 import { Badge, Button, Card, ConfirmDialog, EmptyState, Input, Select, Spinner, VisorFotos, cn, toast } from '../../components/ui';
 import { mensajeDeError } from '../../core/api';
 import { formatFechaHora } from '../../core/format/fechas';
@@ -24,6 +23,9 @@ import { ROLES_CON_ROSTRO } from '../usuarios/rolesConRostro';
 import { UsuarioModal } from '../usuarios/UsuarioModal';
 import { usuariosService } from '../usuarios/usuarios.service';
 import { alertasRostroService } from './alertasRostro.service';
+
+/** A dónde va cada persona dentro del módulo Rostros (A-217). */
+const rutaAlertas = (persona?: number) => `/rostros?pestana=alertas${persona ? `&persona=${persona}` : ''}`;
 
 const opcionesRol = [{ value: '', label: 'Rol: todos' }, ...ROLES_CON_ROSTRO.map((r) => ({ value: r, label: ROL_DESCRIPCIONES[r as Rol] }))];
 
@@ -41,13 +43,13 @@ function Foto({ foto, className }: { foto: string | null; className?: string }) 
 }
 
 /**
- * Alertas de rostro (A-195): las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado
+ * Pestaña «Alertas» del módulo Rostros (A-195, A-217): las personas con checadas que pasaron con «Verificación baja» o «Posible pantalla» y nadie ha revisado
  * (últimos 30 días). Lista a la izquierda y, al elegir a una persona, sus checadas con foto a la derecha (en celular son dos
  * pantallas). RH las compara con el registro, las marca como revisadas o le actualiza el registro.
  */
 export function AlertasRostroPage() {
-  const { id } = useParams();
-  const elegido = id ? Number(id) : null;
+  const [params] = useSearchParams();
+  const elegido = Number(params.get('persona')) || null;
   const [tipo, setTipo] = useState<TipoAlertaRostro | null>(null);
   const [rol, setRol] = useState('');
   const [busqueda, setBusqueda] = useState('');
@@ -63,10 +65,7 @@ export function AlertasRostroPage() {
 
   return (
     <>
-      {/* En celular, con una persona abierta, el encabezado sobra: arriba va el «volver» a la lista. */}
-      <div className={cn(elegido !== null && 'hidden lg:block')}>
-        <PageHeader title="Alertas de rostro" subtitle={`Checadas que pasaron con duda, de los últimos ${lista.data?.dias ?? 30} días y sin revisar`} />
-      </div>
+      {/* La explicación de la pestaña va en el encabezado del módulo Rostros (A-217). */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
         <div className={cn('min-w-0 space-y-3', elegido !== null && 'hidden lg:block')}>
           <Chips
@@ -125,7 +124,7 @@ function FilaPersona({ i, activa }: { i: AlertaRostroPersona; activa: boolean })
   return (
     <li>
       <Link
-        to={`/alertas-rostro/${i.usuario.id}`}
+        to={rutaAlertas(i.usuario.id)}
         aria-label={`Ver las alertas de ${i.usuario.nombre}`}
         className={cn('flex items-start gap-3 px-3 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-brand-600', activa && 'bg-brand-50 hover:bg-brand-50')}
       >
@@ -201,7 +200,7 @@ function DetallePersona({ id }: { id: number }) {
       toast.success('Alertas marcadas como revisadas');
       setConfirmando(false);
       void queryClient.invalidateQueries({ queryKey: alertasRostroService.keys.all });
-      navigate('/alertas-rostro');
+      navigate(rutaAlertas());
     },
     onError: (e) => {
       setConfirmando(false);
@@ -241,7 +240,7 @@ function DetallePersona({ id }: { id: number }) {
 
   return (
     <div className="space-y-4">
-      <Link to="/alertas-rostro" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800 lg:hidden">
+      <Link to={rutaAlertas()} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800 lg:hidden">
         <ArrowLeft className="size-4" /> Alertas de rostro
       </Link>
 

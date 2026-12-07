@@ -31,8 +31,23 @@ export type PersonalDelDiaQuery = z.infer<typeof personalDelDiaQuerySchema>;
 /** Una fila de la tabla: un guardia (con su jornada o su turno) o una persona de oficina (con sus checadas en zonas). */
 export type FilaPersonalDia = { tipo: 'guardia'; fila: FilaAsistencia } | { tipo: 'oficina'; fila: FilaChecadasZona };
 
+/** Cómo va el día de todas las filas (no solo de la página): lo que resume el Inicio de RH (A-217). */
+export interface ResumenPersonalDia {
+  /** Personas que hoy deben checar (sin contar a quien no checa ni los días sin trabajo). */
+  esperados: number;
+  /** Ya checaron su entrada. */
+  checaron: number;
+  /** De las que checaron, las que llegaron tarde. */
+  tarde: number;
+  /** Les tocaba, ya pasó el momento y no checaron (falta o no se presentó). */
+  faltas: number;
+  /** Todavía no les toca o aún no checan. */
+  pendientes: number;
+}
+
 export interface PersonalDelDia extends Paginated<FilaPersonalDia> {
   fecha: string;
+  resumen: ResumenPersonalDia;
   /** ¿Es día laboral de la oficina según su horario base? */
   esDiaLaboral: boolean;
   /** Nombre del día sin trabajo, si lo es. */

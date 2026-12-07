@@ -21,3 +21,24 @@
   isolation: isolate;
   z-index: 0;
 }
+
+/* «Mostrar sitios» dentro del mapa (A-217). */
+.interruptor-sitios {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 22px 10px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  font-size: 13px;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+.interruptor-sitios input {
+  width: 16px;
+  height: 16px;
+  accent-color: #1e3a8a;
+}

@@ -507,13 +507,11 @@ function VisitaExtraModal({
   /** Con la ruta nueva si se envió; sin ella si quedó guardada para enviarse sola. */
   onListo: (ruta: MiRuta | null) => void;
 }) {
-  // Con internet, el servidor dice qué sitios hay cerca (y el GPS debe confirmarlo). Sin internet, se elige de la lista guardada.
-  const cercanos = useQuery({
-    queryKey: ['rutas', 'cercanos', ubic?.lat, ubic?.lng],
-    queryFn: () => rutasService.cercanos(ubic!.lat, ubic!.lng),
-    enabled: enLinea && !!ubic,
-  });
+  // Se elige entre TODOS los sitios (el supervisor decide dónde está): con internet, la lista del servidor (que también se guarda para
+  // trabajar sin conexión) y sin internet, la guardada. Si el GPS no confirma que está en el sitio, la visita se envía y queda por revisar.
+  const enServidor = useQuery({ queryKey: rutasService.keys.sitiosVisita, queryFn: rutasService.sitiosVisita, enabled: enLinea });
   const guardados = useMemo(() => sitiosVisitaGuardados(), []);
+  const sitios = enLinea ? (enServidor.data ?? guardados) : guardados;
   const [camara, setCamara] = useState(false);
   const [fotoOrigen, setFotoOrigen] = useState<FotoOrigen>('app');
   const [buscar, setBuscar] = useState('');
@@ -527,19 +525,19 @@ function VisitaExtraModal({
   const url = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto]);
   useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
 
-  // Los sitios de la lista guardada, por cercanía si hay ubicación y, si no, por nombre.
+  // Todos los sitios, por cercanía si hay ubicación y, si no, por nombre; con buscador para encontrar el que sea.
   const lista = useMemo(() => {
     const q = buscar.trim().toLowerCase();
-    return guardados
+    return sitios
       .filter((s) => !q || `${s.cliente} ${s.nombre}`.toLowerCase().includes(q))
       .map((s) => ({ s, d: ubic && s.lat !== null && s.lng !== null ? distanciaMetros({ lat: s.lat, lng: s.lng }, ubic) : null }))
       .sort((a, b) => (a.d !== null && b.d !== null ? a.d - b.d : a.d !== null ? -1 : b.d !== null ? 1 : `${a.s.cliente}${a.s.nombre}`.localeCompare(`${b.s.cliente}${b.s.nombre}`, 'es')))
       .slice(0, 60);
-  }, [guardados, buscar, ubic]);
+  }, [sitios, buscar, ubic]);
 
   const enviar = async () => {
     const nuevo: Record<string, string> = {};
-    if (!sitioId) nuevo.sitioId = enLinea ? 'Elige el sitio donde estás' : 'Elige el sitio';
+    if (!sitioId) nuevo.sitioId = 'Elige el sitio';
     if (!motivo) nuevo.motivo = 'Elige el motivo';
     if (motivo === 'otro' && motivoTexto.trim().length < 3) nuevo.motivoTexto = 'Escribe el motivo';
     if (!foto) nuevo.foto = 'Toma la foto del sitio';
@@ -558,14 +556,14 @@ function VisitaExtraModal({
         nota: nota.trim() || undefined,
       };
       if (enLinea) {
-        if (!ubic) throw new Error('No hay ubicación: espera a que el GPS te ubique');
-        const nueva = await rutasService.visitaExtra(formularioDeLlegada({ ...comunes, lat: ubic.lat, lng: ubic.lng, precisionM: ubic.precisionM }));
+        // Con o sin GPS: si no se puede confirmar que está en el sitio, el servidor la deja «sin verificar», por revisar.
+        const nueva = await rutasService.visitaExtra(formularioDeLlegada({ ...comunes, lat: ubic?.lat, lng: ubic?.lng, precisionM: ubic?.precisionM }));
         toast.success('Visita extra registrada. Se avisó al administrador.');
         onListo(nueva);
       } else {
         // Sin internet: se guarda con la mejor ubicación que haya y el jefe la revisa cuando llegue.
         if (usuarioId === undefined) throw new Error('No se pudo identificar tu sesión');
-        const sitio = guardados.find((s) => s.id === Number(sitioId));
+        const sitio = sitios.find((s) => s.id === Number(sitioId));
         const loc = ubic ? ({ ubic, origen: 'gps' } as UbicacionDeMarca) : await ubicacionParaMarcar(ultima());
         await encolarLlegada({
           ...comunes,
@@ -592,10 +590,16 @@ function VisitaExtraModal({
     }
   };
 
-  const opciones = enLinea
-    ? (cercanos.data ?? []).map((s) => ({ value: s.id, label: `${s.cliente} · ${s.nombre} (a ${metros(s.distanciaM)})` }))
-    : lista.map(({ s, d }: { s: SitioVisita; d: number | null }) => ({ value: s.id, label: `${s.cliente} · ${s.nombre}${d !== null ? ` (a ${metros(d)})` : ''}` }));
-  const sinLista = !enLinea && guardados.length === 0;
+  const opciones = lista.map(({ s, d }: { s: SitioVisita; d: number | null }) => ({ value: s.id, label: `${s.cliente} · ${s.nombre}${d !== null ? ` (a ${metros(d)})` : ''}` }));
+  const sinLista = sitios.length === 0 && (!enLinea || enServidor.isError);
+  // Aviso (no bloquea): si el sitio elegido no se puede confirmar con el GPS, la visita se envía y queda por revisar.
+  const elegido = sitios.find((x) => x.id === Number(sitioId));
+  const fueraDeRadio =
+    elegido === undefined
+      ? false
+      : elegido.lat === null || elegido.lng === null || !ubic || ubic.precisionM > PRECISION_GPS_MAX_M
+        ? true
+        : distanciaMetros({ lat: elegido.lat, lng: elegido.lng }, ubic) > elegido.radioM;
 
   return (
     <FormModal
@@ -610,10 +614,6 @@ function VisitaExtraModal({
         <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
           <WifiOff className="size-4 shrink-0" aria-hidden /> Sin internet y sin la lista de sitios guardada en este celular. Ábrela una vez con señal para poder hacer visitas extra sin conexión.
         </p>
-      ) : enLinea && !ubic ? (
-        <p className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-          <TriangleAlert className="size-4 shrink-0" aria-hidden /> {errorUbic ? MENSAJES_SIN_UBICACION[errorUbic] : 'Buscando tu ubicación…'}
-        </p>
       ) : (
         <>
           {!enLinea && (
@@ -621,24 +621,27 @@ function VisitaExtraModal({
               <WifiOff className="mt-0.5 size-4 shrink-0" aria-hidden /> Sin conexión: elige el sitio de la lista guardada. Se guarda la ubicación que haya y el jefe la revisa cuando haya señal.
             </p>
           )}
-          {!enLinea && (
-            <FormField label="Buscar sitio">
-              <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre del sitio o del cliente" />
-            </FormField>
-          )}
-          <FormField
-            label={enLinea ? 'Sitio donde estás' : 'Sitio'}
-            required
-            error={errores.sitioId}
-            hint={enLinea && cercanos.isSuccess && cercanos.data.length === 0 ? 'No hay ningún sitio cerca de ti: acércate al sitio.' : undefined}
-          >
+          <FormField label="Buscar sitio">
+            <Input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Nombre del sitio o del cliente" />
+          </FormField>
+          <FormField label="Sitio donde estás" required error={errores.sitioId} hint={sitios.length > 60 && !buscar ? 'Escribe arriba para encontrar el sitio entre todos.' : undefined}>
             <Select
               value={sitioId}
               onChange={(e) => setSitioId(e.target.value)}
               options={opciones}
-              placeholder={enLinea && cercanos.isPending ? 'Buscando sitios cerca…' : 'Elige el sitio'}
+              placeholder={enLinea && enServidor.isPending && sitios.length === 0 ? 'Cargando sitios…' : 'Elige el sitio'}
             />
           </FormField>
+          {enLinea && !ubic && !elegido && (
+            <p className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+              <TriangleAlert className="size-4 shrink-0" aria-hidden /> {errorUbic ? MENSAJES_SIN_UBICACION[errorUbic] : 'Buscando tu ubicación…'} Puedes elegir el sitio igual.
+            </p>
+          )}
+          {fueraDeRadio && (
+            <p role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden /> No estás en ese sitio o no pudimos confirmarlo: la visita se envía y queda por revisar.
+            </p>
+          )}
           <FormField label="Motivo" required error={errores.motivo}>
             <Select
               value={motivo}
@@ -666,7 +669,7 @@ function VisitaExtraModal({
             {errores.foto && <p className="mt-1 text-xs text-red-600">{errores.foto}</p>}
             {camara && (
               <CamaraRuta
-                sitio={guardados.find((x) => x.id === Number(sitioId))?.nombre ?? cercanos.data?.find((x) => x.id === Number(sitioId))?.nombre ?? 'el sitio'}
+                sitio={elegido?.nombre ?? 'el sitio'}
                 ubicacion={ubic ?? ultima()}
                 onFoto={(f, origen) => {
                   setFoto(f);

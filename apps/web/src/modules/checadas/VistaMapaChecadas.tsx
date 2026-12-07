@@ -34,7 +34,7 @@ export function VistaMapaChecadas({ data }: { data: TableroChecadas }) {
   const usuario = useAuthStore((s) => s.user);
   const puedeVerZonas = hasPermission(usuario, PERMISOS.ZONAS_GESTIONAR);
   const [mostrarZonas, setMostrarZonas] = useState(true);
-  const [mostrarSitios, setMostrarSitios] = useState(false);
+  const [mostrarSitios, setMostrarSitios] = useState(true);
   const [elegido, setElegido] = useState<string | null>(null);
   const [foto, setFoto] = useState<{ url: string; titulo: string } | null>(null);
 

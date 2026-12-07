@@ -4,6 +4,7 @@ import {
   type FilaPersonalDia,
   type PersonalDelDia,
   type PersonalDelDiaQuery,
+  type ResumenPersonalDia,
   type TableroChecadas,
   type TableroChecadasFiltro,
 } from '@platinum/shared';
@@ -24,6 +25,31 @@ export const oficinaConAlerta = (f: FilaChecadasZona) =>
   f.sinSalida ||
   f.comidaLarga ||
   [f.entrada, f.inicioComida, f.finComida, f.salida].some((c) => !!c && c.alertas.length > 0);
+
+/** Cómo va el día de estas filas, con las mismas funciones de estado de cada pantalla (A-217). */
+export function resumirDia(filas: FilaPersonalDia[]): ResumenPersonalDia {
+  const r: ResumenPersonalDia = { esperados: 0, checaron: 0, tarde: 0, faltas: 0, pendientes: 0 };
+  for (const f of filas) {
+    if (f.tipo === 'oficina') {
+      const { estado } = f.fila;
+      if (estado === 'excluida' || estado === 'dia_sin_trabajo') continue;
+      r.esperados++;
+      if (f.fila.entrada) r.checaron++;
+      if (estado === 'tarde') r.tarde++;
+      else if (estado === 'falta') r.faltas++;
+      else if (estado === 'pendiente') r.pendientes++;
+    } else {
+      r.esperados++;
+      const { jornada, turno } = f.fila;
+      if (jornada) {
+        r.checaron++;
+        if (jornada.alertas.includes('retardo') && !jornada.justificadas.includes('retardo')) r.tarde++;
+      } else if (turno?.estado === 'falta' || turno?.estado === 'no_se_presento') r.faltas++;
+      else r.pendientes++;
+    }
+  }
+  return r;
+}
 
 const nombreDe = (f: FilaPersonalDia) => (f.tipo === 'guardia' ? f.fila.guardia.nombre : f.fila.persona.nombre);
 
@@ -60,6 +86,7 @@ export class PersonalDelDiaService {
       page,
       limit,
       fecha: dia,
+      resumen: resumirDia(filas),
       esDiaLaboral: tablero.esDiaLaboral,
       diaSinTrabajo: tablero.diaSinTrabajo,
     };

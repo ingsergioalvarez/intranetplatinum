@@ -9,6 +9,7 @@ import type {
   EstadoSitio,
   EventoBitacoraSitio,
   Puesto,
+  SitioMapa,
   PuestoInput,
   ClienteCreado,
   ClienteCreate,
@@ -112,7 +113,10 @@ export const sitiosService = {
     puestos: (sitioId: number) => ['sitios', sitioId, 'puestos'] as const,
     bitacora: (sitioId: number) => ['sitios', sitioId, 'bitacora'] as const,
     estadoCobertura: (clienteId: number) => ['sitios', 'estado-cobertura', clienteId] as const,
+    mapa: ['sitios', 'mapa'] as const,
   },
+  /** Los sitios con coordenadas para marcarlos en los mapas: todos (RH y administrador) o solo los del supervisor (A-217). */
+  mapa: () => api.get<SitioMapa[]>('/sitios/mapa'),
   asignaciones: (sitioId: number, historial = false) =>
     api.get<Asignacion[]>(`/sitios/${sitioId}/guardias`, { query: { historial } }),
   asignar: (sitioId: number, data: AsignacionCreate) =>

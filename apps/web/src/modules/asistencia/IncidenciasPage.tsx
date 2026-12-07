@@ -3,8 +3,6 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import {
-  CLASES_INCIDENCIA,
-  CLASE_INCIDENCIA_LABEL,
   ESTADOS_INCIDENCIA,
   ESTADO_INCIDENCIA_LABEL,
   PERMISOS,
@@ -80,16 +78,17 @@ function Numero({ n }: { n: number }) {
  * antes, comida fuera, faltas) y de rostro (intentos rechazados). Por guardia (toca uno para ver
  * las suyas en su bitácora) o todas juntas con filtros. `?id=` abre una de rostro (la campanita).
  */
-export function IncidenciasPage() {
+export function IncidenciasPage({ claseFija, embebida = false }: { claseFija?: ClaseIncidencia; embebida?: boolean } = {}) {
   const volver = useVolverAsistencia();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const mesActual = hoyLocal().slice(0, 7);
   const mes = /^\d{4}-\d{2}$/.test(params.get('mes') ?? '') ? params.get('mes')! : mesActual;
   const vista: Vista = params.get('vista') === 'todas' ? 'todas' : 'guardias';
-  // Dos pestañas (A-196): Asistencia (retardos, faltas…) y Rostro (solo para RH y administradores; el supervisor ve la de asistencia).
-  const veRostro = hasPermission(useAuthStore((s) => s.user), PERMISOS.USUARIOS_PERFIL);
-  const clase: ClaseIncidencia = veRostro && params.get('clase') === 'rostro' ? 'rostro' : 'asistencia';
+  // Esta pantalla es solo de asistencia (retardos, faltas…); las incidencias de rostro viven en la pestaña «Incidencias» del módulo
+  // Rostros, que la usa con `claseFija` (A-217).
+  const puedeRevisarRostros = hasPermission(useAuthStore((s) => s.user), PERMISOS.ASISTENCIA_REVISAR_ROSTROS);
+  const clase: ClaseIncidencia = claseFija ?? 'asistencia';
   const estado = ESTADOS_INCIDENCIA.find((e) => e === params.get('estado')) ?? null;
   const abierta = Number(params.get('id')) || null;
   const [busqueda, setBusqueda] = useState('');
@@ -126,12 +125,16 @@ export function IncidenciasPage() {
     return <Navigate to={`/asistencia/guardias/${guardiaViejo}?vista=bitacora&cat=incidencias`} replace />;
   }
 
+  // Enlaces viejos de rostro (`?clase=rostro`, o `?id=` de un aviso) llevan a la pestaña nueva a quien revisa rostros; el supervisor, que
+  // no los revisa, sigue abriendo el detalle de la incidencia aquí (A-194, A-217).
+  if (!embebida && puedeRevisarRostros && (params.get('clase') === 'rostro' || abierta)) {
+    const destino = new URLSearchParams({ pestana: 'incidencias' });
+    if (abierta) destino.set('id', String(abierta));
+    if (params.get('mes')) destino.set('mes', params.get('mes')!);
+    return <Navigate to={`/rostros?${destino.toString()}`} replace />;
+  }
+
   const texto = busqueda.trim().toLowerCase();
-  // El número de cada pestaña cuenta lo que falta por atender, no todo lo del mes: al atender todo desaparece (A-200).
-  const sinAtender = (porGuardia.data ?? []).reduce(
-    (t, f) => ({ asistencia: t.asistencia + f.pendientesAsistencia, rostro: t.rostro + f.pendientesRostro }),
-    { asistencia: 0, rostro: 0 },
-  );
   const guardias = (porGuardia.data ?? [])
     .filter((f) => (clase === 'rostro' ? f.rostro > 0 : f.asistencia > 0))
     .filter((f) => !texto || f.guardia.nombre.toLowerCase().includes(texto) || f.guardia.email.toLowerCase().includes(texto));
@@ -150,60 +153,29 @@ export function IncidenciasPage() {
           },
     );
 
+  const selectorMes = (
+    <div className="flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200 ring-inset">
+      <Button variant="ghost" size="sm" aria-label="Mes anterior" onClick={() => cambiar({ mes: moverMes(mes, -1) })}>
+        <ChevronLeft className="size-5" />
+      </Button>
+      <span className="min-w-36 text-center font-medium text-slate-800">{formatMes(mes)}</span>
+      <Button variant="ghost" size="sm" aria-label="Mes siguiente" disabled={mes >= mesActual} onClick={() => cambiar({ mes: moverMes(mes, 1) })}>
+        <ChevronRight className="size-5" />
+      </Button>
+    </div>
+  );
+
   return (
     <>
-      <Link
-        to={volver.to}
-        className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800"
-      >
-        <ArrowLeft className="size-4" /> {volver.texto}
-      </Link>
-      <PageHeader
-        title="Incidencias"
-        subtitle={clase === 'rostro' ? 'Pantalla o foto, cara de otra persona y rostro repetido al checar' : 'Retardos, faltas, salidas antes y comida fuera'}
-        actions={
-          <div className="flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-slate-200 ring-inset">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Mes anterior"
-              onClick={() => cambiar({ mes: moverMes(mes, -1) })}
-            >
-              <ChevronLeft className="size-5" />
-            </Button>
-            <span className="min-w-36 text-center font-medium text-slate-800">{formatMes(mes)}</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Mes siguiente"
-              disabled={mes >= mesActual}
-              onClick={() => cambiar({ mes: moverMes(mes, 1) })}
-            >
-              <ChevronRight className="size-5" />
-            </Button>
-          </div>
-        }
-      />
-
-      {veRostro && (
-        <div role="tablist" aria-label="Tipo de incidencia" className="mb-3 flex gap-1 border-b border-slate-200">
-          {CLASES_INCIDENCIA.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="tab"
-              aria-selected={clase === c}
-              onClick={() => cambiar({ clase: c === 'asistencia' ? null : c })}
-              className={cn(
-                '-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium transition-colors',
-                clase === c ? 'border-brand-600 text-brand-700' : 'border-transparent text-slate-600 hover:text-slate-900',
-              )}
-            >
-              {CLASE_INCIDENCIA_LABEL[c]}
-              {sinAtender[c] > 0 && <span className="rounded-full bg-red-100 px-1.5 text-xs text-red-700" aria-label={`${sinAtender[c]} sin atender`}>{sinAtender[c]}</span>}
-            </button>
-          ))}
-        </div>
+      {embebida ? (
+        <div className="mb-3 flex justify-end">{selectorMes}</div>
+      ) : (
+        <>
+          <Link to={volver.to} className="mb-2 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+            <ArrowLeft className="size-4" /> {volver.texto}
+          </Link>
+          <PageHeader title="Incidencias" subtitle="Retardos, faltas, salidas antes y comida fuera" actions={selectorMes} />
+        </>
       )}
 
       <Card>

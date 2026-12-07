@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { PERMISOS, ROLES } from '@platinum/shared';
 import { AppShell } from '../components/layout/AppShell';
 import { ProtectedRoute } from '../core/auth/ProtectedRoute';
@@ -30,9 +30,9 @@ import { ReportesClientePage } from '../modules/reportes-cliente/ReportesCliente
 import { NotFoundPage } from '../modules/shared/PendientePage';
 import { AsistenciaGuardiaPage } from '../modules/asistencia/AsistenciaGuardiaPage';
 import { AsistenciaPage } from '../modules/asistencia/AsistenciaPage';
-import { RostrosPage } from '../modules/asistencia/RostrosPage';
+import { RostrosModuloPage } from '../modules/rostros/RostrosModuloPage';
+import { RedirigirAlerta } from '../modules/rostros/RedirigirAlerta';
 import { IncidenciasPage } from '../modules/asistencia/IncidenciasPage';
-import { AlertasRostroPage } from '../modules/alertas-rostro/AlertasRostroPage';
 import { MarcarPage } from '../modules/asistencia/MarcarPage';
 import { CambiosTurnoPage } from '../modules/cambios/CambiosTurnoPage';
 import { CasosPage } from '../modules/casos/CasosPage';
@@ -126,23 +126,19 @@ export const router = createBrowserRouter([
           </ProtectedRoute>
         ),
       },
+      // Rostros (A-217): un solo módulo con tres pestañas (registros, incidencias y alertas); `?pestana=` elige la que abre.
       {
-        path: 'asistencia/rostros',
+        path: 'rostros',
         element: (
           <ProtectedRoute permiso={PERMISOS.ASISTENCIA_REVISAR_ROSTROS}>
-            <RostrosPage />
+            <RostrosModuloPage />
           </ProtectedRoute>
         ),
       },
-      // Alertas de rostro para RH (A-195): lista y, con una persona elegida, sus checadas con foto.
-      ...['alertas-rostro', 'alertas-rostro/:id'].map((path) => ({
-        path,
-        element: (
-          <ProtectedRoute permiso={PERMISOS.USUARIOS_PERFIL}>
-            <AlertasRostroPage />
-          </ProtectedRoute>
-        ),
-      })),
+      // Enlaces de antes (avisos ya guardados y manuales): llevan a la pestaña que corresponde.
+      { path: 'asistencia/rostros', element: <Navigate to="/rostros?pestana=registros" replace /> },
+      { path: 'alertas-rostro', element: <Navigate to="/rostros?pestana=alertas" replace /> },
+      { path: 'alertas-rostro/:id', element: <RedirigirAlerta /> },
       {
         path: 'asistencia/incidencias',
         element: (
