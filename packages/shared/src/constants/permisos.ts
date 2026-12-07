@@ -34,6 +34,8 @@ export const PERMISOS = {
   ASISTENCIA_GESTIONAR: 'asistencia.gestionar',
   ASISTENCIA_ELIMINAR_ROSTROS: 'asistencia.eliminar_rostros',
   COBERTURAS_GESTIONAR: 'coberturas.gestionar',
+  /** Coordinar la cobertura de todos los sitios, no solo los suyos (A-222): ve todos los clientes y sitios, arma puestos y asigna guardias, cubre huecos y decide solicitudes. No da incidencias, ausencias ni horas extra de otros sitios. Ningún rol lo trae: se da por persona. */
+  COBERTURAS_TODOS_LOS_SITIOS: 'coberturas.todos_los_sitios',
   BITACORA_GESTIONAR: 'bitacora.gestionar',
   /** Solo leer la bitácora de incidencias de asistencia (RH, A-196); decidir y confirmar sigue siendo `bitacora.gestionar`. */
   BITACORA_VER: 'bitacora.ver',
@@ -111,6 +113,7 @@ export const PERMISO_DESCRIPCIONES: Record<Permiso, string> = {
   'asistencia.gestionar': 'Ver el tablero del día, cerrar jornadas, decidir retardos, y vista previa de ausencias',
   'asistencia.eliminar_rostros': 'Borrar el rostro registrado de un guardia',
   'coberturas.gestionar': 'Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura',
+  'coberturas.todos_los_sitios': 'Cobertura de todos los sitios: ver todos los clientes y sitios, armar sus puestos y guardias, cubrir huecos y decidir solicitudes de cobertura (de otros supervisores solo ve la cobertura)',
   'bitacora.gestionar': 'Bitácora de incidencias de asistencia: ver, decidir, confirmar faltas y comentar',
   'bitacora.ver': 'Ver la bitácora de incidencias de asistencia, solo lectura (sin decidir ni confirmar)',
   'bitacora.revertir': 'Revertir una decisión ya tomada en la bitácora',
@@ -388,6 +391,7 @@ export const PERMISOS_META: Record<Permiso, { modulo: ModuloPermiso; delicado?: 
   'ausencias.resolver': { modulo: 'Asistencia' },
   'cambios.usar': { modulo: 'Asistencia' },
   'coberturas.gestionar': { modulo: 'Asistencia' },
+  'coberturas.todos_los_sitios': { modulo: 'Asistencia' },
   'horarios.administrar': { modulo: 'Asistencia' },
   'informes.administrar': { modulo: 'Asistencia' },
   'privacidad.ver': { modulo: 'Asistencia' },

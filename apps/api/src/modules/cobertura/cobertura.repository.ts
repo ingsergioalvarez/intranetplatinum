@@ -1,4 +1,5 @@
 import { sumarDiasFecha } from '@platinum/shared';
+import { coordinadoresDeCobertura, sinRepetir } from '../avisos/duenos';
 import { dateAFecha, fechaADate, inicioDelDia } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 import { PrismaAsistenciaRepository } from '../asistencia/asistencia.repository';
@@ -111,7 +112,8 @@ export class PrismaCoberturaRepository extends CoberturaRepository {
     }));
   }
 
-  revisoresDe(sitioId: number) {
-    return new PrismaAsistenciaRepository().revisoresDe({ sitioId, guardiaId: 0 });
+  async revisoresDe(sitioId: number) {
+    // Más quienes coordinan la cobertura de todos los sitios (A-222).
+    return sinRepetir(await new PrismaAsistenciaRepository().revisoresDe({ sitioId, guardiaId: 0 }), await coordinadoresDeCobertura());
   }
 }

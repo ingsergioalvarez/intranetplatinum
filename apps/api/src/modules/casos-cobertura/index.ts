@@ -28,7 +28,7 @@ import { crearServicioSolicitudes } from '../solicitudes-cobertura';
 import { bitacoraConPrisma, type RegistrarBitacora } from '../bitacora/registrar';
 import { PrismaCoberturasRepository } from '../coberturas/coberturas.repository';
 import { CoberturasService, type TurnosFn } from '../coberturas/coberturas.service';
-import { alcanceConPrisma, type AlcanceFn } from '../sitios/alcance';
+import { alcanceCobertura, type AlcanceFn } from '../sitios/alcance';
 import { CasosCoberturaRepository, PrismaCasosCoberturaRepository } from './casos.repository';
 import { CasosCoberturaService, type CancelarCoberturaFn, type CubrirFn } from './casos.service';
 
@@ -148,7 +148,7 @@ export function crearServicioCasos({
  * Casos de cobertura (AS6-05, AS6-06): admin y supervisor dejan el plan cuando un guardia sigue en
  * el sitio porque su relevo no llega; el guardia solo puede avisar que no puede quedarse.
  */
-export function createCasosCoberturaModule({ alcance = alcanceConPrisma, ...deps }: CasosCoberturaDeps = {}): AppModule {
+export function createCasosCoberturaModule({ alcance = alcanceCobertura, ...deps }: CasosCoberturaDeps = {}): AppModule {
   const c = new CasosCoberturaController(crearServicioCasos(deps), alcance);
   const router = Router();
   router.use(authenticate);

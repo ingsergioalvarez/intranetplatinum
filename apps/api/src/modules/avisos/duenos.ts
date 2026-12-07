@@ -1,4 +1,4 @@
-import { ROLES } from '@platinum/shared';
+import { PERMISOS, ROLES } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
 
 /** De qué cosa se avisa. */
@@ -50,6 +50,22 @@ export async function oficinaConPermiso(...permisos: string[]): Promise<number[]
   const normales = await buscar(false);
   return normales.length > 0 ? normales : buscar(true);
 }
+
+/**
+ * Quienes coordinan la cobertura de todos los sitios (A-222): tienen el permiso aunque su rol sea de supervisor (por eso no entran
+ * en `oficinaConPermiso`). Se suman a los avisos de cobertura: turno sin cubrir, relevo que no llega y solicitudes de cobertura.
+ */
+export async function coordinadoresDeCobertura(): Promise<number[]> {
+  return (
+    await getPrisma().usuario.findMany({
+      where: { activo: true, deletedAt: null, esSuperAdmin: false, AND: [tiene(PERMISOS.COBERTURAS_TODOS_LOS_SITIOS, false)] },
+      select: { id: true },
+    })
+  ).map((u) => u.id);
+}
+
+/** Une dos listas de personas sin repetir. */
+export const sinRepetir = (...listas: number[][]): number[] => [...new Set(listas.flat())];
 
 /** De estas personas, a quiénes les corresponde de verdad ese permiso (el de su rol o el concedido, menos el quitado; el super administrador también cuenta). */
 export async function conPermisoEntre(ids: number[], permiso: string): Promise<number[]> {

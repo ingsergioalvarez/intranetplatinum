@@ -1,4 +1,4 @@
-import { ROLES } from '@platinum/shared';
+import { PERMISOS, ROLES } from '@platinum/shared';
 import { HttpError, fechaADate, hoyISO, type AuthUser } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
 
@@ -67,6 +67,13 @@ export const alcanceConPrisma: AlcanceFn = async (user) => {
   coberturas.forEach((c) => guardiaIds.add(c.usuarioId));
   return { sitioIds: new Set(sitioIds), guardiaIds };
 };
+
+/**
+ * El alcance de las pantallas de cobertura (calendario, cubrir huecos, casos y puestos): quien tiene el permiso «Cobertura de
+ * todos los sitios» (A-222) no tiene límite en ellas; en lo demás (asistencia, ausencias, horas extra…) sigue valiendo `alcanceConPrisma`.
+ */
+export const alcanceCobertura: AlcanceFn = async (user) =>
+  user.permisos?.includes(PERMISOS.COBERTURAS_TODOS_LOS_SITIOS) ? null : alcanceConPrisma(user);
 
 /** Para pruebas y módulos sin límite: todos ven todo. */
 export const sinAlcance: AlcanceFn = async () => null;

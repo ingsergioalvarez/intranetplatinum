@@ -55,6 +55,8 @@ describe('catálogo de permisos (datos del seed)', () => {
         // Escáner PDR (A-171): apagado para todos hasta que se dé en Roles y permisos.
         // El administrador trae el Escáner como administrador de partida (A-212); inspector se da aparte.
         PERMISOS.ESCANER_INSPECCIONAR,
+        // Cobertura de todos los sitios (A-222): se da por persona a quien coordina la cobertura.
+        PERMISOS.COBERTURAS_TODOS_LOS_SITIOS,
         // Solo lectura para RH (A-196): el admin ya puede leer con `bitacora.gestionar` y `ausencias.usar`.
         PERMISOS.BITACORA_VER,
         PERMISOS.AUSENCIAS_VER,

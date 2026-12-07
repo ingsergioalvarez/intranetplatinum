@@ -24,7 +24,7 @@ import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
 import { crearServicioSolicitudes } from '../solicitudes-cobertura';
 import type { SolicitudesPuerto } from '../solicitudes-cobertura/solicitudes.service';
 import { bitacoraConPrisma, type RegistrarBitacora } from '../bitacora/registrar';
-import { alcanceConPrisma, type AlcanceFn } from '../sitios/alcance';
+import { alcanceCobertura, type AlcanceFn } from '../sitios/alcance';
 import { CoberturasRepository, PrismaCoberturasRepository } from './coberturas.repository';
 import { CoberturasService, type TurnosFn } from './coberturas.service';
 
@@ -82,7 +82,7 @@ export function createCoberturasModule({
   audit = new PrismaAuditLogger(),
   avisar = avisarConPrisma,
   bitacora = bitacoraConPrisma,
-  alcance = alcanceConPrisma,
+  alcance = alcanceCobertura,
   hoy,
   ahora,
   solicitudes = crearServicioSolicitudes({ audit, avisar }),

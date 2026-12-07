@@ -707,7 +707,20 @@ Si te asignaron una ruta, aparece **"Mi ruta"** en el menú **"Más"** (grupo **
 | **Crear el acceso del cliente** a la intranet, o **cambiar a quién se le avisan sus reportes** | El administrador. |
 | **Eliminar un cliente, un sitio, una asignación o el rostro de un guardia** | El administrador. |
 | **Un guardia de otro supervisor** | Pide una solicitud de cobertura (sección 11) o habla con el administrador. |
+| **Coordinar la cobertura de todos los sitios** (no solo los tuyos) | El super administrador te puede dar el permiso **«Cobertura de todos los sitios»** (sección 24 bis). |
 | **Borrar un turno que usa un sitio de otro supervisor** | El administrador. |
+
+## 24 bis. Si coordinas la cobertura de todos los sitios
+
+Si el super administrador te dio el permiso **«Cobertura de todos los sitios»** (no viene con el rol: se da por persona), puedes **coordinar la cobertura de todos los sitios**, no solo los que supervisas. En todos los sitios puedes:
+
+- Ver **todos los clientes y sus sitios** (en **Clientes**) y entrar a la **ficha** de cada uno.
+- **Armar lo que pide el cliente** (los puestos: horario, días y cuántos guardias) y **asignar o quitar guardias** y su horario, desde **"Cobertura"** del sitio.
+- Ver el **calendario** de cobertura y **cubrir un hueco** (**"Enviar a cubrir"**).
+- Atender los **casos de cobertura** (el relevo no llegó) y las **solicitudes de cobertura**, y elegir quién cubre.
+- Recibir los **avisos de cobertura** de todos los sitios.
+
+**Lo que NO cambia:** las incidencias, retardos, faltas, ausencias, horas extra, reportes y los demás avisos de los otros sitios siguen siendo de su supervisor. Tampoco puedes **cambiar los datos ni los contactos** de un cliente que no es tuyo, ni **cambiar quién supervisa** un sitio ajeno: si lo intentas, la app te dice que solo lo cambia su supervisor o un administrador.
 
 ## 25. Si algo sale mal
 

@@ -78,7 +78,6 @@ async function main() {
   const personal = usuarios.filter(
     (u) => u.activo && !excluidos.has(u.id) && (ROLES_PERSONAL as readonly string[]).includes(u.rol.clave),
   );
-  const idsPersonal = new Set(personal.map((u) => u.id));
 
   // ---- Checadas del periodo
   const [marcaciones, zonas] = await Promise.all([

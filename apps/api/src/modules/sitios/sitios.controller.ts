@@ -84,6 +84,8 @@ export class SitiosController extends BaseController {
   exigirSitio = async (req: Request, sitioId: number) => this.service.exigirSitioEnCartera(sitioId, this.currentUser(req));
 
   asignarSupervisor = async (req: Request, res: Response) => {
+    // Cambiar el supervisor de un sitio no entra en la cobertura de todos los sitios (A-222).
+    await this.service.exigirSitioEnCartera(this.params<IdParam>(req).id, this.currentUser(req), true);
     await this.service.asignarSupervisor(
       this.params<IdParam>(req).id,
       this.body<SupervisorSitioInput>(req).supervisorId,

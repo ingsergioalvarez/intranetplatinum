@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, type Rol } from '@platinum/shared';
+import { PERMISOS, PERMISOS_POR_ROL, ROLES, type Rol } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createSolicitudesCoberturaModule, crearServicioSolicitudes } from '../src/modules/solicitudes-cobertura';
@@ -188,6 +188,23 @@ describe('solicitudes de cobertura (A-39)', () => {
     expect(res.status).toBe(200);
     expect(avisos.at(-1)).toMatchObject({ usuarioIds: [6], titulo: 'Solicitud de cobertura cancelada' });
     expect((await admin().cancelar(99, { categoria: 'ya_no_se_necesita' })).status).toBe(404);
+  });
+
+  it('con «Cobertura de todos los sitios» un supervisor ve todas las solicitudes y puede cancelar la de otro (A-222)', async () => {
+    await pedir(1, 5);
+    await pedir(2, 6);
+    const coordina = `Bearer ${signAccessToken({
+      id: 7,
+      email: 'x@x.mx',
+      rol: ROLES.SUPERVISOR,
+      permisos: [...PERMISOS_POR_ROL[ROLES.SUPERVISOR], PERMISOS.COBERTURAS_TODOS_LOS_SITIOS],
+    })}`;
+    const lista = await request(app).get('/api/solicitudes-cobertura').set('Authorization', coordina);
+    expect(lista.body.data.items.map((x: { id: number }) => x.id).sort()).toEqual([1, 2]);
+    const res = await request(app).post('/api/solicitudes-cobertura/1/cancelar').set('Authorization', coordina).send({ categoria: 'ya_no_se_necesita' });
+    expect(res.status).toBe(200);
+    // Un supervisor sin el permiso sigue viendo solo las suyas.
+    expect((await como(7, ROLES.SUPERVISOR).get()).body.data.items).toEqual([]);
   });
 
   it('al asignar la cobertura se cierra la solicitud del sitio de esos días y se avisa a quien la pidió', async () => {

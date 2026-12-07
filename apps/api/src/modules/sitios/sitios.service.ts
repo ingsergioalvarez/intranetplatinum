@@ -28,6 +28,7 @@ import {
   firmarArchivo,
   hoyISO,
   supervisorDe,
+  supervisorDeCobertura,
   type AccionCtx,
   type AuthUser,
 } from '../../core';
@@ -649,10 +650,11 @@ export class SitiosService extends BaseService {
 
   /**
    * Un supervisor solo maneja los sitios que supervisa (A-163); lo demás se responde como si no existiera. Los
-   * administradores y el resto no tienen este límite.
+   * administradores y el resto no tienen este límite. Quien tiene el permiso de cobertura de todos los sitios (A-222) tampoco,
+   * salvo con `soloSuyos` (cambiar el supervisor de un sitio sigue siendo de su supervisor o de un administrador).
    */
-  async exigirSitioEnCartera(sitioId: number, actor: AuthUser) {
-    const supervisor = supervisorDe(actor);
+  async exigirSitioEnCartera(sitioId: number, actor: AuthUser, soloSuyos = false) {
+    const supervisor = soloSuyos ? supervisorDe(actor) : supervisorDeCobertura(actor);
     if (supervisor === undefined) return;
     const dueno = await this.repo.duenoDeSitio(sitioId);
     // Si no existe, que responda el 404 normal de cada ruta.

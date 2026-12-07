@@ -1265,6 +1265,50 @@ describe('clientes: administradores sin carteras (A-65, A-150)', () => {
     expect(nombres(await como(sinAdmin).get('/clientes'))).toEqual(vistos);
   });
 
+  it('con «Cobertura de todos los sitios» un supervisor ve todos los clientes y sitios, pero solo cambia los suyos (A-222)', async () => {
+    const sitio = (clienteId: number, supervisorId: number) =>
+      clientes.sitios.push({ id: 100 + clienteId, clienteId, nombre: `Sitio ${clienteId}`, deletedAt: null, supervisor: { id: supervisorId, nombre: `Sup ${supervisorId}` } } as never);
+    sitio(3, 2);
+    sitio(4, 9);
+    const coordina = signAccessToken({
+      id: 2,
+      email: 'u2@x.mx',
+      rol: ROLES.SUPERVISOR,
+      permisos: [...PERMISOS_POR_ROL[ROLES.SUPERVISOR], PERMISOS.COBERTURAS_TODOS_LOS_SITIOS],
+      propietarioId: 11,
+    });
+    // Lo ve todo, también el cliente de otro supervisor.
+    expect(nombres(await como(coordina).get('/clientes'))).toContain('Cliente de B');
+    expect((await como(coordina).get('/clientes/4')).status).toBe(200);
+    // Los datos solo los cambia quien supervisa el cliente (o un administrador).
+    const ajeno = await como(coordina).patch('/clientes/4', { nombreComercial: 'Cambiado' });
+    expect(ajeno.status).toBe(403);
+    expect(ajeno.body.error.message).toContain('solo los cambia su supervisor');
+    expect((await como(coordina).post('/clientes/4/sitios', sitioNuevo())).status).toBe(403);
+    expect((await como(coordina).patch('/clientes/3', { nombreComercial: 'Propio' })).status).toBe(200);
+    // Sin el permiso sigue como antes: el cliente de otro supervisor no existe para él.
+    const normal = tokenDe(2, ROLES.SUPERVISOR, { propietarioId: 11 });
+    expect(nombres(await como(normal).get('/clientes'))).not.toContain('Cliente de B');
+    expect((await como(normal).get('/clientes/4')).status).toBe(404);
+    expect((await como(normal).patch('/clientes/4', { nombreComercial: 'Cambiado' })).status).toBe(404);
+  });
+
+  it('con «Cobertura de todos los sitios» arma puestos y guardias de cualquier sitio, pero no cambia su supervisor (A-222)', async () => {
+    sitios.sitio.supervisorId = 9; // el sitio 1 es de otro supervisor
+    sitios.guardiasPendientes = async () => [];
+    const coordina = signAccessToken({
+      id: 2,
+      email: 'u2@x.mx',
+      rol: ROLES.SUPERVISOR,
+      permisos: [...PERMISOS_POR_ROL[ROLES.SUPERVISOR], PERMISOS.COBERTURAS_TODOS_LOS_SITIOS],
+    });
+    expect((await como(coordina).get('/sitios/1/pendientes')).status).toBe(200);
+    // Sin el permiso, un sitio de otro supervisor no existe para él.
+    expect((await como(SUPERVISOR).get('/sitios/1/pendientes')).status).toBe(404);
+    // Cambiar quién supervisa un sitio sigue siendo de su supervisor o de un administrador.
+    expect((await como(coordina).put('/sitios/1/supervisor', { supervisorId: 2 })).status).toBe(404);
+  });
+
   it('un administrador ve y administra también el cliente de otro administrador o sin dueño (A-150)', async () => {
     // 3 = de A, 4 = de B, 5 = sin dueño.
     for (const id of [3, 4, 5]) {

@@ -28,6 +28,7 @@ import {
   HttpError,
   calcularCambios,
   supervisorDe,
+  supervisorDeCobertura,
   generateTemporaryPassword,
   hashPassword,
   hoyISO,
@@ -68,19 +69,27 @@ export class ClientesService extends BaseService {
 
   /** Cada admin ve sus clientes (y un supervisor los de su admin); el super admin ve todos y puede filtrar por dueño. */
   list({ page, limit, ...filtro }: ClienteFiltro, actor: AuthUser): Promise<Paginated<ClienteResumen>> {
-    const supervisor = supervisorDe(actor);
+    const supervisor = supervisorDeCobertura(actor);
     return this.repo.findPaged(
       supervisor === undefined ? filtro : { ...filtro, propietarioId: undefined, sinAsignar: undefined, supervisor },
       { page, limit },
     );
   }
 
-  /** Con `actor`, un cliente fuera de su cartera se responde como si no existiera (A-65). */
-  async getById(id: number, actor?: AuthUser): Promise<ClienteResumen> {
+  /**
+   * Con `actor`, un cliente fuera de su cartera se responde como si no existiera (A-65). Quien tiene el permiso de cobertura de
+   * todos los sitios (A-222) **ve** todos los clientes, pero no los cambia: con `paraCambiar` solo cuentan los suyos.
+   */
+  async getById(id: number, actor?: AuthUser, paraCambiar = false): Promise<ClienteResumen> {
     const cliente = await this.repo.findById(id);
     if (!cliente) throw HttpError.notFound('Cliente no encontrado');
-    const supervisor = actor ? supervisorDe(actor) : undefined;
-    if (supervisor !== undefined && !(await this.repo.visibleParaSupervisor(id, supervisor))) throw HttpError.notFound('Cliente no encontrado');
+    const supervisor = actor ? (paraCambiar ? supervisorDe(actor) : supervisorDeCobertura(actor)) : undefined;
+    if (supervisor !== undefined && !(await this.repo.visibleParaSupervisor(id, supervisor))) {
+      if (paraCambiar && actor && supervisorDeCobertura(actor) === undefined) {
+        throw HttpError.forbidden('Los datos de este cliente solo los cambia su supervisor o un administrador');
+      }
+      throw HttpError.notFound('Cliente no encontrado');
+    }
     return cliente;
   }
 
@@ -134,7 +143,7 @@ export class ClientesService extends BaseService {
   }
 
   async actualizar(id: number, data: ClienteUpdateData, ctx: AccionCtx): Promise<ClienteResumen> {
-    const actual = await this.getById(id, ctx.actor);
+    const actual = await this.getById(id, ctx.actor, true);
     if (actual.deletedAt) throw HttpError.conflict('El cliente está dado de baja; reactívalo primero');
     if (data.rfc && data.rfc !== actual.rfc) {
       const otro = await this.repo.findByRfc(data.rfc);
@@ -150,14 +159,14 @@ export class ClientesService extends BaseService {
 
   /** Baja lógica (D-006): sus sitios dejan de aparecer a los guardias. */
   async darDeBaja(id: number, ctx: AccionCtx): Promise<void> {
-    const cliente = await this.getById(id, ctx.actor);
+    const cliente = await this.getById(id, ctx.actor, true);
     if (cliente.deletedAt) return;
     await this.repo.softDelete(id);
     await this.auditar(ctx, 'clientes.baja', 'clientes', id, { nombreComercial: cliente.nombreComercial });
   }
 
   async reactivar(id: number, ctx: AccionCtx): Promise<void> {
-    const cliente = await this.getById(id, ctx.actor);
+    const cliente = await this.getById(id, ctx.actor, true);
     if (!cliente.deletedAt) return;
     await this.repo.restore(id);
     await this.auditar(ctx, 'clientes.reactivar', 'clientes', id, {
@@ -493,7 +502,7 @@ export class ClientesService extends BaseService {
   }
 
   private async clienteEditable(id: number, actor?: AuthUser) {
-    const cliente = await this.getById(id, actor);
+    const cliente = await this.getById(id, actor, true);
     if (cliente.deletedAt) throw HttpError.conflict('El cliente está dado de baja; reactívalo primero');
     return cliente;
   }

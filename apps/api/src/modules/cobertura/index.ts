@@ -10,7 +10,7 @@ import { BaseController, authenticate, requirePermission, validate, type AppModu
 import { PrismaVigilanciaRepository } from '../asistencia/vigilancia.repository';
 import type { TurnosFn } from '../coberturas/coberturas.service';
 import { avisarConPrisma, type AvisarUsuarios } from '../avisos/avisar';
-import { alcanceConPrisma, type AlcanceFn } from '../sitios/alcance';
+import { alcanceCobertura, type AlcanceFn } from '../sitios/alcance';
 import { AvisosHuecos } from './huecos';
 import { CoberturaRepository, PrismaCoberturaRepository } from './cobertura.repository';
 import { CoberturaService } from './cobertura.service';
@@ -41,7 +41,7 @@ export interface CoberturaDeps {
 export function createCoberturaModule({
   repo = new PrismaCoberturaRepository(),
   turnos = (desde, hasta) => new PrismaVigilanciaRepository().turnosVigentes(desde, hasta),
-  alcance = alcanceConPrisma,
+  alcance = alcanceCobertura,
   ahora,
 }: CoberturaDeps = {}): AppModule {
   const c = new CoberturaController(new CoberturaService(repo, turnos, ahora), alcance);

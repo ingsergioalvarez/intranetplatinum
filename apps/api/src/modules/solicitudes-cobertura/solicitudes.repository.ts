@@ -2,7 +2,7 @@ import { PERMISOS } from '@platinum/shared';
 import type { EstadoSolicitud, SolicitudCobertura } from '@platinum/shared';
 import { dateAFecha, fechaADate } from '../../core';
 import { getPrisma } from '../../core/data/prisma';
-import { adminsDe, type ContextoDueno } from '../avisos/duenos';
+import { adminsDe, coordinadoresDeCobertura, sinRepetir, type ContextoDueno } from '../avisos/duenos';
 
 export interface NuevaSolicitud {
   sitioId: number;
@@ -148,8 +148,9 @@ export class PrismaSolicitudesRepository extends SolicitudesRepository {
     await getPrisma().solicitudCobertura.update({ where: { id }, data: { recordadaEn: en } });
   }
 
-  admins(contexto?: ContextoDueno) {
-    return adminsDe({ ...contexto, permiso: PERMISOS.COBERTURAS_GESTIONAR });
+  async admins(contexto?: ContextoDueno) {
+    // También los supervisores que coordinan la cobertura de todos los sitios (A-222).
+    return sinRepetir(await adminsDe({ ...contexto, permiso: PERMISOS.COBERTURAS_GESTIONAR }), await coordinadoresDeCobertura());
   }
 
   async nombreDe(usuarioId: number) {

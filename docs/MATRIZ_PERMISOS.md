@@ -53,6 +53,7 @@ Generada del código el 2026-12-06. «sí» = lo trae de partida; «sí (opc.)»
 | Ver el tablero del día, cerrar jornadas, decidir retardos, y vista previa de ausencias (`asistencia.gestionar`) | sí | sí | — | — | — | — |  |
 | Borrar el rostro registrado de un guardia (`asistencia.eliminar_rostros`) | sí | — | sí | — | — | — |  |
 | Coberturas: calendario, asignar quién cubre, casos y solicitudes de cobertura (`coberturas.gestionar`) | sí | sí | — | — | — | — |  |
+| Cobertura de todos los sitios: ver todos los clientes y sitios, armar sus puestos y guardias, cubrir huecos y decidir solicitudes de cobertura (`coberturas.todos_los_sitios`) | — | — | — | — | — | — | Nadie lo trae de partida: se da por persona (A-222). |
 | Reportes oficiales de asistencia: generarlos, verlos y descargarlos (`informes.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
 | Generar el horario de guardias en PDF (`horarios.administrar`) | sí | sí (opc.) | sí | — | — | — |  |
 | Solicitar o gestionar ausencias (el guardia las pide; supervisor y admin las ven y las registran) (`ausencias.usar`) | sí | sí | — | sí | — | — |  |

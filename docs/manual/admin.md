@@ -426,6 +426,7 @@ Entra a **Roles y permisos** (en **"Administración"**). Arriba eliges el rol: *
 - Los marcados **«Delicado»** (eliminar, dar de baja, revertir) piden confirmar al encenderlos. Si **apagas un permiso recomendado**, también te muestra la lista y pide confirmar antes de guardar.
 - **"Restablecer a lo recomendado"** deja el rol exactamente como viene de partida.
 - Los permisos que ninguna pantalla pide hoy no se muestran.
+- **«Cobertura de todos los sitios»** (módulo Asistencia) no lo trae ningún rol: se da **por persona** a quien coordina la cobertura de todos los sitios, normalmente un supervisor. Con él esa persona ve todos los clientes y sitios, arma sus puestos y guardias, cubre huecos, atiende casos y solicitudes de cobertura y recibe sus avisos; no ve las incidencias, ausencias ni horas extra de otros sitios, ni cambia los datos de clientes ajenos.
 
 Pulsa **"Guardar cambios"**. Se aplica a las personas de ese rol **cuando renueven su sesión (hasta 15 minutos)** y queda en la auditoría con lo que cambió. Un despliegue o actualización del sistema **no vuelve a encender** lo que apagaste. Esta pantalla **solo la ve el super administrador**; el super administrador tiene todos los permisos y no se edita.
 

@@ -9,10 +9,13 @@
 
 **Guías de inicio por rol (A-221), hechas y entregadas por el usuario:** PDF cortos de RH, supervisor, guardia y administrador (jefe de supervisores), distintos del manual de la app. Textos en `docs/manual/guias/`; se generan con `node scripts/manual/build.mjs --solo=guia-rh|guia-supervisor|guia-guardia|guia-admin-zamora` y salen en `docs/manual/pdf/` (solo local). Sin capturas. Descartados (D-032): el reporte de adopción (A-220, el código queda) y la hoja de la jefa.
 
+**Permiso «Cobertura de todos los sitios» (A-222), hecho y probado, falta subirlo:** un supervisor con ese permiso (por persona, en Roles y permisos) ve todos los clientes y sitios y coordina la cobertura de todos; lo demás sigue limitado a sus sitios. Al subirlo: `docker compose exec -T api npm run db:seed` (permiso nuevo en el catálogo) y luego prender el permiso a la persona que coordina la cobertura. 1216 pruebas pasan.
+
 **Datos de prueba en producción (a propósito):** el guardia «PRUEBA Guardia Jornada Extra» (`prueba_jornada@prueba.local`) con su cliente y sitio «PRUEBA …». Se quita con `npx tsx prisma/prueba-jornada-extra.ts --borrar` dentro del contenedor de la API solo cuando el usuario lo pida.
 
 ## Siguiente paso
 
+0. **Subir A-222** y encenderlo a la persona que coordinará la cobertura. Después, lo del **C2 y la alarma del SOS** (el usuario lo dejó anotado para trabajarlo; falta darlo de alta en el PLAN con su ID cuando se empiece).
 1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo): supervisores, administradores, RH, descansos, retardo y falta. Se ve en detalle.
 2. **A-178** (secuencia de fotos del registro más suave): el usuario lo prueba la semana del 2026-12-07; se descarta o se ajusta según cuántas «Verificación baja» salgan.
 3. **Calibrar el detector de pantalla** con los puntajes de la auditoría (`asistencia.posible_pantalla`) cuando haya casos.

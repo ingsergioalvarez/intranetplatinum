@@ -1,4 +1,4 @@
-import { ROLES } from '@platinum/shared';
+import { PERMISOS, ROLES } from '@platinum/shared';
 import type { AuthUser } from './types/auth';
 
 /**
@@ -14,6 +14,16 @@ export const esSuperAdmin = (u: Pick<AuthUser, 'esSuperAdmin'>) => u.esSuperAdmi
  */
 export function supervisorDe(u: Pick<AuthUser, 'id' | 'rol' | 'esSuperAdmin'>): number | undefined {
   return u.rol === ROLES.SUPERVISOR && !esSuperAdmin(u) ? u.id : undefined;
+}
+
+/**
+ * Igual que `supervisorDe`, pero un supervisor con el permiso «Cobertura de todos los sitios» (A-222) no tiene límite: ve todos los
+ * clientes y sitios para poder armar su cobertura. Solo se usa donde eso hace falta (lectura de clientes y sitios, puestos y
+ * asignación de guardias); lo demás (reportes, privacidad, datos del cliente) sigue limitado a sus sitios con `supervisorDe`.
+ */
+export function supervisorDeCobertura(u: Pick<AuthUser, 'id' | 'rol' | 'esSuperAdmin' | 'permisos'>): number | undefined {
+  if (u.permisos?.includes(PERMISOS.COBERTURAS_TODOS_LOS_SITIOS)) return undefined;
+  return supervisorDe(u);
 }
 
 /** Cartera que no coincide con ningún dueño: el supervisor sin admin asignado no ve nada de ella. */

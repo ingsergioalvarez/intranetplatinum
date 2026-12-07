@@ -2,6 +2,7 @@ import {
   HORAS_RECORDAR_SOLICITUD,
   HORAS_REPETIR_SOLICITUD,
   MOTIVO_CANCELAR_SOLICITUD_LABEL,
+  PERMISOS,
   ROLES,
   sumarDiasFecha,
   textoMotivoLista,
@@ -9,7 +10,7 @@ import {
   type SolicitudCobertura,
   type SolicitudesLista,
 } from '@platinum/shared';
-import { AuditLogger, BaseService, HttpError, carteraDe, enCartera, type AccionCtx, type AuthUser } from '../../core';
+import { AuditLogger, BaseService, HttpError, carteraDe, enCartera, tienePermiso, type AccionCtx, type AuthUser } from '../../core';
 import { sinAtencion, type AvisosAtencion } from '../avisos/atencion';
 import { sinAvisos, type AvisarUsuarios } from '../avisos/avisar';
 import type { SolicitudRow, SolicitudesRepository } from './solicitudes.repository';
@@ -101,14 +102,18 @@ export class SolicitudesCoberturaService extends BaseService implements Solicitu
   async listar(user: AuthUser): Promise<SolicitudesLista> {
     // El super admin ve todas; un admin, las de los clientes de su cartera; un supervisor, las suyas (A-66).
     const cartera = user.rol === ROLES.ADMIN ? carteraDe(user) : undefined;
-    const filas = await this.repo.listar(user.rol === ROLES.ADMIN ? null : user.id, 100, cartera);
+    // Quien coordina la cobertura de todos los sitios (A-222) también las ve todas.
+    const veTodas = user.rol === ROLES.ADMIN || tienePermiso(user, PERMISOS.COBERTURAS_TODOS_LOS_SITIOS);
+    const filas = await this.repo.listar(veTodas ? null : user.id, 100, cartera);
     return { items: filas.map(aSolicitud), pendientes: filas.filter((f) => f.estado === 'pendiente').length };
   }
 
   /** Cancelar una pendiente: quien la pidió o el admin, con motivo. */
   async cancelar(id: number, { categoria, nota }: CancelarSolicitudInput, user: AuthUser, ctx: AccionCtx) {
     const s = await this.repo.findById(id);
-    const delAdmin = user.rol === ROLES.ADMIN && enCartera(user, s?.sitioDueno ?? null);
+    const delAdmin =
+      (user.rol === ROLES.ADMIN && enCartera(user, s?.sitioDueno ?? null)) ||
+      tienePermiso(user, PERMISOS.COBERTURAS_TODOS_LOS_SITIOS);
     if (!s || (!delAdmin && s.solicitante.id !== user.id)) {
       throw HttpError.notFound('Solicitud no encontrada');
     }

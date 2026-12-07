@@ -24,7 +24,7 @@ import { PuestosController } from '../puestos/puestos.controller';
 import { PrismaPuestosRepository, PuestosRepository } from '../puestos/puestos.repository';
 import { PuestosService, type TurnosDelRango } from '../puestos/puestos.service';
 import { PrismaVigilanciaRepository } from '../asistencia/vigilancia.repository';
-import { alcanceConPrisma, type AlcanceFn } from './alcance';
+import { alcanceCobertura, type AlcanceFn } from './alcance';
 import { MapaSitiosController, MapaSitiosRepository, PrismaMapaSitiosRepository } from './mapa';
 import { BitacoraSitioController, BitacoraSitioRepository, PrismaBitacoraSitioRepository } from './bitacoraSitio';
 import { SitiosController } from './sitios.controller';
@@ -61,7 +61,7 @@ export function createSitiosModule({
   bitacora = bitacoraConPrisma,
   puestosRepo = new PrismaPuestosRepository(),
   turnos = (desde, hasta) => new PrismaVigilanciaRepository().turnosVigentes(desde, hasta),
-  alcance = alcanceConPrisma,
+  alcance = alcanceCobertura,
   bitacoraSitio = new PrismaBitacoraSitioRepository(),
   mapaRepo = new PrismaMapaSitiosRepository(),
 }: SitiosModuleDeps = {}): AppModule {
