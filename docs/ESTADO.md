@@ -19,7 +19,6 @@
 1. **A-201:** definir bien los **horarios de todo el personal** (hoy: guardias por turno de sitio; oficina con horario base 9:00 a 18:00, lunes a viernes, tolerancia 10 min, o su turno del catálogo). Se ve en detalle.
 2. **Calibrar el detector de pantalla** con los puntajes que quedan en la auditoría (`asistencia.posible_pantalla`) cuando haya casos.
 3. A-178 (secuencia de fotos del registro más suave) tras las pruebas del usuario.
-4. Documentar en el manual del guardia el flujo de revisión de fotos del registro.
 
 ## Cómo se sube a producción
 

@@ -224,7 +224,7 @@ export class PrismaHorasExtraRepository extends HorasExtraRepository {
   }
 
   admins(contexto?: ContextoDueno) {
-    return adminsDe({ ...contexto, permiso: PERMISOS.ASISTENCIA_GESTIONAR });
+    return adminsDe({ ...contexto, permiso: PERMISOS.HORAS_EXTRA_DECIDIR });
   }
 
   async conPermiso(permiso: string, excluirId?: number) {

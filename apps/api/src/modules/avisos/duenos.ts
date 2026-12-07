@@ -12,30 +12,53 @@ export interface ContextoDueno {
 /** Quienes trabajan por sus sitios y ya reciben los avisos por el sitio: no entran en el «aviso de oficina». */
 const POR_SITIO = [ROLES.SUPERVISOR, ROLES.GUARDIA];
 
+/** Quien tiene el permiso: el de su rol o el que se le concedió, nunca el que se le quitó; el super administrador lo tiene siempre (salvo que se le quite). */
+const tiene = (clave: string, incluirSuper: boolean) => ({
+  AND: [
+    {
+      OR: [
+        ...(incluirSuper ? [{ esSuperAdmin: true }] : []),
+        { rol: { permisos: { some: { permiso: { clave } } } } },
+        { permisosPersonales: { some: { concedido: true, permiso: { clave } } } },
+      ],
+    },
+    { permisosPersonales: { none: { concedido: false, permiso: { clave } } } },
+  ],
+});
+
 /**
- * El aviso de oficina (A-168): **quien tenga el permiso de la función**, sea del rol que sea (administradores, RH o un rol
- * nuevo). Cuenta lo que el rol da más lo que se le concedió a la persona, menos lo que se le quitó; el super administrador lo
- * tiene siempre (salvo que se le haya quitado). Los supervisores y los guardias no entran aquí: a ellos les llega por su sitio.
- * Con varios permisos, hay que tenerlos todos.
+ * El aviso de oficina (A-168, A-216): **quien tenga el permiso de la función**, sea del rol que sea (administradores, RH o un rol
+ * nuevo). Cuenta lo que el rol da más lo que se le concedió a la persona, menos lo que se le quitó. Los supervisores y los guardias
+ * no entran aquí: a ellos les llega por su sitio. Con varios permisos, hay que tenerlos todos.
+ * El super administrador **no entra mientras haya alguien más con el permiso**: solo recibe el aviso cuando nadie más puede atenderlo,
+ * para que no le llegue todo lo de la empresa (A-216).
  */
 export async function oficinaConPermiso(...permisos: string[]): Promise<number[]> {
-  const tiene = (clave: string) => ({
-    AND: [
-      {
-        OR: [
-          { esSuperAdmin: true },
-          { rol: { permisos: { some: { permiso: { clave } } } } },
-          { permisosPersonales: { some: { concedido: true, permiso: { clave } } } },
-        ],
-      },
-      { permisosPersonales: { none: { concedido: false, permiso: { clave } } } },
-    ],
-  });
-  const rows = await getPrisma().usuario.findMany({
-    where: { activo: true, deletedAt: null, rol: { clave: { notIn: POR_SITIO } }, AND: permisos.map(tiene) },
+  const buscar = async (incluirSuper: boolean) =>
+    (
+      await getPrisma().usuario.findMany({
+        where: {
+          activo: true,
+          deletedAt: null,
+          rol: { clave: { notIn: POR_SITIO } },
+          ...(incluirSuper ? {} : { esSuperAdmin: false }),
+          AND: permisos.map((p) => tiene(p, incluirSuper)),
+        },
+        select: { id: true },
+      })
+    ).map((u) => u.id);
+  const normales = await buscar(false);
+  return normales.length > 0 ? normales : buscar(true);
+}
+
+/** De estas personas, a quiénes les corresponde de verdad ese permiso (el de su rol o el concedido, menos el quitado; el super administrador también cuenta). */
+export async function conPermisoEntre(ids: number[], permiso: string): Promise<number[]> {
+  if (ids.length === 0) return [];
+  const filas = await getPrisma().usuario.findMany({
+    where: { id: { in: ids }, activo: true, deletedAt: null, AND: [tiene(permiso, true)] },
     select: { id: true },
   });
-  return rows.map((u) => u.id);
+  return filas.map((u) => u.id);
 }
 
 /**

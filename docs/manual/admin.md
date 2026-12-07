@@ -311,7 +311,7 @@ Si un supervisor (o tú) se equivocó al **justificar**, **confirmar una falta**
 
 ## 16. Avisos que te llegan
 
-Los avisos llegan a la **campanita** (y como notificación del celular). Cada aviso le llega a **quien tiene el permiso de esa función** (A-168, A-213): si tu rol o tu cuenta no tiene un permiso, tampoco te llegan sus avisos, y así el super administrador puede dejar a alguien sin ruido. Ya no importa quién creó al guardia o al cliente. **Lo que llega al supervisor del sitio, a los administradores solo les llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** les llegan:
+Los avisos llegan a la **campanita** (y como notificación del celular). Cada aviso le llega a **quien tiene el permiso de esa función** (A-168, A-213): si tu rol o tu cuenta no tiene un permiso, tampoco te llegan sus avisos, y así el super administrador puede dejar a alguien sin ruido. Ya no importa quién creó al guardia o al cliente. **El super administrador no recibe esos avisos mientras haya alguien más con el permiso**: solo le llegan cuando nadie más puede atenderlos (así no le llega todo lo de la empresa). Las **emergencias** solo llegan a quien tiene **«Recibir las emergencias»**, sea por su cartera o por su rol. **Lo que llega al supervisor del sitio, a los administradores solo les llega cuando el sitio no tiene supervisor.** Pero hay avisos que **siempre** les llegan:
 
 | Aviso | Cuándo |
 |---|---|

@@ -1,4 +1,5 @@
 import {
+  PERMISOS,
   RESULTADO_EMERGENCIA_LABEL,
   ROLES,
   SEGUNDOS_ESCALAR_EMERGENCIA,
@@ -80,11 +81,13 @@ export class EmergenciasService extends BaseService {
       for (const a of await this.repo.superAdmins()) ids.add(a);
     }
     ids.delete(e.usuario.id);
-    // Sin nadie asignado, que no se pierda: le llega al super admin.
-    if (ids.size === 0) for (const a of await this.repo.superAdmins()) if (a !== e.usuario.id) ids.add(a);
+    // Solo recibe quien tiene el permiso de atender emergencias (A-216): la cadena por cartera o por rol no basta.
+    const atienden = new Set(await this.repo.conPermiso([...ids], PERMISOS.EMERGENCIAS_ATENDER));
+    // Sin nadie que pueda atenderla, que no se pierda: le llega al super admin.
+    if (atienden.size === 0) for (const a of await this.repo.superAdmins()) if (a !== e.usuario.id) atienden.add(a);
     // El C2 recibe toda emergencia, en paralelo con la cadena (A-61).
-    for (const c of await this.repo.usuariosC2()) ids.add(c);
-    return [...ids];
+    for (const c of await this.repo.usuariosC2()) atienden.add(c);
+    return [...atienden];
   }
 
   /** ¿Esta emergencia le toca a quien consulta? El super admin las ve todas; los demás, solo si se les avisó. */
@@ -365,7 +368,10 @@ export class EmergenciasService extends BaseService {
         datos: { veces: e.escaladas + 1 },
       });
       // Se repite a los mismos y ahora también al super admin (A-65).
-      const supers = (await this.repo.superAdmins()).filter((id) => id !== e.usuario.id);
+      const superAdmins = (await this.repo.superAdmins()).filter((id) => id !== e.usuario.id);
+      // Los que apagaron «atender emergencias» no la reciben; si ninguno la tiene, se manda a todos para que no se pierda.
+      const conPermiso = await this.repo.conPermiso(superAdmins, PERMISOS.EMERGENCIAS_ATENDER);
+      const supers = conPermiso.length > 0 ? conPermiso : superAdmins;
       const todos = [...new Set([...e.destinatarios, ...supers])];
       if (todos.length !== e.destinatarios.length) await this.repo.guardarDestinatarios(e.id, todos);
       await this.bitacoraC2({

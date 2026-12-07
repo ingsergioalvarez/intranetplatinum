@@ -138,6 +138,11 @@ class Memoria extends EmergenciasRepository {
       .filter(([id, d]) => d === adminId && ROL_DE[Number(id)] === 'supervisor')
       .map(([id]) => Number(id));
   }
+  /** Personas a las que se les apagó «atender emergencias» (A-216). */
+  sinAtender = new Set<number>();
+  async conPermiso(ids: number[]) {
+    return ids.filter((id) => !this.sinAtender.has(id));
+  }
   async superAdmins() {
     return [1];
   }
@@ -237,6 +242,17 @@ describe('botón de pánico (A-60)', () => {
     expect(r.body.data.supervisor).toBeNull();
     // Ana no tiene sitio ni supervisor: le llega a su admin dueño.
     expect(avisos[0].usuarioIds).toEqual([10]);
+  });
+
+  it('a quien se le apagó «atender emergencias» no le llega, aunque sea el admin dueño; si nadie puede, no se pierde (A-216)', async () => {
+    repo.sinAtender.add(10);
+    await juan().post('');
+    // El supervisor del sitio sigue recibiéndola; el admin 10 ya no.
+    expect(avisos.at(-1)!.usuarioIds).toEqual([5]);
+    // Si nadie de la cadena puede atenderla, le llega al super admin para que no se pierda.
+    repo.sinAtender.add(5);
+    await ana().post('');
+    expect(avisos.at(-1)!.usuarioIds).toEqual([1]);
   });
 
   it('un guardia sin dueño ni sitio: no se pierde, le llega al super admin', async () => {

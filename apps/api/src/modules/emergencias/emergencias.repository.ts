@@ -7,7 +7,7 @@ import {
   type ResultadoEmergencia,
   type TipoEmergencia, PERMISOS } from '@platinum/shared';
 import { getPrisma } from '../../core/data/prisma';
-import { adminsDe, type ContextoDueno } from '../avisos/duenos';
+import { adminsDe, conPermisoEntre, type ContextoDueno } from '../avisos/duenos';
 import { asignadaA } from '../clientes/clientes.repository';
 
 export interface NuevaEmergencia {
@@ -72,6 +72,8 @@ export abstract class EmergenciasRepository {
   /** Supervisores que son de la cartera de este admin. */
   abstract supervisoresDe(adminId: number): Promise<number[]>;
   abstract superAdmins(): Promise<number[]>;
+  /** De estas personas, las que tienen el permiso de atender emergencias (A-216). */
+  abstract conPermiso(ids: number[], permiso: string): Promise<number[]>;
   abstract todosAdmins(): Promise<number[]>;
   abstract nombreDe(usuarioId: number): Promise<string | null>;
   /** Nombre y teléfono al que se le llama (personal, o el de contacto de la empresa). */
@@ -260,6 +262,10 @@ export class PrismaEmergenciasRepository extends EmergenciasRepository {
 
   todosAdmins() {
     return usuariosDeRol(ROLES.ADMIN);
+  }
+
+  conPermiso(ids: number[], permiso: string) {
+    return conPermisoEntre(ids, permiso);
   }
 
   async nombreDe(usuarioId: number) {

@@ -54,6 +54,16 @@ describe('quién recibe el aviso de oficina (A-168)', () => {
     expect(texto).toContain('"deletedAt":null');
   });
 
+  it('el super administrador solo recibe el aviso si nadie más tiene el permiso (A-216)', async () => {
+    await oficinaConPermiso(PERMISOS.AUSENCIAS_RESOLVER);
+    const busquedas = consultas.filter((c) => c.modelo === 'usuario' && c.metodo === 'findMany').map((c) => JSON.stringify(c.args));
+    // Primero se busca sin el super administrador; como no hubo nadie, la segunda búsqueda sí lo incluye.
+    expect(busquedas).toHaveLength(2);
+    expect(busquedas[0]).toContain('"esSuperAdmin":false');
+    expect(busquedas[0]).not.toContain('"esSuperAdmin":true');
+    expect(busquedas[1]).toContain('"esSuperAdmin":true');
+  });
+
   it('los supervisores y los guardias no entran: a ellos les llega por su sitio', async () => {
     await oficinaConPermiso(PERMISOS.ASISTENCIA_GESTIONAR);
     expect(buscoUsuarios()).toContain('"rol":{"clave":{"notIn":["supervisor","guardia"]}}');
@@ -87,12 +97,12 @@ describe('cada aviso busca a quien tiene el permiso de su función (A-168)', () 
     pidePermisos(PERMISOS.AUSENCIAS_RESOLVER);
   });
 
-  it('cambios de turno y horas extra: gestionar asistencia', async () => {
+  it('cambios de turno: gestionar asistencia; horas extra: decidir la jornada extraordinaria (A-216)', async () => {
     await new PrismaCambiosRepository().admins({ guardiaId: 9, sitioId: 5 });
     pidePermisos(PERMISOS.ASISTENCIA_GESTIONAR);
     consultas.length = 0;
     await new PrismaHorasExtraRepository().admins({ guardiaId: 9, sitioId: 5 });
-    pidePermisos(PERMISOS.ASISTENCIA_GESTIONAR);
+    pidePermisos(PERMISOS.HORAS_EXTRA_DECIDIR);
   });
 
   it('solicitudes de cobertura: gestionar coberturas', async () => {
