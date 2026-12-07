@@ -8,6 +8,7 @@ import {
   type ContactoEmergencia,
   type ContactoTelefono,
   type Emergencia,
+  type EmergenciaCancelarInput,
   type EmergenciaCerrarInput,
   type EmergenciaCreateInput,
   type EmergenciaRespuestaInput,
@@ -159,29 +160,55 @@ export class EmergenciasService extends BaseService {
     return aEmergencia((await this.repo.findById(id))!);
   }
 
-  /** "Fue sin querer": quien la lanzó la cierra como falsa alarma y se avisa a quienes la recibieron. */
-  async cancelar(id: number, user: AuthUser, ctx: AccionCtx): Promise<Emergencia> {
+  /**
+   * Quien la lanzó la cierra (A-224): «Fue sin querer» (falsa alarma), «Ya pasó, estoy bien» o «Era una prueba». Se
+   * avisa a quienes la recibieron. Las pruebas y las falsas alarmas no cuentan como emergencias reales.
+   */
+  async cancelar(
+    id: number,
+    { resultado = 'falsa_alarma' }: Partial<EmergenciaCancelarInput>,
+    user: AuthUser,
+    ctx: AccionCtx,
+  ): Promise<Emergencia> {
     const e = await this.propia(id, user);
-    await this.repo.cerrar(id, {
-      cerradaEn: this.ahora(),
-      cerradaPor: e.usuario.nombre,
-      resultado: 'falsa_alarma',
-      nota: 'Fue sin querer (la canceló quien la lanzó)',
-    });
-    await this.atencion.atender({ tipo: 'emergencia', id }, { porId: user.id, resultado: 'Falsa alarma (sin querer)' });
-    await this.audit.registrarAccion(ctx, 'emergencias.cancelar', 'emergencias', id, {});
+    const textos = {
+      falsa_alarma: {
+        nota: 'Fue sin querer (la canceló quien la lanzó)',
+        detalle: 'Falsa alarma: fue sin querer (la canceló quien la lanzó)',
+        atencion: 'Falsa alarma (sin querer)',
+        titulo: 'Falsa alarma',
+        aviso: `${e.usuario.nombre} avisó que fue sin querer`,
+      },
+      ya_paso: {
+        nota: 'Ya pasó: quien la lanzó avisó que está bien',
+        detalle: 'Ya pasó: quien la lanzó avisó que está bien',
+        atencion: 'Ya pasó, todo bien',
+        titulo: 'Alerta cerrada: ya pasó',
+        aviso: `${e.usuario.nombre} avisó que ya pasó y está bien`,
+      },
+      prueba: {
+        nota: 'Era una prueba (la cerró quien la lanzó)',
+        detalle: 'Era una prueba (la cerró quien la lanzó)',
+        atencion: 'Era una prueba',
+        titulo: 'Era una prueba',
+        aviso: `${e.usuario.nombre} avisó que era una prueba`,
+      },
+    }[resultado];
+    await this.repo.cerrar(id, { cerradaEn: this.ahora(), cerradaPor: e.usuario.nombre, resultado, nota: textos.nota });
+    await this.atencion.atender({ tipo: 'emergencia', id }, { porId: user.id, resultado: textos.atencion });
+    await this.audit.registrarAccion(ctx, 'emergencias.cancelar', 'emergencias', id, { resultado });
     await this.bitacoraC2({
       tipo: 'sos_cerrado',
       sitioId: e.sitio?.id ?? null,
-      detalle: 'Falsa alarma: fue sin querer (la canceló quien la lanzó)',
+      detalle: textos.detalle,
       usuarioId: user.id,
       minutos: this.minutosDesde(e),
       entidad: { tipo: 'emergencia', id },
     });
     await this.avisar(e.destinatarios, {
       tipo: 'emergencia',
-      titulo: 'Falsa alarma',
-      mensaje: `${e.usuario.nombre} avisó que fue sin querer`,
+      titulo: textos.titulo,
+      mensaje: textos.aviso,
       ruta: RUTA,
     });
     return aEmergencia((await this.repo.findById(id))!);
@@ -242,7 +269,10 @@ export class EmergenciasService extends BaseService {
     };
   }
 
-  /** "Voy en camino" (el C2: "Estamos atendiendo"): queda registrado quién la recibió y se avisa a quien la lanzó y a los demás que la recibieron. */
+  /**
+   * "Voy en camino" (supervisor o admin): queda registrado quién la recibió y se avisa a quien la lanzó y a los demás.
+   * El C2 ("Estamos atendiendo") queda en la bitácora y avisa igual, pero no cuenta como quien la recibió (A-223).
+   */
   async acusar(id: number, user: AuthUser, ctx: AccionCtx): Promise<Emergencia> {
     const e = await this.repo.findById(id);
     if (!e || !this.visibleParaMi(e, user)) throw HttpError.notFound('Emergencia no encontrada');
@@ -250,11 +280,19 @@ export class EmergenciasService extends BaseService {
     const nombre = (await this.repo.nombreDe(user.id)) ?? 'Alguien';
     // El C2 se identifica como tal: "Ana (C2)".
     const por = user.rol === ROLES.C2 ? `${nombre} (C2)` : nombre;
-    if (e.acusadaPor === por) return aEmergencia(e);
-    // La primera respuesta es la que queda como "quién la recibió"; las siguientes también avisan (A-61).
-    if (!e.acusadaEn) {
-      await this.repo.acusar(id, user.id, por, this.ahora());
-      await this.atencion.atender({ tipo: 'emergencia', id }, { porId: user.id, resultado: user.rol === ROLES.C2 ? 'Atendiendo' : 'En camino' });
+    const esC2 = user.rol === ROLES.C2;
+    if (esC2) {
+      // El C2 solo atiende (A-223): no cuenta como «recibida» para supervisor y admin, así que a ellos no se les calla la
+      // alerta ni se detiene la repetición. Lo que hace el C2 apaga solo el sonido de su sala (ya tiene respuesta).
+      const yaLoHizo = (await this.respuestasDe([id])).get(id)?.some((r) => r.por === por);
+      if (yaLoHizo) return aEmergencia(e);
+    } else {
+      if (e.acusadaPor === por) return aEmergencia(e);
+      // La primera respuesta de supervisor o admin es la que queda como "quién la recibió"; las siguientes también avisan (A-61).
+      if (!e.acusadaEn) {
+        await this.repo.acusar(id, user.id, por, this.ahora());
+        await this.atencion.atender({ tipo: 'emergencia', id }, { porId: user.id, resultado: 'En camino' });
+      }
     }
     await this.audit.registrarAccion(ctx, 'emergencias.acusar', 'emergencias', id, { por });
     await this.bitacoraC2({
@@ -268,7 +306,7 @@ export class EmergenciasService extends BaseService {
     await this.avisar([e.usuario.id], {
       tipo: 'emergencia',
       titulo: 'Te están ayudando',
-      mensaje: user.rol === ROLES.C2 ? `${por} recibió tu alerta y la está atendiendo` : `${por} recibió tu alerta y va en camino`,
+      mensaje: esC2 ? `${por} recibió tu alerta y la está atendiendo` : `${por} recibió tu alerta y va en camino`,
       ruta: null,
       urgente: true,
     });

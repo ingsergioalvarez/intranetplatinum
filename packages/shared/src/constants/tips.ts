@@ -218,7 +218,7 @@ export const TIPS: readonly Tip[] = [
     id: 'c2-sonido',
     titulo: 'El sonido de la sala siempre está activo',
     texto:
-      'Tu pantalla suena con cada SOS en cualquier sección y el sonido no se puede apagar: se calla solo cuando alguien toca "Estamos atendiendo". Déjala abierta. Si la página se recarga, toca "Activar la sala" para volver a oír los SOS.',
+      'Tu pantalla suena con cada SOS en cualquier sección y el sonido no se puede apagar: se calla solo cuando alguien responde: tú con "Estamos atendiendo" o "Registrar respuesta", o un supervisor o administrador al recibirlo. Déjala abierta. Si la página se recarga, toca "Activar la sala" para volver a oír los SOS.',
     roles: [C2],
   },
   {
@@ -232,7 +232,7 @@ export const TIPS: readonly Tip[] = [
     id: 'c2-sos',
     titulo: 'Si hay un SOS, sube arriba de todo',
     texto:
-      'La emergencia aparece arriba, en rojo, con quién la lanzó, el sitio y los teléfonos para llamar. Toca "Estamos atendiendo" para avisar que la atiendes y "Registrar respuesta" para dejar lo que hiciste (llamaste al guardia, avisaste al supervisor, pediste apoyo externo). Se queda en rojo hasta que se cierra, aunque ya la estén atendiendo.',
+      'La emergencia aparece arriba, en rojo, con quién la lanzó, el sitio y los teléfonos para llamar. Toca "Estamos atendiendo" para avisar que la atiendes y "Registrar respuesta" para dejar lo que hiciste (llamaste al guardia, avisaste al supervisor, pediste apoyo externo). Con cualquier respuesta tuya el sonido se calla, pero el SOS se queda en rojo hasta que se cierra; la tarjeta dice cuánto lleva abierto y, si el guardia no contesta, desde cuándo no hay contacto.',
     roles: [C2],
   },
   {

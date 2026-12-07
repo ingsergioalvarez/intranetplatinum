@@ -2,11 +2,13 @@ import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
   PERMISOS,
+  emergenciaCancelarSchema,
   emergenciaCerrarSchema,
   emergenciaRespuestaSchema,
   emergenciaCreateSchema,
   emergenciaTipoSchema,
   idParamSchema,
+  type EmergenciaCancelarInput,
   type EmergenciaCerrarInput,
   type EmergenciaRespuestaInput,
   type EmergenciaCreateInput,
@@ -53,7 +55,15 @@ class EmergenciasController extends BaseController {
     );
 
   cancelar = async (req: Request, res: Response) =>
-    this.ok(res, await this.service.cancelar(this.params<IdParam>(req).id, this.currentUser(req), this.accionCtx(req)));
+    this.ok(
+      res,
+      await this.service.cancelar(
+        this.params<IdParam>(req).id,
+        this.body<EmergenciaCancelarInput>(req),
+        this.currentUser(req),
+        this.accionCtx(req),
+      ),
+    );
 
   listar = async (req: Request, res: Response) =>
     this.ok(
@@ -127,7 +137,7 @@ export function createEmergenciasModule(deps: EmergenciasDeps = {}): AppModule {
   router.post('/', personal, rateLimit({ windowMin: 1, max: 10 }), validate({ body: emergenciaCreateSchema }), c.crear);
   router.get('/mia', personal, c.mia);
   router.post('/:id/tipo', personal, validate({ params: idParamSchema, body: emergenciaTipoSchema }), c.tipo);
-  router.post('/:id/cancelar', personal, validate({ params: idParamSchema }), c.cancelar);
+  router.post('/:id/cancelar', personal, validate({ params: idParamSchema, body: emergenciaCancelarSchema }), c.cancelar);
   router.get('/', atiende, validate({ query: listaQuerySchema }), c.listar);
   router.post('/:id/acusar', atiende, validate({ params: idParamSchema }), c.acusar);
   // El C2 registra lo que hizo con la emergencia (A-81): permiso de actuar del C2.

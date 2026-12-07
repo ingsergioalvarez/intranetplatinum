@@ -5,6 +5,15 @@ Cada entrada referencia las tareas (`Fx-yy`), alcances (`A-xx`) y decisiones (`D
 
 ## [Sin publicar]
 
+### Sesión 2026-12-07 (tarde) — SOS y sala del C2: sonido por respuesta y más motivos al cerrar (A-223 a A-225)
+
+- **Sonido del C2 por respuesta (A-223):** el sonido de la sala del C2 se calla con **cualquier respuesta** (supervisor o admin tocan «Voy en camino», o el C2 toca «Estamos atendiendo» o registra cualquiera de sus respuestas), igual en todas las pantallas del C2. El SOS **sigue en rojo** hasta cerrarse y solo vuelve a sonar con un SOS nuevo. Antes solo callaba «Estamos atendiendo» y las respuestas registradas no lo apagaban. Regla compartida `emergenciaSuena` (shared).
+- **Lo que hace el C2 ya no calla a supervisor y admin (A-223):** «Estamos atendiendo» del C2 antes quedaba como «quién la recibió»: callaba la sirena de supervisor y admin y detenía la repetición de la alerta. Ahora queda en la bitácora y avisa igual, pero **no cuenta como recibida**; supervisor y admin siguen con su sirena y la alerta se sigue repitiendo hasta que uno toque «Voy en camino». El C2 sigue sin cerrar SOS.
+- **Más motivos al cerrar (A-224):** quien lanzó el SOS lo cierra con «Ya pasó, estoy bien», «Era una prueba» o «Fue sin querer» (el botón ahora dice «Cerrar la alerta» y abre esa lista; no hay botones nuevos en la pantalla principal). Supervisor y admin cierran además con esos motivos. Las pruebas y las falsas alarmas no cuentan como emergencias reales (`esEmergenciaReal`). Cada motivo avisa a quienes la recibieron con su texto. Sin migración: el resultado ya era texto.
+- **Tarjeta del SOS en el C2 (A-225):** «Abierto hace m:ss»; «Sin contacto con X hace N min» en rojo cuando el C2 anotó «Llamamos: no contesta» y pasaron 3 minutos sin otro contacto; y «Ya respondieron: sin sonido» cuando el sonido ya se calló. El botón «Estamos atendiendo» del C2 desaparece una vez que respondió.
+- **Textos:** manuales del C2, del guardia y del supervisor, ayuda del C2 y tips.
+- **Pruebas:** 1220 pasan (nuevas: motivos del guardia, motivos de supervisor y admin, lo del C2 no calla a los demás, suena sin respuestas).
+
 ### Sesión 2026-12-07 — Guías de inicio por rol en PDF (A-221; A-220 descartado)
 
 - **Guías de inicio (A-221):** cuatro documentos cortos para repartir, distintos del manual de la app: **Recursos Humanos** (primer día, primera semana, rutina y cómo lograr que todos puedan checar), **Supervisor** (sitios, puestos y turno de cada guardia, guardias pendientes de turno, rutina, qué exigir y mensaje listo para sus guardias), **Guardia** (primer día y checada paso a paso, si algo sale mal) y **Administrador / jefe de supervisores** (qué exigir a sus supervisores, rutas y zonas, y lo que solo él decide). Textos en `docs/manual/guias/`; salen en `docs/manual/pdf/manual-guia-*.pdf` con `node scripts/manual/build.mjs --solo=guia-rh|guia-supervisor|guia-guardia|guia-admin-zamora` (solo local, igual que los manuales). Sin capturas por ahora.

@@ -1,5 +1,6 @@
 import type {
   Emergencia,
+  EmergenciaCancelarInput,
   EmergenciaCerrarInput,
   EmergenciaCreateInput,
   EmergenciaRespuestaInput,
@@ -19,7 +20,7 @@ export const emergenciasService = {
   crear: (input: EmergenciaCreateInput) => api.post<Emergencia>('/emergencias', input),
   mia: () => api.get<Emergencia | null>('/emergencias/mia'),
   tipo: (id: number, input: EmergenciaTipoInput) => api.post<Emergencia>(`/emergencias/${id}/tipo`, input),
-  cancelar: (id: number) => api.post<Emergencia>(`/emergencias/${id}/cancelar`, {}),
+  cancelar: (id: number, input: Partial<EmergenciaCancelarInput> = {}) => api.post<Emergencia>(`/emergencias/${id}/cancelar`, input),
   lista: (estado: 'activas' | 'todas') => api.get<EmergenciasLista>('/emergencias', { query: { estado } }),
   acusar: (id: number) => api.post<Emergencia>(`/emergencias/${id}/acusar`, {}),
   /** El C2 registra lo que hizo con la emergencia (A-81). */

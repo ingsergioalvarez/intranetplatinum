@@ -19,13 +19,27 @@ export const TIPO_EMERGENCIA_LABEL: Record<TipoEmergencia, string> = {
 export const ESTADOS_EMERGENCIA = ['activa', 'cerrada'] as const;
 export type EstadoEmergencia = (typeof ESTADOS_EMERGENCIA)[number];
 
-export const RESULTADOS_EMERGENCIA = ['atendida', 'falsa_alarma', 'otro'] as const;
+export const RESULTADOS_EMERGENCIA = ['atendida', 'ya_paso', 'prueba', 'falsa_alarma', 'otro'] as const;
 export type ResultadoEmergencia = (typeof RESULTADOS_EMERGENCIA)[number];
 export const RESULTADO_EMERGENCIA_LABEL: Record<ResultadoEmergencia, string> = {
   atendida: 'Atendida',
-  falsa_alarma: 'Falsa alarma',
+  ya_paso: 'Ya pasó, todo bien',
+  prueba: 'Era una prueba',
+  falsa_alarma: 'Falsa alarma (sin querer)',
   otro: 'Otro',
 };
+
+/**
+ * Cómo cierra su propia alerta quien la lanzó (A-224): ya pasó, era una prueba o fue sin querer. Las pruebas y las
+ * falsas alarmas no cuentan como emergencias reales.
+ */
+export const CIERRES_PROPIOS_EMERGENCIA = ['ya_paso', 'prueba', 'falsa_alarma'] as const;
+export const emergenciaCancelarSchema = z.object({
+  resultado: z.enum(CIERRES_PROPIOS_EMERGENCIA, 'Elige cómo terminó').default('falsa_alarma'),
+});
+export type EmergenciaCancelarInput = z.infer<typeof emergenciaCancelarSchema>;
+/** ¿Cuenta como una emergencia real? Las pruebas y las falsas alarmas no. */
+export const esEmergenciaReal = (resultado: ResultadoEmergencia | null) => resultado !== 'prueba' && resultado !== 'falsa_alarma';
 
 /** Segundos que se mantiene presionado el botón, y segundos sin acuse antes de escalar (y repetir). */
 export const SEGUNDOS_PRESIONAR_SOS = 2;
@@ -115,6 +129,28 @@ export interface RespuestaSos {
   por: string | null;
   en: string;
 }
+
+/** Minutos después de «Llamamos: no contesta» en que la tarjeta marca «sin contacto» (A-225). */
+export const MINUTOS_SIN_CONTACTO = 3;
+
+/**
+ * Desde cuándo no se logra hablar con quien la lanzó (A-225): la última vez que el C2 anotó «Llamamos: no contesta»,
+ * si después no anotó que sí contestó. Null si no aplica.
+ */
+export function sinContactoDesde(respuestas: readonly RespuestaSos[] | undefined): string | null {
+  let desde: string | null = null;
+  for (const r of respuestas ?? []) {
+    if (r.texto === RESPUESTA_C2_SOS_LABEL.llamamos_sin_respuesta) desde = r.en;
+    else if (r.texto === RESPUESTA_C2_SOS_LABEL.llamamos_ok) desde = null;
+  }
+  return desde;
+}
+
+/**
+ * ¿Debe sonar el SOS en la sala del C2 (A-223)? Se calla con cualquier respuesta: que supervisor o admin la reciban
+ * («Voy en camino»), o que el C2 anote «Estamos atendiendo» o cualquier cosa que hizo. El rojo sigue hasta cerrarse.
+ */
+export const emergenciaSuena = (e: Pick<Emergencia, 'acusadaEn' | 'respuestas'>) => !e.acusadaEn && !e.respuestas?.length;
 
 export interface Emergencia {
   id: number;

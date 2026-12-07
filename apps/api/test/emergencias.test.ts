@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { PERMISOS_POR_ROL, ROLES, type ResultadoEmergencia, type Rol, type TipoEmergencia } from '@platinum/shared';
+import { PERMISOS_POR_ROL, ROLES, emergenciaSuena, type ResultadoEmergencia, type Rol, type TipoEmergencia } from '@platinum/shared';
 import { createApp } from '../src/app';
 import { signAccessToken } from '../src/core';
 import { createEmergenciasModule, crearServicioEmergencias } from '../src/modules/emergencias';
@@ -183,7 +183,16 @@ const deps = () => ({
   audit,
   ahora: () => ahora,
   bitacoraC2: async (e: (typeof eventosC2)[number]) => void eventosC2.push(e),
-  respuestas: async () => new Map(),
+  // Lo que el C2 y los demás ya hicieron con cada emergencia: sale de la misma bitácora que se llena arriba.
+  respuestas: async (ids: number[]) => {
+    const mapa = new Map<number, { id: number; texto: string; por: string | null; en: string }[]>();
+    eventosC2.forEach((ev, i) => {
+      const ent = (ev as { entidad?: { tipo: string; id: number } }).entidad;
+      if (!ent || ent.tipo !== 'emergencia' || !ids.includes(ent.id) || !['sos_atendiendo', 'sos_respuesta'].includes(ev.tipo)) return;
+      mapa.set(ent.id, [...(mapa.get(ent.id) ?? []), { id: i + 1, texto: ev.detalle ?? '', por: ev.usuarioNombre ?? null, en: ahora.toISOString() }]);
+    });
+    return mapa;
+  },
   avisar: async (usuarioIds: number[], a: { titulo?: string; mensaje: string; urgente?: boolean }) =>
     void avisos.push({ usuarioIds: [...usuarioIds].sort((x, y) => x - y), titulo: a.titulo, mensaje: a.mensaje, urgente: a.urgente }),
   atencion: {
@@ -302,6 +311,32 @@ describe('botón de pánico (A-60)', () => {
     expect((await juan().post('')).body.data.id).not.toBe(id);
   });
 
+  it('el guardia también la cierra con «Ya pasó, estoy bien» o «Era una prueba» (A-224)', async () => {
+    const ya = (await juan().post('')).body.data.id;
+    avisos.length = 0;
+    const r = await juan().post(`/${ya}/cancelar`, { resultado: 'ya_paso' });
+    expect(r.body.data).toMatchObject({ estado: 'cerrada', resultado: 'ya_paso' });
+    expect(avisos[0]).toMatchObject({ usuarioIds: [5, 10], mensaje: 'Juan Pérez avisó que ya pasó y está bien' });
+    expect(atendidos.at(-1)?.resultado).toBe('Ya pasó, todo bien');
+    const prueba = (await juan().post('')).body.data.id;
+    avisos.length = 0;
+    const p = await juan().post(`/${prueba}/cancelar`, { resultado: 'prueba' });
+    expect(p.body.data).toMatchObject({ estado: 'cerrada', resultado: 'prueba' });
+    expect(avisos[0]).toMatchObject({ titulo: 'Era una prueba', mensaje: 'Juan Pérez avisó que era una prueba' });
+    expect(eventosC2.at(-1)).toMatchObject({ tipo: 'sos_cerrado', detalle: 'Era una prueba (la cerró quien la lanzó)' });
+    // Un motivo que no existe, o uno que solo cierra el mando, no vale para el guardia.
+    const otra = (await juan().post('')).body.data.id;
+    expect((await juan().post(`/${otra}/cancelar`, { resultado: 'atendida' })).status).toBe(400);
+  });
+
+  it('supervisor y admin cierran con los motivos nuevos (A-224)', async () => {
+    const id = (await juan().post('')).body.data.id;
+    const r = await adminA().post(`/${id}/cerrar`, { resultado: 'prueba' });
+    expect(r.body.data).toMatchObject({ estado: 'cerrada', resultado: 'prueba' });
+    const otro = (await juan().post('')).body.data.id;
+    expect((await supA().post(`/${otro}/cerrar`, { resultado: 'ya_paso' })).body.data.resultado).toBe('ya_paso');
+  });
+
   it('el guardia ve la suya activa; solo quienes la recibieron ven la lista; el guardia no', async () => {
     expect((await juan().get('/mia')).body.data).toBeNull();
     await juan().post('');
@@ -415,15 +450,43 @@ describe('el C2 en las emergencias (A-61)', () => {
     avisos.length = 0;
     const r = await c2().post(`/${id}/acusar`);
     expect(r.status).toBe(200);
-    expect(r.body.data).toMatchObject({ estado: 'activa', acusadaPor: 'Carla C2 (C2)' });
+    // El C2 no cuenta como «recibida»: a supervisor y admin no se les calla la alerta (A-223).
+    expect(r.body.data).toMatchObject({ estado: 'activa', acusadaPor: null, acusadaEn: null });
     expect(avisos[0]).toMatchObject({ usuarioIds: [21], mensaje: 'Carla C2 (C2) recibió tu alerta y la está atendiendo' });
     expect(avisos[1]).toMatchObject({ usuarioIds: [5, 10], titulo: 'La están atendiendo' });
     expect(avisos[1].mensaje).toBe('Carla C2 (C2) atiende la emergencia de Juan Pérez en POETAS');
-    expect(atendidos.at(-1)?.resultado).toBe('Atendiendo');
+    expect(atendidos).toHaveLength(0);
     // Repetir el toque no vuelve a avisar.
     avisos.length = 0;
     await c2().post(`/${id}/acusar`);
     expect(avisos).toHaveLength(0);
+  });
+
+  it('lo que hace el C2 no calla la alerta de supervisor y admin: sigue repitiéndose hasta que uno la reciba (A-223)', async () => {
+    repo.c2 = [90];
+    const id = (await juan().post('')).body.data.id;
+    await c2().post(`/${id}/acusar`);
+    await c2().post(`/${id}/respuesta`, { tipo: 'llamamos_sin_respuesta' });
+    // Para el C2 ya hay respuesta (se le calla el sonido); para el supervisor sigue sin recibirse.
+    const delC2 = (await c2().get()).body.data.items[0];
+    expect(delC2.acusadaEn).toBeNull();
+    expect(emergenciaSuena(delC2)).toBe(false);
+    expect((await supA().get()).body.data.items[0].acusadaEn).toBeNull();
+    avisos.length = 0;
+    ahora = new Date(ahora.getTime() + 120_000);
+    await servicio.escalar();
+    expect(avisos.some((a) => a.titulo === 'SIN RESPUESTA')).toBe(true);
+    // Cuando el supervisor la recibe, ya sí queda recibida para todos.
+    await supA().post(`/${id}/acusar`);
+    const despues = (await c2().get()).body.data.items[0];
+    expect(despues.acusadaPor).toBe('Sofía Sup');
+    expect(emergenciaSuena(despues)).toBe(false);
+  });
+
+  it('un SOS sin ninguna respuesta suena en la sala del C2 (A-223)', async () => {
+    repo.c2 = [90];
+    await juan().post('');
+    expect(emergenciaSuena((await c2().get()).body.data.items[0])).toBe(true);
   });
 
   it('si el supervisor la atiende primero, el C2 se entera y la emergencia sigue activa', async () => {

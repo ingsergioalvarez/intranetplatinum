@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, MapPin, Phone, Siren, X } from 'lucide-react';
 import {
+  CIERRES_PROPIOS_EMERGENCIA,
   SEGUNDOS_PRESIONAR_SOS,
   TIPOS_EMERGENCIA,
   TIPO_EMERGENCIA_LABEL,
@@ -255,7 +256,13 @@ function FalloEnvio({ onReintentar, onCerrar }: { onReintentar: () => void; onCe
   );
 }
 
-/** Lo que ve quien lanzó la alerta: si ya la recibieron, qué tipo es y la salida "fue sin querer". */
+const CIERRE_PROPIO_ETIQUETA = {
+  ya_paso: 'Ya pasó, estoy bien',
+  prueba: 'Era una prueba',
+  falsa_alarma: 'Fue sin querer',
+} as const;
+
+/** Lo que ve quien lanzó la alerta: si ya la recibieron, qué tipo es y cómo cerrarla (ya pasó, prueba o sin querer). */
 function EstadoAlerta({ emergencia: e, onCerrar }: { emergencia: Emergencia; onCerrar: () => void }) {
   const qc = useQueryClient();
   const refrescar = (nueva: Emergencia | null) => {
@@ -269,10 +276,10 @@ function EstadoAlerta({ emergencia: e, onCerrar }: { emergencia: Emergencia; onC
     onError: (err) => toast.error(mensajeDeError(err)),
   });
   const cancelar = useMutation({
-    mutationFn: () => emergenciasService.cancelar(e.id),
+    mutationFn: (resultado: (typeof CIERRES_PROPIOS_EMERGENCIA)[number]) => emergenciasService.cancelar(e.id, { resultado }),
     onSuccess: () => {
       refrescar(null);
-      toast.success('Listo, se avisó que fue sin querer');
+      toast.success('Listo, se cerró la alerta y se avisó');
     },
     onError: (err) => toast.error(mensajeDeError(err)),
   });
@@ -342,19 +349,21 @@ function EstadoAlerta({ emergencia: e, onCerrar }: { emergencia: Emergencia; onC
 
         {confirmando ? (
           <div className="space-y-2 rounded-lg bg-slate-50 p-3">
-            <p className="text-sm text-slate-700">¿Seguro que fue sin querer? Se avisará a quienes recibieron la alerta.</p>
-            <div className="flex gap-2">
-              <Button className="flex-1" loading={cancelar.isPending} onClick={() => cancelar.mutate()}>
-                Sí, fue sin querer
-              </Button>
-              <Button className="flex-1" variant="secondary" onClick={() => setConfirmando(false)}>
-                No
+            <p className="text-sm text-slate-700">¿Cómo terminó? Se avisará a quienes recibieron la alerta.</p>
+            <div className="grid grid-cols-1 gap-2">
+              {CIERRES_PROPIOS_EMERGENCIA.map((r) => (
+                <Button key={r} variant="secondary" disabled={cancelar.isPending} loading={cancelar.isPending && cancelar.variables === r} onClick={() => cancelar.mutate(r)}>
+                  {CIERRE_PROPIO_ETIQUETA[r]}
+                </Button>
+              ))}
+              <Button variant="ghost" onClick={() => setConfirmando(false)}>
+                Volver
               </Button>
             </div>
           </div>
         ) : (
           <Button variant="secondary" className="w-full" onClick={() => setConfirmando(true)}>
-            Fue sin querer
+            Cerrar la alerta
           </Button>
         )}
         <p className="text-center text-xs text-slate-400">

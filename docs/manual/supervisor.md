@@ -346,7 +346,7 @@ En Asistencia aparece el botón **"Horas extra por decidir"** (con el número en
 
 > **IMPORTANTE:** si **nadie la recibe en 60 segundos**, la alerta **se repite** a todos los destinatarios y también al administrador superior, con el aviso **"SIN RESPUESTA"**. Por eso conviene tocar "Voy en camino" en cuanto la veas.
 
-Si el guardia avisa que fue **sin querer**, recibes el aviso **"Falsa alarma"**.
+Si el guardia cierra su alerta, recibes el aviso según lo que elija: **"Falsa alarma"** (sin querer), **"Alerta cerrada: ya pasó"** o **"Era una prueba"**. Al cerrar tú una emergencia también puedes elegir **"Ya pasó, todo bien"** o **"Era una prueba"**. Que el C2 responda **no** te calla la alerta: sigue hasta que tú toques **"Voy en camino"**.
 
 **Probar el sonido.** En la pantalla **Emergencias** el botón **"Probar sonido"** te deja comprobar que oyes la sirena. Si no suena, sube el volumen y revisa que el celular no esté en silencio. Si el navegador lo bloquea, toca la pantalla una vez.
 

@@ -122,7 +122,7 @@ function Tarjeta({
     <Card className={activa ? 'space-y-2 border-red-300 p-4 ring-2 ring-red-200' : 'space-y-2 p-4'}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="font-semibold text-slate-900">{e.usuario.nombre}</p>
-        <Badge tone={activa ? 'danger' : e.resultado === 'falsa_alarma' ? 'neutral' : 'success'}>
+        <Badge tone={activa ? 'danger' : e.resultado === 'falsa_alarma' || e.resultado === 'prueba' ? 'neutral' : 'success'}>
           {activa ? 'Activa' : e.resultado ? RESULTADO_EMERGENCIA_LABEL[e.resultado] : 'Cerrada'}
         </Badge>
         {e.tipo && <Badge tone="warning">{TIPO_EMERGENCIA_LABEL[e.tipo]}</Badge>}

@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronDown, ChevronRight, CircleHelp, Search, Volume2, VolumeX } from 'lucide-react';
-import { C2_CLIENTES_POR_HOJA, type ClienteC2, type FilaSitioC2, type SitioC2 } from '@platinum/shared';
+import { C2_CLIENTES_POR_HOJA, emergenciaSuena, type ClienteC2, type FilaSitioC2, type SitioC2 } from '@platinum/shared';
 import { PageHeader } from '../../components/layout/AppShell';
 import { useAuthStore } from '../../core/auth/authStore';
 import { Button, Card, EmptyState, Input, Pagination, Spinner, cn } from '../../components/ui';
@@ -123,7 +123,7 @@ function EnVivo({ onAyuda }: { onAyuda: () => void }) {
   const datos = tablero.data;
 
   // Qué está pendiente ahora: cada SOS. Sirve para el sonido (no depende de la hoja ni del filtro).
-  const alertas = useMemo(() => (datos?.emergencias ?? []).map((e) => `sos:${e.id}`), [datos]);
+  const alertas = useMemo(() => (datos?.emergencias ?? []).filter(emergenciaSuena).map((e) => `sos:${e.id}`), [datos]);
   // La cuenta del C2 tiene el sonido siempre armado en toda la app (A-99): aquí no hay botones. Admin conserva el suyo.
   const esC2 = useAuthStore((s) => s.user?.rol) === 'c2';
   const sonido = useSonidoC2(esC2 ? [] : alertas);

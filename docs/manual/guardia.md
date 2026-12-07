@@ -191,7 +191,7 @@ El botón rojo **SOS** está abajo a la derecha, en todas las pantallas. Úsalo 
 
 **Puedes cerrar la ventana con la X.** Cerrar **no cancela** la alerta: sigue activa. Queda una **franja roja** que dice **"Alerta activa · Ver estado"**; tócala para volver a abrirla.
 
-**Si fue sin querer**, toca **"Fue sin querer"** y confirma con **"Sí, fue sin querer"**. Se avisa a quienes la recibieron.
+**Para cerrar tu alerta**, toca **"Cerrar la alerta"** y elige cómo terminó: **"Ya pasó, estoy bien"**, **"Era una prueba"** o **"Fue sin querer"**. Se avisa a quienes la recibieron. Las pruebas y las falsas alarmas no cuentan como emergencias reales.
 
 **Sin internet:** el SOS **no se guarda para después**. Verás "No se pudo enviar la alerta": usa **"Reintentar"** o llama directo a tu supervisor o al 911.
 

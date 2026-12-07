@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Siren, VolumeX, WifiOff } from 'lucide-react';
+import { emergenciaSuena } from '@platinum/shared';
 import { Button, Modal } from '../../components/ui';
 import { consumirEntradaSala } from '../../core/auth/entradaSala';
 import { emergenciasService } from '../emergencias/emergencias.service';
@@ -25,13 +26,14 @@ function useSosActivos() {
 
 /**
  * La sala del C2 (A-99): para la cuenta del C2 el sonido está siempre armado y nadie puede apagarlo. Suena en cualquier
- * pantalla mientras haya un SOS que nadie ha recibido ("Estamos atendiendo", de quien sea) y se calla solo al recibirse.
+ * pantalla mientras haya un SOS sin ninguna respuesta y se calla solo con la primera (A-223): que supervisor o admin
+ * lo reciban, o que el C2 anote «Estamos atendiendo» o cualquier cosa que hizo. El rojo sigue hasta que se cierre.
  * El navegador solo deja sonar después de un toque: iniciar sesión ya lo es; si la página se recarga sin que nadie la
  * toque, una puerta a pantalla completa pide el toque. También mantiene la pantalla encendida.
  */
 export function SalaC2() {
   const activas = useSosActivos();
-  const hay = (activas.data?.items ?? []).some((e) => !e.acusadaEn);
+  const hay = (activas.data?.items ?? []).some(emergenciaSuena);
   const [listo, setListo] = useState(audioListo);
   const [fallo, setFallo] = useState(false);
   const [aviso, setAviso] = useState(consumirEntradaSala);
@@ -116,7 +118,7 @@ export function SalaC2() {
       >
         <ul className="list-disc space-y-2 pl-5 text-sm text-slate-700">
           <li>Déjala abierta y no cierres la sesión: así se oye cada SOS.</li>
-          <li>El sonido no se puede apagar. Se calla solo cuando alguien toca "Estamos atendiendo".</li>
+          <li>El sonido no se puede apagar. Se calla solo cuando alguien responde: tú con «Estamos atendiendo» o «Registrar respuesta», o supervisor o admin al recibirlo. El SOS sigue en rojo hasta que se cierre.</li>
           <li>Si la página se recarga, tendrás que tocar la pantalla una vez para volver a activar el sonido.</li>
         </ul>
       </Modal>
